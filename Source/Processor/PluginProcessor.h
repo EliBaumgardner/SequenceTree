@@ -38,9 +38,11 @@
     setStateInformation restores the parameters at once, on whichever thread the host calls it
     from, so the host reads them back straight away; the rest of a load is applied by
     applyRestoredState, on the message thread only, which rebuilds the audio model and refreshes
-    an open editor's canvas. savePatchFile writes the open patch to its file even when the patch is
-    empty, which getStateInformation does not, and records the file in document.recentPatches; the
-    patch controls call it before they leave a patch, so the patch stays in the recent patches menu.
+    an open editor's canvas. getStateInformation never writes a patch file: the patch file changes
+    only when savePatchFile writes the open patch to it, even when the patch is empty. savePatchFile
+    then clears document.unsavedChanges, records the file in document.recentPatches and returns
+    whether the file could be written; the patch controls call it when the user saves, and
+    applyRestoredState clears document.unsavedChanges too, since a restored state is the baseline.
     The editor controls playback through the atomics playback.isPlaying
     and playback.resetRequested.
 */
@@ -82,7 +84,8 @@ public:
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
     void applyRestoredState ();
-    void savePatchFile ();
+
+    bool savePatchFile ();
 
     struct BlockScope
     {

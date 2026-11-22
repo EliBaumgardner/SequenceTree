@@ -235,6 +235,62 @@ TEST_CASE("saving the open patch writes an empty patch to its file and lists it 
     CHECK(processor.document.recentPatches.files() == listedFiles);
 }
 
+TEST_CASE("the plugin state never writes the patch file, only saving the open patch does", "[graph][patch]")
+{
+    SequenceTreeAudioProcessor processor;
+    juce::MemoryBlock          savedState;
+    juce::TemporaryFile        patchFile { StateJson::patchExtension };
+    juce::TemporaryFile        listFile  { ".txt" };
+
+    processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+
+    processor.document.recentPatches.listFile = listFile.getFile();
+
+    createRoot(processor.document.graphState, 0, 0);
+
+    processor.getStateInformation(savedState);
+
+    CHECK(! patchFile.getFile().existsAsFile());
+
+    CHECK(processor.savePatchFile());
+
+    CHECK(patchFile.getFile().existsAsFile());
+}
+
+TEST_CASE("the open patch has unsaved changes after an edit until it is saved or a state is restored", "[graph][patch]")
+{
+    SequenceTreeAudioProcessor processor;
+    juce::MemoryBlock          savedState;
+    juce::TemporaryFile        patchFile { StateJson::patchExtension };
+    juce::TemporaryFile        listFile  { ".txt" };
+
+    processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+
+    processor.document.recentPatches.listFile = listFile.getFile();
+
+    CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+
+    createRoot(processor.document.graphState, 0, 0);
+
+    CHECK(processor.document.unsavedChanges.hasChanges.load());
+
+    processor.savePatchFile();
+
+    CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+
+    createRoot(processor.document.graphState, 100, 100);
+
+    processor.getStateInformation(savedState);
+
+    CHECK(processor.document.unsavedChanges.hasChanges.load());
+
+    const int savedSize = static_cast<int>(savedState.getSize());
+
+    processor.setStateInformation(savedState.getData(), savedSize);
+
+    CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+}
+
 TEST_CASE("the grid multipliers survive saving and restoring the plugin state", "[graph][canvas]")
 {
     SequenceTreeAudioProcessor original;

@@ -62,6 +62,13 @@ PluginDocument::PluginDocument()
 
     ornamentLibraries.load(userFolder.getChildFile("Ornament Libraries"));
     ornamentLibraries.importLegacyLibraries(applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Ornament Libraries"));
+
+    unsavedChanges.watch(graphState.nodeMap);
+    unsavedChanges.watch(graphState.traversals.map);
+    unsavedChanges.watch(traversalRuleState.rules);
+    unsavedChanges.watch(traversalRuleState.folders);
+    unsavedChanges.watch(colourPresets);
+    unsavedChanges.watch(canvasSettings);
 }
 
 juce::ValueTree PluginDocument::createState(const juce::ValueTree& parameters) const

@@ -219,6 +219,21 @@ TEST_CASE("a command the ornament window does not list falls through to the edit
     CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::selectAll) == editorTarget);
 }
 
+TEST_CASE("opening the editor leaves the patch without unsaved changes under every plugin format", "[editor][patch]")
+{
+    for (const EditorFormat& format : editorFormats) {
+        INFO(format.name);
+
+        const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(format.wrapperType);
+
+        const std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+        REQUIRE(editor != nullptr);
+
+        CHECK_FALSE(processor->document.unsavedChanges.hasChanges.load());
+    }
+}
+
 TEST_CASE("the plugin formats reserve room for the host sync button that the standalone does not show", "[editor]")
 {
     std::vector<int> minimumWidths;

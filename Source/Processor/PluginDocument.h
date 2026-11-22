@@ -6,6 +6,7 @@
 #include "Processor/Document/TraversalRuleState.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/RecentPatches.h"
+#include "Processor/Document/UnsavedChanges.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
 class PluginDocument
@@ -34,6 +35,8 @@ public:
     juce::ValueTree colourPresets  { ArsNovaUI::InterfaceIdentifiers::ColourPresets };
     juce::ValueTree canvasSettings { ValueTreeIdentifiers::CanvasSettings };
     juce::ValueTree patch          { ValueTreeIdentifiers::Patch };
+
+    UnsavedChanges unsavedChanges;
 
     juce::File userFolder;
     juce::File patchFolder;

@@ -168,13 +168,7 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
         applyRestoredState();
     }
 
-    const PatchProperties patchProperties(document.patch);
-
-    const juce::String storedPatchFile = patchProperties.patchFile;
-
     const bool stateIsLive = ! pendingRestoreState.isValid();
-
-    const juce::File patchFile(storedPatchFile);
 
     juce::ValueTree state;
 
@@ -192,10 +186,6 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
     const juce::String stateText = juce::JSON::toString(StateJson::toVar(*xml));
 
     destData.replaceAll(stateText.toRawUTF8(), stateText.getNumBytesAsUTF8());
-
-    if (stateIsLive && (document.graphState.nodeMap.getNumChildren() > 0 || patchFile.existsAsFile())) {
-        patchFile.replaceWithData(destData.getData(), destData.getSize());
-    }
 }
 
 void SequenceTreeAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -298,9 +288,11 @@ void SequenceTreeAudioProcessor::applyRestoredState()
     if (auto* editor = dynamic_cast<SequenceTreeAudioProcessorEditor*>(getActiveEditor())) {
         editor->nodeCanvas->rebuildFromNodeMap(document.graphState.nodeMap);
     }
+
+    document.unsavedChanges.setHasChanges(false);
 }
 
-void SequenceTreeAudioProcessor::savePatchFile()
+bool SequenceTreeAudioProcessor::savePatchFile()
 {
     const PatchProperties patchProperties(document.patch);
 
@@ -312,11 +304,17 @@ void SequenceTreeAudioProcessor::savePatchFile()
 
     getStateInformation(patchState);
 
-    if (! patchFile.existsAsFile()) {
-        patchFile.replaceWithData(patchState.getData(), patchState.getSize());
+    patchFile.getParentDirectory().createDirectory();
+
+    const bool written = patchFile.replaceWithData(patchState.getData(), patchState.getSize());
+
+    if (written) {
+        document.unsavedChanges.setHasChanges(false);
+
+        document.recentPatches.record(patchFile);
     }
 
-    document.recentPatches.record(patchFile);
+    return written;
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::createParameterLayout()

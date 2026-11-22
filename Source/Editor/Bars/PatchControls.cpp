@@ -21,6 +21,10 @@ PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueT
     nameEditor.bindEditor(patch, ValueTreeIdentifiers::PatchName);
     nameEditor.setTooltip("Rename the patch");
 
+    saveButton.icon    = &ArsNovaUI::IconLibrary::get().save;
+    saveButton.onClick = [this]() { savePatch(nullptr); };
+    saveButton.setTooltip("Save the patch");
+
     openButton.icon    = &ArsNovaUI::IconLibrary::get().chevronDown;
     openButton.onClick = [this]() { showPatchMenu(); };
     openButton.setTooltip("Open a saved patch");
@@ -30,8 +34,18 @@ PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueT
     resetButton.setTooltip("Reset the patch");
 
     addAndMakeVisible(nameEditor);
+    addAndMakeVisible(saveButton);
     addAndMakeVisible(openButton);
     addAndMakeVisible(resetButton);
+
+    saveButton.setEnabled(processor.document.unsavedChanges.hasChanges.load());
+
+    processor.document.unsavedChanges.addChangeListener(this);
+}
+
+PatchControls::~PatchControls()
+{
+    processor.document.unsavedChanges.removeChangeListener(this);
 }
 
 void PatchControls::paint(juce::Graphics& graphics)
@@ -59,7 +73,7 @@ void PatchControls::resized()
     contentBounds.removeFromRight(separatorGap);
 
     openButton.setBounds(contentBounds.removeFromRight(buttonWidth));
-
+    saveButton.setBounds(contentBounds.removeFromRight(buttonWidth));
     nameEditor.setBounds(contentBounds);
 }
 
@@ -74,7 +88,7 @@ int PatchControls::idealWidth(int height) const
 
     const int nameWidth = juce::roundToInt(std::ceil(nameFont.getStringWidthFloat(sampleName)));
 
-    return inset * 2 + nameWidth + buttonWidth * 2 + separatorGap;
+    return inset * 2 + nameWidth + buttonWidth * 3 + separatorGap;
 }
 
 void PatchControls::showPatchMenu()
@@ -87,11 +101,7 @@ void PatchControls::showPatchMenu()
     const int anchorHeight = getHeight() + menuGap;
     const juce::Rectangle<int> chevronColumn = openButton.getBounds().withY(0).withHeight(anchorHeight);
 
-    juce::MemoryBlock openState;
-
     ArsNovaUI::ContextMenu menu;
-
-    processor.getStateInformation(openState);
 
     if (openFile.existsAsFile()) {
         processor.document.recentPatches.record(openFile);
@@ -112,7 +122,8 @@ void PatchControls::showPatchMenu()
     }
 
     menu.addItem("open from finder...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { chooseFileToOpen(); });
-    menu.addItem("new patch",           ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { startNewPatch(); });
+    menu.addItem("save as...",          ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { saveAs(nullptr); });
+    menu.addItem("new patch",           ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { leavePatch([this]() { createUntitledPatch(); }); });
 
     menu.placement = ArsNovaUI::ContextMenu::Placement::BelowAnchorRightAligned;
     menu.anchor    = chevronColumn;
@@ -143,15 +154,123 @@ void PatchControls::chooseFileToOpen()
     });
 }
 
+void PatchControls::createUntitledPatch()
+{
+    const juce::File untitledPatch = processor.document.claimUntitledPatch();
+
+    const juce::String untitledName = untitledPatch.getFileNameWithoutExtension();
+    const juce::String untitledPath = untitledPatch.getFullPathName();
+
+    PatchProperties patchProperties(patch);
+
+    patchProperties.patchName.setValue(untitledName, nullptr);
+    patchProperties.patchFile.setValue(untitledPath, nullptr);
+
+    resetPatch();
+}
+
+void PatchControls::leavePatch(std::function<void()> proceed)
+{
+    const PatchProperties patchProperties(patch);
+
+    const juce::String patchName = patchProperties.patchName;
+
+    const bool hasChanges = processor.document.unsavedChanges.hasChanges.load();
+
+    const juce::Component::SafePointer<PatchControls> safeThis(this);
+
+    ArsNovaUI::Dialog dialog;
+
+    if (! hasChanges) {
+        proceed();
+
+        return;
+    }
+
+    dialog.title   = "Unsaved changes";
+    dialog.message = "Save the changes to " + patchName + " before leaving it?";
+
+    dialog.addButton("Save", [safeThis, proceed]() {
+        if (safeThis != nullptr) {
+            safeThis->savePatch(proceed);
+        }
+    });
+
+    dialog.addButton("Don't save", [safeThis, proceed]() {
+        if (safeThis != nullptr) {
+            proceed();
+        }
+    });
+
+    dialog.addButton("Save as", [safeThis, proceed]() {
+        if (safeThis != nullptr) {
+            safeThis->saveAs(proceed);
+        }
+    });
+
+    dialog.show(*this);
+}
+
+void PatchControls::savePatch(std::function<void()> proceed)
+{
+    const bool saved = processor.savePatchFile();
+
+    if (! saved) {
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not save patch", "The patch file could not be written.");
+
+        return;
+    }
+
+    if (proceed) {
+        proceed();
+    }
+}
+
+void PatchControls::saveAs(std::function<void()> proceed)
+{
+    const PatchProperties patchProperties(patch);
+
+    const juce::String currentPath = patchProperties.patchFile;
+
+    const juce::File currentFile(currentPath);
+
+    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting;
+
+    fileChooser = std::make_unique<juce::FileChooser>("Save patch as", currentFile, juce::String("*") + StateJson::patchExtension);
+
+    fileChooser->launchAsync(chooserFlags, [this, proceed](const juce::FileChooser& chooser) {
+        const juce::File chosen = chooser.getResult();
+
+        if (chosen == juce::File()) {
+            return;
+        }
+
+        const juce::File savedFile = chosen.withFileExtension(StateJson::patchExtension);
+
+        const juce::String savedName = savedFile.getFileNameWithoutExtension();
+        const juce::String savedPath = savedFile.getFullPathName();
+
+        PatchProperties savedProperties(patch);
+
+        savedProperties.patchName.setValue(savedName, nullptr);
+        savedProperties.patchFile.setValue(savedPath, nullptr);
+
+        savePatch(proceed);
+    });
+}
+
 void PatchControls::openPatch(const juce::File& chosen)
 {
-    juce::MemoryBlock incomingState;
-
     if (chosen == juce::File()) {
         return;
     }
 
-    processor.savePatchFile();
+    leavePatch([this, chosen]() { loadPatch(chosen); });
+}
+
+void PatchControls::loadPatch(const juce::File& chosen)
+{
+    juce::MemoryBlock incomingState;
 
     if (! chosen.loadFileAsData(incomingState)) {
         return;
@@ -174,23 +293,8 @@ void PatchControls::openPatch(const juce::File& chosen)
 
     patchProperties.patchName.setValue(chosenName, nullptr);
     patchProperties.patchFile.setValue(chosenPath, nullptr);
-}
 
-void PatchControls::startNewPatch()
-{
-    const juce::File untitledPatch = processor.document.claimUntitledPatch();
-
-    const juce::String untitledName = untitledPatch.getFileNameWithoutExtension();
-    const juce::String untitledPath = untitledPatch.getFullPathName();
-
-    PatchProperties patchProperties(patch);
-
-    processor.savePatchFile();
-
-    patchProperties.patchName.setValue(untitledName, nullptr);
-    patchProperties.patchFile.setValue(untitledPath, nullptr);
-
-    resetPatch();
+    processor.document.recentPatches.record(chosen);
 }
 
 void PatchControls::renamePatch()
@@ -224,11 +328,19 @@ void PatchControls::renamePatch()
 
 void PatchControls::resetPatch()
 {
+    const PatchProperties patchProperties(patch);
+
+    const juce::String patchPath = patchProperties.patchFile;
+
+    const juce::File patchFile(patchPath);
+
     processor.setStateInformation(nullptr, 0);
 
     for (juce::AudioProcessorParameter* parameter : processor.getParameters()) {
         parameter->setValueNotifyingHost(parameter->getDefaultValue());
     }
+
+    processor.document.unsavedChanges.setHasChanges(patchFile.existsAsFile());
 }
 
 void PatchControls::confirmReset()
@@ -250,4 +362,11 @@ void PatchControls::confirmReset()
 
     dialog.addButton("Cancel", nullptr);
     dialog.show(*this);
+}
+
+void PatchControls::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+    const bool hasChanges = processor.document.unsavedChanges.hasChanges.load();
+
+    saveButton.setEnabled(hasChanges);
 }
