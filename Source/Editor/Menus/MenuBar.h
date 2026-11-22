@@ -6,10 +6,10 @@
 /*
     The vertical bar of icons at the side of the editor: a settings icon, then, a group gap below
     it, a node icon and a traversal icon. A tree icon (disabled) is kept under the settings icon
-    but not shown. It is a Bar drawn as frosted glass over the NodeCanvas, and it stacks the icons
-    at the size of the Titlebar's buttons, turned to run down the bar. paintOverBar draws a bordered
-    pane behind the settings icon and an accent marker beside the node or traversal icon while that
-    icon is selected.
+    but not shown. It is a Bar drawn as frosted glass over the NodeCanvas, and it stacks the node and
+    traversal icons at the size of the Titlebar's buttons, turned to run down the bar. The settings
+    icon is placed level with the Titlebar's buttons, at their height. paintOverBar draws an accent
+    marker beside the node or traversal icon while that icon is selected.
 
     The bar only holds and lays out the buttons. MenuArea owns it and decides what clicking the
     settings, node and traversal icons does.

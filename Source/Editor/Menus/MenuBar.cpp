@@ -2,6 +2,7 @@
 #include <ArsNovaUI/Theme/IconLibrary.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Editor/Canvas/NodeCanvas.h"
+#include "MenuArea.h"
 
 MenuBar::MenuBar(NodeCanvas& nodeCanvas)
     : ArsNovaUI::Bar(nodeCanvas, Orientation::Vertical, iconInsetRatio)
@@ -29,8 +30,6 @@ void MenuBar::paintOverBar(juce::Graphics& graphics)
 {
     ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    lookAndFeel.drawPane(graphics, settingsIcon.getBounds().toFloat());
-
     graphics.setColour(lookAndFeel.accentColour);
 
     for (const ArsNovaUI::IconButton* icon : { &nodeIcon, &traversalIcon }) {
@@ -52,14 +51,17 @@ void MenuBar::resized()
 {
     const auto bounds = getContentBounds();
 
-    const int iconWidth  = bounds.getWidth();
-    const int iconHeight = juce::roundToInt(iconWidth * ArsNovaUI::Theme::buttonAspectRatio);
-    const int iconGap    = juce::roundToInt(iconWidth * ArsNovaUI::Theme::iconGapRatio);
-    const int groupGap   = juce::roundToInt(iconWidth * groupGapRatio);
-    int       iconY      = bounds.getY();
+    const int iconWidth      = bounds.getWidth();
+    const int iconHeight     = juce::roundToInt(iconWidth * ArsNovaUI::Theme::buttonAspectRatio);
+    const int iconGap        = juce::roundToInt(iconWidth * ArsNovaUI::Theme::iconGapRatio);
+    const int groupGap       = juce::roundToInt(iconWidth * groupGapRatio);
+    const int titlebarInset  = juce::roundToInt(MenuArea::stripHeight * ArsNovaUI::Theme::contentInsetRatio);
+    const int titlebarButton = MenuArea::stripHeight - titlebarInset * 2;
 
-    treeIcon.setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
-    settingsIcon.setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
+    int iconY = bounds.getY();
+
+    treeIcon.setBounds(bounds.getX(), titlebarInset, iconWidth, titlebarButton);
+    settingsIcon.setBounds(bounds.getX(), titlebarInset, iconWidth, titlebarButton);
 
     iconY += iconHeight + groupGap;
 
