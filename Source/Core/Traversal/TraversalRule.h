@@ -52,7 +52,7 @@ public:
 
     virtual ~TraversalRule() = default;
 
-    virtual int selectChild(const RuleContext& context) const = 0;
+    virtual int selectChild (const RuleContext& context) const = 0;
     virtual int selectDanglingArrow(const RTNode& node, int count, const TraversalKey& traversalKey) const;
 };
 
