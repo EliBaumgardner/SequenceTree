@@ -5,6 +5,7 @@
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/TraversalRuleState.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
+#include "Processor/Document/RecentPatches.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
 class PluginDocument
@@ -14,6 +15,8 @@ public:
     PluginDocument();
 
     juce::ValueTree createState(const juce::ValueTree& parameters) const;
+
+    juce::File claimUntitledPatch() const;
 
     void restore(const juce::ValueTree& restoredTree);
 
@@ -26,6 +29,7 @@ public:
     TraversalRuleState traversalRuleState;
 
     OrnamentLibraries ornamentLibraries;
+    RecentPatches     recentPatches;
 
     juce::ValueTree colourPresets  { ArsNovaUI::InterfaceIdentifiers::ColourPresets };
     juce::ValueTree canvasSettings { ValueTreeIdentifiers::CanvasSettings };

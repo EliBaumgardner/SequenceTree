@@ -31,42 +31,16 @@ static void applySettingDefaults(const juce::ValueTree& canvasSettings)
     }
 }
 
-static juce::File claimUntitledPatch(const juce::File& folder)
-{
-    static juce::StringArray claimedPatches;
-
-    static juce::CriticalSection claimedPatchesLock;
-
-    const juce::ScopedLock claimLock(claimedPatchesLock);
-
-    const juce::String untitledName = "Untitled";
-
-    juce::File untitledPatch = folder.getChildFile(untitledName).withFileExtension(StateJson::patchExtension);
-
-    int untitledNumber = 1;
-
-    while (untitledPatch.exists() || claimedPatches.contains(untitledPatch.getFullPathName())) {
-        ++untitledNumber;
-
-        const juce::String numberedName = untitledName + " (" + juce::String(untitledNumber) + ")";
-
-        untitledPatch = folder.getChildFile(numberedName).withFileExtension(StateJson::patchExtension);
-    }
-
-    claimedPatches.add(untitledPatch.getFullPathName());
-
-    return untitledPatch;
-}
-
 PluginDocument::PluginDocument()
 {
     const juce::File applicationSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support");
     const juce::File musicFolder        = juce::File::getSpecialLocation(juce::File::userMusicDirectory);
 
-    userFolder  = musicFolder.getChildFile(JucePlugin_Name);
-    patchFolder = userFolder.getChildFile("Patches");
+    userFolder             = musicFolder.getChildFile(JucePlugin_Name);
+    patchFolder            = userFolder.getChildFile("Patches");
+    recentPatches.listFile = applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Recent Patches.txt");
 
-    const juce::File untitledPatch = claimUntitledPatch(patchFolder);
+    const juce::File untitledPatch = claimUntitledPatch();
 
     const juce::String untitledName = untitledPatch.getFileNameWithoutExtension();
     const juce::String untitledPath = untitledPatch.getFullPathName();
@@ -106,6 +80,33 @@ juce::ValueTree PluginDocument::createState(const juce::ValueTree& parameters) c
     state.setProperty(ValueTreeIdentifiers::SchemaVersion, schemaVersion, nullptr);
 
     return state;
+}
+
+juce::File PluginDocument::claimUntitledPatch() const
+{
+    static juce::StringArray claimedPatches;
+
+    static juce::CriticalSection claimedPatchesLock;
+
+    const juce::ScopedLock claimLock(claimedPatchesLock);
+
+    const juce::String untitledName = "Untitled";
+
+    juce::File untitledPatch = patchFolder.getChildFile(untitledName).withFileExtension(StateJson::patchExtension);
+
+    int untitledNumber = 1;
+
+    while (untitledPatch.exists() || claimedPatches.contains(untitledPatch.getFullPathName())) {
+        ++untitledNumber;
+
+        const juce::String numberedName = untitledName + " (" + juce::String(untitledNumber) + ")";
+
+        untitledPatch = patchFolder.getChildFile(numberedName).withFileExtension(StateJson::patchExtension);
+    }
+
+    claimedPatches.add(untitledPatch.getFullPathName());
+
+    return untitledPatch;
 }
 
 void PluginDocument::restore(const juce::ValueTree& restoredTree)

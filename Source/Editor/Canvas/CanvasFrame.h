@@ -25,6 +25,8 @@ public:
 
 private:
 
+    static constexpr int borderReach = 2;
+
     NodeCanvas&      nodeCanvas;
     juce::Component& menuArea;
     juce::Component& titleBar;

@@ -82,6 +82,7 @@ target_link_libraries(SequenceTreeCore PRIVATE
 target_sources(SequenceTree PRIVATE
         Source/Processor/PluginProcessor.cpp
         Source/Processor/PluginDocument.cpp
+        Source/Processor/Document/RecentPatches.cpp
         Source/Processor/Document/StateJson.cpp
         Source/Processor/Document/TraversalRuleState.cpp
         Source/Processor/Document/TypedProperties.cpp

@@ -14,30 +14,45 @@ CanvasFrame::CanvasFrame(NodeCanvas& nodeCanvas, juce::Component& menuArea, juce
 void CanvasFrame::paint(juce::Graphics& graphics)
 {
     ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
-    const float                   halfBorder  = ArsNovaUI::Theme::borderThickness * 0.5f;
-    const auto                    frame       = canvasArea.toFloat().reduced(halfBorder);
-    juce::Path                    surround;
+
+    const float halfBorder = ArsNovaUI::Theme::borderThickness * 0.5f;
+
+    const int cornerReach = juce::roundToInt(ArsNovaUI::Theme::canvasCornerRadius) + borderReach;
+
+    const juce::Rectangle<float> frame = canvasArea.toFloat().reduced(halfBorder);
+
+    const juce::Rectangle<int> wideInterior    = canvasArea.reduced(cornerReach, borderReach);
+    const juce::Rectangle<int> tallInterior    = canvasArea.reduced(borderReach, cornerReach);
+    const juce::Rectangle<int> menuAreaBounds  = menuArea.getBounds() - getPosition();
+    const juce::Rectangle<int> titleBarBounds  = titleBar.getBounds() - getPosition();
+    const juce::Rectangle<int> bottomBarBounds = bottomBar.getBounds() - getPosition();
+
+    juce::RectangleList<int> gutters(getLocalBounds());
+
+    juce::Path surround;
 
     surround.addRectangle(getLocalBounds().toFloat());
     surround.addRoundedRectangle(frame, ArsNovaUI::Theme::canvasCornerRadius);
     surround.setUsingNonZeroWinding(false);
 
-    graphics.saveState();
+    gutters.subtract(wideInterior);
+    gutters.subtract(tallInterior);
 
-    const juce::Rectangle<int> menuAreaBounds  = menuArea.getBounds() - getPosition();
-    const juce::Rectangle<int> titleBarBounds  = titleBar.getBounds() - getPosition();
-    const juce::Rectangle<int> bottomBarBounds = bottomBar.getBounds() - getPosition();
+    gutters.consolidate();
 
-    graphics.excludeClipRegion(menuAreaBounds);
-    graphics.excludeClipRegion(titleBarBounds);
-    graphics.excludeClipRegion(bottomBarBounds);
-    graphics.reduceClipRegion(surround);
+    for (const juce::Rectangle<int>& gutter : gutters) {
+        juce::Graphics::ScopedSaveState savedState(graphics);
 
-    if (! graphics.isClipEmpty()) {
-        lookAndFeel.drawFrostedGlass(graphics, *this, nodeCanvas, graphics.getClipBounds());
+        graphics.excludeClipRegion(menuAreaBounds);
+        graphics.excludeClipRegion(titleBarBounds);
+        graphics.excludeClipRegion(bottomBarBounds);
+        graphics.reduceClipRegion(gutter);
+        graphics.reduceClipRegion(surround);
+
+        if (! graphics.isClipEmpty()) {
+            lookAndFeel.drawFrostedGlass(graphics, *this, nodeCanvas, graphics.getClipBounds());
+        }
     }
-
-    graphics.restoreState();
 
     graphics.setColour(lookAndFeel.borderColour);
     graphics.drawRoundedRectangle(frame, ArsNovaUI::Theme::canvasCornerRadius, ArsNovaUI::Theme::borderThickness);

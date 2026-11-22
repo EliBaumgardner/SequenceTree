@@ -15,10 +15,9 @@ compile_commands.json
 # macOS system files
 .DS_Store
 
-# Agent tooling and local scripts
-scripts/
+# Agent tooling, local scripts and generated reports
+tooling/
 .claude/
-.analyst/
 .opencode/
 .gemini/
 .obsidian/
@@ -27,6 +26,4 @@ GEMINI.md
 CLAUDE.md
 CLAUDE.local.md
 
-# Figma mockup tooling and its npm dependencies
-design/figma/
 node_modules/

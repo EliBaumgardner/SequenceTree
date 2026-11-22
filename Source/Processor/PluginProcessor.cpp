@@ -300,6 +300,25 @@ void SequenceTreeAudioProcessor::applyRestoredState()
     }
 }
 
+void SequenceTreeAudioProcessor::savePatchFile()
+{
+    const PatchProperties patchProperties(document.patch);
+
+    const juce::String storedPatchFile = patchProperties.patchFile;
+
+    const juce::File patchFile(storedPatchFile);
+
+    juce::MemoryBlock patchState;
+
+    getStateInformation(patchState);
+
+    if (! patchFile.existsAsFile()) {
+        patchFile.replaceWithData(patchState.getData(), patchState.getSize());
+    }
+
+    document.recentPatches.record(patchFile);
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::createParameterLayout()
 {
     juce::NormalisableRange<float> tempoRange { static_cast<float>(RTtraversal::minimumTempoMultiplier),

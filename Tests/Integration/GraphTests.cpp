@@ -16,6 +16,7 @@
 #include "Processor/Document/Graph/NodeFactory.h"
 #include "Processor/Document/Graph/ArrowBindingOps.h"
 #include "Processor/Document/StateJson.h"
+#include "Processor/Document/RecentPatches.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
 #include "Editor/Canvas/GraphDocument.h"
@@ -211,6 +212,29 @@ TEST_CASE("node colours and colour presets survive saving and restoring the plug
     CHECK(restored.document.colourPresets.getChild(0).getProperty(ArsNovaUI::InterfaceIdentifiers::PresetColour).toString() == "ff00ff00");
 }
 
+TEST_CASE("saving the open patch writes an empty patch to its file and lists it in the recent patches", "[graph][patch]")
+{
+    SequenceTreeAudioProcessor processor;
+    juce::MemoryBlock          savedState;
+    juce::TemporaryFile        patchFile { StateJson::patchExtension };
+    juce::TemporaryFile        listFile  { ".txt" };
+
+    const juce::Array<juce::File> listedFiles { patchFile.getFile() };
+
+    processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+
+    processor.document.recentPatches.listFile = listFile.getFile();
+
+    processor.getStateInformation(savedState);
+
+    CHECK(! patchFile.getFile().existsAsFile());
+
+    processor.savePatchFile();
+
+    CHECK(patchFile.getFile().existsAsFile());
+    CHECK(processor.document.recentPatches.files() == listedFiles);
+}
+
 TEST_CASE("the grid multipliers survive saving and restoring the plugin state", "[graph][canvas]")
 {
     SequenceTreeAudioProcessor original;
@@ -229,6 +253,50 @@ TEST_CASE("the grid multipliers survive saving and restoring the plugin state", 
 
     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier)) == 3.5);
     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::OrnamentGridMultiplier)) == 1.5);
+}
+
+TEST_CASE("recent patches list the recorded patch files newest first, without missing files, up to the limit", "[graph][patch]")
+{
+    const juce::File temporaryFolder = juce::File::getSpecialLocation(juce::File::tempDirectory);
+    const juce::File folder          = temporaryFolder.getNonexistentChildFile("RecentPatches", "", false);
+
+    RecentPatches recentPatches;
+
+    juce::Array<juce::File> patchFiles;
+
+    folder.createDirectory();
+
+    recentPatches.listFile = folder.getChildFile("Recent Patches.txt");
+
+    for (int index = 0; index <= RecentPatches::maximumPatchCount; ++index) {
+        const juce::String patchName = "Patch " + juce::String(index);
+
+        const juce::File patchFile = folder.getChildFile(patchName).withFileExtension(StateJson::patchExtension);
+
+        patchFile.create();
+
+        patchFiles.add(patchFile);
+
+        recentPatches.record(patchFile);
+    }
+
+    const juce::Array<juce::File> newestFirst { patchFiles[6], patchFiles[5], patchFiles[4], patchFiles[3], patchFiles[2], patchFiles[1] };
+
+    CHECK(recentPatches.files() == newestFirst);
+
+    recentPatches.record(patchFiles[3]);
+
+    const juce::Array<juce::File> reopenedFirst { patchFiles[3], patchFiles[6], patchFiles[5], patchFiles[4], patchFiles[2], patchFiles[1] };
+
+    CHECK(recentPatches.files() == reopenedFirst);
+
+    patchFiles[5].deleteFile();
+
+    const juce::Array<juce::File> withoutDeleted { patchFiles[3], patchFiles[6], patchFiles[4], patchFiles[2], patchFiles[1] };
+
+    CHECK(recentPatches.files() == withoutDeleted);
+
+    folder.deleteRecursively();
 }
 
 struct LegacyStateWriter : SequenceTreeAudioProcessor
