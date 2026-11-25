@@ -42,7 +42,7 @@ public:
 
     [[nodiscard]] static constexpr int defaultValue(NodeStateSlot slot) noexcept
     {
-        return defaultNodeStateSlotValue(slot);
+        return NodeRowSlab::defaultRowValues[static_cast<std::size_t>(slot)];
     }
 
     [[nodiscard]] static constexpr int indexOf(NodeStateSlot slot, int row) noexcept

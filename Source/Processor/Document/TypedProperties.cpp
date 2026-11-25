@@ -24,13 +24,13 @@ NodeProperties::NodeProperties(juce::ValueTree node)
     encapsulatorId    .referTo(node, ValueTreeIdentifiers::EncapsulatorId,    nullptr, noEncapsulatorId);
     encapsulatorLabel .referTo(node, ValueTreeIdentifiers::EncapsulatorLabel, nullptr);
     countLimit        .referTo(node, ValueTreeIdentifiers::CountLimit,        nullptr);
-    triggerLimit      .referTo(node, ValueTreeIdentifiers::TriggerLimit,      nullptr, GraphState::defaultTriggerLimit);
+    triggerLimit      .referTo(node, ValueTreeIdentifiers::TriggerLimit,      nullptr, GraphState::defaultTriggerLimit );
     loopLimit         .referTo(node, ValueTreeIdentifiers::LoopLimit,         nullptr, GraphState::defaultRootLoopLimit);
     switchCountLimit  .referTo(node, ValueTreeIdentifiers::SwitchCountLimit,  nullptr);
     subLoopCountLimit .referTo(node, ValueTreeIdentifiers::SubLoopCountLimit, nullptr);
     repeatValue       .referTo(node, ValueTreeIdentifiers::RepeatValue,       nullptr, GraphState::defaultRepeatValue);
     probability       .referTo(node, ValueTreeIdentifiers::Probability,       nullptr, GraphState::defaultProbability);
-    modAmount         .referTo(node, ValueTreeIdentifiers::ModAmount,         nullptr, GraphState::defaultModAmount);
+    modAmount         .referTo(node, ValueTreeIdentifiers::ModAmount,         nullptr, GraphState::defaultModAmount  );
     radius            .referTo(node, ValueTreeIdentifiers::Radius,            nullptr);
     traversalFlagValue.referTo(node, ValueTreeIdentifiers::TraversalFlagValue, nullptr);
     traversalInstance .referTo(node, ValueTreeIdentifiers::TraversalInstance, nullptr);
