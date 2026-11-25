@@ -3,30 +3,15 @@
 #include <juce_data_structures/juce_data_structures.h>
 
 /*
-    The store of traversal rule scripts, kept apart from the graph. A traversal rule is a script,
-    compiled by compileTraversalScript, that chooses which child a traversal moves to next. rules
-    holds one TraversalRuleData tree per script with its id, name, source text and the folder it
-    sits in, in the order the user arranged them, and its ActiveRuleId property names the one
-    script playback uses. folders holds one TraversalRuleFolder tree per folder with its id, name
-    and parent folder; folder 0 is the top level, and a rule or folder whose folder is missing
-    counts as top level.
+    The store of traversal rule scripts. A rule is a script that chooses which child a traversal
+    moves to next. Rules sit in nested folders in the order the user arranged them, and one of them
+    is the rule playback uses. It adds, renames, edits, moves and removes rules and folders while
+    keeping one rule playing: removing the playing rule makes another play, and removing a folder
+    moves the playing rule out of it rather than deleting it. It can also make sure at least one
+    rule exists.
 
-    addRule appends a script holding defaultTraversalScriptSource to a folder, and addFolder adds a
-    folder inside another. removeRule deletes one script and, if it was active, makes the first
-    remaining script active. removeFolder deletes a folder, the folders inside it and their
-    scripts, except the active script, which moves to the removed folder's parent. setRuleSource,
-    setRuleName and setFolderName replace a text. moveRule and moveFolder put an item in a folder,
-    before another item or last; a folder never moves into itself or a folder inside it, which
-    isInsideFolder tells. folderOfRule and parentOfFolder give the folder an item sits in, with a
-    missing folder counted as the top level, countRulesInside counts the scripts in a folder and
-    the folders inside it, and pathOf lists a script's folder names from the top level down,
-    ending with its own name. ensureDefaultRule guarantees at least one script exists and one is
-    active. replaceState loads saved scripts and folders, and activeRuleSource returns the active
-    script's text.
-
-    It is kept apart from GraphState and saved alongside it. The processor owns it,
-    TraversalRulesWindow edits it, and AudioSnapshotPublisher compiles activeRuleSource and hands
-    the result to the audio thread.
+    The processor owns it and saves it beside the graph; the rules window edits it, and
+    AudioSnapshotPublisher compiles the playing rule for the audio thread.
 */
 
 class TraversalRuleState {

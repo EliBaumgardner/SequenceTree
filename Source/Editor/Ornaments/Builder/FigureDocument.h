@@ -4,17 +4,13 @@
 #include <ArsNovaUI/Canvas/CanvasNode.h>
 
 /*
-    The ArsNovaUI::CanvasDocument for an ornament's figure: each edit the figure canvas makes, carried out on
-    the OrnamentFigure tree of ornament through OrnamentLibraries, which holds the figure's rules.
-    A figure is one chain of nodes, each pointing at the next, and only its last node may grow a
-    child (growFrom answers -1 for the others) or carry the one dangling arrow, whose tip sets
-    the last note's length. Moving a node carries every node after it and shifts its pitch offset
-    by the rows it moved, adding a root is refused once the figure has a node, and no arrow joins
-    two nodes the user picks: canConnect always refuses, so connect and disconnect are never
-    reached and change nothing.
+    An ornament's figure as the figure canvas edits it. A figure is one chain of notes, each
+    pointing at the next, so only the last note can grow a new one or carry the loose arrow whose
+    tip sets the last note's length. Moving a note carries the notes after it and changes its pitch
+    by the rows it moved, and the user cannot draw arrows between notes of their choosing. Changes
+    go to the ornament store.
 
-    OrnamentBuildPanel owns it and sets ornament and nodes when the active ornament changes;
-    OrnamentCanvas and OrnamentFigureController hold it by reference.
+    OrnamentBuildPanel owns it.
 */
 
 class OrnamentLibraries;

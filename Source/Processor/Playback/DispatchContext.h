@@ -1,24 +1,23 @@
 #pragma once
 
 #include "Core/Traversal/TraversalPool.h"
-#include "Core/Model/RTData.h"
+#include "Core/Model/GraphSnapshot.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
 /*
-    The inputs to one block of playback, bundled so the playback classes hand them to each other as
-    one argument: the graph (nodes), the pool of traversals being played (traversalMap), the
-    MidiBuffer the notes are written to, and the sample rate, tempo multiplier, transpose and
-    velocity scale that decide how they sound.
-
-    It describes a single block and holds references, so a new one is made every block.
-    PlaybackEngine::driveWalk makes one for playback and one for note preview, and
-    TraversalSession makes one writing into replayMidi while it replays to a new host position.
+    The configuration for one block of playback, passed between the playback classes as one
+    argument: which graph and traversals are played, where the MIDI is written and whether it is
+    heard, and the sample rate, tempo, transpose and velocity scale that decide how it sounds. It
+    refers to that block's own data, so a new one is made every block - one for playback, one for
+    note preview, and one for the silent catch-up after the host jumps.
 */
+
+enum class NoteOutput { Heard, Discarded };
 
 struct DispatchContext
 {
-    const NodeMap& nodes;
+    const GraphSnapshot::NodeMap& nodes;
 
     TraversalPool&    traversalMap;
     juce::MidiBuffer& midiMessages;
@@ -28,4 +27,6 @@ struct DispatchContext
     double velocityScale   = 1.0;
 
     int transpose = 0;
+
+    NoteOutput output = NoteOutput::Heard;
 };

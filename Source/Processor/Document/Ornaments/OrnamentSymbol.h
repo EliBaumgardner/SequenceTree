@@ -7,6 +7,16 @@
 
 #include <vector>
 
+/*
+    The drawing of an ornament's symbol, as functions on the ornament's saved tree. A symbol is
+    stored as text: a list of strokes, each a path with its width, in a square whose side counts as
+    1. Adding a stroke appends it, erasing cuts away every part of a stroke inside a circle,
+    splitting strokes where it must, and reading turns the text back into strokes to draw.
+
+    The symbol editor draws and erases through it; the canvas marks, the ornament tiles and the
+    bottom bar's ornament button read it.
+*/
+
 class OrnamentSymbol
 {
 public:

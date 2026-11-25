@@ -6,46 +6,38 @@
 #include "Processor/Document/ValueTreeIdentifiers.h"
 #include "Core/Model/NodeInfo.h"
 #include <ArsNovaUI/Menus/ColourSelector.h>
-#include <ArsNovaUI/Buttons/IconButton.h>
+#include <ArsNovaUI/Canvas/NodeManager.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The panel that edits the node selected on the canvas. It shows a colour selector and one
-    labelled number field for each of the node's settings: count limit, repeat value, switch
-    count limit, sub-loop count limit, probability, and the velocity, pitch and channel of its
-    MIDI note. Each field is bound to a property of the node's tree or of its note, with the
-    limits NodeInfo.h gives, so editing a field writes the graph through the UndoManager. A
-    button opens the TraversalRulesWindow. With nothing selected the panel shows a hint instead.
+    The panel that edits the node selected on the canvas: its colour, its limits, probability and
+    repeat value, and its MIDI note's velocity, pitch and channel. It shows only the settings the
+    selected node has - no note settings for a node without a note, no sub-loop limit for an
+    alternative - and a hint when nothing is selected. Every edit is an undo step on the graph.
 
-    It registers a listener with NodeManager::nodeSelectedListeners. When a node is selected it
-    binds the fields to that node and shows only those the node has: a node without a MIDI note
-    shows no note fields, and an alternative node has no sub-loop field. When a node is
-    deselected it hides them all. The colour selector sets the node's colour through
-    GraphState::setNodeColour.
-
-    PluginEditor owns it, and MenuArea shows it when the node icon is selected.
+    PluginEditor owns it, and MenuArea shows it.
 */
 
 class Node;
 class NodeCanvas;
 class GraphState;
 
-class NodeMenu : public juce::Component
+class NodeMenu : public juce::Component, private ArsNovaUI::NodeManager::Listener
 {
 public:
 
     NodeMenu(NodeCanvas& nodeCanvas, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager);
+    ~NodeMenu() override;
 
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
     int narrowestHeight() const;
 
-    ArsNovaUI::IconButton editTraversalRulesButton;
-
 private:
 
-    void bindToNode(const Node* node);
+    void nodeSelectionChanged(ArsNovaUI::CanvasNode* canvasNode, bool selected) override;
+    void bindToNode          (const Node* node);
 
     enum class RowSource { NodeTree, SubLoop, MidiNote };
 
@@ -62,8 +54,9 @@ private:
         juce::String              suffix;
     };
 
-    GraphState&        graphState;
-    juce::UndoManager& undoManager;
+    GraphState&             graphState;
+    juce::UndoManager&      undoManager;
+    ArsNovaUI::NodeManager& nodeManager;
 
     ArsNovaUI::ColourSelector colourSelector;
     ArsNovaUI::CaptionLabel   colourLabel;

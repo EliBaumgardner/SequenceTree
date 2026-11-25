@@ -108,8 +108,7 @@ void EncapsulationView::showMembers(std::span<const int> memberNodeIds) const
         member->hasInnerRim           = false;
 
         member->setVisible(true);
-        member->setInterceptsMouseClicks(nodeCanvas.activeTool != NodeCanvas::CanvasTool::Paint,
-                                         nodeCanvas.activeTool != NodeCanvas::CanvasTool::Paint && nodeCanvas.activeTool != NodeCanvas::CanvasTool::Span);
+        member->setInterceptsMouseClicks(nodeCanvas.mouseTargets.nodes, nodeCanvas.mouseTargets.nodeParts);
     }
 
     repositionAll();
@@ -232,8 +231,7 @@ bool EncapsulationView::applyCollapsedState(int encapsulatorId) const
     encapsulator->bindToTree();
 
     encapsulator->setVisible(true);
-    encapsulator->setInterceptsMouseClicks(nodeCanvas.activeTool != NodeCanvas::CanvasTool::Paint,
-                                           nodeCanvas.activeTool != NodeCanvas::CanvasTool::Paint && nodeCanvas.activeTool != NodeCanvas::CanvasTool::Span);
+    encapsulator->setInterceptsMouseClicks(nodeCanvas.mouseTargets.nodes, nodeCanvas.mouseTargets.nodeParts);
 
     for (const int memberNodeId : encapsulator->memberNodeIds) {
         Node* const member = static_cast<Node*>(nodeCanvas.nodeManager.find(memberNodeId));

@@ -1,6 +1,6 @@
 #include "NodeLimitWarning.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Core/Traversal/NodeStateTable.h"
+#include "Core/Traversal/NodeRowSlab.h"
 #include <ArsNovaUI/Menus/Dialog.h>
 
 NodeLimitWarning::NodeLimitWarning(GraphState& graphState, juce::Component& target)
@@ -19,7 +19,7 @@ NodeLimitWarning::~NodeLimitWarning()
 
 void NodeLimitWarning::handleAsyncUpdate()
 {
-    const juce::String trackedNodeText = juce::String(NodeStateTable::maxNodeIds);
+    const juce::String trackedNodeText = juce::String(NodeRowSlab::playbackRowCapacity);
 
     int playableNodeCount = 0;
 
@@ -33,7 +33,7 @@ void NodeLimitWarning::handleAsyncUpdate()
 
     const juce::String nodeCountText = juce::String(playableNodeCount);
 
-    const bool isOverLimit = playableNodeCount > NodeStateTable::maxNodeIds;
+    const bool isOverLimit = playableNodeCount > NodeRowSlab::playbackRowCapacity;
 
     if (! isOverLimit) {
         hasWarned = false;
@@ -49,7 +49,7 @@ void NodeLimitWarning::handleAsyncUpdate()
     dialog.title = "Too many nodes";
 
     dialog.message = "This patch has " + nodeCountText + " nodes, and playback keeps loop counts and limits for "
-                   + trackedNodeText + ". Past that, some counts can stop advancing, and the branches that wait on them will not play.";
+                   + trackedNodeText + " nodes across all its traversals. Past that, some counts can stop advancing, and the branches that wait on them will not play.";
 
     dialog.addButton("OK", nullptr);
     dialog.show(target);

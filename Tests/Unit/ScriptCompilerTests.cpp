@@ -4,6 +4,8 @@
 #include "Core/Traversal/TraversalLogic.h"
 #include "Core/Script/ScriptCompiler.h"
 
+#include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,42 +14,43 @@ static std::string classWith(const std::string& body)
     return "class Traversal : defaultTraversal {\npublic:\n" + body + "\n};\n";
 }
 
-static NodeMap twoNodeGraph()
+static GraphSnapshot::NodeMap twoNodeGraph()
 {
-    RTConnection connection;
+    GraphSnapshot::Connection connection;
     connection.childId  = 2;
     connection.duration = 500;
 
-    RTNote note;
+    GraphSnapshot::Note note;
     note.pitch    = 60;
     note.velocity = 100;
 
-    RTNode parent;
+    GraphSnapshot::Node parent;
     parent.nodeID = 1;
     parent.connections.push_back(connection);
 
-    RTNode child;
+    GraphSnapshot::Node child;
     child.nodeID     = 2;
     child.parentId   = 1;
     child.countLimit = 1;
     child.notes.push_back(note);
 
-    return NodeMap { { parent, child } };
+    return GraphSnapshot::NodeMap { { parent, child } };
 }
 
 struct ScriptFixture
 {
-    NodeMap        nodes = twoNodeGraph();
+    GraphSnapshot::NodeMap        nodes = twoNodeGraph();
     NodeStateTable nodeState;
     ScriptMembers  members {};
     ScriptGlobals  globals;
+    ScriptRunStack runs;
 
     ScriptFixture() { nodeState.prepare(); }
 
     ScriptRunContext context(const RTScript& script, ScriptWrites writes, ScriptHost* host)
     {
-        return { script, nodes, nodeState, members, TraversalKey {}, 0, 1, NodeStateSlot::Count,
-                 [] (NodeInfo::Kind) { return true; }, writes, host, &globals };
+        return { script, nodes, nodeState, members, TraversalInfo::Key {}, 0, 1, NodeStateSlot::Count,
+                 [] (NodeInfo::Kind) noexcept [[clang::nonblocking]] { return true; }, writes, host, &globals, &runs };
     }
 };
 
@@ -67,24 +70,45 @@ class RecordingHost : public ScriptHost
 {
 public:
 
-    int advance(int steps) override
+    int advance(int steps) noexcept override
     {
         advancedSteps.push_back(steps);
         return 2;
     }
 
-    void playNote(const ScriptNote& note) override
+    void playNote(const ScriptNote& note) noexcept override
     {
         played.push_back(note);
     }
 
-    int noteDuration(int nodeId) override
+    int noteDuration(int nodeId) noexcept override
     {
         return 480 + nodeId;
     }
 
     std::vector<int>        advancedSteps;
     std::vector<ScriptNote> played;
+};
+
+class NestedRunHost : public ScriptHost
+{
+public:
+
+    explicit NestedRunHost(const ScriptRunContext& context) : nestedContext(context) {}
+
+    int advance(int steps) noexcept override
+    {
+        return ScriptRun(nestedContext).call(0, {});
+    }
+
+    void playNote(const ScriptNote& note) noexcept override {}
+
+    int noteDuration(int nodeId) noexcept override
+    {
+        return 0;
+    }
+
+    ScriptRunContext nestedContext;
 };
 
 TEST_CASE("the default script compiles to a main and leaves advance built in", "[script]")
@@ -492,14 +516,18 @@ TEST_CASE("a script compiled at the address of a freed one still starts its memb
 
     CHECK(first.script.generation != second.script.generation);
 
-    const NodeMap nodes = twoNodeGraph();
+    const GraphSnapshot::NodeMap nodes = twoNodeGraph();
 
-    RTScript       held = first.script;
+    RTScript held = first.script;
+
+    ScriptRunStack runs;
+
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
 
-    logic.script = &held;
+    logic.script     = &held;
+    logic.scriptRuns = &runs;
 
     CHECK(ScriptRun(logic.makeScriptContext(nodes, Walk::Primary, ScriptWrites::Commit, nullptr)).call(0, {}) == 1);
 
@@ -515,9 +543,12 @@ TEST_CASE("variables outside the class are shared by every traversal and start a
 
     REQUIRE(compiled.succeeded());
 
-    const NodeMap nodes = twoNodeGraph();
+    const GraphSnapshot::NodeMap nodes = twoNodeGraph();
 
-    ScriptGlobals  globals;
+    ScriptGlobals globals;
+
+    ScriptRunStack runs;
+
     TraversalLogic first;
     TraversalLogic second;
 
@@ -529,6 +560,8 @@ TEST_CASE("variables outside the class are shared by every traversal and start a
 
     first.sharedGlobals  = &globals;
     second.sharedGlobals = &globals;
+    first.scriptRuns     = &runs;
+    second.scriptRuns    = &runs;
 
     CHECK(ScriptRun(first.makeScriptContext(nodes, Walk::Primary, ScriptWrites::Commit, nullptr)).call(0, {}) == 1111);
     CHECK(ScriptRun(second.makeScriptContext(nodes, Walk::Primary, ScriptWrites::Commit, nullptr)).call(0, {}) == 1212);
@@ -599,10 +632,10 @@ TEST_CASE("a trial run that writes more nodes than its table holds faults, and a
 
     REQUIRE(compiled.succeeded());
 
-    NodeMap chain;
+    GraphSnapshot::NodeMap chain;
 
     for (int id = 1; id <= chainLength; ++id) {
-        RTNode node;
+        GraphSnapshot::Node node;
         node.nodeID   = id;
         node.parentId = id - 1;
 
@@ -868,4 +901,67 @@ TEST_CASE("The outline is kept when a later phase reports an error", "[script]")
     CHECK(result.outline.className == "Traversal");
     REQUIRE(result.outline.entries.size() == 1);
     CHECK(result.outline.entries[0].name == "main()");
+}
+
+TEST_CASE("a return into a full stack faults instead of writing past it", "[script]")
+{
+    const int calleeIndex = 1;
+    const int fullStack   = RTScript::maxStack * RTScript::maxCallDepth;
+
+    const std::size_t pushCount = static_cast<std::size_t>(fullStack);
+
+    RTScript      script;
+    ScriptFixture fixture;
+
+    script.instructions.assign(pushCount, ScriptInstruction(ScriptOpcode::PushInt));
+    script.instructions.push_back(ScriptInstruction(ScriptOpcode::Call, calleeIndex));
+    script.instructions.push_back(ScriptInstruction(ScriptOpcode::Return));
+
+    const int calleeEntry = static_cast<int>(script.instructions.size());
+
+    script.instructions.push_back(ScriptInstruction(ScriptOpcode::Return));
+
+    script.functions = { ScriptFunction {}, ScriptFunction { calleeEntry, 0, 0 } };
+
+    ScriptRun run(fixture.context(script, ScriptWrites::Commit, nullptr));
+
+    CHECK(run.call(0, {}) == -1);
+}
+
+TEST_CASE("a run started while every slot is taken faults, and a slot given back is used again", "[script]")
+{
+    const ScriptCompileResult compiled = compileTraversalScript(classWith("int value() { return 7; }"));
+
+    REQUIRE(compiled.succeeded());
+
+    ScriptFixture fixture;
+
+    const ScriptRunContext context = fixture.context(compiled.script, ScriptWrites::Commit, nullptr);
+
+    std::array<std::optional<ScriptRun>, ScriptRunStack::slotCount> heldRuns;
+
+    for (std::optional<ScriptRun>& heldRun : heldRuns) {
+        heldRun.emplace(context);
+    }
+
+    CHECK(ScriptRun(context).call(0, {}) == -1);
+
+    heldRuns.back().reset();
+
+    CHECK(ScriptRun(context).call(0, {}) == 7);
+}
+
+TEST_CASE("a run that main's host starts while main is running gets a slot of its own", "[script]")
+{
+    const ScriptCompileResult compiled = compileTraversalScript(classWith("Node picked;\nint seven() { return 7; }\nvoid main() { picked = advance(1); }"));
+
+    REQUIRE(compiled.succeeded());
+
+    ScriptFixture fixture;
+
+    NestedRunHost host(fixture.context(compiled.script, ScriptWrites::Commit, nullptr));
+
+    ScriptRun(fixture.context(compiled.script, ScriptWrites::Commit, &host)).call(compiled.script.mainFunction, {});
+
+    CHECK(fixture.members[0] == 7);
 }

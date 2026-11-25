@@ -12,23 +12,14 @@
 #include <ArsNovaUI/Editors/ValueEditor.h>
 
 /*
-    The editing area of the OrnamentWindow, for the active ornament (the one named by
-    ActiveOrnamentUid on the libraries tree). Under a title bar of buttons it shows one of two
-    views, chosen with the symbol button: the figure view, an OrnamentCanvas inside a zoomable
-    port with an OrnamentFigureController doing the editing and an editor for the ornament's name,
-    or the symbol view, an OrnamentSymbolEditor. With no ornament active it shows a hint.
+    The editing side of the ornament window, for the ornament chosen in the library. It shows either
+    the figure - the canvas where the ornament's notes are built, with tools to place notes and to
+    pick the host note, which stands for the note the ornament is played on - or the editor for its
+    symbol. Its title bar has buttons to undo, redo, switch views and publish, which is enabled once
+    the figure is complete and has unpublished changes. It follows the chosen ornament and reloads
+    both views when that changes.
 
-    The title bar has a pane of two tools, the host node and the regular node, and buttons to undo
-    and redo, to publish the ornament, and to switch views. With the host tool selected the next
-    click on a node makes it the host; with the node tool selected the figure is built as usual;
-    with neither selected the canvas is in arrow mode and Shift-drag adds a dangling arrow.
-    Publish calls OrnamentFigure::publish and is enabled only when isPublishable accepts the
-    figure and it is not already published.
-
-    It listens to the libraries tree: when the active ornament changes it hands the new ornament
-    and its figure to the FigureDocument and the symbol editor, moves the canvas's tree listener
-    onto the new figure and asks the canvas to rebuild, and when the figure changes it refreshes
-    the canvas's host rim and the publish button. OrnamentWindow owns it and asks for minimumWidth.
+    OrnamentWindow owns it.
 */
 
 class OrnamentLibraries;

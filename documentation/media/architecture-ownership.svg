@@ -144,9 +144,7 @@
 <text x="830" y="576" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">Titlebar</text>
 <text x="830" y="591" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#555" text-anchor="start">Source/Editor/Bars</text>
 <rect x="826" y="600" width="112" height="24" rx="5" fill="#eef4e6" stroke="#5f8a3a" stroke-width="1.1"/>
-<text x="836" y="616.0" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" fill="#1f1f1f" text-anchor="start">TempoDisplay</text>
-<rect x="826" y="628" width="112" height="24" rx="5" fill="#eef4e6" stroke="#5f8a3a" stroke-width="1.1"/>
-<text x="836" y="644.0" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" fill="#1f1f1f" text-anchor="start">PatchControls</text>
+<text x="836" y="616.0" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" fill="#1f1f1f" text-anchor="start">PatchControls</text>
 <rect x="952" y="556" width="134" height="164" rx="10" fill="#eef4e6" stroke="#5f8a3a" stroke-width="1.4"/>
 <text x="962" y="576" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">BottomBar</text>
 <text x="962" y="591" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#555" text-anchor="start">Source/Editor/Bars</text>

@@ -5,23 +5,15 @@
 #include <ArsNovaUI/Menus/ItemSelector.h>
 #include <ArsNovaUI/Editors/LabeledEditor.h>
 #include <ArsNovaUI/Menus/ColourSelector.h>
-#include <ArsNovaUI/Buttons/IconButton.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The panel that edits the settings of one traversal at a time (see TraversalState). A selector
-    at the top lists every traversal id in the graph's traversal map, and below it are fields for
-    the chosen traversal's tempo multiplier, MIDI channel, transpose and velocity multiplier, a
-    colour selector, and a button that opens the TraversalRulesWindow. Each field is bound to a
-    property of the traversal's TraversalData tree, so editing writes the graph through the
-    UndoManager. Until a traversal exists the panel shows a hint instead.
+    The panel that edits one traversal's settings: pick a traversal from the list, then set its
+    tempo multiplier, MIDI channel, transpose, velocity and colour. Every edit is an undo step, and
+    the chosen traversal is also the one note preview plays with. The list follows the graph as
+    traversals are added and removed, and a hint shows until one exists.
 
-    selectTraversal binds the fields to a traversal and also makes it the traversal that
-    NotePreviewGestures::traversalId uses for note preview. It listens to the traversal map, adding
-    or removing an item when a traversal is created or removed and moving the selection if the
-    chosen traversal is the one removed.
-
-    PluginEditor owns it, and MenuArea shows it when the traversal icon is selected.
+    PluginEditor owns it, and MenuArea shows it.
 */
 
 class NotePreviewGestures;
@@ -52,7 +44,6 @@ public:
     ArsNovaUI::CaptionLabel   colourLabel;
     ArsNovaUI::ColourSelector colourSelector;
 
-    ArsNovaUI::IconButton editTraversalRulesButton;
 
 private:
 

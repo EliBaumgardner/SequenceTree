@@ -1,11 +1,12 @@
 #pragma once
 
 
+#include <map>
 #include <unordered_set>
 
-#include "Core/Model/RTData.h"
 #include "Core/Model/NodeInfo.h"
 #include "NodeArrowCanvas.h"
+#include "CanvasToolHandler.h"
 #include "Editor/Paint/ValueField.h"
 #include "AudioCommandDrainer.h"
 #include "Editor/Encapsulation/EncapsulationView.h"
@@ -15,26 +16,15 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The NodeArrowCanvas for the graph: it shows GraphDocument's nodeMap and adds what only the
-    graph has. That is the active tool (none, paint, span, note preview or ornament), which only
-    setActiveTool changes: it sets the cursor, tells onToolLeft which tool was left and tells
-    the bar through onActiveToolChanged; and the parts AudioCommandDrainer
-    for the audio thread's commands, EncapsulationView, OrnamentMarks, ValueField and the
-    GridMultiplier that spaces the grid and its snap points by the project's GraphGridMultiplier.
+    The canvas the graph is drawn and edited on. It builds the right component for each node and
+    keeps it in step with the graph and the display mode, collapses and draws groups, and holds the
+    active tool (paint, span, note preview or ornament), telling each tool when it is chosen and
+    when it is left so the tool can set its own cursor. It is
+    also where playback becomes visible: it applies the audio thread's commands, lighting nodes and
+    running the progress along arrows, and pauses that progress when playback stops. The grid, the
+    paint glow, the group view and the ornament marks are parts it owns.
 
-    Its hooks build the Node class each node type needs (RootNode, Modulator, TraversalFlagNode or
-    Encapsulator), bind each node to its MIDI note, colour and the display mode, collapse and
-    refresh groups as nodes come and go, draw a member of a collapsed group at its group, and
-    refresh ornament marks and group colours. handleAsyncUpdate drains the audio commands before
-    it applies the queued updates; the editor's per-frame poll and SelectionGestures call it.
-    rebuildFromNodeMap also collapses every group and puts the grid origin on a root.
-    setPlaybackActive equips the roots' traversals and starts, or pauses, the arrows' progress
-    animation. setDisplayMode, clearHighlights, clearOutlines, setInterceptsClicks
-    and equipRootTraversals apply one change to every node, resetAllProgress, resetTrail,
-    pauseAllProgress and resumeAllProgress to the trails of every arrow, and fadeFlagArrows fades in
-    the arrows of the traversal flags near the cursor.
-
-    NodeController routes mouse events on it; the editor and the bars hold it by reference.
+    NodeController routes the mouse to it; the editor and the bars hold it by reference.
 */
 
 class RootNode;
@@ -76,7 +66,7 @@ public:
     void fadeFlagArrows     (juce::Point<float> cursor);
     void clearHighlights ();
     void clearOutlines ();
-    void equipRootTraversals ();
+
     void resetAllProgress ();
     void pauseAllProgress ();
     void resumeAllProgress ();
@@ -91,13 +81,17 @@ public:
 
     CanvasTool activeTool = CanvasTool::None;
 
+    std::map<CanvasTool, CanvasToolHandler*> toolHandlers;
+
+    CanvasToolHandler* activeToolHandler = nullptr;
+
+    CanvasToolHandler::MouseTargets mouseTargets;
+
+    bool playbackActive = false;
+
     NodeInfo::DisplayMode displayMode = NodeInfo::DisplayMode::Pitch;
 
     std::function<void(CanvasTool)> onActiveToolChanged;
-    std::function<void(CanvasTool)> onToolLeft;
-
-    static constexpr int spanCursorSize        = 16;
-    static constexpr int notePreviewCursorSize = 24;
 
     static constexpr float flagProximityRadius = 28.0f;
 
@@ -107,9 +101,4 @@ public:
     EncapsulationView   encapsulationView;
     OrnamentMarks       ornamentMarks;
     GridMultiplier      gridMultiplier;
-
-private:
-
-    juce::MouseCursor spanCursor       () const;
-    juce::MouseCursor notePreviewCursor() const;
 };

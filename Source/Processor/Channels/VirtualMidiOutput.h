@@ -25,11 +25,12 @@ public:
     VirtualMidiOutput();
     ~VirtualMidiOutput() override;
 
-    void mirrorBlock(const juce::MidiBuffer& midiMessages, const double sampleRate) noexcept;
+    void mirrorBlock(const juce::MidiBuffer& midiMessages, const double sampleRate) noexcept [[clang::nonblocking]];
 
 private:
 
-    void hiResTimerCallback() override;
+    void hiResTimerCallback () override;
+    void silenceAllChannels ();
 
     struct TimedMessage
     {

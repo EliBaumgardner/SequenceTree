@@ -11,7 +11,6 @@ Encapsulator::Encapsulator(juce::UndoManager& undoManager, GraphState& graphStat
       graphState(graphState),
       nodeCanvas(nodeCanvas)
 {
-    nodeType    = NodeInfo::Type::Encapsulator;
     hasInnerRim = true;
 
     setTooltip("Group");
@@ -33,11 +32,11 @@ void Encapsulator::bindToTree()
         firstMemberValueTree = graphState.getNode(memberNodeIds.front());
     }
 
-    const bool             hasFirstMember  = firstMemberValueTree.isValid();
-    const juce::Identifier firstMemberType = firstMemberValueTree.getType();
+    const bool hasFirstMember = firstMemberValueTree.isValid();
 
-    const bool firstMemberIsAlternative = (firstMemberType == ValueTreeIdentifiers::AlternativeNodeData
-                                        || firstMemberType == ValueTreeIdentifiers::AlternativeModulatorData);
+    const NodeInfo::Kind firstMemberKind = GraphState::kindOf(firstMemberValueTree);
+
+    const bool firstMemberIsAlternative = NodeInfo::kindTraits[static_cast<int>(firstMemberKind)].isAlternative;
 
     juce::Identifier subLoopProperty = ValueTreeIdentifiers::SubLoopCountLimit;
 
@@ -49,7 +48,7 @@ void Encapsulator::bindToTree()
         return;
     }
 
-    if (firstMemberType == ValueTreeIdentifiers::RootNodeData) {
+    if (firstMemberKind == NodeInfo::Kind::Root) {
         subLoopProperty = ValueTreeIdentifiers::LoopLimit;
     }
 

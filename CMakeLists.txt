@@ -2,12 +2,13 @@ cmake_minimum_required(VERSION 3.22)
 
 project(SequenceTree VERSION 1.0.0)
 
-option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and add SequenceTree_RealtimeTests; needs upstream clang 20 or later" OFF)
+option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs upstream clang 20 or later" OFF)
 
 set(SEQUENCETREE_COPY_PLUGIN TRUE)
 
 if(SEQUENCETREE_REALTIME_SANITIZER)
     add_compile_options(-fsanitize=realtime -fdelayed-template-parsing -Wno-delayed-template-parsing-in-cxx20)
+    add_compile_definitions(NDEBUG JUCE_DISABLE_ASSERTIONS=1 JUCE_LOG_CURRENT_ASSERTION=)
     add_link_options(-fsanitize=realtime)
     set(SEQUENCETREE_COPY_PLUGIN FALSE)
 endif()
@@ -25,7 +26,7 @@ juce_add_plugin(SequenceTree
         COPY_PLUGIN_AFTER_BUILD ${SEQUENCETREE_COPY_PLUGIN}
         IS_SYNTH TRUE
         NEEDS_MIDI_INPUT TRUE
-        NEEDS_MIDI_OUTPUT TRUE
+        NEEDS_MIDI_OUTPUT FALSE
         FORMATS AU VST3 Standalone
         PLUGIN_MANUFACTURER_CODE ARNV
         PLUGIN_CODE ST01
@@ -57,6 +58,7 @@ add_library(SequenceTreeCore STATIC
         Source/Core/Traversal/ChildSelector.cpp
         Source/Core/Traversal/ModulatorWalk.cpp
         Source/Core/Traversal/NodeRowMap.cpp
+        Source/Core/Traversal/NodeRowSlab.cpp
         Source/Core/Traversal/NodeStateTable.cpp
         Source/Core/Traversal/ScriptRun.cpp
         Source/Core/Traversal/TraversalLogic.cpp
@@ -113,8 +115,9 @@ target_sources(SequenceTree PRIVATE
         Source/Editor/ArrowSettings/ArrowMenu.cpp
         Source/Editor/ArrowSettings/BindPane.cpp
         Source/Editor/Bars/BottomBar.cpp
+        Source/Editor/Bars/MenuFieldRow.cpp
         Source/Editor/Bars/PatchControls.cpp
-        Source/Editor/Bars/TempoDisplay.cpp
+
         Source/Editor/Bars/Titlebar.cpp
         Source/Editor/Canvas/AudioCommandDrainer.cpp
         Source/Editor/Canvas/CanvasFrame.cpp
@@ -124,6 +127,7 @@ target_sources(SequenceTree PRIVATE
         Source/Editor/Canvas/NodeCanvas.cpp
         Source/Editor/Canvas/NodeController.cpp
         Source/Editor/Canvas/NodeLimitWarning.cpp
+        Source/Editor/Canvas/DroppedNotesWarning.cpp
         Source/Editor/Canvas/NotePreviewGestures.cpp
         Source/Editor/Canvas/SelectionGestures.cpp
         Source/Editor/Encapsulation/EncapsulationGestures.cpp
@@ -154,6 +158,7 @@ target_sources(SequenceTree PRIVATE
         Source/Editor/Ornaments/Marks/OrnamentMarkView.cpp
         Source/Editor/Ornaments/Marks/OrnamentMarks.cpp
         Source/Editor/Ornaments/Marks/OrnamentPane.cpp
+        Source/Editor/Paint/PaintSettingsPane.cpp
         Source/Editor/Paint/PaintToolSettings.cpp
         Source/Editor/Paint/ValueField.cpp
         Source/Editor/Rules/RuleReorderGestures.cpp
@@ -164,6 +169,15 @@ target_sources(SequenceTree PRIVATE
 )
 
 target_include_directories(SequenceTree PRIVATE Source)
+
+target_sources(SequenceTree_Standalone PRIVATE
+        Source/Editor/Standalone/StandaloneApp.cpp
+        Source/Editor/Standalone/StandaloneWindow.cpp
+)
+
+target_compile_features(SequenceTree_Standalone PRIVATE cxx_std_23)
+
+target_compile_definitions(SequenceTree_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 
 target_link_libraries(SequenceTree PRIVATE
         juce::juce_core
@@ -224,6 +238,9 @@ target_link_libraries(SequenceTree_GraphTests PRIVATE SequenceTree Catch2::Catch
 catch_discover_tests(SequenceTree_GraphTests DISCOVERY_MODE PRE_TEST)
 
 if(SEQUENCETREE_REALTIME_SANITIZER)
+    target_compile_options(SequenceTree     PRIVATE -Werror=function-effects)
+    target_compile_options(SequenceTreeCore PRIVATE -Werror=function-effects)
+
     add_executable(SequenceTree_RealtimeTests
             Tests/Integration/RealtimeTests.cpp
     )

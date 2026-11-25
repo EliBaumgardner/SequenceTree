@@ -2,6 +2,7 @@
 
 #include "Core/Traversal/ScriptRun.h"
 #include "Core/Traversal/TraversalLogic.h"
+#include "Core/Traversal/TraversalPool.h"
 #include "Core/Script/ScriptCompiler.h"
 #include "Core/Traversal/WeightedPick.h"
 
@@ -9,9 +10,9 @@
 #include <limits>
 #include <vector>
 
-static RTNode makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds)
+static GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds)
 {
-    RTNode node;
+    GraphSnapshot::Node node;
 
     node.nodeID            = id;
     node.parentId          = parentId;
@@ -21,7 +22,7 @@ static RTNode makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit
     node.subLoopCountLimit = 1;
 
     for (int childId : childIds) {
-        RTConnection connection;
+        GraphSnapshot::Connection connection;
         connection.childId  = childId;
         connection.duration = 500;
 
@@ -31,21 +32,21 @@ static RTNode makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit
     return node;
 }
 
-static NodeMap makeMap(const std::vector<RTNode>& nodes)
+static GraphSnapshot::NodeMap makeMap(const std::vector<GraphSnapshot::Node>& nodes)
 {
-    NodeMap map { nodes };
+    GraphSnapshot::NodeMap map { nodes };
 
-    std::ranges::sort(map.sortedById, {}, &RTNode::nodeID);
+    std::ranges::sort(map.sortedById, {}, &GraphSnapshot::Node::nodeID);
 
     return map;
 }
 
-static NodeMap mirrorAsModulators(const NodeMap& tree)
+static GraphSnapshot::NodeMap mirrorAsModulators(const GraphSnapshot::NodeMap& tree)
 {
-    NodeMap mirror;
+    GraphSnapshot::NodeMap mirror;
 
-    for (const RTNode& node : tree.sortedById) {
-        RTNode modulator = node;
+    for (const GraphSnapshot::Node& node : tree.sortedById) {
+        GraphSnapshot::Node modulator = node;
 
         switch (node.nodeType) {
             case NodeInfo::Kind::Root:
@@ -70,15 +71,18 @@ static NodeMap mirrorAsModulators(const NodeMap& tree)
     return mirror;
 }
 
-static std::vector<int> walkPrimary(const NodeMap& nodes, int rootId, int steps, const TraversalRule& rule,
+static std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, const TraversalRule& rule,
                                     const RTScript* script = nullptr)
 {
+    ScriptRunStack runs;
+
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(rootId, RTtraversal {});
+    logic.reset(rootId, TraversalInfo::Settings {});
     logic.childSelector.rule = &rule;
     logic.script             = script;
+    logic.scriptRuns         = &runs;
     logic.begin(nodes, rootId, 0);
 
     std::vector<int> visited { logic.primary.target };
@@ -100,16 +104,19 @@ static std::vector<int> walkPrimary(const NodeMap& nodes, int rootId, int steps,
     return visited;
 }
 
-static std::vector<int> walkModulator(const NodeMap& nodes, int modulatorRootId, int steps,
+static std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps,
                                       const RTScript* script = nullptr)
 {
     const int hostId = 0;
 
+    ScriptRunStack runs;
+
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(hostId, RTtraversal {});
-    logic.script = script;
+    logic.reset(hostId, TraversalInfo::Settings {});
+    logic.script     = script;
+    logic.scriptRuns = &runs;
     logic.mod.activate(modulatorRootId, hostId);
     logic.childSelector.advanceAlternative(nodes, logic.mod.walker, Walk::Modulator, modulatorRootId);
 
@@ -136,12 +143,12 @@ static std::vector<int> walkModulator(const NodeMap& nodes, int modulatorRootId,
 
 static constexpr int maxPreviewSteps = 64;
 
-static std::vector<int> walkPreview(const NodeMap& nodes, int startId, int alternativeId, int visitCount)
+static std::vector<int> walkPreview(const GraphSnapshot::NodeMap& nodes, int startId, int alternativeId, int visitCount)
 {
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
+    logic.reset(1, TraversalInfo::Settings {});
     logic.mode              = TraversalMode::Preview;
     logic.previewVisitCount = visitCount;
     logic.beginPreview(nodes, startId, alternativeId);
@@ -169,7 +176,7 @@ static std::vector<int> walkPreview(const NodeMap& nodes, int startId, int alter
     return visited;
 }
 
-static NodeMap chainShape()
+static GraphSnapshot::NodeMap chainShape()
 {
     return makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
@@ -178,7 +185,7 @@ static NodeMap chainShape()
     });
 }
 
-static NodeMap countLimitShape()
+static GraphSnapshot::NodeMap countLimitShape()
 {
     return makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
@@ -187,9 +194,9 @@ static NodeMap countLimitShape()
     });
 }
 
-static NodeMap switchCountShape()
+static GraphSnapshot::NodeMap switchCountShape()
 {
-    RTNode held = makeNode(2, 1, NodeInfo::Kind::Node, 2, {});
+    GraphSnapshot::Node held = makeNode(2, 1, NodeInfo::Kind::Node, 2, {});
     held.switchCountLimit = 3;
 
     return makeMap({
@@ -199,9 +206,9 @@ static NodeMap switchCountShape()
     });
 }
 
-static NodeMap subLoopShape()
+static GraphSnapshot::NodeMap subLoopShape()
 {
-    RTNode loopEntry = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3 });
+    GraphSnapshot::Node loopEntry = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3 });
     loopEntry.subLoopCountLimit = 2;
 
     return makeMap({
@@ -211,13 +218,13 @@ static NodeMap subLoopShape()
     });
 }
 
-static NodeMap subLoopWithAlternativeShape()
+static GraphSnapshot::NodeMap subLoopWithAlternativeShape()
 {
-    RTNode loopEntry = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3, 10 });
+    GraphSnapshot::Node loopEntry = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3, 10 });
     loopEntry.subLoopCountLimit = 2;
     loopEntry.alternativeRootId = 10;
 
-    RTNode alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
+    GraphSnapshot::Node alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
     alternative.alternativeRootId = 10;
 
     return makeMap({
@@ -228,9 +235,9 @@ static NodeMap subLoopWithAlternativeShape()
     });
 }
 
-static NodeMap triggerLimitShape()
+static GraphSnapshot::NodeMap triggerLimitShape()
 {
-    RTNode spent = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
+    GraphSnapshot::Node spent = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
     spent.triggerLimit = 2;
 
     return makeMap({
@@ -239,16 +246,16 @@ static NodeMap triggerLimitShape()
     });
 }
 
-static NodeMap alternativeShape(int firstAlternativeSwitchLimit)
+static GraphSnapshot::NodeMap alternativeShape(int firstAlternativeSwitchLimit)
 {
-    RTNode host = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 10 });
+    GraphSnapshot::Node host = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 10 });
     host.alternativeRootId = 10;
 
-    RTNode firstAlternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, { 11 });
+    GraphSnapshot::Node firstAlternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, { 11 });
     firstAlternative.alternativeRootId = 10;
     firstAlternative.switchCountLimit  = firstAlternativeSwitchLimit;
 
-    RTNode secondAlternative = makeNode(11, 10, NodeInfo::Kind::Alternative, 1, {});
+    GraphSnapshot::Node secondAlternative = makeNode(11, 10, NodeInfo::Kind::Alternative, 1, {});
     secondAlternative.alternativeRootId = 10;
 
     return makeMap({
@@ -259,15 +266,15 @@ static NodeMap alternativeShape(int firstAlternativeSwitchLimit)
     });
 }
 
-static NodeMap hostHoldWithAlternativeShape()
+static GraphSnapshot::NodeMap hostHoldWithAlternativeShape()
 {
-    RTNode host = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3, 4, 10 });
+    GraphSnapshot::Node host = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3, 4, 10 });
     host.alternativeRootId = 10;
 
-    RTNode held = makeNode(3, 2, NodeInfo::Kind::Node, 2, {});
+    GraphSnapshot::Node held = makeNode(3, 2, NodeInfo::Kind::Node, 2, {});
     held.switchCountLimit = 3;
 
-    RTNode alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
+    GraphSnapshot::Node alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
     alternative.alternativeRootId = 10;
 
     return makeMap({
@@ -279,13 +286,13 @@ static NodeMap hostHoldWithAlternativeShape()
     });
 }
 
-static NodeMap encapsulationShape()
+static GraphSnapshot::NodeMap encapsulationShape()
 {
-    RTNode entry = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3 });
+    GraphSnapshot::Node entry = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3 });
     entry.encapsulationEntryId = 2;
     entry.subLoopCountLimit    = 2;
 
-    RTNode member = makeNode(3, 2, NodeInfo::Kind::Node, 1, { 4 });
+    GraphSnapshot::Node member = makeNode(3, 2, NodeInfo::Kind::Node, 1, { 4 });
     member.encapsulationEntryId = 2;
 
     return makeMap({
@@ -296,9 +303,9 @@ static NodeMap encapsulationShape()
     });
 }
 
-static NodeMap stepIntoTreeShape(int foreignLoopLimit)
+static GraphSnapshot::NodeMap stepIntoTreeShape(int foreignLoopLimit)
 {
-    RTNode foreignRoot = makeNode(5, 2, NodeInfo::Kind::Root, 1, { 6 });
+    GraphSnapshot::Node foreignRoot = makeNode(5, 2, NodeInfo::Kind::Root, 1, { 6 });
     foreignRoot.subLoopCountLimit = foreignLoopLimit;
 
     return makeMap({
@@ -309,13 +316,13 @@ static NodeMap stepIntoTreeShape(int foreignLoopLimit)
     });
 }
 
-static NodeMap alternativeShapeWithTreeJump(int jumpOwnerId, int foreignRootLimit)
+static GraphSnapshot::NodeMap alternativeShapeWithTreeJump(int jumpOwnerId, int foreignRootLimit)
 {
-    std::vector<RTNode> withForeignTree = alternativeShape(1).sortedById;
+    std::vector<GraphSnapshot::Node> withForeignTree = alternativeShape(1).sortedById;
 
-    for (RTNode& node : withForeignTree) {
+    for (GraphSnapshot::Node& node : withForeignTree) {
         if (node.nodeID == jumpOwnerId) {
-            RTConnection jump;
+            GraphSnapshot::Connection jump;
             jump.childId    = 5;
             jump.duration   = 500;
             jump.isTreeJump = true;
@@ -406,10 +413,10 @@ TEST_CASE("a spent trigger limit makes the child ineligible", "[traversal]")
 
 TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
 {
-    RTNode heldOnSecondCount = makeNode(2, 1, NodeInfo::Kind::Node, 2, {});
+    GraphSnapshot::Node heldOnSecondCount = makeNode(2, 1, NodeInfo::Kind::Node, 2, {});
     heldOnSecondCount.switchCountLimit = 3;
 
-    const NodeMap countGap = makeMap({
+    const GraphSnapshot::NodeMap countGap = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
         heldOnSecondCount,
         makeNode(3, 1, NodeInfo::Kind::Node,     3, {})
@@ -417,18 +424,18 @@ TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
 
     const int steps = 64;
 
-    for (const NodeMap& nodes : { countGap, switchCountShape(), hostHoldWithAlternativeShape(), alternativeShape(3), encapsulationShape() }) {
+    for (const GraphSnapshot::NodeMap& nodes : { countGap, switchCountShape(), hostHoldWithAlternativeShape(), alternativeShape(3), encapsulationShape() }) {
         TraversalLogic logic;
 
         logic.childSelector.nodeState.prepare();
-        logic.reset(1, RTtraversal {});
+        logic.reset(1, TraversalInfo::Settings {});
         logic.begin(nodes, 1, 0);
 
         std::vector<int> peekedTargets;
         std::vector<int> enteredTargets;
 
         for (int step = 0; step < steps; ++step) {
-            const RTNode* const peeked = logic.peekNextTarget(nodes);
+            const GraphSnapshot::Node* const peeked = logic.peekNextTarget(nodes);
 
             const TraversalLogic::StepResult result = logic.handleNodeEvent(nodes);
 
@@ -452,19 +459,19 @@ TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
 
 TEST_CASE("peeking at the next target leaves the walk unchanged", "[traversal]")
 {
-    RTNode heldOnSecondCount = makeNode(2, 1, NodeInfo::Kind::Node, 2, {});
+    GraphSnapshot::Node heldOnSecondCount = makeNode(2, 1, NodeInfo::Kind::Node, 2, {});
     heldOnSecondCount.switchCountLimit = 3;
 
-    const NodeMap countGap = makeMap({
+    const GraphSnapshot::NodeMap countGap = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
         heldOnSecondCount,
         makeNode(3, 1, NodeInfo::Kind::Node,     3, {})
     });
 
-    RTNode heldOnTie = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
+    GraphSnapshot::Node heldOnTie = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
     heldOnTie.switchCountLimit = 3;
 
-    const NodeMap tiedLimits = makeMap({
+    const GraphSnapshot::NodeMap tiedLimits = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
         heldOnTie,
         makeNode(3, 1, NodeInfo::Kind::Node,     1, {})
@@ -472,14 +479,14 @@ TEST_CASE("peeking at the next target leaves the walk unchanged", "[traversal]")
 
     const int steps = 64;
 
-    for (const NodeMap& nodes : { countGap, tiedLimits, switchCountShape(),
+    for (const GraphSnapshot::NodeMap& nodes : { countGap, tiedLimits, switchCountShape(),
                                   alternativeShapeWithTreeJump(10, 1), alternativeShapeWithTreeJump(2, 2) }) {
         TraversalLogic stepped;
         TraversalLogic peeked;
 
         for (TraversalLogic* logic : { &stepped, &peeked }) {
             logic->childSelector.nodeState.prepare();
-            logic->reset(1, RTtraversal {});
+            logic->reset(1, TraversalInfo::Settings {});
             logic->begin(nodes, 1, 0);
         }
 
@@ -502,12 +509,12 @@ TEST_CASE("peeking at the next target leaves the walk unchanged", "[traversal]")
 
 TEST_CASE("zero duration and disabled arrows are never taken", "[traversal]")
 {
-    RTNode root = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3, 4 });
+    GraphSnapshot::Node root = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3, 4 });
 
     root.connections[0].duration = 0;
-    root.connections[1].disabledTraversals.push_back(TraversalKey {});
+    root.connections[1].disabledTraversals.push_back(TraversalInfo::Key {});
 
-    const NodeMap nodes = makeMap({
+    const GraphSnapshot::NodeMap nodes = makeMap({
         root,
         makeNode(2, 1, NodeInfo::Kind::Node, 1, {}),
         makeNode(3, 1, NodeInfo::Kind::Node, 1, {}),
@@ -521,7 +528,7 @@ TEST_CASE("zero duration and disabled arrows are never taken", "[traversal]")
 
 TEST_CASE("the graph loop limit ends the traversal", "[traversal]")
 {
-    const NodeMap nodes = makeMap({
+    const GraphSnapshot::NodeMap nodes = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
         makeNode(2, 1, NodeInfo::Kind::Node,     1, {})
     });
@@ -529,7 +536,7 @@ TEST_CASE("the graph loop limit ends the traversal", "[traversal]")
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
+    logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 2);
 
     using Kind = TraversalLogic::StepResult::Kind;
@@ -597,10 +604,10 @@ TEST_CASE("a stepped into tree loops as many times as its loop limit, then retur
 
 TEST_CASE("a traversal arrow relocates the walker onto the other tree for good", "[traversal]")
 {
-    RTNode leaving = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 5 });
+    GraphSnapshot::Node leaving = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 5 });
     leaving.connections[0].isTreeJump = true;
 
-    const NodeMap nodes = makeMap({
+    const GraphSnapshot::NodeMap nodes = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
         leaving,
         makeNode(5, 0, NodeInfo::Kind::Root, 2, { 6 }),
@@ -614,7 +621,7 @@ TEST_CASE("a traversal arrow relocates the walker onto the other tree for good",
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
+    logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 0);
 
     TraversalLogic::StepResult jump;
@@ -645,15 +652,15 @@ TEST_CASE("a host's traversal arrow waits while one of its alternatives is voice
 
 TEST_CASE("a cross root tree connection fires on its count limit and holds for its switch count", "[traversal]")
 {
-    RTNode host = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 5, 7 });
+    GraphSnapshot::Node host = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 5, 7 });
     host.connections[0].isCrossRoot = true;
     host.connections[1].isCrossRoot = true;
-    host.connections[1].disabledTraversals.push_back(TraversalKey {});
+    host.connections[1].disabledTraversals.push_back(TraversalInfo::Key {});
 
-    RTNode foreignRoot = makeNode(5, 0, NodeInfo::Kind::Root, 2, {});
+    GraphSnapshot::Node foreignRoot = makeNode(5, 0, NodeInfo::Kind::Root, 2, {});
     foreignRoot.switchCountLimit = 3;
 
-    const NodeMap nodes = makeMap({
+    const GraphSnapshot::NodeMap nodes = makeMap({
         host,
         foreignRoot,
         makeNode(7, 0, NodeInfo::Kind::Root, 1, {})
@@ -662,11 +669,13 @@ TEST_CASE("a cross root tree connection fires on its count limit and holds for i
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
+    logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 0);
 
     std::vector<int> spawned;
     std::vector<int> spawnedPerVisit;
+
+    spawned.reserve(TraversalLogic::maxCrossTreeTargets);
 
     for (int visit = 0; visit < 8; ++visit) {
         logic.advanceCrossTreeCounts(nodes, spawned);
@@ -688,23 +697,23 @@ TEST_CASE("a cross root tree connection fires on its count limit and holds for i
 
 TEST_CASE("a modulator root starts on its count limit, and an unsynced one is not restarted mid walk", "[traversal]")
 {
-    RTNode host = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 20 });
+    GraphSnapshot::Node host = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 20 });
 
-    const NodeMap synced = makeMap({
+    const GraphSnapshot::NodeMap synced = makeMap({
         host,
         makeNode(20, 1, NodeInfo::Kind::ModulatorRoot, 2, {})
     });
 
     host.connections[0].isSynced = false;
 
-    const NodeMap unsynced = makeMap({
+    const GraphSnapshot::NodeMap unsynced = makeMap({
         host,
         makeNode(20, 1, NodeInfo::Kind::ModulatorRoot, 2, {})
     });
 
-    host.connections[0].disabledTraversals.push_back(TraversalKey {});
+    host.connections[0].disabledTraversals.push_back(TraversalInfo::Key {});
 
-    const NodeMap disabled = makeMap({
+    const GraphSnapshot::NodeMap disabled = makeMap({
         host,
         makeNode(20, 1, NodeInfo::Kind::ModulatorRoot, 2, {})
     });
@@ -712,7 +721,7 @@ TEST_CASE("a modulator root starts on its count limit, and an unsynced one is no
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
+    logic.reset(1, TraversalInfo::Settings {});
 
     CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector, 1) == -1);
 
@@ -730,11 +739,11 @@ TEST_CASE("a modulator root starts on its count limit, and an unsynced one is no
 
 TEST_CASE("the modulator walk starts on its host, steps under it and stops outside it", "[traversal]")
 {
-    const RTNode host       = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 20 });
-    const RTNode descendant = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
-    const RTNode outside    = makeNode(3, 0, NodeInfo::Kind::Node, 1, {});
+    const GraphSnapshot::Node host       = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 20 });
+    const GraphSnapshot::Node descendant = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
+    const GraphSnapshot::Node outside    = makeNode(3, 0, NodeInfo::Kind::Node, 1, {});
 
-    const NodeMap nodes = makeMap({
+    const GraphSnapshot::NodeMap nodes = makeMap({
         host,
         descendant,
         outside,
@@ -746,7 +755,7 @@ TEST_CASE("the modulator walk starts on its host, steps under it and stops outsi
 
     logic.childSelector.nodeState.prepare();
 
-    logic.reset(1, RTtraversal {});
+    logic.reset(1, TraversalInfo::Settings {});
 
     CHECK(logic.mod.followMainWalk(nodes, logic.childSelector, host, false) == ModulatorWalk::Change::Started);
     CHECK(logic.mod.walker.target == 20);
@@ -762,20 +771,20 @@ TEST_CASE("the modulator walk starts on its host, steps under it and stops outsi
 
 TEST_CASE("the largest dangling arrow limit that divides the count wins", "[traversal]")
 {
-    RTNode node;
+    GraphSnapshot::Node node;
 
     node.danglingArrows.push_back({ 500, 1, {} });
     node.danglingArrows.push_back({ 500, 2, {} });
     node.danglingArrows.push_back({ 0,   4, {} });
-    node.danglingArrows.push_back({ 500, 3, { TraversalKey {} } });
+    node.danglingArrows.push_back({ 500, 3, { TraversalInfo::Key {} } });
 
     const TraversalRule& rule = NativeTraversalRule::instance();
 
-    CHECK(rule.selectDanglingArrow(node, 1, TraversalKey {}) == 0);
-    CHECK(rule.selectDanglingArrow(node, 2, TraversalKey {}) == 1);
-    CHECK(rule.selectDanglingArrow(node, 3, TraversalKey {}) == 0);
-    CHECK(rule.selectDanglingArrow(node, 4, TraversalKey {}) == 1);
-    CHECK(rule.selectDanglingArrow(node, 3, TraversalKey { 1, 0 }) == 3);
+    CHECK(rule.selectDanglingArrow(node, 1, TraversalInfo::Key {}) == 0);
+    CHECK(rule.selectDanglingArrow(node, 2, TraversalInfo::Key {}) == 1);
+    CHECK(rule.selectDanglingArrow(node, 3, TraversalInfo::Key {}) == 0);
+    CHECK(rule.selectDanglingArrow(node, 4, TraversalInfo::Key {}) == 1);
+    CHECK(rule.selectDanglingArrow(node, 3, TraversalInfo::Key { 1, 0 }) == 3);
 }
 
 TEST_CASE("a modulator walk unfolds the same sequence as a node traversal", "[traversal][parity]")
@@ -833,14 +842,14 @@ TEST_CASE("a modulator walk unfolds the same sequence as a node traversal", "[tr
     }
 
     SECTION("encapsulation entered from the root") {
-        RTNode entryRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 });
+        GraphSnapshot::Node entryRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 });
         entryRoot.encapsulationEntryId = 1;
         entryRoot.subLoopCountLimit    = 2;
 
-        RTNode member = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3 });
+        GraphSnapshot::Node member = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3 });
         member.encapsulationEntryId = 1;
 
-        const NodeMap nodes = makeMap({ entryRoot, member, makeNode(3, 2, NodeInfo::Kind::Node, 1, {}) });
+        const GraphSnapshot::NodeMap nodes = makeMap({ entryRoot, member, makeNode(3, 2, NodeInfo::Kind::Node, 1, {}) });
 
         CHECK(walkModulator(mirrorAsModulators(nodes), 1, steps)
               == walkPrimary(nodes, 1, steps, NativeTraversalRule::instance()));
@@ -895,12 +904,12 @@ static const char* const countingAdvanceSource =
     "    }\n"
     "};\n";
 
-static NodeMap weightedShape()
+static GraphSnapshot::NodeMap weightedShape()
 {
-    RTNode weightedRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 });
+    GraphSnapshot::Node weightedRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 });
 
-    RTNode heavy = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
-    RTNode light = makeNode(3, 1, NodeInfo::Kind::Node, 1, {});
+    GraphSnapshot::Node heavy = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
+    GraphSnapshot::Node light = makeNode(3, 1, NodeInfo::Kind::Node, 1, {});
 
     heavy.probability = 70;
     light.probability = 30;
@@ -914,7 +923,7 @@ TEST_CASE("the default script leaves every walk to the built-in traversal", "[tr
 
     const int steps = 64;
 
-    for (const NodeMap& nodes : { chainShape(), countLimitShape(), switchCountShape(), subLoopShape(),
+    for (const GraphSnapshot::NodeMap& nodes : { chainShape(), countLimitShape(), switchCountShape(), subLoopShape(),
                                   triggerLimitShape(), weightedShape(), alternativeShape(1), alternativeShape(3),
                                   hostHoldWithAlternativeShape(), encapsulationShape(),
                                   stepIntoTreeShape(0), stepIntoTreeShape(2) }) {
@@ -929,7 +938,7 @@ TEST_CASE("an advance that counts and picks like the built-in rule walks the sam
 
     const int steps = 64;
 
-    for (const NodeMap& nodes : { chainShape(), countLimitShape(), weightedShape() }) {
+    for (const GraphSnapshot::NodeMap& nodes : { chainShape(), countLimitShape(), weightedShape() }) {
         CHECK(walkPrimary(nodes, 1, steps, NativeTraversalRule::instance(), &script)
               == walkPrimary(nodes, 1, steps, NativeTraversalRule::instance()));
     }
@@ -941,7 +950,7 @@ TEST_CASE("a scripted modulator walk unfolds the same sequence as a scripted nod
 
     const int steps = 48;
 
-    for (const NodeMap& nodes : { chainShape(), countLimitShape() }) {
+    for (const GraphSnapshot::NodeMap& nodes : { chainShape(), countLimitShape() }) {
         CHECK(walkModulator(mirrorAsModulators(nodes), 1, steps, &script)
               == walkPrimary(nodes, 1, steps, NativeTraversalRule::instance(), &script));
     }
@@ -953,7 +962,7 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
 
     const int steps = 32;
 
-    for (const NodeMap& nodes : { countLimitShape(), weightedShape() }) {
+    for (const GraphSnapshot::NodeMap& nodes : { countLimitShape(), weightedShape() }) {
         TraversalLogic stepped;
         TraversalLogic peeked;
 
@@ -962,13 +971,13 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
 
         for (TraversalLogic* logic : { &stepped, &peeked }) {
             logic->childSelector.nodeState.prepare();
-            logic->reset(1, RTtraversal {});
+            logic->reset(1, TraversalInfo::Settings {});
             logic->script = &script;
             logic->begin(nodes, 1, 0);
         }
 
         for (int step = 0; step < steps; ++step) {
-            const RTNode* const peekedTarget = peeked.peekNextTarget(nodes);
+            const GraphSnapshot::Node* const peekedTarget = peeked.peekNextTarget(nodes);
             const TraversalLogic::StepResult peekedStep = peeked.handleNodeEvent(nodes);
 
             steppedWalk.push_back(stepped.handleNodeEvent(nodes).enteredId);
@@ -988,7 +997,7 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
 
 TEST_CASE("advancing two steps skips the node in between without counting it", "[traversal]")
 {
-    const NodeMap nodes = makeMap({
+    const GraphSnapshot::NodeMap nodes = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
         makeNode(2, 1, NodeInfo::Kind::Node,     1, { 3 }),
         makeNode(3, 2, NodeInfo::Kind::Node,     1, { 4 }),
@@ -998,7 +1007,7 @@ TEST_CASE("advancing two steps skips the node in between without counting it", "
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
+    logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 0);
 
     const TraversalLogic::StepResult skipped = logic.handleNodeEvent(nodes, 2);
@@ -1029,17 +1038,20 @@ TEST_CASE("a scripted advance receives the number of steps to take", "[traversal
         "    }\n"
         "};\n");
 
-    const NodeMap nodes = makeMap({
+    const GraphSnapshot::NodeMap nodes = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
         makeNode(2, 1, NodeInfo::Kind::Node,     1, { 3 }),
         makeNode(3, 2, NodeInfo::Kind::Node,     1, {})
     });
 
+    ScriptRunStack runs;
+
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
-    logic.script = &script;
+    logic.reset(1, TraversalInfo::Settings {});
+    logic.script     = &script;
+    logic.scriptRuns = &runs;
     logic.begin(nodes, 1, 0);
 
     CHECK(logic.handleNodeEvent(nodes, 2).enteredId == 3);
@@ -1051,10 +1063,10 @@ TEST_CASE("node ids past the state table size walk like small ones", "[traversal
     const int steps  = 24;
     const int offset = 5000;
 
-    NodeMap shifted;
+    GraphSnapshot::NodeMap shifted;
 
-    for (const RTNode& node : switchCountShape().sortedById) {
-        RTNode moved = node;
+    for (const GraphSnapshot::Node& node : switchCountShape().sortedById) {
+        GraphSnapshot::Node moved = node;
 
         moved.nodeID = moved.nodeID + offset;
 
@@ -1062,7 +1074,7 @@ TEST_CASE("node ids past the state table size walk like small ones", "[traversal
             moved.parentId = moved.parentId + offset;
         }
 
-        for (RTConnection& connection : moved.connections) {
+        for (GraphSnapshot::Connection& connection : moved.connections) {
             connection.childId = connection.childId + offset;
         }
 
@@ -1079,24 +1091,27 @@ TEST_CASE("node ids past the state table size walk like small ones", "[traversal
     CHECK(walkModulator(mirrorAsModulators(shifted), 1 + offset, steps) == expected);
 }
 
-TEST_CASE("every row of the state table holds its own value when every id collides", "[state]")
+TEST_CASE("every row of the state table holds its own value when the ids are far apart and every row is taken", "[state]")
 {
     NodeStateTable table;
     table.prepare();
 
-    const int collidingStride = NodeRowMap::keyCapacity;
+    const int spreadStride = NodeStateTable::ownRowCapacity * NodeRowSlab::bucketsPerRow;
 
-    for (int row = 0; row < NodeStateTable::maxNodeIds; ++row) {
-        table.set(NodeStateSlot::Count, row * collidingStride, row + 1);
-        table.set(NodeStateSlot::LastNode, row * collidingStride, row);
+    for (int row = 0; row < NodeStateTable::ownRowCapacity; ++row) {
+        const int nodeId = row * spreadStride;
+        const int count  = row + 1;
+
+        table.set(NodeStateSlot::Count, nodeId, count);
+        table.set(NodeStateSlot::LastNode, nodeId, row);
     }
 
     int mismatches = 0;
 
-    for (int row = 0; row < NodeStateTable::maxNodeIds; ++row) {
-        if (table.get(NodeStateSlot::Count, row * collidingStride) != row + 1
-            || table.get(NodeStateSlot::LastNode, row * collidingStride) != row
-            || table.get(NodeStateSlot::Trigger, row * collidingStride) != 0) {
+    for (int row = 0; row < NodeStateTable::ownRowCapacity; ++row) {
+        if (table.get(NodeStateSlot::Count, row * spreadStride) != row + 1
+            || table.get(NodeStateSlot::LastNode, row * spreadStride) != row
+            || table.get(NodeStateSlot::Trigger, row * spreadStride) != 0) {
             mismatches = mismatches + 1;
         }
     }
@@ -1110,7 +1125,7 @@ TEST_CASE("clearing the state table restores every default and frees every row",
     NodeStateTable table;
     table.prepare();
 
-    for (int nodeId = 0; nodeId < NodeStateTable::maxNodeIds; ++nodeId) {
+    for (int nodeId = 0; nodeId < NodeStateTable::ownRowCapacity; ++nodeId) {
         table.set(NodeStateSlot::Count, nodeId, 5);
         table.set(NodeStateSlot::ActiveAlternative, nodeId, 9);
     }
@@ -1123,12 +1138,12 @@ TEST_CASE("clearing the state table restores every default and frees every row",
 
     const int freshIdOffset = 100000;
 
-    for (int nodeId = 0; nodeId < NodeStateTable::maxNodeIds; ++nodeId) {
+    for (int nodeId = 0; nodeId < NodeStateTable::ownRowCapacity; ++nodeId) {
         table.increment(NodeStateSlot::Count, nodeId + freshIdOffset);
     }
 
     CHECK(table.get(NodeStateSlot::Count, freshIdOffset) == 1);
-    CHECK(table.get(NodeStateSlot::Count, freshIdOffset + NodeStateTable::maxNodeIds - 1) == 1);
+    CHECK(table.get(NodeStateSlot::Count, freshIdOffset + NodeStateTable::ownRowCapacity - 1) == 1);
     CHECK(table.get(NodeStateSlot::Count, 0) == 0);
 }
 
@@ -1190,12 +1205,197 @@ TEST_CASE("incrementing a count already at the largest int leaves it there", "[s
     CHECK(table.get(NodeStateSlot::Count, 10) == largestInt);
 }
 
-static NodeMap weightedShapeWith(int firstProbability, int secondProbability)
+TEST_CASE("a traversal on shared rows keeps a count for every node past 1,024", "[state]")
 {
-    RTNode weightedRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 });
+    const int nodeTotal = 3000;
 
-    RTNode first  = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
-    RTNode second = makeNode(3, 1, NodeInfo::Kind::Node, 1, {});
+    NodeRowSlab    rows;
+    NodeStateTable table;
+
+    int countedNodes = 0;
+
+    rows.prepare(NodeRowSlab::previewRowCapacity);
+
+    table.bind(rows, 0);
+
+    for (int nodeId = 0; nodeId < nodeTotal; ++nodeId) {
+        table.increment(NodeStateSlot::Count, nodeId);
+    }
+
+    for (int nodeId = 0; nodeId < nodeTotal; ++nodeId) {
+        if (table.get(NodeStateSlot::Count, nodeId) == 1) {
+            countedNodes = countedNodes + 1;
+        }
+    }
+
+    CHECK(countedNodes == nodeTotal);
+    CHECK(rows.rowsInUse == nodeTotal);
+}
+
+TEST_CASE("traversals sharing rows keep their own values for one node, and clearing one leaves the other", "[state]")
+{
+    const int nodeId = 7;
+
+    NodeRowSlab    rows;
+    NodeStateTable first;
+    NodeStateTable second;
+
+    rows.prepare(NodeStateTable::ownRowCapacity);
+
+    first .bind(rows, 0);
+    second.bind(rows, 1);
+
+    first .set(NodeStateSlot::Count, nodeId, 3);
+    second.set(NodeStateSlot::Count, nodeId, 5);
+
+    CHECK(first.get(NodeStateSlot::Count, nodeId) == 3);
+    CHECK(second.get(NodeStateSlot::Count, nodeId) == 5);
+
+    first.clear();
+
+    CHECK(first.get(NodeStateSlot::Count, nodeId) == 0);
+    CHECK(second.get(NodeStateSlot::Count, nodeId) == 5);
+    CHECK(rows.rowsInUse == 1);
+}
+
+TEST_CASE("giving back one traversal's rows from a full slab keeps every row of another findable", "[state]")
+{
+    const int rowCapacity  = 64;
+    const int nodesEach    = rowCapacity / 2;
+    const int keptOffset   = 100;
+    const int keptOwner    = 1;
+    const int spreadStride = 7;
+
+    NodeRowSlab    rows;
+    NodeStateTable released;
+    NodeStateTable kept;
+
+    int mismatches = 0;
+
+    rows.prepare(rowCapacity);
+
+    released.bind(rows, 0);
+    kept    .bind(rows, keptOwner);
+
+    for (int node = 0; node < nodesEach; ++node) {
+        const int nodeId        = node * spreadStride;
+        const int releasedValue = node + 1;
+        const int keptValue     = node + keptOffset;
+
+        released.set(NodeStateSlot::Count, nodeId, releasedValue);
+        kept    .set(NodeStateSlot::Count, nodeId, keptValue);
+    }
+
+    released.clear();
+
+    for (int node = 0; node < nodesEach; ++node) {
+        const int nodeId    = node * spreadStride;
+        const int keptValue = node + keptOffset;
+
+        if (kept.get(NodeStateSlot::Count, nodeId) != keptValue || released.get(NodeStateSlot::Count, nodeId) != 0) {
+            mismatches = mismatches + 1;
+        }
+    }
+
+    CHECK(mismatches == 0);
+    CHECK(rows.rowsInUse == nodesEach);
+}
+
+TEST_CASE("once every shared row is taken further writes are dropped and the rows already held keep their values", "[state]")
+{
+    const int rowCapacity  = 4;
+    const int starvedNode  = 9;
+    const int heldValue    = 2;
+    const int droppedValue = 5;
+    const int sinkValue    = 6;
+
+    const int lastFilledNode = rowCapacity - 1;
+
+    NodeRowSlab    rows;
+    NodeStateTable filling;
+    NodeStateTable starved;
+
+    rows.prepare(rowCapacity);
+
+    filling.bind(rows, 0);
+    starved.bind(rows, 1);
+
+    for (int nodeId = 0; nodeId < rowCapacity; ++nodeId) {
+        filling.set(NodeStateSlot::Count, nodeId, heldValue);
+    }
+
+    starved.set(NodeStateSlot::Count, starvedNode, droppedValue);
+    starved.ref(NodeStateSlot::CrossTree, starvedNode) = sinkValue;
+
+    CHECK(starved.get(NodeStateSlot::Count, starvedNode) == 0);
+    CHECK(starved.ref(NodeStateSlot::CrossTree, starvedNode) == 0);
+    CHECK(filling.get(NodeStateSlot::Count, lastFilledNode) == heldValue);
+
+    filling.clear();
+
+    starved.set(NodeStateSlot::Count, starvedNode, droppedValue);
+
+    CHECK(starved.get(NodeStateSlot::Count, starvedNode) == droppedValue);
+}
+
+TEST_CASE("a pool gives a traversal's rows back when it is erased or cleared, and an ended one keeps them", "[state]")
+{
+    const int poolCapacity = 4;
+    const int nodeId       = 5;
+    const int rootId       = 1;
+    const int erasedRunId  = 1;
+    const int endedRunId   = 2;
+    const int reusedRunId  = 3;
+    const int clearedRunId = 4;
+    const int erasedCount  = 3;
+    const int endedCount   = 4;
+
+    TraversalPool pool;
+
+    pool.prepare(poolCapacity, NodeStateTable::ownRowCapacity, NativeTraversalRule::instance());
+
+    TraversalPool::Instance* const erased = pool.acquire(erasedRunId, rootId, TraversalInfo::Settings {});
+    TraversalPool::Instance* const ended  = pool.acquire(endedRunId, rootId, TraversalInfo::Settings {});
+
+    REQUIRE(erased != nullptr);
+    REQUIRE(ended != nullptr);
+    REQUIRE(ended->logic.state == TraversalLogic::TraversalState::End);
+
+    erased->logic.childSelector.nodeState.set(NodeStateSlot::Count, nodeId, erasedCount);
+    ended ->logic.childSelector.nodeState.set(NodeStateSlot::Count, nodeId, endedCount);
+
+    pool.erase(erasedRunId);
+
+    CHECK(pool.nodeStateRows.rowsInUse == 1);
+    CHECK(ended->logic.childSelector.nodeState.get(NodeStateSlot::Count, nodeId) == endedCount);
+
+    TraversalPool::Instance* const reused = pool.acquire(reusedRunId, rootId, TraversalInfo::Settings {});
+
+    REQUIRE(reused != nullptr);
+    CHECK(reused->logic.childSelector.nodeState.get(NodeStateSlot::Count, nodeId) == 0);
+
+    reused->logic.childSelector.nodeState.set(NodeStateSlot::Count, nodeId, erasedCount);
+
+    pool.clear();
+
+    CHECK(pool.nodeStateRows.rowsInUse == 0);
+
+    TraversalPool::Instance* const afterClear = pool.acquire(clearedRunId, rootId, TraversalInfo::Settings {});
+
+    REQUIRE(afterClear != nullptr);
+
+    afterClear->logic.childSelector.nodeState.increment(NodeStateSlot::Count, nodeId);
+
+    CHECK(afterClear->logic.childSelector.nodeState.get(NodeStateSlot::Count, nodeId) == 1);
+    CHECK(pool.nodeStateRows.rowsInUse == 1);
+}
+
+static GraphSnapshot::NodeMap weightedShapeWith(int firstProbability, int secondProbability)
+{
+    GraphSnapshot::Node weightedRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 });
+
+    GraphSnapshot::Node first  = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
+    GraphSnapshot::Node second = makeNode(3, 1, NodeInfo::Kind::Node, 1, {});
 
     first.probability  = firstProbability;
     second.probability = secondProbability;
@@ -1207,8 +1407,8 @@ TEST_CASE("a negative probability walks like a probability of 0, as a node trave
 {
     const int steps = 24;
 
-    const NodeMap negative = weightedShapeWith(-30, 50);
-    const NodeMap zero     = weightedShapeWith(0, 50);
+    const GraphSnapshot::NodeMap negative = weightedShapeWith(-30, 50);
+    const GraphSnapshot::NodeMap zero     = weightedShapeWith(0, 50);
 
     CHECK(walkPrimary(negative, 1, steps, NativeTraversalRule::instance()) == walkPrimary(zero, 1, steps, NativeTraversalRule::instance()));
     CHECK(walkModulator(mirrorAsModulators(negative), 1, steps) == walkModulator(mirrorAsModulators(zero), 1, steps));
@@ -1259,26 +1459,29 @@ TEST_CASE("a scripted advance never lands on an alternative, and alternatives st
         "    }\n"
         "};\n");
 
-    RTNode host = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 10, 3 });
+    GraphSnapshot::Node host = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 10, 3 });
     host.alternativeRootId = 10;
 
-    RTNode alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
+    GraphSnapshot::Node alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
     alternative.alternativeRootId = 10;
 
-    const NodeMap nodes = makeMap({
+    const GraphSnapshot::NodeMap nodes = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
         host,
         makeNode(3, 2, NodeInfo::Kind::Node,     1, {}),
         alternative
     });
 
+    ScriptRunStack runs;
+
     TraversalLogic logic;
 
     bool alternativeVoiced = false;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
-    logic.script = &script;
+    logic.reset(1, TraversalInfo::Settings {});
+    logic.script     = &script;
+    logic.scriptRuns = &runs;
     logic.begin(nodes, 1, 0);
 
     for (int step = 0; step < 24; ++step) {
@@ -1296,7 +1499,7 @@ TEST_CASE("a scripted advance never lands on an alternative, and alternatives st
 
 TEST_CASE("a preview at count N takes the child the live walk takes on its Nth visit", "[traversal][preview]")
 {
-    const NodeMap          nodes = countLimitShape();
+    const GraphSnapshot::NodeMap          nodes = countLimitShape();
     const std::vector<int> live  = walkPrimary(nodes, 1, 7, NativeTraversalRule::instance());
 
     for (int visit = 1; visit <= 4; ++visit) {
@@ -1308,12 +1511,12 @@ TEST_CASE("a preview at count N takes the child the live walk takes on its Nth v
 
 TEST_CASE("a preview at count N voices the alternative the live walk voices on its Nth visit", "[traversal][preview]")
 {
-    const NodeMap nodes = alternativeShape(1);
+    const GraphSnapshot::NodeMap nodes = alternativeShape(1);
 
     TraversalLogic live;
 
     live.childSelector.nodeState.prepare();
-    live.reset(1, RTtraversal {});
+    live.reset(1, TraversalInfo::Settings {});
     live.begin(nodes, 1, 0);
 
     std::vector<int> liveHostVisits;
@@ -1349,13 +1552,13 @@ TEST_CASE("a preview started on an alternative voices it on its host", "[travers
 
 TEST_CASE("a preview ends at its leaf and pushes no counts", "[traversal][preview]")
 {
-    const NodeMap          nodes = chainShape();
+    const GraphSnapshot::NodeMap          nodes = chainShape();
     const std::vector<int> expected { 1, 2, 3 };
 
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(1, RTtraversal {});
+    logic.reset(1, TraversalInfo::Settings {});
     logic.mode = TraversalMode::Preview;
     logic.beginPreview(nodes, 1, -1);
 
@@ -1381,14 +1584,14 @@ TEST_CASE("a preview plays each sub loop once and walks on", "[traversal][previe
 TEST_CASE("a repeating preview returns to the node it started on, not to the root", "[traversal][preview]")
 {
     SECTION("within one tree") {
-        const NodeMap          nodes = chainShape();
+        const GraphSnapshot::NodeMap          nodes = chainShape();
         const std::vector<int> expected { 2, 3, 2, 3, 2, 3, 2 };
 
         TraversalLogic   logic;
         std::vector<int> visited;
 
         logic.childSelector.nodeState.prepare();
-        logic.reset(1, RTtraversal {});
+        logic.reset(1, TraversalInfo::Settings {});
         logic.mode = TraversalMode::Preview;
         logic.beginPreview(nodes, 2, -1);
         logic.loop.limit = 0;
@@ -1403,26 +1606,26 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
     }
 
     SECTION("after a traversal arrow into another tree") {
-        RTNode leaving = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 5 });
+        GraphSnapshot::Node leaving = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 5 });
         leaving.connections[0].isTreeJump = true;
 
-        RTNode root = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 });
-        RTNode foreignRoot = makeNode(5, 0, NodeInfo::Kind::Root, 1, { 6 });
-        RTNode foreignLeaf = makeNode(6, 5, NodeInfo::Kind::Node, 1, {});
+        GraphSnapshot::Node root = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 });
+        GraphSnapshot::Node foreignRoot = makeNode(5, 0, NodeInfo::Kind::Root, 1, { 6 });
+        GraphSnapshot::Node foreignLeaf = makeNode(6, 5, NodeInfo::Kind::Node, 1, {});
 
         root.graphID        = 1;
         leaving.graphID     = 1;
         foreignRoot.graphID = 5;
         foreignLeaf.graphID = 5;
 
-        const NodeMap          nodes = makeMap({ root, leaving, foreignRoot, foreignLeaf });
+        const GraphSnapshot::NodeMap          nodes = makeMap({ root, leaving, foreignRoot, foreignLeaf });
         const std::vector<int> expected { 2, 5, 6, 2, 5, 6, 2 };
 
         TraversalLogic   logic;
         std::vector<int> visited;
 
         logic.childSelector.nodeState.prepare();
-        logic.reset(1, RTtraversal {});
+        logic.reset(1, TraversalInfo::Settings {});
         logic.mode = TraversalMode::Preview;
         logic.beginPreview(nodes, 2, -1);
         logic.loop.limit = 0;
@@ -1438,14 +1641,14 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
     }
 
     SECTION("a loop limit of 1 set mid walk ends it at the end of the pass") {
-        const NodeMap          nodes = chainShape();
+        const GraphSnapshot::NodeMap          nodes = chainShape();
         const std::vector<int> expected { 2, 3, 2, 3 };
 
         TraversalLogic   logic;
         std::vector<int> visited;
 
         logic.childSelector.nodeState.prepare();
-        logic.reset(1, RTtraversal {});
+        logic.reset(1, TraversalInfo::Settings {});
         logic.mode = TraversalMode::Preview;
         logic.beginPreview(nodes, 2, -1);
         logic.loop.limit = 0;

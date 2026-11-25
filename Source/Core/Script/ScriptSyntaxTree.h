@@ -8,20 +8,14 @@
 #include "ScriptLexer.h"
 
 /*
-    The tree a script is parsed into: the structure the Parser builds and the Emitter reads. A
-    script is one ClassDeclaration, holding its imports, the variables declared before or after the
-    class (globals), the class's variables (members) and its functions. A function holds Statements
-    (declare, assign, call, if, for, while, break, continue, return) and these hold Expressions
-    (literal, name, node property, call, unary and binary operators). ValueType is a variable's
-    type: int, float, double, bool or Node, void for a function with no result, and Inferred for a
-    variable declared with 'let'. Each element keeps the line, column and length of its text, so
-    the Emitter can mark errors the Parser could not see.
+    The tree a script is parsed into, which the parser builds and the emitter reads. A script is one
+    class holding its imports, its global and class variables and its functions; functions hold
+    statements and statements hold expressions, each remembering where in the text it came from so
+    the emitter can point at errors the grammar could not see. A variable is a number, a boolean or
+    a node, or takes the type of the value it is given.
 
-    Expressions and statements are not owned one by one. Every one the Parser makes is stored in
-    the SyntaxArena of the ClassDeclaration, and the tree refers to them by pointer, so the whole
-    tree is made as the Parser reads and freed in one step with the declaration.
-
-    It is a header of its own so the Emitter does not need to include the Parser.
+    Every element of a tree is stored in one block that the class owns, so the whole tree is freed
+    in one step. It is a header of its own so the emitter does not need the parser.
 */
 
 enum class ValueType

@@ -3,14 +3,10 @@
 #include <juce_data_structures/juce_data_structures.h>
 
 /*
-    The names used in the saved document. Each static member is a juce::Identifier used as a
-    ValueTree type (NodeData, TraversalData, OrnamentLibrary) or a property name (RootNodeId,
-    Radius, MidiPitch) in the graph, traversal, rule, ornament and patch trees. Code uses these
-    members instead of string literals, so each name is spelled in one place. The names the canvas
-    classes read - a node's Id, XPosition and YPosition, its NodeChildrenIds and its dangling arrows
-    - are ArsNovaUI::CanvasIdentifiers.
-
-    The strings are written into every saved plugin state and ornament file, so changing one makes
+    The names used in the saved document: every tree type and property name the graph, traversals,
+    rules, ornaments and patch are saved under, spelled in one place so code never types them as
+    strings. The names the canvas library reads, such as a node's id and position, are the library's
+    own. These strings are written into every saved state and ornament file, so renaming one makes
     older saves load without that value.
 */
 

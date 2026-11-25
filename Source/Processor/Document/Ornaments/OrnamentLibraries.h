@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Core/Model/RTData.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
 #include <juce_data_structures/juce_data_structures.h>
@@ -15,22 +14,14 @@
 
 /*
     The store of ornaments, grouped into libraries, and the files they are saved in. An ornament is
-    a short figure played in place of one note: a chain of figure nodes, one of them the host
-    standing for the note itself, each with a pitch offset and velocity, and the arrows between
-    them setting each step's share of the note's length. It also has a drawn symbol, shown on the
-    canvas where it is applied. Each ornament keeps an editable draft figure and, once published, a
+    a short figure played in place of one note: a chain of notes, one of them the host standing for
+    the note itself, each with a pitch offset and velocity, the arrows between them dividing the
+    note's length, and a drawn symbol shown where it is applied. Each keeps an editable draft and a
     separate published copy, and playback only ever uses the published copy.
 
-    It holds the libraries and ornaments and the files they are saved in. Editing an ornament's
-    figure, publishing it and turning it into the OrnamentSteps NoteScheduler plays is OrnamentFigure
-    (addNode, setNodePosition, toggleHost, publish, isPublishable, statusOf, steps), and editing its
-    symbol is OrnamentSymbol (addStroke, erase, read). Both are stateless functions of an ornament's tree.
-
-    Each library is saved as a folder with one .ornament file per ornament, half a second after its
-    last change. load reads the folder at start-up, rescan picks up libraries changed on disk, and
-    importLegacyLibraries converts the old one-file libraries once. The processor owns it; the
-    ornament window edits it, OrnamentApplier and BottomBar choose ornaments from it, and
-    RTGraphBuilder reads the published figures and rebuilds when they change.
+    Each library is a folder with one file per ornament, saved half a second after its last change
+    and rescanned for changes made on disk. The processor owns it; the ornament window edits it, the
+    ornament tool picks from it, and the audio model reads the published figures.
 */
 
 class OrnamentLibraries : public juce::ValueTree::Listener, private juce::Timer

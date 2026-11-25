@@ -1,26 +1,19 @@
 #pragma once
 
+#include "Core/Model/TrustedNonblocking.h"
 #include <juce_core/juce_core.h>
 #include <array>
 #include <atomic>
 #include <concepts>
 
 /*
-    The queue behind every message that crosses the audio boundary: a fixed-size queue of Command
-    values that one thread fills and one other thread empties, in the order they were added,
-    without either side locking or allocating, so the audio thread can sit on either end without
-    being kept waiting.
+    A fixed-size queue that one thread fills and another empties, in order, without either side
+    locking or allocating, so the audio thread can sit at either end without waiting. When the queue
+    is full a new item is dropped and the queue remembers that it overflowed, so the reader knows it
+    missed something and has to catch up another way.
 
-    push adds a command at the back. When Capacity commands are already waiting, the new one is
-    dropped and overflowed is set, and it stays set until the reader clears it, so the reader knows
-    it missed some and has to catch up another way. drain hands every waiting command to a
-    function, oldest first, and removes them. hasPending says whether any are waiting.
-
-    AudioUIBridge holds three to send highlights, arrow progress and counts to the canvas.
-    AudioCommandDrainer drains them every frame and redraws the canvas from scratch when one
-    overflowed. TraversalSession's previewRequests carries note preview requests from BottomBar
-    and NodeCanvas to the audio thread, and VirtualMidiOutput uses one to hand MIDI to the thread
-    that sends it.
+    It carries every message across the audio boundary: playback commands to the canvas, note
+    preview requests to the audio thread, and MIDI to the virtual output port.
 */
 
 template <typename Command, int Capacity = 512>
@@ -28,9 +21,9 @@ class CommandFifo
 {
 public:
 
-    void push(const Command& command)
+    void push(const Command& command) noexcept [[clang::nonblocking]]
     {
-        const auto scope = fifo.write(1);
+        TRUSTED_NONBLOCKING(const auto scope = fifo.write(1));
 
         if (scope.blockSize1 > 0) {
             buffer[static_cast<size_t>(scope.startIndex1)] = command;

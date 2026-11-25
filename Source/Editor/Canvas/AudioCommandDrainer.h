@@ -3,17 +3,14 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 /*
-    The reader on the message thread for the three queues AudioUIBridge fills: highlights, arrows
-    and counts. drainAll empties each queue and applies every command to the canvas: a highlight
-    command lights or clears a node in the colour of its traversal (or clears every node), an
-    arrow command starts the progress trail on the arrows between two nodes or resets the trails,
-    and a count command sets the visit count a node shows.
+    The reader, on the message thread, of what the audio thread wants shown: it empties the queues
+    AudioUIBridge fills and applies each command to the canvas, lighting or clearing nodes, moving
+    progress along arrows and showing visit counts. If a queue overflowed, the commands that did
+    arrive no longer describe the state, so it throws them away and resets the highlights and
+    progress instead; when it is created it does the same with whatever piled up while there was no
+    canvas.
 
-    If a queue overflowed, the commands that did arrive no longer describe the state, so drainAll
-    throws them away and resets the highlights and the arrows' progress instead (a dropped count
-    command only discards the counts). The constructor does the same for the commands that piled
-    up before the canvas existed. It runs only on the message thread and never writes to the
-    queues. NodeCanvas::handleAsyncUpdate calls drainAll.
+    NodeCanvas runs it each time it applies updates, once per display frame.
 */
 
 class NodeCanvas;

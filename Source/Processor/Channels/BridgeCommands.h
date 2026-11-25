@@ -1,18 +1,11 @@
 #pragma once
 
 /*
-    The messages the audio thread sends to the canvas, as plain structs: each describes one change
-    the canvas makes to show playback, which nodes are lit, how far each traversal has moved along
-    its arrow, and each node's count. They sit in a header of their own so Arrow can use them
-    without including AudioUIBridge.
-
-    HighlightCommand turns a node's highlight on or off, or clears every node. ArrowCommand moves a
-    traversal along an arrow, draws a jump to another tree (Connection), or erases a trail.
-    CountCommand shows a node's count against its limit.
-
-    Each run draws two trails, primaryTrail for its notes and modulatorTrail for its modulators, and
-    allTrails means every trail. TrailSource says whether a trail comes from playback or from note
-    preview, so Arrow can draw the two differently.
+    The messages the audio thread sends to the canvas, as plain structs: light or clear a node, move
+    a traversal along an arrow or erase its trail, and show a node's count. Each traversal draws one
+    trail for its notes and one for its modulators, and a trail is marked as coming from playback or
+    from note preview so the arrow can draw the two differently. They have a header of their own so
+    Arrow can use them without the whole bridge.
 */
 
 namespace BridgeCommands

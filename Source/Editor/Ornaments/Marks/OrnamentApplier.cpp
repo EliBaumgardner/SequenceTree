@@ -1,4 +1,5 @@
 #include "OrnamentApplier.h"
+#include "OrnamentMarkView.h"
 #include "Processor/Document/TypedProperties.h"
 #include "Editor/Canvas/NodeCanvas.h"
 #include <ArsNovaUI/Menus/ContextMenu.h>
@@ -14,22 +15,31 @@ OrnamentApplier::OrnamentApplier(NodeCanvas& nodeCanvas, OrnamentLibraries& orna
 {
 }
 
-void OrnamentApplier::respondToClick(juce::Component* clickedComponent)
+bool OrnamentApplier::respondToToolMouse(const juce::MouseEvent& event, MouseAction action)
 {
-    Node* const clickedNode = dynamic_cast<Node*>(clickedComponent);
+    Node* const clickedNode = dynamic_cast<Node*>(event.eventComponent);
 
     const juce::String activeUid = ornamentLibraries.activeOrnamentUid;
 
     const OrnamentStatus status = OrnamentFigure::statusOf(ornamentLibraries.findOrnament(activeUid));
 
+    const bool isMarkClick      = dynamic_cast<OrnamentMarkView*>(event.eventComponent) != nullptr;
+    const bool isPlainLeftClick = event.mods.isLeftButtonDown() && ! event.mods.isAnyModifierKeyDown();
+
+    if (action != MouseAction::Down || isMarkClick || ! isPlainLeftClick) {
+        return false;
+    }
+
     if (clickedNode == nullptr) {
         nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
 
-        return;
+        return true;
     }
 
-    if ((clickedNode->nodeType != NodeInfo::Type::Node && clickedNode->nodeType != NodeInfo::Type::Root) || status == OrnamentStatus::Draft) {
-        return;
+    const bool playsNotes = NodeInfo::kindTraits[static_cast<int>(clickedNode->nodeType)].playsNotes;
+
+    if (! playsNotes || status == OrnamentStatus::Draft) {
+        return true;
     }
 
     NodeProperties properties(clickedNode->nodeValueTree);
@@ -37,6 +47,19 @@ void OrnamentApplier::respondToClick(juce::Component* clickedComponent)
     undoManager.beginNewTransaction();
 
     properties.ornamentUid.setValue(activeUid, &undoManager);
+
+    return true;
+}
+
+void OrnamentApplier::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
+{
+    juce::MouseCursor toolCursor = juce::MouseCursor::CrosshairCursor;
+
+    if (toolSwitch == ToolSwitch::Left) {
+        toolCursor = juce::MouseCursor::NormalCursor;
+    }
+
+    canvas.setMouseCursor(toolCursor);
 }
 
 void OrnamentApplier::respondToMarkClick(const juce::MouseEvent& event, OrnamentMarkView& markView)

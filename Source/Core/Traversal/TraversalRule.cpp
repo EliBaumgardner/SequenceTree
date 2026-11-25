@@ -3,9 +3,9 @@
 
 #include <algorithm>
 
-const RTNode* RuleContext::eligibleChild(int childId) const
+const GraphSnapshot::Node* RuleContext::eligibleChild(int childId) const noexcept [[clang::nonblocking]]
 {
-    const RTConnection* const connection = parent.findConnection(childId);
+    const GraphSnapshot::Connection* const connection = parent.findConnection(childId);
 
     const bool isTreeJumpChild = connection != nullptr && connection->isTreeJump;
 
@@ -17,13 +17,13 @@ const RTNode* RuleContext::eligibleChild(int childId) const
         return nullptr;
     }
 
-    const RTNode* const childNode = nodes.find(childId);
+    const GraphSnapshot::Node* const childNode = nodes.find(childId);
 
     if (childNode == nullptr) {
         return nullptr;
     }
 
-    const RTNode& child = *childNode;
+    const GraphSnapshot::Node& child = *childNode;
 
     if (!isEligible(child.nodeType)) {
         return nullptr;
@@ -44,7 +44,7 @@ const RTNode* RuleContext::eligibleChild(int childId) const
     }
 
     if (connection != nullptr) {
-        const std::vector<TraversalKey>& disabled = connection->disabledTraversals;
+        const std::vector<TraversalInfo::Key>& disabled = connection->disabledTraversals;
 
         if (std::ranges::find(disabled, traversalKey) != disabled.end()) {
             return nullptr;
@@ -54,19 +54,19 @@ const RTNode* RuleContext::eligibleChild(int childId) const
     return &child;
 }
 
-int TraversalRule::selectDanglingArrow(const RTNode& node, int count, const TraversalKey& traversalKey) const
+int TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) const noexcept [[clang::nonblocking]]
 {
     int chosen   = -1;
     int maxLimit = 0;
 
     for (std::size_t index = 0; index < node.danglingArrows.size(); ++index) {
-        const RTNode::DanglingArrow& dangling = node.danglingArrows[index];
+        const GraphSnapshot::Node::DanglingArrow& dangling = node.danglingArrows[index];
 
         if (dangling.duration <= 0 || dangling.countLimit <= 0) {
             continue;
         }
 
-        const std::vector<TraversalKey>& disabled = dangling.disabledTraversals;
+        const std::vector<TraversalInfo::Key>& disabled = dangling.disabledTraversals;
 
         if (std::ranges::find(disabled, traversalKey) != disabled.end()) {
             continue;
@@ -81,12 +81,12 @@ int TraversalRule::selectDanglingArrow(const RTNode& node, int count, const Trav
     return chosen;
 }
 
-int NativeTraversalRule::selectChild(const RuleContext& context) const
+int NativeTraversalRule::selectChild(const RuleContext& context) const noexcept [[clang::nonblocking]]
 {
     WeightedPick weightedPick;
 
-    for (const RTConnection& connection : context.parent.connections) {
-        const RTNode* child = context.eligibleChild(connection.childId);
+    for (const GraphSnapshot::Connection& connection : context.parent.connections) {
+        const GraphSnapshot::Node* child = context.eligibleChild(connection.childId);
 
         if (child == nullptr) {
             continue;
@@ -103,8 +103,8 @@ int NativeTraversalRule::selectChild(const RuleContext& context) const
         return -1;
     }
 
-    for (const RTConnection& connection : context.parent.connections) {
-        const RTNode* child = context.eligibleChild(connection.childId);
+    for (const GraphSnapshot::Connection& connection : context.parent.connections) {
+        const GraphSnapshot::Node* child = context.eligibleChild(connection.childId);
 
         if (child == nullptr) {
             continue;

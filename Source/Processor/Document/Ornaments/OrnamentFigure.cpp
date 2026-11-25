@@ -19,10 +19,12 @@ void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce:
 
     const int oldX          = node.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
     const int oldY          = node.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
-    const int oldOffset     = properties.offset;
+
     const int oldRow        = juce::roundToInt(oldY / ArrowInfo::pixelsPerGridSpace);
     const int newRow        = juce::roundToInt(position.y / ArrowInfo::pixelsPerGridSpace);
     const int rowShift      = juce::roundToInt((oldRow - newRow) * ArrowInfo::semitonesPerGridSpace);
+
+    const int oldOffset     = properties.offset;
     const int shiftedOffset = oldOffset + rowShift;
     const int clampedOffset = std::clamp(shiftedOffset, -maximumOffset, maximumOffset);
 
@@ -278,7 +280,7 @@ bool OrnamentFigure::isPublishable(const juce::ValueTree& ornament)
 
     int totalWeight = 0;
 
-    for (const OrnamentStep& step : steps(figure)) {
+    for (const OrnamentInfo::Step& step : steps(figure)) {
         totalWeight += step.durationWeight;
     }
 
@@ -286,7 +288,7 @@ bool OrnamentFigure::isPublishable(const juce::ValueTree& ornament)
            && figure.getNumChildren() > 1 && totalWeight > 0;
 }
 
-std::vector<OrnamentStep> OrnamentFigure::steps(const juce::ValueTree& figure)
+std::vector<OrnamentInfo::Step> OrnamentFigure::steps(const juce::ValueTree& figure)
 {
     juce::ValueTree figureTree = figure;
     juce::ValueTree node;
@@ -295,7 +297,7 @@ std::vector<OrnamentStep> OrnamentFigure::steps(const juce::ValueTree& figure)
 
     const int hostId = storedHostId;
 
-    std::vector<OrnamentStep> steps;
+    std::vector<OrnamentInfo::Step> steps;
 
     std::set<int> pointedAt;
 
@@ -341,7 +343,7 @@ OrnamentStatus OrnamentFigure::statusOf(const juce::ValueTree& ornament)
     return OrnamentStatus::ChangesPending;
 }
 
-void OrnamentFigure::walkChain(juce::ValueTree node, const juce::ValueTree& figure, int hostId, std::vector<OrnamentStep>& steps)
+void OrnamentFigure::walkChain(juce::ValueTree node, const juce::ValueTree& figure, int hostId, std::vector<OrnamentInfo::Step>& steps)
 {
     int previousDurationWeight = 0;
 
@@ -356,14 +358,14 @@ void OrnamentFigure::walkChain(juce::ValueTree node, const juce::ValueTree& figu
 
         const FigureNoteProperties note(node);
 
-        OrnamentStep step { OrnamentNodeKind::Note, note.offset, note.velocity, 0 };
+        OrnamentInfo::Step step { OrnamentInfo::NodeKind::Note, note.offset, note.velocity, 0 };
 
         if (connection.isValid()) {
             next = figure.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, connection.getProperty(ArsNovaUI::CanvasIdentifiers::Id));
         }
 
         if (static_cast<int>(node.getProperty(ArsNovaUI::CanvasIdentifiers::Id)) == hostId) {
-            step.kind = OrnamentNodeKind::Host;
+            step.kind = OrnamentInfo::NodeKind::Host;
         }
 
         if (next.isValid()) {

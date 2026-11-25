@@ -9,6 +9,7 @@
 Arrow::Arrow(ArsNovaUI::CanvasNode* startNode, ArsNovaUI::CanvasNode* endNode, juce::UndoManager& undoManager)
     : ArsNovaUI::CanvasArrow(startNode, endNode, undoManager)
 {
+    watchDurationEdit();
 }
 
 Arrow::Arrow(ArsNovaUI::CanvasNode* startNode, juce::Point<int> tipOffset, juce::UndoManager& undoManager)
@@ -22,6 +23,8 @@ Arrow::Arrow(ArsNovaUI::CanvasNode* startNode, juce::Point<int> tipOffset, juce:
     addAndMakeVisible(*valueEditor);
 
     labelEditor->toFront(false);
+
+    watchDurationEdit();
 }
 
 void Arrow::paint(juce::Graphics& graphics)
@@ -48,7 +51,9 @@ void Arrow::beginLabelEdit()
         return;
     }
 
-    const bool percentDuration = (static_cast<const Node*>(startNode)->nodeType == NodeInfo::Type::Modulator);
+    const NodeInfo::Kind startKind = static_cast<const Node*>(startNode)->nodeType;
+
+    const bool percentDuration = NodeInfo::kindTraits[static_cast<int>(startKind)].isModulator;
 
     auto durationFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, ArrowInfo::maximumDurationMs);
 
@@ -71,6 +76,8 @@ void Arrow::beginLabelEdit()
         const int drawnDuration = getDuration();
 
         arrow.durationOverride.setValue(drawnDuration, nullptr);
+
+        seededDuration = drawnDuration;
     }
 
     labelEditor->bindEditor(arrowTree, ValueTreeIdentifiers::ArrowDuration);
@@ -81,6 +88,29 @@ void Arrow::beginLabelEdit()
     labelEditor->beginEditing();
 
     repaint();
+}
+
+void Arrow::watchDurationEdit()
+{
+    const std::function<void()> finishEdit = labelEditor->onEditFinished;
+
+    labelEditor->onEditFinished = [this, finishEdit] {
+        const int seed = seededDuration;
+
+        seededDuration = ArrowInfo::noDurationOverride;
+
+        if (seed != ArrowInfo::noDurationOverride && arrowTree.isValid()) {
+            ArrowProperties arrow(arrowTree);
+
+            const int durationOverride = arrow.durationOverride;
+
+            if (durationOverride == seed) {
+                arrow.durationOverride.setValue(ArrowInfo::noDurationOverride, nullptr);
+            }
+        }
+
+        finishEdit();
+    };
 }
 
 void Arrow::startProgress(int trailId, int durationMs, int elapsedMs, juce::Colour colour, bool oneShot, BridgeCommands::TrailSource source)
@@ -244,7 +274,9 @@ juce::String Arrow::getLabelText() const
 
     const int duration = getDuration();
 
-    if (static_cast<const Node*>(startNode)->nodeType == NodeInfo::Type::Modulator) {
+    const NodeInfo::Kind startKind = static_cast<const Node*>(startNode)->nodeType;
+
+    if (NodeInfo::kindTraits[static_cast<int>(startKind)].isModulator) {
         const int durationPercent = duration / ArrowInfo::millisecondsPerDurationPercent;
 
         return juce::String(durationPercent) + "%";
@@ -320,11 +352,11 @@ ArsNovaUI::ArrowVisual::ShaftStyle Arrow::shaftStyle() const
         return ArsNovaUI::ArrowVisual::ShaftStyle::Solid;
     }
 
-    if (static_cast<const Node*>(startNode)->nodeType == NodeInfo::Type::TraversalFlag) {
+    if (static_cast<const Node*>(startNode)->nodeType == NodeInfo::Kind::TraversalFlag) {
         return ArsNovaUI::ArrowVisual::ShaftStyle::Dashed;
     }
 
-    if (endNode == nullptr || static_cast<const Node*>(endNode)->nodeType != NodeInfo::Type::Root || startNode->arrowPointsToParent) {
+    if (endNode == nullptr || static_cast<const Node*>(endNode)->nodeType != NodeInfo::Kind::Root || startNode->arrowPointsToParent) {
         return ArsNovaUI::ArrowVisual::ShaftStyle::Solid;
     }
 

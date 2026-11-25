@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Core/Model/RTData.h"
+#include "Core/Model/GraphSnapshot.h"
+#include "Core/Script/RTScript.h"
 #include "Processor/Document/TraversalRuleState.h"
 #include "Core/Script/ScriptCompiler.h"
 
@@ -12,35 +13,35 @@
 #include <vector>
 
 /*
-    The hand-off of everything the audio thread reads from the message thread that builds it.
-    Playback reads the graph's nodes and the compiled traversal script from one immutable
-    Snapshot (RTData.h) behind an atomic pointer: beginBlock loads that pointer once per block and
-    endBlock ends the block, and the audio thread never writes to a snapshot.
+    The hand-off of everything the audio thread reads - the graph and the compiled traversal script
+    - from the message thread that builds it. Playback reads one unchanging snapshot per block; to
+    change what it sees, the message thread copies the snapshot, replaces a part and publishes the
+    copy. It also decides which root playback starts from.
 
-    To change what playback sees, a caller takes a copy with beginEdit, replaces one member and
-    calls publish. publishGraphs merges rebuilt graphs into the published nodes in one snapshot,
-    drops those graphs' stale nodes and sets startRootId, the root the audio thread starts walking
-    from: the lowest-id root no arrow points into, or the lowest-id root when every root has one.
-    publishScript publishes a compiled script, and publishActiveTraversalRule compiles the active
-    rule's source, publishes it if it compiled and returns the compile result.
+    It watches the traversal rules itself, so a rule made live, deleted or restored by undo reaches
+    playback whether or not the rules window is open. It republishes only when the playing rule or
+    its text has actually changed - at once, or shortly after typing pauses - so editing other rules
+    never resets the playing script's variables.
 
-    It listens to the rule state's rules and folders, so a rule deleted, restored by undo or made
-    live reaches the audio thread whether or not the rules window is open. After a change it
-    publishes only when the active rule's id or source differs from the last one it compiled: at
-    once for any change other than typing, and 250 ms after typing in the active rule pauses.
-    Renaming, moving or adding rules and folders, and typing in another rule, publish nothing, so
-    they never reset the variables of the script that is playing. The rules window only compiles
-    the text to show errors.
-
-    The audio thread must never free a snapshot. blockEpoch is odd while a block runs, so publish
-    frees the snapshot it replaces on the spot when the epoch is even, and otherwise parks it in
-    retiredSnapshots until a later publish finds the epoch has moved on. releaseRetiredSnapshots
-    empties that list once playback has stopped.
-
-    SequenceTreeAudioProcessor owns it and brackets each processBlock with BlockScope.
-    RTGraphBuilder publishes graphs, and the publisher itself republishes the active rule.
-    Publishing happens on the message thread only.
+    The audio thread must never free memory, so a replaced snapshot is freed only when no block is
+    running, and is kept until a later publish otherwise. The processor owns it, and publishing
+    happens on the message thread only.
 */
+
+struct GraphUpdate {
+
+    int graphId = 0;
+
+    GraphSnapshot::NodeMap nodes;
+};
+
+struct Snapshot {
+
+    std::shared_ptr<GraphSnapshot::NodeMap> globalNodes;
+    std::shared_ptr<RTScript>               traversalScript;
+
+    std::uint64_t generation = 0;
+};
 
 class AudioSnapshotPublisher : private juce::ValueTree::Listener,
                                private juce::Timer
@@ -85,7 +86,7 @@ private:
     void publishChangedTraversalRule();
     void collectRetiredSnapshots    ();
 
-    static int findStartRootId(const NodeMap& nodes);
+    static int findStartRootId(const GraphSnapshot::NodeMap& nodes);
 
     struct RetiredSnapshot
     {

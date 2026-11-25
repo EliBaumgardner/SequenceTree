@@ -11,11 +11,13 @@ MenuBar::MenuBar(NodeCanvas& nodeCanvas)
     settingsIcon.icon  = &ArsNovaUI::IconLibrary::get().settings;
     nodeIcon.icon      = &ArsNovaUI::IconLibrary::get().ringDot;
     traversalIcon.icon = &ArsNovaUI::IconLibrary::get().route;
+    terminalIcon.icon  = &ArsNovaUI::IconLibrary::get().terminal;
 
     treeIcon.setTooltip("Tree");
     settingsIcon.setTooltip("Settings");
     nodeIcon.setTooltip("Node settings");
     traversalIcon.setTooltip("Traversal settings");
+    terminalIcon.setTooltip("Traversal rules");
 
     treeIcon.setEnabled(false);
 
@@ -24,6 +26,7 @@ MenuBar::MenuBar(NodeCanvas& nodeCanvas)
     addAndMakeVisible(settingsIcon);
     addAndMakeVisible(nodeIcon);
     addAndMakeVisible(traversalIcon);
+    addAndMakeVisible(terminalIcon);
 }
 
 void MenuBar::paintOverBar(juce::Graphics& graphics)
@@ -32,7 +35,7 @@ void MenuBar::paintOverBar(juce::Graphics& graphics)
 
     graphics.setColour(lookAndFeel.accentColour);
 
-    for (const ArsNovaUI::IconButton* icon : { &nodeIcon, &traversalIcon }) {
+    for (const ArsNovaUI::IconButton* icon : { &nodeIcon, &traversalIcon, &terminalIcon }) {
         if (icon->state.isSelected) {
             const auto iconBounds = icon->getBounds().toFloat();
 
@@ -70,4 +73,8 @@ void MenuBar::resized()
     iconY += iconHeight + iconGap;
 
     traversalIcon.setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
+
+    iconY += iconHeight + iconGap;
+
+    terminalIcon.setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
 }

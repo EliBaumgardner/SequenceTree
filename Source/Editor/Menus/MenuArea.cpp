@@ -16,6 +16,7 @@ MenuArea::MenuArea(NodeCanvas& nodeCanvas, TraversalMenu& traversalMenu, NodeMen
     menuBar->settingsIcon.onClick  = [this] { onSettingsClicked(); };
     menuBar->traversalIcon.onClick = [this] { togglePanel(ActivePanel::Traversal); };
     menuBar->nodeIcon.onClick      = [this] { togglePanel(ActivePanel::Node); };
+    menuBar->terminalIcon.onClick  = [this] { toggleRules(); };
 
     addAndMakeVisible(topBar);
     addAndMakeVisible(menuBar.get());
@@ -56,6 +57,13 @@ void MenuArea::resized()
     nodeMenu.setBounds(bounds);
 }
 
+void MenuArea::setRulesSelected(bool isSelected)
+{
+    menuBar->terminalIcon.setSelected(isSelected);
+
+    menuBar->repaint();
+}
+
 int MenuArea::narrowestHeight() const
 {
     const int barHeight    = ArsNovaUI::Theme::barHeight;
@@ -65,7 +73,8 @@ int MenuArea::narrowestHeight() const
     const int iconHeight   = juce::roundToInt(iconWidth * ArsNovaUI::Theme::buttonAspectRatio);
     const int iconGap      = juce::roundToInt(iconWidth * ArsNovaUI::Theme::iconGapRatio);
     const int groupGap     = juce::roundToInt(iconWidth * MenuBar::groupGapRatio);
-    const int columnHeight = iconInset * 2 + iconHeight * menuIconCount + iconGap + groupGap;
+    const int iconGapCount = menuIconCount - 2;
+    const int columnHeight = iconInset * 2 + iconHeight * menuIconCount + iconGap * iconGapCount + groupGap;
 
     return juce::jmax(columnHeight, traversalMenu.narrowestHeight(), nodeMenu.narrowestHeight());
 }
@@ -87,4 +96,18 @@ void MenuArea::togglePanel(ActivePanel panel)
 
     resized();
     menuBar->repaint();
+}
+
+void MenuArea::toggleRules()
+{
+    const bool opening = !menuBar->terminalIcon.state.isSelected;
+
+    setRulesSelected(opening);
+
+    if (opening) {
+        onRulesOpened();
+    }
+    else {
+        onRulesClosed();
+    }
 }

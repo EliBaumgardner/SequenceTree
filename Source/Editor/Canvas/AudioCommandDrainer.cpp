@@ -108,8 +108,8 @@ void AudioCommandDrainer::drainArrows()
             const Node* const startNode = static_cast<const Node*>(arrow->startNode);
             const Node* const endNode   = static_cast<const Node*>(arrow->endNode);
 
-            const bool startsAtFlag = startNode != nullptr && startNode->nodeType == NodeInfo::Type::TraversalFlag;
-            const bool endsAtFlag   = endNode   != nullptr && endNode->nodeType   == NodeInfo::Type::TraversalFlag;
+            const bool startsAtFlag = startNode != nullptr && startNode->nodeType == NodeInfo::Kind::TraversalFlag;
+            const bool endsAtFlag   = endNode   != nullptr && endNode->nodeType   == NodeInfo::Kind::TraversalFlag;
 
             if (startsAtFlag || endsAtFlag) {
                 continue;

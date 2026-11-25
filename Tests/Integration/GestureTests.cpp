@@ -127,10 +127,27 @@ struct GestureCanvas
     GraphDocument                document    { graph, processor.document.undoManager, processor.document.canvasSettings };
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
     NodeCanvas                   canvas      { document, processor.bridge, processor.document.ornamentLibraries, lookAndFeel };
-    NotePreviewGestures          notePreview { processor.playback.traversalSession, processor.rtGraphBuilder };
+    NotePreviewGestures          notePreview { processor.playback.traversalSession, graph.traversals };
     NodeController               controller  { canvas, document, notePreview, processor.document.ornamentLibraries };
 };
 
+
+TEST_CASE("the note preview tool marks the session as previewing from entering it until leaving it for any other tool", "[gestures][preview]")
+{
+    GestureCanvas fixture;
+
+    const std::atomic<bool>& previewToolActive = fixture.processor.playback.traversalSession.previewToolActive;
+
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+    CHECK(previewToolActive.load());
+
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+    CHECK_FALSE(previewToolActive.load());
+
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::None);
+    CHECK_FALSE(previewToolActive.load());
+}
 
 TEST_CASE("deleting the selection removes every selected node in one undo transaction", "[gestures][selection]")
 {
@@ -392,4 +409,42 @@ TEST_CASE("traversals typed on a root reach the saved document without playing",
     CHECK(first.traversalInstance  == 0);
     CHECK(second.traversalId       == 5);
     CHECK(second.traversalInstance == 1);
+}
+
+TEST_CASE("undoing traversals typed on a root puts the root's traversals back, and playing keeps them", "[gestures][roots][undo]")
+{
+    GestureCanvas fixture;
+
+    const int rootId = fixture.addRoot(100);
+
+    fixture.canvas.handleAsyncUpdate();
+
+    RootNode* const rootNode = dynamic_cast<RootNode*>(fixture.canvas.nodeManager.find(rootId));
+
+    REQUIRE(rootNode != nullptr);
+
+    ArsNovaUI::ValueEditor& traversalEditor = rootNode->rootRectangle.traversalEditor;
+
+    traversalEditor.commitText("4");
+    traversalEditor.boundValue.getValueSource().sendChangeMessage(true);
+
+    traversalEditor.commitText("4 5b");
+    traversalEditor.boundValue.getValueSource().sendChangeMessage(true);
+
+    const juce::ValueTree traversalChildrenIds = fixture.graph.getNode(rootId).getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
+
+    REQUIRE(traversalChildrenIds.getNumChildren() == 2);
+
+    fixture.processor.document.undoManager.undo();
+
+    REQUIRE(traversalChildrenIds.getNumChildren() == 1);
+
+    fixture.canvas.setPlaybackActive(true);
+
+    REQUIRE(traversalChildrenIds.getNumChildren() == 1);
+
+    const TraversalReferenceProperties remaining(traversalChildrenIds.getChild(0));
+
+    CHECK(remaining.traversalId       == 4);
+    CHECK(remaining.traversalInstance == 0);
 }

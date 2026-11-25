@@ -18,15 +18,15 @@ RTGraphBuilder::RTGraphBuilder(GraphState& graphState, OrnamentLibraries& orname
       ornamentLibraries(ornamentLibraries),
       snapshots        (snapshots)
 {
-    graphState.nodeMap.addListener(this);
-    graphState.traversals.map.addListener(this);
+    graphState.nodeMap         .addListener(this);
+    graphState.traversals.map  .addListener(this);
     ornamentLibraries.libraries.addListener(this);
 }
 
 RTGraphBuilder::~RTGraphBuilder()
 {
-    graphState.nodeMap.removeListener(this);
-    graphState.traversals.map.removeListener(this);
+    graphState.nodeMap         .removeListener(this);
+    graphState.traversals.map  .removeListener(this);
     ornamentLibraries.libraries.removeListener(this);
 }
 
@@ -154,7 +154,7 @@ void RTGraphBuilder::updateDurationMaps(std::span<const int> nodeIds)
         return;
     }
 
-    edit->globalNodes = std::make_shared<NodeMap>(*edit->globalNodes);
+    edit->globalNodes = std::make_shared<GraphSnapshot::NodeMap>(*edit->globalNodes);
 
     durationRefreshScratch.clear();
 
@@ -185,7 +185,7 @@ void RTGraphBuilder::updateDurationMaps(std::span<const int> nodeIds)
         }
 
         auto& globalNodes    = edit->globalNodes->sortedById;
-        const auto globalNode = std::ranges::lower_bound(globalNodes, targetId, {}, &RTNode::nodeID);
+        const auto globalNode = std::ranges::lower_bound(globalNodes, targetId, {}, &GraphSnapshot::Node::nodeID);
 
         if (globalNode == globalNodes.end() || globalNode->nodeID != targetId) {
             continue;
@@ -256,37 +256,6 @@ void RTGraphBuilder::handleAsyncUpdate()
     publishQueuedGraphs();
 }
 
-RTtraversal RTGraphBuilder::buildRTtraversal(TraversalKey key)
-{
-    RTtraversal rtTraversal;
-    rtTraversal.key = key;
-
-    juce::ValueTree traversalData = graphState.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, key.typeId);
-
-    const TraversalProperties traversal(traversalData);
-
-    if (traversalData.isValid()) {
-        const double storedTempoMultiplier = traversal.tempoMultiplier;
-
-        if (storedTempoMultiplier > 0.0) {
-            rtTraversal.tempoMultiplier = juce::jlimit(RTtraversal::minimumTempoMultiplier, RTtraversal::maximumTempoMultiplier, storedTempoMultiplier);
-        }
-
-        if (! traversal.channel.isUsingDefault()) {
-            rtTraversal.channel = traversal.channel;
-        }
-
-        if (! traversal.transpose.isUsingDefault()) {
-            rtTraversal.transpose = traversal.transpose;
-        }
-
-        if (! traversal.velocity.isUsingDefault()) {
-            rtTraversal.velocityMultiplier = traversal.velocity;
-        }
-    }
-
-    return rtTraversal;
-}
 
 void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
 {
@@ -337,10 +306,10 @@ void RTGraphBuilder::discardGraph(int graphId)
 {
     builtGraphIds.erase(graphId);
 
-    queueGraph(graphId, NodeMap{});
+    queueGraph(graphId, GraphSnapshot::NodeMap{});
 }
 
-void RTGraphBuilder::queueGraph(int graphId, NodeMap graphNodes)
+void RTGraphBuilder::queueGraph(int graphId, GraphSnapshot::NodeMap graphNodes)
 {
     std::erase_if(queuedGraphs, [graphId](const GraphUpdate& queued) { return queued.graphId == graphId; });
 
@@ -423,7 +392,7 @@ void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildM
 
         int loopLimit = properties.loopLimit;
 
-        RTNode rtNode;
+        GraphSnapshot::Node rtNode;
 
         tempNodeMap[nodeId]      = currentValueTree;
         rtNode.graphID           = properties.rootNodeId;
@@ -448,15 +417,15 @@ void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildM
         }
 
         if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isModulator) {
-            rtNode.pitchOffset = properties.modAmount;
+            rtNode.modulatorPitchOffset = properties.modAmount;
         }
 
         for (int i = 0; i < nodeValueTreeTraversals.getNumChildren(); i++) {
             const TraversalReferenceProperties reference(nodeValueTreeTraversals.getChild(i));
 
-            const TraversalKey key { reference.traversalId, reference.traversalInstance };
+            const TraversalInfo::Key key { reference.traversalId, reference.traversalInstance };
 
-            rtNode.traversals.push_back(buildRTtraversal(key));
+            rtNode.traversals.push_back(graphState.traversals.settingsFor(key));
         }
 
         juce::ValueTree parentValueTree = graphState.getNodeParent(rtNode.nodeID);
@@ -467,7 +436,7 @@ void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildM
             auto parentIt = builtNodes.find(parentId);
 
             if (parentIt != builtNodes.end()) {
-                RTNode& parentNode = parentIt->second;
+                GraphSnapshot::Node& parentNode = parentIt->second;
 
                 rtNode.parentId = parentId;
 
@@ -506,7 +475,7 @@ void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildM
 
             const int storedChannel = note.midiChannel;
 
-            RTNote rtNote;
+            GraphSnapshot::Note rtNote;
 
             rtNote.pitch       = note.midiPitch;
             rtNote.velocity    = note.midiVelocity;
@@ -541,7 +510,7 @@ void RTGraphBuilder::createRTNodeConnections(NodeBuildMap& builtNodes, std::unor
                 continue;
             }
 
-            RTConnection& connection = connectionFor(builtNodes[id], childId);
+            GraphSnapshot::Connection& connection = connectionFor(builtNodes[id], childId);
 
             classifyRootConnection(nodeValueTree, childIdTree, childDataTree, connection);
 
@@ -552,9 +521,9 @@ void RTGraphBuilder::createRTNodeConnections(NodeBuildMap& builtNodes, std::unor
     }
 }
 
-void RTGraphBuilder::fillDurationMap(const juce::ValueTree& nodeValueTree, RTNode& rtNode)
+void RTGraphBuilder::fillDurationMap(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode)
 {
-    for (RTConnection& connection : rtNode.connections) {
+    for (GraphSnapshot::Connection& connection : rtNode.connections) {
         connection.duration = -1;
     }
 
@@ -597,7 +566,7 @@ void RTGraphBuilder::fillDurationMap(const juce::ValueTree& nodeValueTree, RTNod
                 continue;
             }
 
-            RTConnection& connection = connectionFor(rtNode, childId);
+            GraphSnapshot::Connection& connection = connectionFor(rtNode, childId);
 
             if (childTree.getType() != ValueTreeIdentifiers::AlternativeNodeData
                 && childTree.getType() != ValueTreeIdentifiers::AlternativeModulatorData) {
@@ -616,7 +585,7 @@ void RTGraphBuilder::fillDurationMap(const juce::ValueTree& nodeValueTree, RTNod
 
         const ArrowProperties arrow(arrowTree);
 
-        RTNode::DanglingArrow dangling;
+        GraphSnapshot::Node::DanglingArrow dangling;
 
         dangling.duration   = ArrowInfo::Settings::durationFromDelta(ArrowBindingOps::getArrowInfo(arrowTree), tipX, tipY);
         dangling.countLimit = arrow.countLimit;
@@ -627,7 +596,7 @@ void RTGraphBuilder::fillDurationMap(const juce::ValueTree& nodeValueTree, RTNod
     }
 }
 
-void RTGraphBuilder::fillEncapsulation(const juce::ValueTree& nodeValueTree, RTNode& rtNode)
+void RTGraphBuilder::fillEncapsulation(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode)
 {
     const NodeProperties properties(nodeValueTree);
 
@@ -648,7 +617,7 @@ void RTGraphBuilder::fillEncapsulation(const juce::ValueTree& nodeValueTree, RTN
     rtNode.encapsulationEntryId = memberNodeIds.front();
 }
 
-void RTGraphBuilder::fillTraversalFlag(const juce::ValueTree& nodeValueTree, RTNode& rtNode)
+void RTGraphBuilder::fillTraversalFlag(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode)
 {
     const NodeProperties flag(nodeValueTree);
 
@@ -661,7 +630,7 @@ void RTGraphBuilder::fillTraversalFlag(const juce::ValueTree& nodeValueTree, RTN
         return;
     }
 
-    rtNode.flag.traversal        = buildRTtraversal({ std::abs(flagValue), flagInstance });
+    rtNode.flag.traversal        = graphState.traversals.settingsFor({ std::abs(flagValue), flagInstance });
     rtNode.flag.removesTraversal = flagValue < 0;
 
     if (flagChildren.getNumChildren() > 0) {
@@ -731,7 +700,7 @@ void RTGraphBuilder::rememberOwners(juce::ValueTree graphOwner, const juce::Valu
     triggerAsyncUpdate();
 }
 
-void RTGraphBuilder::collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalKey>& disabledKeys)
+void RTGraphBuilder::collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys)
 {
     juce::ValueTree disabledTraversals = owner.getChildWithName(ValueTreeIdentifiers::DisabledTraversalIds);
 
@@ -749,7 +718,7 @@ void RTGraphBuilder::collectDisabledTraversals(const juce::ValueTree& owner, std
 void RTGraphBuilder::classifyRootConnection(const juce::ValueTree& parentValueTree,
                                             const juce::ValueTree& childIdTree,
                                             const juce::ValueTree& childValueTree,
-                                            RTConnection& connection)
+                                            GraphSnapshot::Connection& connection)
 {
     const NodeProperties parentProperties(parentValueTree);
 
@@ -769,9 +738,9 @@ void RTGraphBuilder::classifyRootConnection(const juce::ValueTree& parentValueTr
     connection.isCrossRoot = isOtherRoot && (isCrossRootTreeArrow || isNodeArrow);
 }
 
-RTConnection& RTGraphBuilder::connectionFor(RTNode& node, int childId)
+GraphSnapshot::Connection& RTGraphBuilder::connectionFor(GraphSnapshot::Node& node, int childId)
 {
-    for (RTConnection& connection : node.connections) {
+    for (GraphSnapshot::Connection& connection : node.connections) {
         if (connection.childId == childId) {
             return connection;
         }
@@ -783,16 +752,16 @@ RTConnection& RTGraphBuilder::connectionFor(RTNode& node, int childId)
     return node.connections.back();
 }
 
-NodeMap RTGraphBuilder::freezeNodes(NodeBuildMap& source)
+GraphSnapshot::NodeMap RTGraphBuilder::freezeNodes(NodeBuildMap& source)
 {
-    NodeMap frozen;
+    GraphSnapshot::NodeMap frozen;
     frozen.sortedById.reserve(source.size());
 
     for (auto& [nodeId, node] : source) {
         frozen.sortedById.push_back(std::move(node));
     }
 
-    std::ranges::sort(frozen.sortedById, {}, &RTNode::nodeID);
+    std::ranges::sort(frozen.sortedById, {}, &GraphSnapshot::Node::nodeID);
 
     return frozen;
 }

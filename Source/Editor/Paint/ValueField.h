@@ -1,35 +1,28 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "Editor/Canvas/CanvasToolHandler.h"
 #include <array>
 #include <optional>
 #include <vector>
 
 /*
-    The paint mode of the canvas: a coloured glow over the canvas that shows one value of every
-    node (pitch, duration or velocity, the PaintLayer) as brightness around the node, and a brush
-    that changes those values by painting. For each of the three layers it keeps paintDensity, a
-    number from 0 to 1 for every pixel of the canvas, which the brush raises or, when erasing,
-    lowers.
+    The paint mode of the canvas: a coloured glow that shows one value of every node - pitch,
+    duration or velocity - as brightness around it, and a brush that changes those values by
+    painting. The brush raises (or, erasing, lowers) a density laid over the canvas, and each node
+    it touches takes the highest (or lowest) density under it as its value; each stroke is one undo
+    step. Holding the brush still keeps painting, and when the view pans or zooms during a stroke
+    the brush carries on from where the nodes now are on screen. The glow is drawn over the graph rather than the screen,
+    so panning and zooming redraw nothing.
 
-    paintStroke applies the brush between two points: it adds to the density under the brush and
-    sets the value of each node the stroke touches to the highest (or, erasing, lowest) density
-    under that node, scaled to 0..127, written to the node's first MIDI note without an undo
-    transaction. endStroke finishes the stroke. While a stroke is held still, a timer keeps
-    painting at the same point. refresh redraws the whole glow into image, which covers the graph
-    rather than the screen, and refreshAround redraws only the part one node's glow reaches.
-    NodeCanvas::paint draws image through imageToGraph and the view transform while the Paint
-    tool is active, so panning and zooming redraw nothing, and setActivePaintLayer switches layers.
-
-    NodeController calls paintStroke and endStroke from mouse events, PaintToolSettings sets the
-    brush colour, radius and flow, and NodeCanvas owns it and refreshes it after changes to the
-    graph and the view.
+    NodeCanvas owns it, NodeController feeds it the brush strokes, and PaintToolSettings sets the
+    brush.
 */
 
 class NodeCanvas;
 class Node;
 
-class ValueField : public juce::Timer
+class ValueField : public juce::Timer, public CanvasToolHandler
 {
 public:
 
@@ -38,6 +31,10 @@ public:
     explicit ValueField(NodeCanvas& nodeCanvas);
     ~ValueField() override;
 
+    bool respondToToolMouse(const juce::MouseEvent& event, MouseAction action) override;
+
+    void switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch) override;
+
     void setActivePaintLayer(PaintLayer layer);
     void updateBrushCursor ();
 
@@ -45,7 +42,8 @@ public:
     void refresh ();
 
     void paintStroke(juce::Point<float> canvasPosition, bool isStart, bool erase = false);
-    void endStroke  ();
+    void reseedStroke ();
+    void endStroke ();
 
     enum class PaintLayer { Pitch, Duration, Velocity };
 

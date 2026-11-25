@@ -7,20 +7,13 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The window for editing ornaments (see OrnamentLibraries): an OrnamentBuildPanel for the active
-    ornament on the left and an OrnamentSelectionPanel listing the libraries on the right, with
-    the selection panel's width set by dragging its edge and never below what its content needs.
-    narrowestSize is the smallest size that fits both.
+    The window for editing ornaments: the build panel for the chosen ornament on the left, and the
+    list of libraries on the right, whose width is set by dragging its edge. Undo and redo inside it
+    act on the ornaments' own history, kept apart from the graph's; every other key command goes on
+    to the editor, and Escape leaves the build panel's modes.
 
-    Escape, handled in keyPressed, leaves host-picking or arrow mode in the build panel. Undo and
-    redo are commands of the editor's EditorCommandManager, whose key mappings the window listens
-    to on itself: while focus is inside it the manager sends those two commands here, and perform
-    runs them on the UndoManager it is given, which the editor passes as the ornament undo
-    manager, apart from the one for the graph. The window lists no other command, so the manager
-    sends every other command typed while focus is inside it on to the editor.
-
-    BottomBar opens it in a pop-up window, so it takes the CustomLookAndFeel in its constructor
-    and sets it on itself.
+    It opens in a pop-up when the bottom bar's ornament button asks, and, having no parent, sets its
+    own look-and-feel.
 */
 
 class OrnamentLibraries;

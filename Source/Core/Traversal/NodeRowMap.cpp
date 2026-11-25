@@ -66,9 +66,9 @@ int NodeRowMap::claim(int nodeId) noexcept
         return -1;
     }
 
-    keys    [slot]                                = nodeId;
+    keys    [slot]  = nodeId;
 
-    rowOfKey[slot]                                = rowCount;
+    rowOfKey[slot] = rowCount;
     keyOfRow[static_cast<std::size_t>(rowCount)]  = static_cast<int>(slot);
     rowCount = rowCount + 1;
 

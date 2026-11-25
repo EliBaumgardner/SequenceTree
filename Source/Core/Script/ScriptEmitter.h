@@ -9,22 +9,19 @@
 #include "ScriptSyntaxTree.h"
 
 /*
-    The last phase of the compiler: it walks the ClassDeclaration and writes the RTScript, the only
-    thing that leaves Source/Core/Script. run declares the globals, members and functions, emits each
-    function's instructions, and then emits the two functions that set the variables' starting
-    values (globalInitFunction and memberInitFunction). While emitting it checks what the Parser
-    could not: every name is declared, types agree (it inserts a conversion between int, float and
-    double where one is allowed), Node properties exist and are only assigned where they are
-    writable (nodeFieldTable), and calls are valid: advance, playNote, user functions with the
-    right arguments, and core::random after 'import core'.
+    The compiler's last phase: it walks the syntax tree and writes the instructions the audio thread
+    runs. It is also where a script's meaning is checked, which the grammar alone cannot do: every
+    name must be declared, types must agree (converting between number types where that is allowed),
+    node properties must exist and only writable ones may be assigned, and calls must have the right
+    arguments. Each error is recorded against the text it concerns, the broken statement is dropped
+    and writing goes on, so one compile reports several errors. It also measures the deepest stack
+    and most variables each function needs, and rejects a script that would exceed what the audio
+    thread allows.
 
-    Each error becomes a ScriptDiagnostic that marks the text it concerns. A function that can find
-    an error returns an Emitted value: what it emitted, or an EmitFailure once the diagnostic is
-    filed, and each caller passes the failure up to emitSequence, which drops the broken
-    statement and goes on with the next. The Emitter also counts the deepest stack and most
-    locals a function uses, and rejects a script that would exceed RTScript's limits. An Emitter
-    lives for one compile, made by compileTraversalScript.
+    Each compile makes one and discards it.
 */
+
+/* possible refactor needed, the emitter is over 1k lines, and pre existing libraries could be leveraged as well, like lua. Investigate */
 
 struct LoopFrame
 {

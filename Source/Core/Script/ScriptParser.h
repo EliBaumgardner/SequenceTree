@@ -10,18 +10,14 @@
 #include "ScriptSyntaxTree.h"
 
 /*
-    The second phase of the compiler: it checks that the tokens follow the language's grammar and
-    builds the ClassDeclaration they describe. run reads the imports, any variables before the
-    class, the class with its members and functions, and any variables after it. Inside functions,
-    parseStatement reads declarations, assignments, calls, if / else, for, while, break, continue
-    and return, and parseExpression reads operators in order of precedence (precedenceOf).
+    The compiler's second phase: it checks that the tokens follow the language's grammar and builds
+    the syntax tree they describe - the imports, the global variables, the class with its variables
+    and functions, and inside each function its statements and expressions, with operators read in
+    their order of precedence. When the grammar breaks it records an error, skips to the end of the
+    broken statement or member and carries on, so one compile can list several errors. Whether names
+    exist and types agree is left to the emitter.
 
-    It reports a break in the grammar as a ScriptDiagnostic. Every function that reads the tokens
-    returns a Parsed value: the thing it read, or a ParseFailure once the diagnostic is filed, and
-    each caller passes a failure up. The loops over class members, global variables and statements
-    stop the failure, call recover to skip to the end of the broken member or statement and carry
-    on, so one compile can list several errors. It does not check that names exist or that types
-    agree; the Emitter does. A Parser lives for one compile, made by compileTraversalScript.
+    Each compile makes one and discards it.
 */
 
 struct ParseFailure

@@ -11,7 +11,6 @@ TraversalFlagNode::TraversalFlagNode(juce::UndoManager& undoManager, GraphState&
       traversalNumEditor(undoManager),
       graphState        (graphState)
 {
-    nodeType        = NodeInfo::Type::TraversalFlag;
     takesArrowHeads = false;
     connectsByDrag  = true;
 

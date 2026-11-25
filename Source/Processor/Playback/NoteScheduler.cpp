@@ -1,24 +1,27 @@
 #include "NoteScheduler.h"
 #include "Core/Model/ArrowInfo.h"
+#include "Core/Model/TrustedNonblocking.h"
 #include <algorithm>
 #include <functional>
 
-NoteScheduler::NoteScheduler()
+NoteScheduler::NoteScheduler(NoteBudget& budget) : budget(budget)
 {
     activeNotes.reserve(maxExpectedActiveNotes);
 }
 
-void NoteScheduler::scheduleNote(const RTNode& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
-                                 const NoteVoicing& voicing)
+void NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
+                                 const NoteVoicing& voicing) noexcept [[clang::nonblocking]]
 {
     const bool isConnectionTrigger = trigger == NoteTrigger::Connection;
 
     const double durationSamples = timing.duration / ArrowInfo::millisecondsPerSecond * context.sampleRate / timing.tempoMultiplier;
     const double lengthInSamples = juce::jmax(1.0, durationSamples);
 
+    const int noteOnSample = static_cast<int>(timing.sample);
+
     ActiveNote newNote;
 
-    if (static_cast<int>(activeNotes.size()) >= maxExpectedActiveNotes) {
+    if (activeNotes.size() >= activeNotes.capacity()) {
         return;
     }
 
@@ -29,8 +32,8 @@ void NoteScheduler::scheduleNote(const RTNode& node, NoteRole role, NoteTrigger 
     newNote.sound               = voicing.sound;
     newNote.isConnectionTrigger = isConnectionTrigger;
     newNote.remainingSamples    = timing.sample + lengthInSamples;
-    newNote.event.pitch         = RTNote::fallbackValue;
-    newNote.event.velocity      = RTNote::fallbackValue;
+    newNote.event.pitch         = GraphSnapshot::Note::fallbackValue;
+    newNote.event.velocity      = GraphSnapshot::Note::fallbackValue;
     newNote.event.duration      = timing.duration;
 
     applyVoicing(newNote, node, voicing);
@@ -41,22 +44,24 @@ void NoteScheduler::scheduleNote(const RTNode& node, NoteRole role, NoteTrigger 
         startOrnamentStep(newNote, node.ornament, timing.sample);
     }
 
-    activeNotes.push_back(newNote);
+    TRUSTED_NONBLOCKING(activeNotes.push_back(newNote));
 
     if (isNoteSounding(newNote)) {
-        const juce::uint8 noteOnVelocity = static_cast<juce::uint8>(newNote.event.velocity);
-
-        const int noteOnSample = static_cast<int>(timing.sample);
-
-        const juce::MidiMessage noteOn = juce::MidiMessage::noteOn(newNote.event.midiChannel, newNote.event.pitch, noteOnVelocity);
-
-        context.midiMessages.addEvent(noteOn, noteOnSample);
+        ++budget.soundingNotes;
     }
+
+    sendNoteOn(activeNotes.back(), context, noteOnSample);
 }
 
-void NoteScheduler::continueOrnament(ActiveNote note, const RTNode* node, juce::MidiBuffer& midiMessages, double sample)
+void NoteScheduler::continueOrnament(ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]]
 {
-    std::span<const OrnamentStep> figure;
+    const int noteOnSample = static_cast<int>(sample);
+
+    std::span<const OrnamentInfo::Step> figure;
+
+    if (activeNotes.size() >= activeNotes.capacity()) {
+        return;
+    }
 
     if (node != nullptr) {
         figure = node->ornament;
@@ -66,28 +71,61 @@ void NoteScheduler::continueOrnament(ActiveNote note, const RTNode* node, juce::
 
     startOrnamentStep(note, figure, sample);
 
-    activeNotes.push_back(note);
+    TRUSTED_NONBLOCKING(activeNotes.push_back(note));
 
     if (isNoteSounding(note)) {
-        const juce::uint8 noteOnVelocity = static_cast<juce::uint8>(note.event.velocity);
+        ++budget.soundingNotes;
+    }
 
-        const int noteOnSample = static_cast<int>(sample);
+    sendNoteOn(activeNotes.back(), context, noteOnSample);
+}
 
-        const juce::MidiMessage noteOn = juce::MidiMessage::noteOn(note.event.midiChannel, note.event.pitch, noteOnVelocity);
+void NoteScheduler::sendNoteOn(ActiveNote& note, const DispatchContext& context, int sample) noexcept [[clang::nonblocking]]
+{
+    const juce::uint8 noteOnVelocity = static_cast<juce::uint8>(note.event.velocity);
 
-        midiMessages.addEvent(noteOn, noteOnSample);
+    const int bytesNeeded = budget.blockBytes + NoteBudget::bytesPerNoteEvent * (budget.soundingNotes + 1);
+
+    const bool fitsInBlock = bytesNeeded <= NoteBudget::hostReserveBytes;
+    const bool isHeard     = context.output == NoteOutput::Heard;
+
+    if (!isNoteSounding(note)) {
+        return;
+    }
+
+    if (!fitsInBlock) {
+        note.sound = Sound::Silent;
+        --budget.soundingNotes;
+
+        if (isHeard) {
+            budget.notesDropped = true;
+        }
+
+        return;
+    }
+
+    budget.blockBytes += NoteBudget::bytesPerNoteEvent;
+
+    TRUSTED_NONBLOCKING(const juce::MidiMessage noteOn = juce::MidiMessage::noteOn(note.event.midiChannel, note.event.pitch, noteOnVelocity));
+    TRUSTED_NONBLOCKING(context.midiMessages.addEvent(noteOn, sample));
+}
+
+void NoteScheduler::sendNoteOff(const ActiveNote& note, juce::MidiBuffer& midiMessages, int sample) noexcept [[clang::nonblocking]]
+{
+    if (isNoteSounding(note)) {
+        budget.blockBytes += NoteBudget::bytesPerNoteEvent;
+
+        TRUSTED_NONBLOCKING(const juce::MidiMessage noteOff = juce::MidiMessage::noteOff(note.event.midiChannel, note.event.pitch));
+        TRUSTED_NONBLOCKING(midiMessages.addEvent(noteOff, sample));
     }
 }
 
-void NoteScheduler::sendNoteOff(const ActiveNote& note, juce::MidiBuffer& midiMessages, int sample)
+void NoteScheduler::removeNote(int index) noexcept [[clang::nonblocking]]
 {
-    if (isNoteSounding(note)) {
-        midiMessages.addEvent(juce::MidiMessage::noteOff(note.event.midiChannel, note.event.pitch), sample);
+    if (isNoteSounding(activeNotes[index])) {
+        --budget.soundingNotes;
     }
-}
 
-void NoteScheduler::removeNote(int index)
-{
     activeNotes[index] = std::move(activeNotes.back());
 
     activeNotes.pop_back();
@@ -95,14 +133,20 @@ void NoteScheduler::removeNote(int index)
     orderedNotes = 0;
 }
 
-void NoteScheduler::clear()
+void NoteScheduler::clear() noexcept [[clang::nonblocking]]
 {
+    for (const ActiveNote& note : activeNotes) {
+        if (isNoteSounding(note)) {
+            --budget.soundingNotes;
+        }
+    }
+
     activeNotes.clear();
 
     orderedNotes = 0;
 }
 
-const NoteScheduler::ActiveNote* NoteScheduler::nextToExpire()
+const NoteScheduler::ActiveNote* NoteScheduler::nextToExpire() noexcept [[clang::nonblocking]]
 {
     while (orderedNotes < activeNotes.size()) {
         ++orderedNotes;
@@ -119,7 +163,7 @@ const NoteScheduler::ActiveNote* NoteScheduler::nextToExpire()
     return &activeNotes.front();
 }
 
-NoteScheduler::ActiveNote NoteScheduler::expireNext(juce::MidiBuffer& midiMessages, int sample)
+NoteScheduler::ActiveNote NoteScheduler::expireNext(juce::MidiBuffer& midiMessages, int sample) noexcept [[clang::nonblocking]]
 {
     sendNoteOff(activeNotes.front(), midiMessages, sample);
 
@@ -131,23 +175,27 @@ NoteScheduler::ActiveNote NoteScheduler::expireNext(juce::MidiBuffer& midiMessag
 
     --orderedNotes;
 
+    if (isNoteSounding(expiredNote)) {
+        --budget.soundingNotes;
+    }
+
     return expiredNote;
 }
 
-bool NoteScheduler::isNoteSounding(const ActiveNote& note)
+bool NoteScheduler::isNoteSounding(const ActiveNote& note) noexcept [[clang::nonblocking]]
 {
     return isNodeAudible(note.nodeType) && !note.isConnectionTrigger && note.sound == Sound::Audible;
 }
 
-bool NoteScheduler::isNodeAudible(NodeInfo::Kind nodeType)
+bool NoteScheduler::isNodeAudible(NodeInfo::Kind nodeType) noexcept [[clang::nonblocking]]
 {
     return NodeInfo::kindTraits[static_cast<int>(nodeType)].isAudible;
 }
 
-void NoteScheduler::applyVoicing(ActiveNote& note, const RTNode& node, const NoteVoicing& voicing)
+void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing)
 {
     if (!note.isConnectionTrigger && !node.notes.empty()) {
-        const RTNote& noteData = node.notes[0];
+        const GraphSnapshot::Note& noteData = node.notes[0];
 
         note.event.pitch       = noteData.pitch;
         note.event.velocity    = noteData.velocity;
@@ -162,7 +210,7 @@ void NoteScheduler::applyVoicing(ActiveNote& note, const RTNode& node, const Not
         }
 
         if (note.event.velocity <= 0) {
-            note.event.velocity = RTNote::fallbackValue;
+            note.event.velocity = GraphSnapshot::Note::fallbackValue;
         }
     }
 
@@ -183,7 +231,7 @@ void NoteScheduler::applyVoicing(ActiveNote& note, const RTNode& node, const Not
     }
 }
 
-void NoteScheduler::startOrnamentStep(ActiveNote& note, std::span<const OrnamentStep> figure, double sample)
+void NoteScheduler::startOrnamentStep(ActiveNote& note, std::span<const OrnamentInfo::Step> figure, double sample)
 {
     OrnamentProgress& progress = note.ornament;
 
@@ -197,7 +245,7 @@ void NoteScheduler::startOrnamentStep(ActiveNote& note, std::span<const Ornament
     if (progress.step < static_cast<int>(figure.size())) {
         const std::size_t stepIndex = static_cast<std::size_t>(progress.step);
 
-        const OrnamentStep& step = figure[stepIndex];
+        const OrnamentInfo::Step& step = figure[stepIndex];
 
         const int steppedPitch    = progress.basePitch + step.offset;
         const int steppedVelocity = juce::roundToInt(progress.baseVelocity * step.velocityPercent / velocityPercentScale);
@@ -205,7 +253,7 @@ void NoteScheduler::startOrnamentStep(ActiveNote& note, std::span<const Ornament
         note.event.pitch    = juce::jlimit(NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch, steppedPitch);
         note.event.velocity = juce::jlimit(NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, steppedVelocity);
 
-        for (const OrnamentStep& remainingStep : figure.subspan(stepIndex)) {
+        for (const OrnamentInfo::Step& remainingStep : figure.subspan(stepIndex)) {
             remainingWeight += remainingStep.durationWeight;
         }
 

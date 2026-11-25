@@ -7,16 +7,13 @@
 #include <vector>
 
 /*
-    Whether the open patch has changed since it was last written to its file or loaded from it.
-    hasChanges turns true when any tree added with watch has a property or child added, removed,
-    moved or changed, and every change from false to true or back sends a change message to the
-    listeners, which is how the patch controls grey their save button. setHasChanges is also how a
-    caller says the document now matches its file (false) or differs from it (true).
+    Whether the open patch differs from its file. It watches the graph, rules, colour presets and
+    canvas settings, turns on at any change to them, and tells its listeners whenever it turns on or
+    off, which is how the save button greys out. Loading and saving turn it off. The patch's own
+    name and file are not watched, since renaming moves the file at once, and nor are the host
+    parameters, which the audio thread may change while a change message would allocate.
 
-    PluginDocument owns one and watches the graph, traversal rules, colour presets and canvas
-    settings. applyRestoredState and savePatchFile set it false after a load or a save. The patch
-    tree is not watched, because renaming a patch moves its file at once, and neither are the host
-    parameters: the audio thread may change them, and a change message allocates.
+    PluginDocument owns it.
 */
 
 class UnsavedChanges : public juce::ValueTree::Listener, public juce::ChangeBroadcaster

@@ -4,34 +4,27 @@
 #include "RootRectangle.h"
 
 /*
-    The Node for the root of a tree, where a walk starts. It is drawn as the circle with a
-    RootRectangle on its left edge, which holds the text listing the traversals the root starts,
-    such as "1 2b, 3". Its sub-loop editor is the root's loop limit rather than a sub-loop limit.
+    The node at the root of a tree, where a walk starts, drawn as a circle with a box on its left
+    that lists the traversals it starts, such as "1 2b, 3". Typing in the box sets which traversals
+    the root starts, creating settings for any new one, as one undo step, and the box always shows
+    what the root holds, after an undo too. Its sub-loop badge is the root's loop limit.
 
-    equipTraversals reads the keys from that text with TraversalFlagFormat::parseKeys and makes
-    the root's TraversalChildrenIds list match: entries for keys no longer typed are removed,
-    new keys are added, and each key's traversal gets its settings in GraphState's traversals.
-    It runs whenever the text changes. bindToTree does the reverse, writing the root's current
-    keys into the text. getNodeCentre is the centre of the circle rather than of the whole
-    component, and getBodyExtent counts the rectangle as part of the body.
-
-    NodeManager creates it for a RootNodeData tree and NodeCanvas calls equipTraversals on every
-    root when playback starts.
+    NodeManager creates it.
 */
 
 class GraphState;
 
-class RootNode : public Node
+class RootNode : public Node, private juce::ValueTree::Listener, private juce::AsyncUpdater
 {
 public:
 
     RootNode(juce::UndoManager& undoManager, GraphState& graphState);
+    ~RootNode() override;
 
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
-    void equipTraversals();
-    void bindToTree     () override;
+    void bindToTree () override;
 
     juce::Point<int> getNodeCentre() const override;
 
@@ -46,5 +39,13 @@ public:
 
 private:
 
+    void equipTraversals  ();
+    void handleAsyncUpdate() override;
+
+    void valueTreeChildAdded  (juce::ValueTree& parent, juce::ValueTree& child) override;
+    void valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int childIndex) override;
+
     GraphState& graphState;
+
+    juce::ValueTree equippedTraversals;
 };

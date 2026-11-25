@@ -3,25 +3,24 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "Core/Traversal/TraversalPool.h"
 #include "Processor/Channels/CommandFifo.h"
+#include "Processor/Channels/EditorCommands.h"
 #include "DispatchContext.h"
 #include "TraversalDispatcher.h"
-#include "Core/Model/RTData.h"
+#include "Core/Model/GraphSnapshot.h"
+#include "Core/Script/RTScript.h"
+#include <atomic>
 #include <cstdint>
 
 /*
     The owner of which traversals are running. It starts traversals from the graph's roots, removes
     those whose root or assignment was deleted, and silences, suspends or resumes their notes as
-    playback stops and resumes, so that what plays always matches the transport and the graph.
+    playback stops and resumes. When the host jumps to a new position, it runs the walks forward silently
+    to that point, a share of each  block at a time (all at once when rendering offline), before playing live again.
+    Note preview runs beside it in a set of traversals of its own, and while the preview tool is in use the live
+    traversals stand still, so only the previewed part is heard.
 
-    syncWithGraph starts traversals newly assigned to a root and removes those whose root or
-    assignment is gone. When the host jumps to a new position, beginReplay and continueReplay run
-    the walk forward silently to that point, a share of each block at a time (the whole replay in
-    one block while renderingOffline is set), before playback carries on live; playback says
-    which of these it is doing. Note preview runs alongside in previewTraversals.
-
-    processBlock drives it on the audio thread, and BottomBar and NodeCanvas send it preview
-    requests through previewRequests. It holds both TraversalPools and plays them through the two
-    EventManagers the processor owns.
+    PlaybackEngine owns it and drives it on the audio thread, and note preview requests reach it
+    through a queue.
 */
 
 class EventManager;
@@ -35,22 +34,22 @@ public:
     TraversalSession(EventManager& eventManager, EventManager& previewEventManager);
 
     void prepare ();
-    void clearTraversals ();
-    void setTraversalScript(const RTScript* script);
+    void clearTraversals ()                         noexcept [[clang::nonblocking]];
+    void setTraversalScript(const RTScript* script) noexcept [[clang::nonblocking]];
 
-    void silenceAllNotes     (juce::MidiBuffer& midiMessages);
-    void suspendActiveNotes  (juce::MidiBuffer& midiMessages);
-    void resumeSuspendedNotes(juce::MidiBuffer& midiMessages);
+    void silenceAllNotes     (juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
+    void suspendActiveNotes  (juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
+    void resumeSuspendedNotes(const DispatchContext& context) noexcept [[clang::nonblocking]];
 
-    void restartActiveTraversals(const DispatchContext& context);
-    void syncWithGraph          (const DispatchContext& context, std::uint64_t graphGeneration);
+    void restartActiveTraversals(const DispatchContext& context)                                noexcept [[clang::nonblocking]];
+    void syncWithGraph          (const DispatchContext& context, std::uint64_t graphGeneration) noexcept [[clang::nonblocking]];
 
-    void playPreview(const DispatchContext& context, int numSamples);
-    void beginReplay(const DispatchContext& context, double targetSamples);
+    void playPreview(const DispatchContext& context, int numSamples)       noexcept [[clang::nonblocking]];
+    void beginReplay(const DispatchContext& context, double targetSamples) noexcept [[clang::nonblocking]];
 
-    bool startTraversalsFromFirstRoot(const DispatchContext& context);
+    bool startTraversalsFromFirstRoot(const DispatchContext& context)      noexcept [[clang::nonblocking]];
 
-    Playback continueReplay(const DispatchContext& context, std::uint64_t graphGeneration, int numSamples, bool playing);
+    Playback continueReplay(const DispatchContext& context, std::uint64_t graphGeneration, int numSamples, bool playing) noexcept [[clang::nonblocking]];
 
     enum class Playback { Live, Suspended, Replaying };
 
@@ -59,7 +58,9 @@ public:
 
     static constexpr int previewRequestCapacity = 16;
 
-    CommandFifo<RTPreviewRequest, previewRequestCapacity> previewRequests;
+    CommandFifo<EditorCommands::Preview, previewRequestCapacity> previewRequests;
+
+    std::atomic<bool> previewToolActive { false };
 
     Playback playback = Playback::Live;
 
@@ -69,15 +70,15 @@ public:
 
 private:
 
-    void syncActiveTraversals   (const NodeMap& nodes);
-    void removeDeletedTraversals(const NodeMap& nodes, juce::MidiBuffer& midiMessages);
-    void startMissingTraversals (const DispatchContext& context);
+    void syncActiveTraversals   (const GraphSnapshot::NodeMap& nodes);
+    void removeDeletedTraversals(const GraphSnapshot::NodeMap& nodes, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
+    void startMissingTraversals (const DispatchContext& context)                                      noexcept [[clang::nonblocking]];
     void syncTraversalLoopLimits(const DispatchContext& context);
 
-    void startTraversal    (const RTNode& rootNode, const RTtraversal& traversal, const DispatchContext& context);
+    void startTraversal    (const GraphSnapshot::Node& rootNode, const TraversalInfo::Settings& traversal, const DispatchContext& context);
     void stopTraversalNotes(int runId, juce::MidiBuffer& midiMessages);
 
-    void startPreview(const RTPreviewRequest& request, const DispatchContext& context);
+    void startPreview(const EditorCommands::Preview& request, const DispatchContext& context);
     void stopPreview (juce::MidiBuffer& midiMessages);
 
     EventManager& eventManager;

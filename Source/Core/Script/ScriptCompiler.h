@@ -6,22 +6,17 @@
 #include "RTScript.h"
 
 /*
-    The public face of the traversal scripting language: one function that turns a script's source
-    text into the RTScript the audio thread runs. compileTraversalScript runs the three phases in
-    order, Lexer (text into tokens), Parser (tokens into a syntax tree) and Emitter (tree into
-    bytecode), and stops after the first phase that reports an error. Each phase is a local of that
-    call, so nothing carries over from one compile to the next.
+    The way into the traversal scripting language: one call that turns a script's text into the
+    compiled form the audio thread runs. It runs three phases in order - splitting the text into
+    words, checking the grammar into a syntax tree, and writing instructions - and stops at the
+    first phase that finds errors, which come back as messages tied to the place in the text they
+    concern. Each compile starts fresh. The result also carries an outline of the script's class,
+    variables and functions, filled whenever the text could be split into words, so the editor can
+    show it while the script still has errors. The header also holds the script a new rule starts
+    with.
 
-    The result is the RTScript, or a list of ScriptDiagnostics, each with a message and the line,
-    column and length of the text to mark; a failed compile leaves the script empty. It also
-    carries the ScriptOutline, the class name and the line of each global, member and function the
-    Parser read, which is filled whenever lexing succeeds, even when a later phase reports errors.
-    defaultTraversalScriptSource is the script a new rule starts with, which plays the way the
-    built-in rule does.
-
-    It runs on the message thread only. AudioSnapshotPublisher compiles the active rule with it,
-    and TraversalRulesWindow compiles the text being edited to show the diagnostics;
-    TraversalRuleState uses the default source.
+    It runs on the message thread: AudioSnapshotPublisher compiles the rule that plays, and
+    TraversalRulesWindow compiles the text being edited to show its errors.
 */
 
 struct ScriptDiagnostic

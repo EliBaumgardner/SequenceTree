@@ -1,26 +1,26 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
-#include "Core/Model/RTData.h"
+#include "Core/Model/GraphSnapshot.h"
 #include "DispatchContext.h"
 #include <cstddef>
 #include <span>
 #include <vector>
 
 /*
-    The list of notes that are sounding, and the sender of their MIDI. Each entry in activeNotes
-    records a note's pitch, velocity and channel, the node and traversal it belongs to, and the
-    samples it has left. A note-on is sent when a note is added and a note-off when its time runs
-    out, which can be several blocks later.
+    The list of notes that are sounding, and the sender of their MIDI: a note-on when a note starts
+    and a note-off when its time runs out, which can be several blocks later. A note can be
+    transposed, rescaled, overridden or silenced as it starts, and a note with an ornament plays the
+    figure's steps in turn within its length. Modulators, flags, jumps and silent notes take up time
+    but send no MIDI. Room for the notes is reserved in advance, and a note past that limit is
+    dropped. A block's MIDI must also fit the room the host reserves for it, so a note-on goes out
+    only while that room still holds it and a note-off for every note already sounding; a note past
+    that keeps its time but plays silently, and the block is marked so the editor can warn.
 
-    scheduleNote starts a note, which a NoteVoicing can transpose, rescale, override or silence.
-    nextToExpire finds the note that ends soonest, and expireNext ends it. A note with an ornament
-    plays the figure's steps in turn within its length. Modulator roots, traversal flags, jumps to
-    another tree and silent notes take up time but send no MIDI.
-
-    TraversalDispatcher starts notes and EventManager ends them, on the audio thread. It holds at
-    most maxExpectedActiveNotes, reserved up front, and drops a note past that.
+    TraversalDispatcher starts notes and EventManager ends them, on the audio thread.
 */
+
+struct NoteBudget;
 
 class NoteScheduler
 {
@@ -32,23 +32,24 @@ public:
     struct NoteTiming;
     struct NoteVoicing;
 
-    NoteScheduler ();
+    explicit NoteScheduler(NoteBudget& budget);
 
-    void scheduleNote (const RTNode& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
-                       const NoteVoicing& voicing);
+    void scheduleNote (const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
+                       const NoteVoicing& voicing)  noexcept [[clang::nonblocking]];
 
-    void continueOrnament (ActiveNote note, const RTNode* node, juce::MidiBuffer& midiMessages, double sample);
-    void sendNoteOff      (const ActiveNote& note, juce::MidiBuffer& midiMessages, int sample);
+    void continueOrnament (ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]];
+    void sendNoteOn       (ActiveNote& note, const DispatchContext& context, int sample)                       noexcept [[clang::nonblocking]];
+    void sendNoteOff      (const ActiveNote& note, juce::MidiBuffer& midiMessages, int sample)                 noexcept [[clang::nonblocking]];
 
-    void removeNote(int index);
-    void clear ();
+    void removeNote(int index)       noexcept [[clang::nonblocking]];
+    void clear ()                    noexcept [[clang::nonblocking]];
 
-    const ActiveNote* nextToExpire();
+    const ActiveNote* nextToExpire() noexcept [[clang::nonblocking]];
 
-    ActiveNote expireNext(juce::MidiBuffer& midiMessages, int sample);
+    ActiveNote expireNext(juce::MidiBuffer& midiMessages, int sample) noexcept [[clang::nonblocking]];
 
-    static bool isNoteSounding(const ActiveNote& note);
-    static bool isNodeAudible (NodeInfo::Kind nodeType);
+    static bool isNoteSounding(const ActiveNote& note)                noexcept [[clang::nonblocking]];
+    static bool isNodeAudible (NodeInfo::Kind nodeType)               noexcept [[clang::nonblocking]];
 
     struct MidiEvent
     {
@@ -117,10 +118,25 @@ public:
 
 private:
 
-    static void applyVoicing     (ActiveNote& note, const RTNode& node, const NoteVoicing& voicing);
-    static void startOrnamentStep(ActiveNote& note, std::span<const OrnamentStep> figure, double sample);
+    static void applyVoicing     (ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing);
+    static void startOrnamentStep(ActiveNote& note, std::span<const OrnamentInfo::Step> figure, double sample);
 
     static constexpr double velocityPercentScale = 100.0;
 
+    NoteBudget& budget;
+
     std::size_t orderedNotes = 0;
+};
+
+struct NoteBudget
+{
+    static constexpr int hostReserveBytes  = 2048;
+    static constexpr int noteMessageBytes  = 3;
+    static constexpr int eventHeaderBytes  = static_cast<int>(sizeof(juce::int32) + sizeof(juce::uint16));
+    static constexpr int bytesPerNoteEvent = eventHeaderBytes + noteMessageBytes;
+
+    int blockBytes    = 0;
+    int soundingNotes = 0;
+
+    bool notesDropped = false;
 };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Processor/Channels/AudioUIBridge.h"
+#include "Core/Traversal/NodeRowMap.h"
 #include "FlagScheduler.h"
 #include "NoteScheduler.h"
 #include <cstdint>
@@ -8,19 +9,17 @@
 #include <atomic>
 
 /*
-    The part of playback that carries out what a traversal decides. TraversalLogic only works out
-    which node a walk reaches next, with no MIDI and no JUCE; this plays that node by scheduling
-    its notes in the NoteScheduler, starting flag and cross-tree traversals, and pushing the
-    highlights, arrow progress and counts the canvas shows to the AudioUIBridge.
+    The part of playback that carries out what a traversal decides. The traversal only works out
+    which node comes next; this plays it, scheduling its notes, chords and modulator, firing its
+    flags, starting walks on other trees it jumps to, and telling the canvas what to light and move.
+    When a note ends it repeats the node, steps the walk on, or removes a traversal a flag marked.
+    Scripts call it to step the walk and play notes, and chains of chords and jumps setting each
+    other off are limited in depth.
 
-    pushNote plays a node with its modulator, chord notes, traversal flags and any jump into another
-    tree. handleExpiredNote runs when a traversal's note ends: it repeats the node, steps the
-    traversal on and plays the next one, or removes a traversal a flag marked. As a ScriptHost it
-    lets a traversal script step the walk and choose the note to play.
-
-    Each EventManager owns one, and it writes into that NoteScheduler and the AudioUIBridge on the
-    audio thread. maxDispatchDepth caps how far chords and jumps can set each other off.
+    Each EventManager owns one, on the audio thread.
 */
+
+/* refactor needed for this massive, multi purpose class, decompoisition into smaller single purpose classes needed most likely */
 
 class TraversalDispatcher : public ScriptHost
 {
@@ -28,14 +27,14 @@ public:
 
     TraversalDispatcher(NoteScheduler& scheduler, AudioUIBridge& bridge);
 
-    int  advance     (int steps) override;
-    int  noteDuration(int nodeId) override;
-    void playNote    (const ScriptNote& note) override;
+    int  advance     (int steps)              noexcept [[clang::nonblocking]] override;
+    int  noteDuration(int nodeId)             noexcept [[clang::nonblocking]] override;
+    void playNote    (const ScriptNote& note) noexcept [[clang::nonblocking]] override;
 
-    void pushNote         (const RTNode& node, int runId, const DispatchContext& context, double sample, bool isPrimaryRepeat = false);
-    void handleExpiredNote(const NoteScheduler::ActiveNote& expiredNote, double expiryTime, const DispatchContext& context);
+    void pushNote         (const GraphSnapshot::Node& node, int runId, const DispatchContext& context, double sample, bool isPrimaryRepeat = false) noexcept [[clang::nonblocking]];
+    void handleExpiredNote(const NoteScheduler::ActiveNote& expiredNote, double expiryTime, const DispatchContext& context)            noexcept [[clang::nonblocking]];
 
-    TraversalPool::Instance* prepareTraversal(int runId, int rootId, int startNodeId, const RTtraversal& traversal, const DispatchContext& context);
+    TraversalPool::Instance* prepareTraversal(int runId, int rootId, int startNodeId, const TraversalInfo::Settings& traversal, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     FlagScheduler flagScheduler;
 
@@ -44,43 +43,43 @@ private:
     struct NoteDispatch;
     struct NotePlan;
 
-    void applyStepResult(const TraversalLogic::StepResult& step, const NodeMap& nodes, int runId, int typeId);
+    void applyStepResult(const TraversalLogic::StepResult& step, const GraphSnapshot::NodeMap& nodes, int runId, int typeId);
     void applyTreeJump  (const TraversalLogic::StepResult& step, TraversalLogic& traversal, TraversalRuntime& runtime, const DispatchContext& context);
     void stepTraversal  (TraversalPool::Instance& instance, int runId, const DispatchContext& context, double expiryTime);
 
-    void dispatchModulator(const RTNode& node, int runId, const DispatchContext& context, TraversalLogic& traversalLogic, const RTNode*& modulatorNode,
+    void dispatchModulator(const GraphSnapshot::Node& node, int runId, const DispatchContext& context, TraversalLogic& traversalLogic, const GraphSnapshot::Node*& modulatorNode,
                            bool isPrimaryRepeat);
 
     void hideModulatorHighlight(const Walker& walker, int runId, int typeId);
-    void scaleByModulator      (NotePlan& plan, TraversalLogic& traversalLogic, const NodeMap& nodes);
+    void scaleByModulator      (NotePlan& plan, TraversalLogic& traversalLogic, const GraphSnapshot::NodeMap& nodes);
 
-    void overrideVoicing       (NotePlan& plan, const RTNode& node, const TraversalLogic& traversalLogic, const DispatchContext& context,
+    void overrideVoicing       (NotePlan& plan, const GraphSnapshot::Node& node, const TraversalLogic& traversalLogic, const DispatchContext& context,
                                 const ScriptNote& scriptNote, ScriptNote::Kind scriptKind);
 
-    NotePlan planNote(const RTNode& node, int runId, const DispatchContext& context, TraversalLogic& traversalLogic, const ScriptNote& scriptNote,
+    NotePlan planNote(const GraphSnapshot::Node& node, int runId, const DispatchContext& context, TraversalLogic& traversalLogic, const ScriptNote& scriptNote,
                       bool isPrimaryRepeat);
 
-    void pushChordNotes(const NoteDispatch& dispatch, const DispatchContext& context, int parentCount, int transpose);
+    void pushChordNotes(const NoteDispatch& dispatch, const DispatchContext& context, int parentCount, int transpose) noexcept [[clang::nonblocking]];
 
-    void dispatchVisualProgress(const NoteDispatch& dispatch, const NotePlan& plan, const NodeMap& nodes);
-    void dispatchPrimaryArrow  (const NoteDispatch& dispatch, const RTNode& arrowNode, const RTNode* voicedAlternative, const RTNode* nextTarget, int danglingIndex);
-    void dispatchModulatorArrow(const NoteDispatch& dispatch, const RTNode* modulatorNode, const RTNode* nextModulatorTarget, int danglingIndex);
+    void dispatchVisualProgress(const NoteDispatch& dispatch, const NotePlan& plan, const GraphSnapshot::NodeMap& nodes);
+    void dispatchPrimaryArrow  (const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative, const GraphSnapshot::Node* nextTarget, int danglingIndex);
+    void dispatchModulatorArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node* modulatorNode, const GraphSnapshot::Node* nextModulatorTarget, int danglingIndex);
     void dispatchCrossTree     (const NoteDispatch& dispatch, const DispatchContext& context);
 
-    void startCrossTreeTraversal(const RTNode& targetRootNode, const RTtraversal& traversal, double sample, const DispatchContext& context);
+    void startCrossTreeTraversal(const GraphSnapshot::Node& targetRootNode, const TraversalInfo::Settings& traversal, double sample, const DispatchContext& context);
     void pushRootNodeConnection (int rootNodeId, const DispatchContext& context, double sample);
 
-    int resolveDuration(const RTNode& node, const RTNode* nextTarget, int lastTargetId, const NodeMap& nodes, int danglingIndex);
+    int resolveDuration(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget, int lastTargetId, const GraphSnapshot::NodeMap& nodes, int danglingIndex);
 
     bool markChordVisited(int nodeId);
 
-    static void applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, const RTtraversal& traversal, const DispatchContext& context, int transpose);
+    static void applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, const TraversalInfo::Settings& traversal, const DispatchContext& context, int transpose);
 
     static double traversalTempoMultiplier(const TraversalLogic& traversalLogic, const DispatchContext& context);
 
     struct NoteDispatch
     {
-        const RTNode& node;
+        const GraphSnapshot::Node& node;
 
         TraversalLogic& traversal;
 
@@ -97,11 +96,11 @@ private:
 
     struct NotePlan
     {
-        const RTNode* modulatorNode            = nullptr;
-        const RTNode* nextTarget               = nullptr;
-        const RTNode* nextModulatorTarget      = nullptr;
-        const RTNode* alternativeNode          = nullptr;
-        const RTNode* alternativeModulatorNode = nullptr;
+        const GraphSnapshot::Node* modulatorNode            = nullptr;
+        const GraphSnapshot::Node* nextTarget               = nullptr;
+        const GraphSnapshot::Node* nextModulatorTarget      = nullptr;
+        const GraphSnapshot::Node* alternativeNode          = nullptr;
+        const GraphSnapshot::Node* alternativeModulatorNode = nullptr;
 
         int duration                 = 0;
         int transpose                = 0;

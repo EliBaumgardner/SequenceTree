@@ -3,6 +3,7 @@
 #include "Editor/Nodes/Node.h"
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
+#include <ArsNovaUI/Canvas/CanvasDocument.h>
 
 ValueField::ValueField(NodeCanvas& nodeCanvas) : nodeCanvas(nodeCanvas)
 {
@@ -11,11 +12,47 @@ ValueField::ValueField(NodeCanvas& nodeCanvas) : nodeCanvas(nodeCanvas)
 
         falloffTable[step] = std::pow(1.0f - stepRatio, falloffExponent);
     }
+
+    mouseTargets = { .nodes = false, .nodeParts = false };
 }
 
 ValueField::~ValueField()
 {
     stopTimer();
+}
+
+bool ValueField::respondToToolMouse(const juce::MouseEvent& event, MouseAction action)
+{
+    const juce::Point<float> canvasPosition = event.getEventRelativeTo(&nodeCanvas).position;
+
+    const bool brushButtonDown = event.mods.isLeftButtonDown() || event.mods.isRightButtonDown();
+    const bool strokeStarts    = action == MouseAction::Down;
+    const bool erases          = event.mods.isRightButtonDown();
+
+    if (action == MouseAction::Up) {
+        endStroke();
+
+        return true;
+    }
+
+    if (brushButtonDown) {
+        paintStroke(canvasPosition, strokeStarts, erases);
+    }
+
+    return true;
+}
+
+void ValueField::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
+{
+    if (toolSwitch == ToolSwitch::Left) {
+        canvas.setMouseCursor(juce::MouseCursor::NormalCursor);
+
+        return;
+    }
+
+    updateBrushCursor();
+
+    refresh();
 }
 
 void ValueField::setActivePaintLayer(PaintLayer layer)
@@ -85,17 +122,15 @@ void ValueField::refresh()
 void ValueField::paintStroke(juce::Point<float> canvasPosition, bool isStart, bool erase)
 {
     if (isStart) {
+        nodeCanvas.document.undoManager.beginNewTransaction();
+
         stroke.state = BrushStroke::Painting;
 
         if (erase) {
             stroke.state = BrushStroke::Erasing;
         }
 
-        ensurePaintBuffers();
-
-        std::ranges::fill(stroke.mask, 0.0f);
-
-        seedStrokeDensityFromNodes();
+        reseedStroke();
 
         stroke.previousPoint = canvasPosition;
 
@@ -109,6 +144,19 @@ void ValueField::paintStroke(juce::Point<float> canvasPosition, bool isStart, bo
     applyPaintToNodes(stroke.previousPoint, canvasPosition);
 
     stroke.previousPoint = canvasPosition;
+}
+
+void ValueField::reseedStroke()
+{
+    if (stroke.state == BrushStroke::Idle) {
+        return;
+    }
+
+    ensurePaintBuffers();
+
+    std::ranges::fill(stroke.mask, 0.0f);
+
+    seedStrokeDensityFromNodes();
 }
 
 void ValueField::endStroke()
@@ -446,7 +494,7 @@ void ValueField::applyPaintToNodes(juce::Point<float> from, juce::Point<float> t
         }
 
         if (static_cast<int>(note.getProperty(valueId)) != paintedValue) {
-            note.setProperty(valueId, paintedValue, nullptr);
+            note.setProperty(valueId, paintedValue, &nodeCanvas.document.undoManager);
         }
     }
 }

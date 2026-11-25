@@ -6,21 +6,12 @@
 #include <vector>
 
 /*
-    The functions that create, change and remove encapsulation groups. A group is an
-    EncapsulatorData node in nodeMap whose EncapsulatedIds child lists its member node ids in
-    order, and each member stores the group's id in its EncapsulatorId property. Every function
-    here updates both sides together, so a group's list and its members' EncapsulatorId always
-    agree.
+    The functions that create, change and remove groups of nodes. A group is a node of its own that
+    lists its members in order, and each member names its group; every change here updates both
+    sides together, so the two always agree. Removing a group can keep its members in the graph or
+    delete them with it, and a group that loses its last member is dissolved.
 
-    create makes a group from the given node ids, in that order. dissolve deletes the group node
-    and clears its members' EncapsulatorId, leaving the members in the graph; removeGroup deletes
-    the members as well. insertNodeAfter adds a node to its sibling's group directly after the
-    sibling. removeMember takes a node out of its group and dissolves the group once it has no
-    members. memberIds returns the member ids in order, and unusedLabel returns the smallest
-    EncapsulatorLabel no group uses.
-
-    GraphState owns one as encapsulation. GraphState::removeNode calls removeGroup when the node is
-    a group and removeMember when it is a member, and removeGroup calls removeNode for each member.
+    GraphState owns it and uses it whenever a group or one of its members is removed.
 */
 
 class GraphState;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Model/RTData.h"
+#include "Core/Model/GraphSnapshot.h"
 #include "ChildSelector.h"
 #include "ModulatorWalk.h"
 #include "ScriptRun.h"
@@ -8,24 +8,17 @@
 #include <vector>
 
 /*
-    A single traversal: the state of one walk through the graph and the step that moves it from
-    node to node. The state is the root it started from, the node it is on and its counts; the step
-    decides which node comes next each time the current note ends. It only decides the path.
-    TraversalDispatcher turns that into MIDI and canvas updates, and since it uses no JUCE, the
-    tests can run it on its own.
+    A single traversal: the state of one walk through the graph and the step that moves it from node
+    to node. The state is the root it started from, the node it is on and its counts. Each time the
+    current note ends, the step decides which node comes next, by the script when one is set and by
+    the built-in rule otherwise, and reports whether the walk went back to its root, jumped to
+    another tree or ended. The note walk and the modulator walk under it follow the same rules and
+    keep separate counts. It can also say where it would go next without moving, and it runs note
+    preview as well as playback.
 
-    reset and begin start the walk at a root. Each handleNodeEvent moves it forward and returns a
-    StepResult: the node it left, the node it entered, and whether it went back to the root, jumped
-    to another tree or ended. The note walk (primary) and the modulator walk under it (mod) follow
-    the same rules and keep separate counts in childSelector's nodeState.
-
-    The next node comes from the script when one is set, and from childSelector otherwise. peekNextTarget
-    asks where the walk would go next without moving it. advanceCrossTreeCounts picks the other
-    trees' roots this step jumps to and advances each one's CrossTree and CrossTreeSwitch counts, the
-    only place they advance. Mode::Preview is the note preview, started by beginPreview.
-
-    TraversalPool holds one in each slot, and TraversalSession starts and stops them. It runs on the
-    audio thread and never allocates. advanceCrossTreeCounts fills a vector TraversalDispatcher reserved.
+    It only decides the path: TraversalDispatcher turns each step into MIDI and canvas updates. It
+    uses no JUCE, so the tests run it on its own, and it never allocates on the audio thread.
+    TraversalPool holds them, and TraversalSession starts and stops them.
 */
 
 class TraversalLogic {
@@ -35,22 +28,22 @@ public:
 
     constexpr TraversalLogic() = default;
 
-    void reset       (int root, const RTtraversal& newTraversal);
-    void begin       (const NodeMap& nodes, int startNodeId, int graphLoopLimit);
-    void beginPreview(const NodeMap& nodes, int startNodeId, int alternativeId);
+    void reset       (int root, const TraversalInfo::Settings& newTraversal)                 noexcept [[clang::nonblocking]];
+    void begin       (const GraphSnapshot::NodeMap& nodes, int startNodeId, int graphLoopLimit) noexcept [[clang::nonblocking]];
+    void beginPreview(const GraphSnapshot::NodeMap& nodes, int startNodeId, int alternativeId)  noexcept [[clang::nonblocking]];
 
-    void advance(const NodeMap& nodes, int steps = 1);
+    void advance(const GraphSnapshot::NodeMap& nodes, int steps = 1);
 
-    void advanceCrossTreeCounts(const NodeMap& nodes, std::vector<int>& traverserIds);
+    void advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes, std::vector<int>& traverserIds) noexcept [[clang::nonblocking]];
 
-    StepResult handleNodeEvent(const NodeMap& nodes, int steps = 1);
+    StepResult handleNodeEvent(const GraphSnapshot::NodeMap& nodes, int steps = 1) noexcept [[clang::nonblocking]];
 
-    ScriptRunContext makeScriptContext(const NodeMap& nodes, Walk walk, ScriptWrites writes, ScriptHost* host);
+    ScriptRunContext makeScriptContext(const GraphSnapshot::NodeMap& nodes, Walk walk, ScriptWrites writes, ScriptHost* host) noexcept [[clang::nonblocking]];
 
-    const RTNode* peekNextTarget     (const NodeMap& nodes);
-    const RTNode* decideNextModulator(const NodeMap& nodes);
+    const GraphSnapshot::Node* peekNextTarget     (const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
+    const GraphSnapshot::Node* decideNextModulator(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
 
-    bool shouldTraverse() const;
+    bool shouldTraverse() const noexcept [[clang::nonblocking]];
 
     struct LoopState
     {
@@ -85,7 +78,7 @@ public:
         int countSourceCount  = 0;
     };
 
-    RTtraversal   traversal;
+    TraversalInfo::Settings   traversal;
     ChildSelector childSelector;
 
     Walker primary;
@@ -103,7 +96,7 @@ public:
     int previewVisitCount = 1;
 
     static constexpr int maxAdvanceSteps     = 64;
-    static constexpr int maxCrossTreeTargets = NodeStateTable::maxNodeIds;
+    static constexpr int maxCrossTreeTargets = 1024;
     static constexpr int xorshiftFirstShift  = 13;
     static constexpr int xorshiftSecondShift = 17;
     static constexpr int xorshiftThirdShift  = 5;
@@ -119,18 +112,19 @@ public:
 
     ScriptMembers scriptMembers {};
 
-    ScriptGlobals* sharedGlobals = nullptr;
+    ScriptGlobals*  sharedGlobals = nullptr;
+    ScriptRunStack* scriptRuns    = nullptr;
 
 private:
 
-    StepResult stepActive(const NodeMap& nodes, int steps);
+    StepResult stepActive(const GraphSnapshot::NodeMap& nodes, int steps);
 
-    void handleLoopReset(const NodeMap& nodes, StepResult& result);
-    void handleTreeJump (const NodeMap& nodes, StepResult& result);
+    void handleLoopReset(const GraphSnapshot::NodeMap& nodes, StepResult& result);
+    void handleTreeJump (const GraphSnapshot::NodeMap& nodes, StepResult& result);
     void fillEndedResult(StepResult& result) const;
 
-    void advanceByScript(const NodeMap& nodes, const RTNode& leavingNode, int steps, TraversalState deadEndState);
-    void skipAhead      (const NodeMap& nodes, int steps);
+    void advanceByScript(const GraphSnapshot::NodeMap& nodes, const GraphSnapshot::Node& leavingNode, int steps, TraversalState deadEndState);
+    void skipAhead      (const GraphSnapshot::NodeMap& nodes, int steps);
 
     int referenceTargetId   = -1;
     int pendingJumpTargetId = -1;

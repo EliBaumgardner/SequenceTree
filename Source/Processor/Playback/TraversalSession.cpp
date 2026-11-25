@@ -1,5 +1,6 @@
 #include "TraversalSession.h"
 #include "Core/Model/ArrowInfo.h"
+#include "Core/Model/TrustedNonblocking.h"
 #include "EventManager.h"
 
 #include <algorithm>
@@ -22,13 +23,14 @@ void TraversalSession::prepare()
     syncedGraphGeneration = 0;
     syncedPoolEpoch       = 0;
 
-    traversals.prepare(maxConcurrentTraversals, rule);
-    previewTraversals.prepare(maxPreviewTraversals, rule);
+    traversals       .prepare(maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity, rule);
+    previewTraversals.prepare(maxPreviewTraversals,    NodeRowSlab::previewRowCapacity,  rule);
+
     previewTraversals.mode         = TraversalMode::Preview;
     previewTraversals.runIdCounter = juce::jmax(previewTraversals.runIdCounter, previewRunIdBase);
 }
 
-void TraversalSession::clearTraversals()
+void TraversalSession::clearTraversals() noexcept [[clang::nonblocking]]
 {
     eventManager.dispatcher.flagScheduler.clear();
 
@@ -37,7 +39,7 @@ void TraversalSession::clearTraversals()
     traversals.clear();
 }
 
-void TraversalSession::setTraversalScript(const RTScript* script)
+void TraversalSession::setTraversalScript(const RTScript* script) noexcept [[clang::nonblocking]]
 {
     const RTScript* activeScript = nullptr;
 
@@ -57,7 +59,7 @@ void TraversalSession::setTraversalScript(const RTScript* script)
     }
 }
 
-void TraversalSession::silenceAllNotes(juce::MidiBuffer& midiMessages)
+void TraversalSession::silenceAllNotes(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
     for (const auto& note : eventManager.scheduler.activeNotes) {
         eventManager.scheduler.sendNoteOff(note, midiMessages, 0);
@@ -73,7 +75,7 @@ void TraversalSession::silenceAllNotes(juce::MidiBuffer& midiMessages)
     }
 }
 
-void TraversalSession::suspendActiveNotes(juce::MidiBuffer& midiMessages)
+void TraversalSession::suspendActiveNotes(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
     if (playback != Playback::Live) {
         return;
@@ -86,16 +88,10 @@ void TraversalSession::suspendActiveNotes(juce::MidiBuffer& midiMessages)
     playback = Playback::Suspended;
 }
 
-void TraversalSession::resumeSuspendedNotes(juce::MidiBuffer& midiMessages)
+void TraversalSession::resumeSuspendedNotes(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    for (const auto& note : eventManager.scheduler.activeNotes) {
-        if (NoteScheduler::isNoteSounding(note)) {
-            const juce::uint8 noteOnVelocity = static_cast<juce::uint8>(note.event.velocity);
-
-            const juce::MidiMessage noteOn = juce::MidiMessage::noteOn(note.event.midiChannel, note.event.pitch, noteOnVelocity);
-
-            midiMessages.addEvent(noteOn, 0);
-        }
+    for (auto& note : eventManager.scheduler.activeNotes) {
+        eventManager.scheduler.sendNoteOn(note, context, 0);
     }
 
     playback = Playback::Live;
@@ -112,7 +108,7 @@ int homeRootId(const TraversalPool::Instance& instance)
 }
 }
 
-void TraversalSession::restartActiveTraversals(const DispatchContext& context)
+void TraversalSession::restartActiveTraversals(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     restartRootScratch.clear();
     eventManager.dispatcher.flagScheduler.clear();
@@ -124,8 +120,8 @@ void TraversalSession::restartActiveTraversals(const DispatchContext& context)
 
         const int rootId = homeRootId(instance);
 
-        if (std::ranges::find(restartRootScratch, rootId) == restartRootScratch.end()) {
-            restartRootScratch.push_back(rootId);
+        if (std::ranges::find(restartRootScratch, rootId) == restartRootScratch.end() && restartRootScratch.size() < restartRootScratch.capacity()) {
+            TRUSTED_NONBLOCKING(restartRootScratch.push_back(rootId));
         }
     }
 
@@ -134,19 +130,19 @@ void TraversalSession::restartActiveTraversals(const DispatchContext& context)
     traversals.clear();
 
     for (int rootId : restartRootScratch) {
-        const RTNode* rootNode = context.nodes.find(rootId);
+        const GraphSnapshot::Node* rootNode = context.nodes.find(rootId);
 
         if (rootNode == nullptr) {
             continue;
         }
 
-        for (const RTtraversal& assigned : rootNode->traversals) {
+        for (const TraversalInfo::Settings& assigned : rootNode->traversals) {
             startTraversal(*rootNode, assigned, context);
         }
     }
 }
 
-void TraversalSession::syncWithGraph(const DispatchContext& context, std::uint64_t graphGeneration)
+void TraversalSession::syncWithGraph(const DispatchContext& context, std::uint64_t graphGeneration) noexcept [[clang::nonblocking]]
 {
     if (graphGeneration == syncedGraphGeneration
         && traversals.epoch == syncedPoolEpoch) {
@@ -165,22 +161,22 @@ void TraversalSession::syncWithGraph(const DispatchContext& context, std::uint64
     syncedPoolEpoch       = traversals.epoch;
 }
 
-void TraversalSession::playPreview(const DispatchContext& context, int numSamples)
+void TraversalSession::playPreview(const DispatchContext& context, int numSamples) noexcept [[clang::nonblocking]]
 {
-    previewRequests.drain([this, &context](const RTPreviewRequest& request) {
+    const auto applyRequest = [this, &context](const EditorCommands::Preview& request) noexcept [[clang::nonblocking]] {
         int loopLimit = 1;
 
         switch (request.kind) {
-            case RTPreviewRequest::Kind::Start: {
+            case EditorCommands::Preview::Kind::Start: {
                 stopPreview(context.midiMessages);
                 startPreview(request, context);
                 break;
             }
-            case RTPreviewRequest::Kind::Stop: {
+            case EditorCommands::Preview::Kind::Stop: {
                 stopPreview(context.midiMessages);
                 break;
             }
-            case RTPreviewRequest::Kind::SetRepeat: {
+            case EditorCommands::Preview::Kind::SetRepeat: {
                 break;
             }
         }
@@ -194,7 +190,9 @@ void TraversalSession::playPreview(const DispatchContext& context, int numSample
                 instance.logic.loop.limit = loopLimit;
             }
         }
-    });
+    };
+
+    TRUSTED_NONBLOCKING(previewRequests.drain(applyRequest));
 
     previewEventManager.followTempo(context.tempoMultiplier);
 
@@ -205,8 +203,16 @@ void TraversalSession::playPreview(const DispatchContext& context, int numSample
     previewEventManager.processEvents(numSamples, context);
 }
 
-void TraversalSession::beginReplay(const DispatchContext& context, double targetSamples)
+void TraversalSession::beginReplay(const DispatchContext& context, double targetSamples) noexcept [[clang::nonblocking]]
 {
+    const bool heardAtOnce = targetSamples < 1.0;
+
+    NoteOutput replayOutput = NoteOutput::Discarded;
+
+    if (heardAtOnce) {
+        replayOutput = NoteOutput::Heard;
+    }
+
     silenceAllNotes(context.midiMessages);
 
     clearTraversals();
@@ -218,24 +224,24 @@ void TraversalSession::beginReplay(const DispatchContext& context, double target
 
     const DispatchContext replayContext { context.nodes, context.traversalMap, replayMidi,
                                           context.sampleRate, context.tempoMultiplier,
-                                          context.velocityScale, context.transpose };
+                                          context.velocityScale, context.transpose, replayOutput };
 
-    replayMidi.clear();
+    TRUSTED_NONBLOCKING(replayMidi.clear());
 
     startTraversalsFromFirstRoot(replayContext);
 }
 
-bool TraversalSession::startTraversalsFromFirstRoot(const DispatchContext& context)
+bool TraversalSession::startTraversalsFromFirstRoot(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     const int rootId = context.nodes.startRootId;
 
-    const RTNode* const rootNode = context.nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = context.nodes.find(rootId);
 
     if (rootNode == nullptr) {
         return false;
     }
 
-    for (const RTtraversal& traversal : rootNode->traversals) {
+    for (const TraversalInfo::Settings& traversal : rootNode->traversals) {
         startTraversal(*rootNode, traversal, context);
     }
 
@@ -244,28 +250,36 @@ bool TraversalSession::startTraversalsFromFirstRoot(const DispatchContext& conte
 
 TraversalSession::Playback TraversalSession::continueReplay(const DispatchContext& context,
                                                             std::uint64_t graphGeneration, int numSamples,
-                                                            bool playing)
+                                                            bool playing) noexcept [[clang::nonblocking]]
 {
+    const bool heardAtOnce = playing && replayRemainingSamples < 1.0;
+
+    NoteOutput replayOutput = NoteOutput::Discarded;
+
+    if (heardAtOnce) {
+        replayOutput = NoteOutput::Heard;
+    }
+
     if (playback != Playback::Replaying) {
         return playback;
     }
 
     const DispatchContext replayContext { context.nodes, context.traversalMap, replayMidi,
                                           context.sampleRate, context.tempoMultiplier,
-                                          context.velocityScale, context.transpose };
+                                          context.velocityScale, context.transpose, replayOutput };
 
     syncWithGraph(replayContext, graphGeneration);
 
     const double budgetMs  = ArrowInfo::millisecondsPerSecond * replayShareOfBlock * numSamples / context.sampleRate;
-    const double startedMs = juce::Time::getMillisecondCounterHiRes();
+    const double startedMs = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
 
     while (replayRemainingSamples >= 1.0
-           && (renderingOffline || juce::Time::getMillisecondCounterHiRes() - startedMs < budgetMs)) {
+           && (renderingOffline || TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes()) - startedMs < budgetMs)) {
         const int chunkSamples = static_cast<int>(juce::jmin(replayRemainingSamples, replayChunkSamples));
 
         eventManager.processEvents(chunkSamples, replayContext);
 
-        replayMidi.clear();
+        TRUSTED_NONBLOCKING(replayMidi.clear());
 
         replayRemainingSamples -= chunkSamples;
         eventManager.bridge.recordClockMs += ArrowInfo::millisecondsPerSecond * chunkSamples / context.sampleRate;
@@ -282,23 +296,23 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
     eventManager.bridge.deliverRecording();
 
     if (playing) {
-        context.midiMessages.addEvents(replayMidi, 0, -1, 0);
+        TRUSTED_NONBLOCKING(context.midiMessages.addEvents(replayMidi, 0, -1, 0));
     }
 
-    replayMidi.clear();
+    TRUSTED_NONBLOCKING(replayMidi.clear());
 
     playback = Playback::Live;
 
     return Playback::Live;
 }
 
-void TraversalSession::syncActiveTraversals(const NodeMap& nodes)
+void TraversalSession::syncActiveTraversals(const GraphSnapshot::NodeMap& nodes)
 {
     for (auto& [runId, instance] : traversals.entries()) {
         TraversalLogic& logic = instance.logic;
 
         if (instance.runtime.asFlag) {
-            const RTNode* flagNode = nodes.find(instance.runtime.sourceNodeId);
+            const GraphSnapshot::Node* flagNode = nodes.find(instance.runtime.sourceNodeId);
 
             if (flagNode != nullptr && flagNode->flag.traversal.key == logic.traversal.key) {
                 logic.traversal = flagNode->flag.traversal;
@@ -307,13 +321,13 @@ void TraversalSession::syncActiveTraversals(const NodeMap& nodes)
             continue;
         }
 
-        const RTNode* rootNode = nodes.find(homeRootId(instance));
+        const GraphSnapshot::Node* rootNode = nodes.find(homeRootId(instance));
 
         if (rootNode == nullptr) {
             continue;
         }
 
-        for (const RTtraversal& assigned : rootNode->traversals) {
+        for (const TraversalInfo::Settings& assigned : rootNode->traversals) {
             if (assigned.key == logic.traversal.key) {
                 logic.traversal = assigned;
 
@@ -323,7 +337,7 @@ void TraversalSession::syncActiveTraversals(const NodeMap& nodes)
     }
 }
 
-void TraversalSession::removeDeletedTraversals(const NodeMap& nodes, juce::MidiBuffer& midiMessages)
+void TraversalSession::removeDeletedTraversals(const GraphSnapshot::NodeMap& nodes, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
     removedRunIdScratch.clear();
 
@@ -332,14 +346,14 @@ void TraversalSession::removeDeletedTraversals(const NodeMap& nodes, juce::MidiB
 
         bool stillAssigned = false;
 
-        const RTNode* rootNode = nodes.find(homeRootId(instance));
+        const GraphSnapshot::Node* rootNode = nodes.find(homeRootId(instance));
 
         if (rootNode != nullptr) {
             if (instance.runtime.asFlag) {
                 stillAssigned = true;
             }
             else {
-                for (const RTtraversal& assigned : rootNode->traversals) {
+                for (const TraversalInfo::Settings& assigned : rootNode->traversals) {
                     if (assigned.key == traverser.traversal.key) {
                         stillAssigned = true;
 
@@ -349,8 +363,8 @@ void TraversalSession::removeDeletedTraversals(const NodeMap& nodes, juce::MidiB
             }
         }
 
-        if (!stillAssigned) {
-            removedRunIdScratch.push_back(runId);
+        if (!stillAssigned && removedRunIdScratch.size() < removedRunIdScratch.capacity()) {
+            TRUSTED_NONBLOCKING(removedRunIdScratch.push_back(runId));
         }
     }
 
@@ -361,7 +375,7 @@ void TraversalSession::removeDeletedTraversals(const NodeMap& nodes, juce::MidiB
     }
 }
 
-void TraversalSession::startMissingTraversals(const DispatchContext& context)
+void TraversalSession::startMissingTraversals(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     activeRootIdScratch.clear();
 
@@ -370,12 +384,14 @@ void TraversalSession::startMissingTraversals(const DispatchContext& context)
             continue;
         }
 
-        if (std::ranges::find(activeRootIdScratch, homeRootId(instance)) == activeRootIdScratch.end()) {
-            activeRootIdScratch.push_back(homeRootId(instance));
+        const int rootId = homeRootId(instance);
+
+        if (std::ranges::find(activeRootIdScratch, rootId) == activeRootIdScratch.end() && activeRootIdScratch.size() < activeRootIdScratch.capacity()) {
+            TRUSTED_NONBLOCKING(activeRootIdScratch.push_back(rootId));
         }
     }
 
-    auto isActive = [this](int rootId, const TraversalKey& key) {
+    auto isActive = [this](int rootId, const TraversalInfo::Key& key) {
         for (const auto& [runId, instance] : traversals.entries()) {
             if (homeRootId(instance) == rootId && instance.logic.traversal.key == key) {
                 return true;
@@ -386,13 +402,13 @@ void TraversalSession::startMissingTraversals(const DispatchContext& context)
     };
 
     for (int rootId : activeRootIdScratch) {
-        const RTNode* rootNode = context.nodes.find(rootId);
+        const GraphSnapshot::Node* rootNode = context.nodes.find(rootId);
 
         if (rootNode == nullptr) {
             continue;
         }
 
-        for (const RTtraversal& assigned : rootNode->traversals) {
+        for (const TraversalInfo::Settings& assigned : rootNode->traversals) {
             if (isActive(rootId, assigned.key)) {
                 continue;
             }
@@ -408,13 +424,13 @@ void TraversalSession::syncTraversalLoopLimits(const DispatchContext& context)
     {
         TraversalLogic& traversal = instance.logic;
 
-        const RTNode* rootEntry = context.nodes.find(traversal.rootId);
+        const GraphSnapshot::Node* rootEntry = context.nodes.find(traversal.rootId);
 
         if (rootEntry == nullptr) {
             continue;
         }
 
-        const RTNode& rootNode = *rootEntry;
+        const GraphSnapshot::Node& rootNode = *rootEntry;
 
         int newLoopLimit = rootNode.graphLoopLimit;
 
@@ -439,7 +455,7 @@ void TraversalSession::syncTraversalLoopLimits(const DispatchContext& context)
     }
 }
 
-void TraversalSession::startTraversal(const RTNode& rootNode, const RTtraversal& traversal,
+void TraversalSession::startTraversal(const GraphSnapshot::Node& rootNode, const TraversalInfo::Settings& traversal,
                                       const DispatchContext& context)
 {
     const int rootId = rootNode.nodeID;
@@ -482,13 +498,13 @@ void TraversalSession::stopTraversalNotes(int runId, juce::MidiBuffer& midiMessa
     eventManager.bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
 }
 
-void TraversalSession::startPreview(const RTPreviewRequest& request, const DispatchContext& context)
+void TraversalSession::startPreview(const EditorCommands::Preview& request, const DispatchContext& context)
 {
-    const RTNode* const clickedNode   = context.nodes.find(request.nodeId);
-    const RTNode*       hostNode      = clickedNode;
-    const RTNode*       rootNode      = nullptr;
+    const GraphSnapshot::Node* const clickedNode   = context.nodes.find(request.nodeId);
+    const GraphSnapshot::Node*       hostNode      = clickedNode;
+    const GraphSnapshot::Node*       rootNode      = nullptr;
 
-    RTtraversal         traversal     = request.traversal;
+    TraversalInfo::Settings         traversal     = request.traversal;
 
     int                 alternativeId = -1;
 
@@ -511,7 +527,7 @@ void TraversalSession::startPreview(const RTPreviewRequest& request, const Dispa
     rootNode = context.nodes.find(hostNode->graphID);
 
     if (rootNode != nullptr) {
-        for (const RTtraversal& equipped : rootNode->traversals) {
+        for (const TraversalInfo::Settings& equipped : rootNode->traversals) {
             if (equipped.key.typeId == traversal.key.typeId) {
                 traversal = equipped;
 

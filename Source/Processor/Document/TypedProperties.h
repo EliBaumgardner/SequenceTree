@@ -4,6 +4,18 @@
 
 #include <limits>
 
+/*
+    Typed views of the saved document's trees: for each kind of tree - node, note, arrow, traversal,
+    rule, folder, library, ornament, figure note, patch and canvas settings - a struct whose fields
+    read and write that tree's properties as numbers, text or flags, each with the default it falls
+    back to. Code uses these instead of reading properties by name, so each property's type and
+    default are written once. The header also holds the table of node settings that affect playback,
+    with which of them a new node is given and which a child copies from its parent.
+
+    Each view refers to the tree it was made from and changes it directly. They are used across the
+    document, the audio model and the editor.
+*/
+
 struct NodeProperties
 {
     explicit NodeProperties(juce::ValueTree node);

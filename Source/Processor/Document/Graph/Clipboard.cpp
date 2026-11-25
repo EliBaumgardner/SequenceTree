@@ -130,13 +130,21 @@ void Clipboard::connectClipboardNodes(const PasteLayout& layout) const
             if (copiedChild != layout.idMap.end()) {
                 graphState.connectNodes(parentId, copiedChild->second, &undoManager);
 
-                const juce::ValueTree pastedArrow = graphState.getConnection(parentId, copiedChild->second);
+                juce::ValueTree pastedArrow = graphState.getConnection(parentId, copiedChild->second);
+
+                const juce::ValueTree disabledTraversals = childId.getChildWithName(ValueTreeIdentifiers::DisabledTraversalIds);
 
                 const ArrowProperties sourceProperties(childId);
 
                 ArrowProperties pastedProperties(pastedArrow);
 
                 ArrowBindingOps::setArrowInfo(pastedArrow, ArrowBindingOps::getArrowInfo(childId), &undoManager);
+
+                if (disabledTraversals.isValid()) {
+                    juce::ValueTree pastedDisabledTraversals = disabledTraversals.createCopy();
+
+                    pastedArrow.addChild(pastedDisabledTraversals, -1, &undoManager);
+                }
 
                 if (! sourceProperties.pitchOffset.isUsingDefault()) {
                     const int sourcePitchOffset = sourceProperties.pitchOffset;
@@ -529,9 +537,7 @@ std::map<int,int> Clipboard::allocatePastedIds(const PasteLayout& layout) const
     for (const juce::ValueTree& node : pastedSources(layout)) {
         const int originalId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-        ++graphState.nodeIdIncrement;
-
-        idMap[originalId] = graphState.nodeIdIncrement;
+        idMap[originalId] = graphState.allocateNodeId();
     }
 
     return idMap;

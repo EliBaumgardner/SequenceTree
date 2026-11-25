@@ -2,8 +2,10 @@
 #include <ArsNovaUI/Menus/ContextMenu.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
-BindPane::BindPane(juce::ValueTree canvasSettings)
-    : canvasSettings(canvasSettings)
+BindPane::BindPane(juce::ValueTree canvasSettings, juce::UndoManager& undoManager)
+    : canvasSettings(canvasSettings),
+      xAxis         { nullptr, MenuFieldRow(undoManager), ValueTreeIdentifiers::ArrowXBinding, ValueTreeIdentifiers::ArrowXMultiplier, ValueTreeIdentifiers::ArrowXTarget },
+      yAxis         { nullptr, MenuFieldRow(undoManager), ValueTreeIdentifiers::ArrowYBinding, ValueTreeIdentifiers::ArrowYMultiplier, ValueTreeIdentifiers::ArrowYTarget }
 {
     configureAxis(xAxis, "X");
     configureAxis(yAxis, "Y");
@@ -23,11 +25,25 @@ void BindPane::configureAxis(BindAxis& axis, const juce::String& text)
     axis.button->state.look   = ArsNovaUI::ButtonState::Look::Raised;
     axis.button->setText(text);
 
-    axis.multiplierSlider.range  = { minimumBindMultiplier, maximumBindMultiplier, bindMultiplierInterval };
-    axis.multiplierSlider.label  = "multiplier";
-    axis.multiplierSlider.suffix = "x";
+    auto multiplierFormat = std::make_unique<ArsNovaUI::NumberFormat>(minimumBindMultiplier, maximumBindMultiplier, ArsNovaUI::ValueFormat::editableDecimalPlaces);
 
-    axis.multiplierSlider.boundValue.referTo(canvasSettings.getPropertyAsValue(axis.multiplierProperty, nullptr));
+    multiplierFormat->suffix             = "x";
+    multiplierFormat->keepsTrailingZeros = true;
+
+    axis.multiplierField.label.setText("multiplier", juce::dontSendNotification);
+
+    axis.multiplierField.editor.setFormat(std::move(multiplierFormat));
+
+    axis.multiplierField.editor.boundValue.referTo(canvasSettings.getPropertyAsValue(axis.multiplierProperty, nullptr));
+
+    axis.multiplierField.editor.onValueChange = [&axis]() {
+        const double entered = axis.multiplierField.editor.boundValue.getValue();
+        const double snapped = std::round(entered / bindMultiplierInterval) * bindMultiplierInterval;
+
+        if (! juce::approximatelyEqual(entered, snapped)) {
+            axis.multiplierField.editor.boundValue.setValue(snapped);
+        }
+    };
 
     valueTreePropertyChanged(canvasSettings, axis.bindingProperty);
 }
@@ -64,7 +80,9 @@ void BindPane::showAxisMenu(BindAxis& axis)
         }, true, isChecked);
     }
 
-    menu.addComponent(axis.multiplierSlider, multiplierSliderWidth, ArsNovaUI::Theme::popupMenuItemHeight);
+    menu.addSeparator();
+
+    menu.addComponent(axis.multiplierField, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
 
     menu.show(*axis.button);
 }

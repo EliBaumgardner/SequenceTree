@@ -6,22 +6,13 @@
 #include <memory>
 
 /*
-    Saves the plugin's state as JSON text and reads it back. The state is a ValueTree, which
-    ValueTree::createXml turns into an XmlElement; toVar turns that element into a JSON value,
-    which JSON::toString writes out, and read turns JSON text back into an element for
-    ValueTree::fromXml, so every property keeps exactly the text the XML form gave it. Each
-    element becomes an object with its tag as "type", its attributes as the "properties" object,
-    and its child elements as the "children" array.
+    The conversion between the plugin's saved state and JSON text. The state is written through its
+    XML form, so every value keeps exactly the text it had, as nested objects each with a type,
+    properties and children. Reading refuses text that is not JSON (which includes the binary form
+    older versions saved, so the caller falls back to reading that), text nested too deeply to parse
+    safely, and malformed objects.
 
-    read returns nothing when the bytes are not JSON, which includes the binary form older
-    versions saved with AudioProcessor::copyXmlToBinary, so the caller falls back to
-    AudioProcessor::getXmlFromBinary for those. It also returns nothing when the text nests deeper
-    than maximumNestingDepth, which it checks before parsing so a hostile file cannot overflow the
-    parser's stack, and when an element's "properties" is not an object or its "children" is not
-    an array.
-
-    SequenceTreeAudioProcessor uses it in getStateInformation and setStateInformation, which also
-    write and read the .sqtree patch files.
+    The processor uses it to save and load its state and patch files.
 */
 
 class StateJson

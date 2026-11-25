@@ -29,14 +29,10 @@ PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueT
     openButton.onClick = [this]() { showPatchMenu(); };
     openButton.setTooltip("Open a saved patch");
 
-    resetButton.icon    = &ArsNovaUI::IconLibrary::get().reload;
-    resetButton.onClick = [this]() { confirmReset(); };
-    resetButton.setTooltip("Reset the patch");
 
     addAndMakeVisible(nameEditor);
     addAndMakeVisible(saveButton);
     addAndMakeVisible(openButton);
-    addAndMakeVisible(resetButton);
 
     saveButton.setEnabled(processor.document.unsavedChanges.hasChanges.load());
 
@@ -52,10 +48,10 @@ void PatchControls::paint(juce::Graphics& graphics)
 {
     ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    const float separatorX     = resetButton.getX() - separatorGap * 0.5f - ArsNovaUI::Theme::borderThickness * 0.5f;
-    const float separatorInset = resetButton.getHeight() * separatorInsetRatio;
+    const float separatorX     = saveButton.getX() - separatorGap * 0.5f - ArsNovaUI::Theme::borderThickness * 0.5f;
+    const float separatorInset = saveButton.getHeight() * separatorInsetRatio;
 
-    const auto separator = resetButton.getBounds().toFloat().reduced(0.0f, separatorInset).withX(separatorX).withWidth(ArsNovaUI::Theme::borderThickness);
+    const auto separator = saveButton.getBounds().toFloat().reduced(0.0f, separatorInset).withX(separatorX).withWidth(ArsNovaUI::Theme::borderThickness);
 
     graphics.setColour(lookAndFeel.borderColour);
     graphics.fillRect(separator);
@@ -69,11 +65,11 @@ void PatchControls::resized()
 
     const int buttonWidth = juce::roundToInt(contentBounds.getHeight() * ArsNovaUI::Theme::buttonAspectRatio);
 
-    resetButton.setBounds(contentBounds.removeFromRight(buttonWidth));
+    saveButton.setBounds(contentBounds.removeFromRight(buttonWidth));
+
     contentBounds.removeFromRight(separatorGap);
 
     openButton.setBounds(contentBounds.removeFromRight(buttonWidth));
-    saveButton.setBounds(contentBounds.removeFromRight(buttonWidth));
     nameEditor.setBounds(contentBounds);
 }
 
@@ -88,7 +84,50 @@ int PatchControls::idealWidth(int height) const
 
     const int nameWidth = juce::roundToInt(std::ceil(nameFont.getStringWidthFloat(sampleName)));
 
-    return inset * 2 + nameWidth + buttonWidth * 3 + separatorGap;
+    return inset * 2 + nameWidth + buttonWidth * 2 + separatorGap;
+}
+
+void PatchControls::leavePatch(std::function<void()> proceed)
+{
+    const PatchProperties patchProperties(patch);
+
+    const juce::String patchName = patchProperties.patchName;
+
+    const bool hasChanges = processor.document.unsavedChanges.hasChanges.load();
+
+    const juce::Component::SafePointer<PatchControls> safeThis(this);
+
+    ArsNovaUI::Dialog dialog;
+
+    if (! hasChanges) {
+        proceed();
+
+        return;
+    }
+
+    dialog.title   = "Unsaved changes";
+    dialog.message = "Save the changes to " + patchName + " before leaving it?";
+
+    dialog.addButton("Save", [safeThis, proceed]() {
+        if (safeThis != nullptr) {
+            safeThis->savePatch(proceed);
+        }
+    });
+
+    dialog.addButton("Don't save", [safeThis, proceed]() {
+        if (safeThis != nullptr) {
+            proceed();
+        }
+    });
+
+    dialog.addButton("Save as", [safeThis, proceed]() {
+        if (safeThis != nullptr) {
+            safeThis->saveAs(proceed);
+        }
+    });
+
+    dialog.addButton("Cancel", nullptr);
+    dialog.show(*this);
 }
 
 void PatchControls::showPatchMenu()
@@ -169,48 +208,6 @@ void PatchControls::createUntitledPatch()
     resetPatch();
 }
 
-void PatchControls::leavePatch(std::function<void()> proceed)
-{
-    const PatchProperties patchProperties(patch);
-
-    const juce::String patchName = patchProperties.patchName;
-
-    const bool hasChanges = processor.document.unsavedChanges.hasChanges.load();
-
-    const juce::Component::SafePointer<PatchControls> safeThis(this);
-
-    ArsNovaUI::Dialog dialog;
-
-    if (! hasChanges) {
-        proceed();
-
-        return;
-    }
-
-    dialog.title   = "Unsaved changes";
-    dialog.message = "Save the changes to " + patchName + " before leaving it?";
-
-    dialog.addButton("Save", [safeThis, proceed]() {
-        if (safeThis != nullptr) {
-            safeThis->savePatch(proceed);
-        }
-    });
-
-    dialog.addButton("Don't save", [safeThis, proceed]() {
-        if (safeThis != nullptr) {
-            proceed();
-        }
-    });
-
-    dialog.addButton("Save as", [safeThis, proceed]() {
-        if (safeThis != nullptr) {
-            safeThis->saveAs(proceed);
-        }
-    });
-
-    dialog.show(*this);
-}
-
 void PatchControls::savePatch(std::function<void()> proceed)
 {
     const bool saved = processor.savePatchFile();
@@ -272,6 +269,8 @@ void PatchControls::loadPatch(const juce::File& chosen)
 {
     juce::MemoryBlock incomingState;
 
+    juce::String loadError;
+
     if (! chosen.loadFileAsData(incomingState)) {
         return;
     }
@@ -280,8 +279,14 @@ void PatchControls::loadPatch(const juce::File& chosen)
 
     processor.setStateInformation(incomingState.getData(), stateSize);
 
-    if (processor.loadError.isNotEmpty()) {
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not open patch", processor.loadError);
+    {
+        const juce::ScopedLock lock(processor.restoreLock);
+
+        loadError = processor.loadError;
+    }
+
+    if (loadError.isNotEmpty()) {
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not open patch", loadError);
 
         return;
     }
@@ -341,27 +346,6 @@ void PatchControls::resetPatch()
     }
 
     processor.document.unsavedChanges.setHasChanges(patchFile.existsAsFile());
-}
-
-void PatchControls::confirmReset()
-{
-    const PatchProperties patchProperties(patch);
-
-    const juce::String patchName = patchProperties.patchName;
-
-    ArsNovaUI::Dialog dialog;
-
-    dialog.title   = "Reset patch";
-    dialog.message = "Clear " + patchName + " back to an empty patch?";
-
-    dialog.addButton("Reset", [safeThis = juce::Component::SafePointer<PatchControls>(this)]() {
-        if (safeThis != nullptr) {
-            safeThis->resetPatch();
-        }
-    });
-
-    dialog.addButton("Cancel", nullptr);
-    dialog.show(*this);
 }
 
 void PatchControls::changeListenerCallback(juce::ChangeBroadcaster*)

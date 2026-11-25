@@ -14,9 +14,7 @@ juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juc
 
     jassert(firstMember.isValid());
 
-    graphState.nodeIdIncrement = graphState.nodeIdIncrement + 1;
-
-    const int encapsulatorId = graphState.nodeIdIncrement;
+    const int encapsulatorId = graphState.allocateNodeId();
 
     juce::ValueTree encapsulator    {ValueTreeIdentifiers::EncapsulatorData};
     juce::ValueTree encapsulatedIds {ValueTreeIdentifiers::EncapsulatedIds};

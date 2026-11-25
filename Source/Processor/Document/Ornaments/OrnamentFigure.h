@@ -1,11 +1,23 @@
 #pragma once
 
-#include "Core/Model/RTData.h"
+#include "Core/Model/OrnamentInfo.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_graphics/juce_graphics.h>
 
 #include <vector>
+
+/*
+    The editing rules of an ornament's figure, as functions on the ornament's saved tree. They add,
+    move and remove the figure's notes, mark the host note, set the loose arrow that gives the last
+    note its length, and publish: a figure can be published once it has a host, more than one note
+    and some length, and publishing copies the draft as the version playback uses. They also turn a
+    figure into the steps playback plays, by following the chain from its first note, and say
+    whether an ornament is a draft, published, or has changes not yet published.
+
+    The ornament editor calls them, each change going to the caller's undo history, and the audio
+    model reads the steps.
+*/
 
 enum class OrnamentStatus { Draft, Published, ChangesPending };
 
@@ -26,7 +38,7 @@ public:
     static juce::ValueTree addNode(juce::ValueTree ornament, int parentNodeId, juce::Point<int> position, juce::UndoManager* undoManager);
 
     static bool                      isPublishable(const juce::ValueTree& ornament);
-    static std::vector<OrnamentStep> steps        (const juce::ValueTree& figure);
+    static std::vector<OrnamentInfo::Step> steps        (const juce::ValueTree& figure);
 
     static OrnamentStatus            statusOf     (const juce::ValueTree& ornament);
 
@@ -37,5 +49,5 @@ public:
 
 private:
 
-    static void walkChain(juce::ValueTree node, const juce::ValueTree& figure, int hostId, std::vector<OrnamentStep>& steps);
+    static void walkChain(juce::ValueTree node, const juce::ValueTree& figure, int hostId, std::vector<OrnamentInfo::Step>& steps);
 };

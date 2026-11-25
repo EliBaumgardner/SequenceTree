@@ -7,19 +7,12 @@
 #include "Editor/Canvas/GridMultiplier.h"
 
 /*
-    The NodeArrowCanvas for an ornament's figure (see FigureDocument): an OrnamentNode for each figure
-    node and an Arrow for each connection and for the dangling arrow, over lines at the grid
-    spacing and a line at zero. Its grid is always shown with its origin at zero, so positions
-    snap to the lines the figure's rows are counted from, and gridMultiplier spaces those lines
-    by the project's OrnamentGridMultiplier. The node that is the host, standing
-    for the note itself, is drawn with an inner rim, and refreshHost sets the rim again on every
-    node when the host changes.
+    The canvas an ornament's figure is drawn on: its notes and arrows over grid lines, with a line
+    at zero that pitch offsets are counted from, and the host note marked with an inner rim. It
+    updates itself once per display frame rather than waiting for an owner to drive it, so nothing
+    is built before the window has its look-and-feel.
 
-    No owner pumps it: updateFrames applies the queued updates once per display frame, and a
-    rebuild its owner asks for through rebuildRequested waits for that frame too, so no node is
-    built before the window has its look-and-feel. OrnamentBuildPanel owns it, sets its pan and
-    zoom from the port it sits in and attaches its tree listener to the figure;
-    OrnamentFigureController routes the mouse on it.
+    OrnamentBuildPanel owns it, and OrnamentFigureController routes the mouse on it.
 */
 
 class FigureDocument;

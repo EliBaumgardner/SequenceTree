@@ -35,7 +35,7 @@ juce::String TraversalFlagFormat::text(const ArsNovaUI::ValueBinding& binding, A
         instance = static_cast<int>(binding.secondaries.front().getValue());
     }
 
-    const int lastInstance = TraversalKey::maxInstances - 1;
+    const int lastInstance = TraversalInfo::Key::maxInstances - 1;
     const int letter       = juce::jlimit(0, lastInstance, instance);
     const int letterEnd    = letter + 1;
 
@@ -61,7 +61,7 @@ ArsNovaUI::ParsedValue TraversalFlagFormat::parse(const ArsNovaUI::ValueBinding&
         return cleared;
     }
 
-    const std::vector<TraversalKey> keys = parseKeys(trimmed.substring(1));
+    const std::vector<TraversalInfo::Key> keys = parseKeys(trimmed.substring(1));
 
     if (keys.empty()) {
         return cleared;
@@ -78,9 +78,9 @@ ArsNovaUI::ParsedValue TraversalFlagFormat::parse(const ArsNovaUI::ValueBinding&
     return { typeId, { keys.front().instance } };
 }
 
-std::vector<TraversalKey> TraversalFlagFormat::parseKeys(const juce::String& text)
+std::vector<TraversalInfo::Key> TraversalFlagFormat::parseKeys(const juce::String& text)
 {
-    std::vector<TraversalKey> parsed;
+    std::vector<TraversalInfo::Key> parsed;
 
     juce::String digits;
 
@@ -96,7 +96,7 @@ std::vector<TraversalKey> TraversalFlagFormat::parseKeys(const juce::String& tex
             continue;
         }
 
-        TraversalKey key;
+        TraversalInfo::Key key;
 
         key.typeId = digits.getIntValue();
 
@@ -116,9 +116,9 @@ std::vector<TraversalKey> TraversalFlagFormat::parseKeys(const juce::String& tex
     return parsed;
 }
 
-juce::String TraversalFlagFormat::describe(const TraversalKey& key)
+juce::String TraversalFlagFormat::describe(const TraversalInfo::Key& key)
 {
-    const int lastInstance = TraversalKey::maxInstances - 1;
+    const int lastInstance = TraversalInfo::Key::maxInstances - 1;
     const int letter       = juce::jlimit(0, lastInstance, key.instance);
     const int letterEnd    = letter + 1;
 

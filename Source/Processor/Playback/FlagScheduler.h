@@ -7,18 +7,13 @@
 #include <array>
 
 /*
-    The handler for traversal flags. A traversal flag is a node that starts or stops another
-    traversal when the one playing passes it. This decides whether each flag fires, and keeps the
-    starts that wait on their arrow's duration in pendingStarts until their time comes, which can
-    be in a later block.
+    The handler for traversal flags, the nodes that start or stop another traversal when a walk
+    passes them. It decides whether each flag fires - when the node's count reaches a multiple of
+    the flag's limit - and holds the starts that wait for their arrow's duration until they are due,
+    which may be in a later block. A removing flag ends its traversal with the current note. A fixed
+    number of starts can wait at once.
 
-    dispatchFlags fires the flags under a node whose count has reached a multiple of the flag's
-    count limit. A starting flag starts its traversal at once or after its arrow's duration; a
-    removing flag ends the playing traversal with its current note. startNextDue starts the
-    earliest waiting traversal due before a given time, and advance counts the rest down.
-
-    TraversalDispatcher owns it and fires flags for every note it plays, and EventManager starts
-    the due ones between notes. At most maxPendingStarts starts can wait at once.
+    TraversalDispatcher owns it, and EventManager starts the due ones between notes.
 */
 
 class AudioUIBridge;
@@ -34,20 +29,20 @@ public:
 
         double remainingSamples = 0.0;
 
-        TraversalKey hostKey;
+        TraversalInfo::Key hostKey;
 
         bool active = false;
     };
 
     FlagScheduler(TraversalDispatcher& owner, AudioUIBridge& bridgeRef);
 
-    void dispatchFlags(const RTNode& node, const TraversalKey& hostKey, int parentCount, const NoteScheduler::NoteTiming& timing,
-                       const DispatchContext& context);
+    void dispatchFlags(const GraphSnapshot::Node& node, const TraversalInfo::Key& hostKey, int parentCount, const NoteScheduler::NoteTiming& timing,
+                       const DispatchContext& context) noexcept [[clang::nonblocking]];
 
-    void advance(int numSamples);
-    void clear ();
+    void advance(int numSamples) noexcept [[clang::nonblocking]];
+    void clear () noexcept [[clang::nonblocking]];
 
-    bool startNextDue(double before, const DispatchContext& context);
+    bool startNextDue(double before, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     static constexpr int maxPendingStarts = 64;
 
@@ -55,10 +50,10 @@ public:
 
 private:
 
-    void queueRemoval(const RTNode& flagNode, int hostRunId, const TraversalKey& hostKey, TraversalPool& traversalMap);
-    void queueStart  (const RTNode& flagNode, const TraversalKey& hostKey, int delayMs, double sample, double tempoMultiplier, const DispatchContext& context);
+    void queueRemoval(const GraphSnapshot::Node& flagNode, int hostRunId, const TraversalInfo::Key& hostKey, TraversalPool& traversalMap);
+    void queueStart  (const GraphSnapshot::Node& flagNode, const TraversalInfo::Key& hostKey, int delayMs, double sample, double tempoMultiplier, const DispatchContext& context);
 
-    void startFlagTraversal(const RTNode& flagNode, const TraversalKey& hostKey, double sample, const DispatchContext& context);
+    void startFlagTraversal(const GraphSnapshot::Node& flagNode, const TraversalInfo::Key& hostKey, double sample, const DispatchContext& context);
 
     TraversalDispatcher& dispatcher;
     AudioUIBridge&       bridge;

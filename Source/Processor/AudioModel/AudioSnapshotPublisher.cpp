@@ -59,11 +59,11 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
 {
     auto edit = beginEdit();
 
-    auto merged = std::make_shared<NodeMap>();
+    auto merged = std::make_shared<GraphSnapshot::NodeMap>();
 
     std::unordered_set<int> replacedGraphIds;
 
-    std::vector<RTNode> replacementNodes;
+    std::vector<GraphSnapshot::Node> replacementNodes;
 
     for (GraphUpdate& update : updates) {
         replacedGraphIds.insert(update.graphId);
@@ -71,13 +71,13 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
         std::ranges::move(update.nodes.sortedById, std::back_inserter(replacementNodes));
     }
 
-    std::ranges::sort(replacementNodes, {}, &RTNode::nodeID);
+    std::ranges::sort(replacementNodes, {}, &GraphSnapshot::Node::nodeID);
 
     if (edit->globalNodes == nullptr) {
         merged->sortedById = std::move(replacementNodes);
     }
     else {
-        auto isOutsideGraphs = [&replacedGraphIds](const RTNode& node) { return ! replacedGraphIds.contains(node.graphID); };
+        auto isOutsideGraphs = [&replacedGraphIds](const GraphSnapshot::Node& node) { return ! replacedGraphIds.contains(node.graphID); };
 
         const std::size_t mergedCapacity = edit->globalNodes->sortedById.size() + replacementNodes.size();
 
@@ -86,7 +86,7 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
         std::ranges::set_union(replacementNodes,
                                edit->globalNodes->sortedById | std::views::filter(isOutsideGraphs),
                                std::back_inserter(merged->sortedById),
-                               {}, &RTNode::nodeID, &RTNode::nodeID);
+                               {}, &GraphSnapshot::Node::nodeID, &GraphSnapshot::Node::nodeID);
     }
 
     merged->startRootId = findStartRootId(*merged);
@@ -187,17 +187,21 @@ void AudioSnapshotPublisher::collectRetiredSnapshots()
     std::erase_if(retiredSnapshots, isUnreachableByAudioThread);
 }
 
-int AudioSnapshotPublisher::findStartRootId(const NodeMap& nodes)
+int AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)
 {
     std::vector<int> linkedRootIds;
 
-    for (const RTNode& node : nodes.sortedById) {
-        for (const RTConnection& connection : node.connections) {
+    auto isGraphRoot = [](const GraphSnapshot::Node& node) {
+        return node.nodeID == node.graphID && node.nodeType == NodeInfo::Kind::Root;
+    };
+
+    for (const GraphSnapshot::Node& node : nodes.sortedById) {
+        for (const GraphSnapshot::Connection& connection : node.connections) {
             const int childId = connection.childId;
 
-            const RTNode* const childNode = nodes.find(childId);
+            const GraphSnapshot::Node* const childNode = nodes.find(childId);
 
-            if (childNode != nullptr && childNode->nodeID == childNode->graphID) {
+            if (childNode != nullptr && isGraphRoot(*childNode)) {
                 linkedRootIds.push_back(childId);
             }
         }
@@ -205,14 +209,14 @@ int AudioSnapshotPublisher::findStartRootId(const NodeMap& nodes)
 
     std::ranges::sort(linkedRootIds);
 
-    for (const RTNode& node : nodes.sortedById) {
-        if (node.nodeID == node.graphID && !std::ranges::binary_search(linkedRootIds, node.nodeID)) {
+    for (const GraphSnapshot::Node& node : nodes.sortedById) {
+        if (isGraphRoot(node) && !std::ranges::binary_search(linkedRootIds, node.nodeID)) {
             return node.nodeID;
         }
     }
 
-    for (const RTNode& node : nodes.sortedById) {
-        if (node.nodeID == node.graphID) {
+    for (const GraphSnapshot::Node& node : nodes.sortedById) {
+        if (isGraphRoot(node)) {
             return node.nodeID;
         }
     }

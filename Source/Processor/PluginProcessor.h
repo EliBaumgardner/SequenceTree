@@ -13,39 +13,23 @@
 #include "PluginDocument.h"
 
 /*
-    The plugin itself, as the host sees it, and the root that owns everything the sound depends on:
-    the document (a PluginDocument holding graphState, traversalRuleState, ornamentLibraries,
-    undoManager, patch, and in canvasSettings the grid multipliers and the settings new arrows
-    start from, beside the host parameters in valueTreeState), the audio model (rtGraphBuilder,
-    snapshots), playback (playback, a PlaybackEngine holding traversalSession and the two
-    EventManagers) and the output channels (bridge, virtualMidiOutput). The editor window is
-    separate and optional, so closing it loses nothing.
+    The plugin as the host sees it, and the owner of everything the sound depends on: the saved
+    document (graph, rules, ornaments, undo history, patch and canvas settings, beside the host
+    parameters), the copy of it the audio thread plays, playback itself, and the outputs to the
+    canvas and to a virtual MIDI port. The editor window is separate and optional, so closing it
+    loses nothing.
 
-    processBlock runs on the audio thread and outputs MIDI only; the audio buffer is cleared. Each
-    block it takes the current snapshot, reads the parameters and the host's play head into a
-    PlaybackEngine::BlockInfo, hands both to PlaybackEngine::processBlock, which follows the host's
-    play state, tempo and position (a jump to a new position becomes pendingRelocationSamples, which
-    makes TraversalSession replay silently to it), sends any pending note-offs and drives
-    TraversalSession and EventManager, and ends by copying the block's MIDI to virtualMidiOutput.
+    Each audio block it outputs only MIDI: it reads the current snapshot, the parameters and the
+    host's transport, follows the host's play state, tempo and position (catching up silently after
+    a jump), plays, and copies the block's MIDI to the virtual port.
 
-    getStateInformation and setStateInformation save and restore the graph, traversal map, rules,
-    colour presets, canvas settings, parameters and patch as one ValueTree, which PluginDocument
-    marks with its schemaVersion; a state marked with a newer version is not loaded. A state is also
-    refused when it cannot be read, when it is neither a PluginState holding a NodeMap nor a bare
-    NodeMap (the form saved before PluginState existed), or when its node map has an unknown node
-    type or two nodes with one id, and loadError then holds the reason in words; it is empty after
-    a load that succeeded.
-    setStateInformation restores the parameters at once, on whichever thread the host calls it
-    from, so the host reads them back straight away; the rest of a load is applied by
-    applyRestoredState, on the message thread only, which rebuilds the audio model and refreshes
-    an open editor's canvas. getStateInformation never writes a patch file: the patch file changes
-    only when savePatchFile writes the open patch to it, even when the patch is empty. savePatchFile
-    then clears document.unsavedChanges, records the file in document.recentPatches and returns
-    whether the file could be written; the patch controls call it when the user saves, and
-    applyRestoredState clears document.unsavedChanges too, since a restored state is the baseline.
-    The editor controls playback through the atomics playback.isPlaying
-    and playback.resetRequested.
+    It saves and loads the whole document as one state, refusing a state from a newer version, one
+    it cannot read, or one with a broken graph, and says why in words. Parameters are restored at
+    once on the host's thread; the rest is applied on the message thread, which rebuilds playback
+    and the open canvas. The patch file is written only when the user saves.
 */
+
+/* investigate the default juce boilerplate and see if it is really needed or if the processor can be made leaner*/
 
 class SequenceTreeAudioProcessorEditor;
 
@@ -75,11 +59,12 @@ public:
 
     double getTailLengthSeconds() const override;
 
-    int                getNumPrograms   () override;
-    int                getCurrentProgram() override;
-    void               setCurrentProgram(int index) override;
+    int getNumPrograms    ()          override;
+    int getCurrentProgram ()          override;
+    void setCurrentProgram(int index) override;
+
     const juce::String getProgramName   (int index) override;
-    void               changeProgramName(int index, const juce::String& newName) override;
+    void changeProgramName              (int index, const juce::String& newName) override;
 
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
@@ -98,6 +83,8 @@ public:
             publisher.endBlock();
         }
     };
+
+    juce::CriticalSection restoreLock;
 
     juce::ValueTree pendingRestoreState;
 

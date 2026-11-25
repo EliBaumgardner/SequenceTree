@@ -9,24 +9,13 @@
 #include "Editor/ArrowSettings/ArrowMenu.h"
 
 /*
-    The router for every mouse event on the graph canvas and its nodes: a CanvasController that
-    handles the graph's own presses before it passes the rest on. On mouseDown that is the active
-    canvas tool first (paint, span, note preview, ornament), then an ornament mark, then a plain
-    right-click (the arrow menu near an arrow, the selection menu elsewhere on the canvas, and
-    expanding or collapsing a group on a node), then a Shift drag in arrow mode on the empty
-    canvas, which draws a selection box. mouseDrag and mouseUp follow the same choice, and while
-    the paint tool is active there is no hover.
+    The router for every mouse event on the graph canvas. It decides which feature an event belongs
+    to - the active tool first, then an ornament mark, then a right-click menu, then a box selection
+    - and hands it to that feature's class; the gestures every canvas shares come from the canvas
+    library. A new graph feature is a class of its own that this owns, plus one more branch in its
+    routing, so the router stays a router.
 
-    Its own features are the members it owns: selectionGestures, ornamentApplier,
-    encapsulationGestures and arrowMenu. It also routes to notePreviewGestures, which PluginEditor
-    owns because BottomBar and TraversalMenu configure it. The features every canvas shares come
-    from CanvasController. A new graph feature is another such class and another branch here; a
-    feature for every canvas goes into CanvasController. It forwards paint-tool strokes to
-    NodeCanvas::valueField, and sets NodeCanvas::onToolLeft to clear the span anchor and stop a
-    note preview when the canvas leaves those tools.
-
-    PluginEditor builds it after the canvas. Titlebar sets arrowGestures.arrowMode, and
-    PluginEditor's key handler calls selectionGestures.
+    PluginEditor builds it after the canvas.
 */
 
 class NodeCanvas;

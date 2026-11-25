@@ -1,7 +1,7 @@
 #pragma once
 
 #include <juce_data_structures/juce_data_structures.h>
-#include "Core/Model/RTData.h"
+#include "Core/Model/GraphSnapshot.h"
 
 #include <memory>
 #include <span>
@@ -10,31 +10,23 @@
 #include <vector>
 
 /*
-    The converter from GraphState's ValueTree to the RTNodes the audio thread plays, run again after
-    every edit so playback follows the graph. A graph here is one tree: a root and every node
-    reachable from it. For each graph it builds one RTNode per node, with its limits, notes,
-    traversals, ornament steps and each arrow's duration computed from the arrow's length, and
-    queues the result. The graphs one edit rebuilds are published together by
-    AudioSnapshotPublisher::publishGraphs, which merges them into the published NodeMap in one
-    pass, so a rebuild of every graph copies the published nodes once.
+    The converter from the saved graph to the copy the audio thread plays, run after every edit so
+    playback follows the graph. It works one tree at a time - a root and every node reachable from
+    it - turning each node into its playback form, with arrow durations worked out from arrow
+    lengths. It listens to the graph, the traversals and the ornaments, notes which trees each
+    change touches, and rebuilds them together, publishing them in one snapshot.
 
-    makeRTGraph rebuilds the graph a node belongs to, discardGraph queues an empty one in its
-    place, and rebuildAllGraphs rebuilds every graph, discards those whose root was deleted and
-    publishes the queue.
-    updateDurationMaps recomputes only the arrow durations of the given nodes and their parents.
-    It listens to nodeMap, the traversal map and the ornament libraries, records which graphs each
-    change affects, and rebuilds them together in handleAsyncUpdate on the message thread.
-    buildRTtraversal converts one traversal's settings into an RTtraversal.
-
-    The processor owns it, so edits reach the audio thread with no editor open. It reads the
-    document and never writes it. NodeController calls buildRTtraversal for note preview.
+    The processor owns it, so edits reach playback with no editor open. It reads the document and
+    never writes it.
 */
 
 class AudioSnapshotPublisher;
 class GraphState;
 class OrnamentLibraries;
 
-using NodeBuildMap = std::unordered_map<int, RTNode>;
+struct GraphUpdate;
+
+using NodeBuildMap = std::unordered_map<int, GraphSnapshot::Node>;
 
 class RTGraphBuilder : public juce::ValueTree::Listener,
                        public juce::AsyncUpdater
@@ -53,13 +45,11 @@ public:
     void updateDurationMaps(std::span<const int> nodeIds);
     void handleAsyncUpdate () override;
 
-    RTtraversal buildRTtraversal(TraversalKey key);
-
 private:
 
     void makeRTGraph (const juce::ValueTree& nodeValueTree);
     void discardGraph(int graphId);
-    void queueGraph  (int graphId, NodeMap graphNodes);
+    void queueGraph  (int graphId, GraphSnapshot::NodeMap graphNodes);
 
     void rebuildGraphsForTraversal(int traversalId);
     void publishQueuedGraphs ();
@@ -67,18 +57,18 @@ private:
     void createRTNodes          (juce::ValueTree rootNodeValueTree, NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap);
     void createRTNodeConnections(NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap);
 
-    void fillDurationMap  (const juce::ValueTree& nodeValueTree, RTNode& rtNode);
-    void fillEncapsulation(const juce::ValueTree& nodeValueTree, RTNode& rtNode);
-    void fillTraversalFlag(const juce::ValueTree& nodeValueTree, RTNode& rtNode);
+    void fillDurationMap  (const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode);
+    void fillEncapsulation(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode);
+    void fillTraversalFlag(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode);
 
     void rememberStructureChange(const juce::ValueTree& parent, const juce::ValueTree& child);
     void rememberOwners         (juce::ValueTree graphOwner, const juce::ValueTree& reshapedNode);
 
-    static void             collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalKey>& disabledKeys);
+    static void             collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys);
     static void             classifyRootConnection   (const juce::ValueTree& parentValueTree, const juce::ValueTree& childIdTree,
-                                                      const juce::ValueTree& childValueTree, RTConnection& connection);
-    static RTConnection&    connectionFor            (RTNode& node, int childId);
-    static NodeMap          freezeNodes              (NodeBuildMap& source);
+                                                      const juce::ValueTree& childValueTree, GraphSnapshot::Connection& connection);
+    static GraphSnapshot::Connection&    connectionFor            (GraphSnapshot::Node& node, int childId);
+    static GraphSnapshot::NodeMap          freezeNodes              (NodeBuildMap& source);
 
     struct PendingChanges
     {

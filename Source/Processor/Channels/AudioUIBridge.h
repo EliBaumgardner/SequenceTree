@@ -2,33 +2,29 @@
 
 #include "BridgeCommands.h"
 #include "CommandFifo.h"
-#include "Core/Model/RTData.h"
+#include "Core/Model/GraphSnapshot.h"
 #include <array>
+#include <atomic>
 
 enum class CommandDelivery { Deliver, Record };
 
 /*
     The one-way channel from the audio thread to the canvas, which is how playback is shown on
-    screen. The audio thread may not change a component, lock or allocate, so it puts plain
-    commands (light a node, move along an arrow, show a count) into three CommandFifos and the
-    canvas empties them on the message thread. Each command is either delivered as it is sent or
-    recorded to deliver later.
+    screen. The audio thread may not change a component, lock or allocate, so it puts plain commands
+    - light a node, move along an arrow, show a count - into fixed-size queues that the canvas
+    empties on the message thread once per display frame.
 
-    While delivery is CommandDelivery::Deliver, highlightNode, clearAllHighlights, send,
-    pushArrowReset and pushCount each put their command straight into its queue. beginRecording
-    switches to CommandDelivery::Record: a command then replaces the earlier ones for the same node,
-    arrow or trail, so only what the canvas should end up showing is kept, and each arrow notes when
-    it started. deliverRecording switches back and sends a clear, a reset of every trail, and then
-    that kept state, each arrow marked with how long it has already been running.
+    Commands are normally sent as they happen. While playback catches up silently to a new host
+    position they are recorded instead: each command replaces the earlier one for the same node or
+    arrow, and when the catch-up ends the canvas is cleared and sent only the final picture. With no
+    editor open the queues fill and overflow, and the canvas starts again from a clean state when it
+    next reads them.
 
-    It is the only way the audio thread reaches the UI. TraversalSession records while it replays
-    up to a host relocation. The audio thread only writes the queues and never posts a message,
-    locks or allocates. AudioCommandDrainer polls them on the message thread once per display
-    frame, so with no editor open the queues fill and overflow and the canvas resyncs on its first
-    drain.
+    When a block has to leave notes out because its MIDI would not fit, playback raises a flag here
+    that the editor turns into a warning.
 
-    Everything but hasPendingCommands and delivery is private to the friend classes that send or
-    drain commands.
+    It is the only way the audio thread reaches the UI, and only the classes that send and read
+    commands can use it.
 */
 
 class AudioUIBridge
@@ -44,6 +40,8 @@ public:
 
     CommandDelivery delivery = CommandDelivery::Deliver;
 
+    std::atomic<bool> notesDropped { false };
+
 private:
 
     friend class EventManager;
@@ -52,19 +50,19 @@ private:
     friend class TraversalSession;
     friend class AudioCommandDrainer;
 
-    void beginRecording  ();
-    void deliverRecording();
+    void beginRecording  () noexcept [[clang::nonblocking]];
+    void deliverRecording() noexcept [[clang::nonblocking]];
 
     void send(const BridgeCommands::HighlightCommand& command);
-    void send(const BridgeCommands::ArrowCommand&     command);
+    void send(const BridgeCommands::ArrowCommand&     command) noexcept [[clang::nonblocking]];
     void send(const BridgeCommands::CountCommand&     command);
 
-    void highlightNode(int nodeId,         BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1);
-    void highlightNode(const RTNode& node, BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1);
-    void clearAllHighlights ();
+    void highlightNode(int nodeId,         BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1) noexcept [[clang::nonblocking]];
+    void highlightNode(const GraphSnapshot::Node& node, BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1) noexcept [[clang::nonblocking]];
+    void clearAllHighlights () noexcept [[clang::nonblocking]];
 
-    void pushArrowReset(int trailId);
-    void pushCount     (int nodeId, int currentCount, int countLimit);
+    void pushArrowReset(int trailId) noexcept [[clang::nonblocking]];
+    void pushCount     (int nodeId, int currentCount, int countLimit) noexcept [[clang::nonblocking]];
 
     struct RecordedArrow
     {

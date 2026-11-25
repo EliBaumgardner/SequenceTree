@@ -13,7 +13,7 @@ PaintToolSettings::PaintToolSettings(NodeCanvas& nodeCanvas, juce::ValueTree col
 
     colourSelector.shape = ArsNovaUI::ColourSelector::Shape::Square;
 
-    colourLabel.setText("Colour", juce::dontSendNotification);
+    colourLabel.setText("colour", juce::dontSendNotification);
 
     configureValueFields(valueField, brushFlow);
 
@@ -28,31 +28,38 @@ PaintToolSettings::PaintToolSettings(NodeCanvas& nodeCanvas, juce::ValueTree col
 }
 
 
+void PaintToolSettings::paint(juce::Graphics& graphics)
+{
+    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+
+    const int dividerWidth = getWidth() - ArsNovaUI::Theme::menuEdgeInset * 2;
+
+    graphics.setColour(lookAndFeel.popupMenuTextColour.withAlpha(dividerAlpha));
+
+    for (int row = 1; row < rowCount; ++row) {
+        const int dividerY = row * ArsNovaUI::Theme::popupMenuItemHeight;
+
+        graphics.fillRect(ArsNovaUI::Theme::menuEdgeInset, dividerY, dividerWidth, 1);
+    }
+}
+
 void PaintToolSettings::resized()
 {
     const int rowHeight = ArsNovaUI::Theme::popupMenuItemHeight;
-    const int textInset = juce::roundToInt(ArsNovaUI::Theme::popupMenuTextInset);
 
-    const int rowWidth         = getWidth() - textInset * 2;
-    const int labelWidth       = rowWidth - editorWidth;
-    const int colourLabelWidth = rowWidth - swatchWidth;
+    const juce::Rectangle<int> colourRow = getLocalBounds().withHeight(rowHeight);
+    const juce::Rectangle<int> sizeRow   = colourRow.translated(0, rowHeight);
+    const juce::Rectangle<int> flowRow   = sizeRow.translated(0, rowHeight);
 
-    juce::Rectangle<int> bounds = getLocalBounds().reduced(textInset, 0);
+    juce::Rectangle<int> labelArea = colourRow.withTrimmedLeft(MenuFieldRow::labelInset).withTrimmedRight(MenuFieldRow::edgeInset);
 
-    const juce::Rectangle<int> colourRow       = bounds.removeFromTop(rowHeight);
-    const juce::Rectangle<int> sizeRow         = bounds.removeFromTop(rowHeight);
-    const juce::Rectangle<int> flowRow         = bounds.removeFromTop(rowHeight);
-    const juce::Rectangle<int> colourLabelArea = colourRow.withTrimmedRight(swatchWidth);
-    const juce::Rectangle<int> swatchArea      = colourRow.withTrimmedLeft(colourLabelWidth);
+    const juce::Rectangle<int> swatchArea   = labelArea.removeFromRight(MenuFieldRow::controlWidth);
+    const juce::Rectangle<int> swatchBounds = swatchArea.withSizeKeepingCentre(MenuFieldRow::controlWidth, MenuFieldRow::controlHeight);
 
-    colourLabel.setBounds(colourLabelArea.withSizeKeepingCentre(colourLabelWidth, editorHeight));
-    colourSelector.setBounds(swatchArea.withSizeKeepingCentre(swatchWidth, editorHeight));
-
-    sizeField.labelWidth = labelWidth;
-    flowField.labelWidth = labelWidth;
-
-    sizeField.setBounds(sizeRow.withSizeKeepingCentre(rowWidth, editorHeight));
-    flowField.setBounds(flowRow.withSizeKeepingCentre(rowWidth, editorHeight));
+    colourLabel.setBounds(labelArea);
+    colourSelector.setBounds(swatchBounds);
+    sizeField.setBounds(sizeRow);
+    flowField.setBounds(flowRow);
 }
 
 void PaintToolSettings::configureValueFields(ValueField &valueField, const float brushFlow) {
@@ -61,11 +68,6 @@ void PaintToolSettings::configureValueFields(ValueField &valueField, const float
 
     sizeFormat->keepsTrailingZeros = true;
     flowFormat->keepsTrailingZeros = true;
-    sizeField.editor.wheelResponse = ArsNovaUI::ValueEditor::WheelResponse::StepValue;
-    flowField.editor.wheelResponse = ArsNovaUI::ValueEditor::WheelResponse::StepValue;
-
-    sizeField.editor.setFontHeight(ArsNovaUI::Theme::textHeight);
-    flowField.editor.setFontHeight(ArsNovaUI::Theme::textHeight);
 
     sizeField.editor.setFormat(std::move(sizeFormat));
     flowField.editor.setFormat(std::move(flowFormat));
@@ -73,8 +75,8 @@ void PaintToolSettings::configureValueFields(ValueField &valueField, const float
     sizeField.editor.boundValue = juce::jmap(valueField.brushRadius, minBrushRadius, maxBrushRadius, 0.0f, 1.0f);
     flowField.editor.boundValue = juce::jmap(brushFlow, minBrushFlow, maxBrushFlow, 0.0f, 1.0f);
 
-    sizeField.label.setText("Size", juce::dontSendNotification);
-    flowField.label.setText("Rate", juce::dontSendNotification);
+    sizeField.label.setText("size", juce::dontSendNotification);
+    flowField.label.setText("rate", juce::dontSendNotification);
 }
 
 void PaintToolSettings::setPaintMode(ValueField::PaintLayer layer)

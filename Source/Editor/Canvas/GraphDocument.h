@@ -7,22 +7,15 @@
 #include "Processor/Document/Graph/NodeFactory.h"
 
 /*
-    The ArsNovaUI::CanvasDocument for the graph: each edit the canvas makes, carried out on
-    GraphState's nodeMap through GraphState and the NodeFactory it holds. Two settings shape what
-    the user's edits create:
-    creationMode, the kind of node a drag grows out of a node (set by Titlebar), and the
-    ArrowInfo::Settings every new arrow and dangling arrow starts with, read through
-    ArrowBindingOps::getArrowInfo from canvasSettings each time an arrow is made (set by BottomBar).
+    The graph as the canvas edits it: the graph's side of the canvas library's document, so every
+    move, growth, connection and deletion the canvas makes is carried out on the saved graph under
+    the graph's own rules. A node moves together with the nodes below it, a second arrow between the
+    same two nodes or an arrow from a modulator into a root is refused, and a traversal flag is
+    removed rather than left unattached when its arrow goes. What a drag creates (node, modulator or
+    traversal flag) and the settings new arrows start with are chosen in the bars.
 
-    moveNode moves a node, every node below it that is not also above it, and a group whose
-    first member moves, by the same offset. growFrom grows a collapsed group's new children from
-    its last member. disconnect removes a traversal flag the arrow leads to rather than leaving
-    it unattached. canConnect refuses a second arrow between the same two nodes and an arrow from
-    a modulator into a root. ownershipOf answers which end of an arrow lists the other among its
-    children, since an alternative child's arrow is drawn from the child to its parent.
-
-    PluginEditor owns it; the canvas, the gesture classes, ArrowMenu and the bars hold it by
-    reference. Every edit runs on the message thread.
+    PluginEditor owns it; the canvas, the gesture classes and the bars hold it. It runs on the
+    message thread.
 */
 
 class GraphState;

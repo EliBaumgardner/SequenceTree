@@ -9,6 +9,19 @@
 #include "Processor/Document/UnsavedChanges.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
+/*
+    The saved document of the plugin: the graph, its traversals, the traversal rules, colour
+    presets, canvas settings and the patch's name and file, which a save writes as one tree,
+    together with the ornament libraries (kept in files of their own), the undo histories for the
+    graph and for ornaments, and the record of unsaved changes. It sets up a new document with a
+    fresh "Untitled" patch, a default rule and the canvas defaults, builds the tree a save writes,
+    and restores the document from a loaded one, which may be a full saved state or an older bare
+    graph. It also knows the folders that patches and ornament libraries are kept in, under the
+    user's Music folder.
+
+    The processor owns it, and it is used on the message thread.
+*/
+
 class PluginDocument
 {
 public:

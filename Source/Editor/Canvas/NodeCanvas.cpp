@@ -122,7 +122,7 @@ void NodeCanvas::nodeCreated(ArsNovaUI::CanvasNode& canvasNode)
 
     node.bindToTree();
     node.setDisplayMode(displayMode);
-    node.setInterceptsMouseClicks(activeTool != CanvasTool::Paint, activeTool != CanvasTool::Paint && activeTool != CanvasTool::Span);
+    node.setInterceptsMouseClicks(mouseTargets.nodes, mouseTargets.nodeParts);
 
     ornamentMarks.refresh(node);
 }
@@ -183,7 +183,7 @@ void NodeCanvas::connectionCreated(ArsNovaUI::CanvasArrow& arrow)
 {
     const Node* const startNode = static_cast<const Node*>(arrow.startNode);
 
-    if (startNode->nodeType == NodeInfo::Type::TraversalFlag) {
+    if (startNode->nodeType == NodeInfo::Kind::TraversalFlag) {
         static_cast<Arrow&>(arrow).sourceHovered = startNode->isHovered;
 
         arrow.initHoverState(startNode->isHovered);
@@ -227,15 +227,29 @@ void NodeCanvas::updateApplied(const AsyncUpdate& update)
 
 void NodeCanvas::setActiveTool(CanvasTool tool)
 {
-    const CanvasTool previousTool = activeTool;
+    const auto toolHandlerEntry = toolHandlers.find(tool);
 
-    activeTool = tool;
+    CanvasToolHandler* const previousToolHandler = activeToolHandler;
 
-    setInterceptsClicks(tool != CanvasTool::Paint, tool != CanvasTool::Paint && tool != CanvasTool::Span);
+    activeTool        = tool;
+    activeToolHandler = nullptr;
+    mouseTargets      = {};
+
+    if (toolHandlerEntry != toolHandlers.end()) {
+        activeToolHandler = toolHandlerEntry->second;
+        mouseTargets      = activeToolHandler->mouseTargets;
+    }
+
+    setInterceptsClicks(mouseTargets.nodes, mouseTargets.nodeParts);
+
     clearOutlines();
 
-    if (onToolLeft) {
-        onToolLeft(previousTool);
+    if (previousToolHandler != nullptr) {
+        previousToolHandler->switchTool(*this, CanvasToolHandler::ToolSwitch::Left);
+    }
+
+    if (activeToolHandler != nullptr) {
+        activeToolHandler->switchTool(*this, CanvasToolHandler::ToolSwitch::Selected);
     }
 
     if (onActiveToolChanged) {
@@ -243,29 +257,6 @@ void NodeCanvas::setActiveTool(CanvasTool tool)
     }
 
     repaint();
-
-    switch (tool) {
-        case CanvasTool::None:
-            setMouseCursor(juce::MouseCursor::NormalCursor);
-            break;
-
-        case CanvasTool::Paint:
-            valueField.updateBrushCursor();
-            valueField.refresh();
-            break;
-
-        case CanvasTool::Span:
-            setMouseCursor(spanCursor());
-            break;
-
-        case CanvasTool::NotePreview:
-            setMouseCursor(notePreviewCursor());
-            break;
-
-        case CanvasTool::Ornament:
-            setMouseCursor(juce::MouseCursor::CrosshairCursor);
-            break;
-    }
 }
 
 void NodeCanvas::applyViewTransform(const juce::AffineTransform& newViewTransform, float zoom)
@@ -279,13 +270,17 @@ void NodeCanvas::applyViewTransform(const juce::AffineTransform& newViewTransfor
     if (zoomChanged) {
         valueField.updateBrushCursor();
     }
+
+    valueField.reseedStroke();
 }
 
 void NodeCanvas::setPlaybackActive(bool shouldPlay)
 {
-    if (shouldPlay) {
-        equipRootTraversals();
+    const bool previewing = activeTool == CanvasTool::NotePreview;
 
+    playbackActive = shouldPlay;
+
+    if (shouldPlay && !previewing) {
         resumeAllProgress();
     }
     else {
@@ -327,7 +322,7 @@ void NodeCanvas::fadeFlagArrows(juce::Point<float> cursor)
             continue;
         }
 
-        if (static_cast<const Node*>(arrow->startNode)->nodeType != NodeInfo::Type::TraversalFlag) {
+        if (static_cast<const Node*>(arrow->startNode)->nodeType != NodeInfo::Kind::TraversalFlag) {
             continue;
         }
 
@@ -367,14 +362,6 @@ void NodeCanvas::clearOutlines()
     }
 }
 
-void NodeCanvas::equipRootTraversals()
-{
-    for (auto& [nodeId, node] : nodeManager.all()) {
-        if (auto* rootNode = dynamic_cast<RootNode*>(node.get())) {
-            rootNode->equipTraversals();
-        }
-    }
-}
 
 void NodeCanvas::resetAllProgress()
 {
@@ -466,77 +453,9 @@ std::unique_ptr<ArsNovaUI::CanvasNode> NodeCanvas::makeNode(const juce::ValueTre
         node = std::make_unique<Encapsulator>(undoManager, graphState, *this);
     }
 
+    if (node != nullptr) {
+        node->nodeType = GraphState::kindOf(nodeTree);
+    }
+
     return node;
-}
-juce::MouseCursor NodeCanvas::spanCursor() const
-{
-    const int borderWidth = 1;
-    const int hotspot     = spanCursorSize / 2;
-
-    juce::Image cursorImage(juce::Image::ARGB, spanCursorSize, spanCursorSize, true);
-
-    juce::Graphics cursorGraphics(cursorImage);
-
-    cursorGraphics.setColour(juce::Colours::black);
-    cursorGraphics.drawRect(cursorImage.getBounds().reduced(borderWidth), borderWidth);
-
-    return juce::MouseCursor(cursorImage, hotspot, hotspot);
-}
-
-juce::MouseCursor NodeCanvas::notePreviewCursor() const
-{
-    juce::Image cursorImage(juce::Image::ARGB, notePreviewCursorSize, notePreviewCursorSize, true);
-
-    juce::Graphics cursorGraphics(cursorImage);
-
-    const auto square = cursorImage.getBounds().toFloat().reduced(1.0f);
-
-    const float side          = square.getWidth();
-    const float headX         = square.getX() + side * 0.34f;
-    const float headY         = square.getBottom() - side * 0.2f;
-    const float headWidth     = side * 0.44f;
-    const float headHeight    = side * 0.3f;
-    const float headTilt      = -0.35f;
-    const float stemX         = headX + side * 0.19f;
-    const float stemTopY      = square.getY() + side * 0.04f;
-    const float stemBottomY   = headY - side * 0.04f;
-    const float stemThickness = juce::jmax(1.0f, side * 0.08f);
-
-    const int hotspot = notePreviewCursorSize / 2;
-
-    const juce::Point<float> flagStart          { stemX, stemTopY };
-    const juce::Point<float> flagOuterControl   { stemX + side * 0.08f, stemTopY + side * 0.18f };
-    const juce::Point<float> flagOuterBulge     { stemX + side * 0.36f, stemTopY + side * 0.24f };
-    const juce::Point<float> flagTip            { stemX + side * 0.26f, stemTopY + side * 0.56f };
-    const juce::Point<float> flagInnerControl   { stemX + side * 0.28f, stemTopY + side * 0.34f };
-    const juce::Point<float> flagInnerBulge     { stemX + side * 0.12f, stemTopY + side * 0.3f };
-    const juce::Point<float> flagJoin           { stemX, stemTopY + side * 0.26f };
-
-    const juce::Rectangle<float> headBounds = juce::Rectangle<float>(headWidth, headHeight).withCentre({ headX, headY });
-
-    const juce::Line<float> stemLine { stemX, stemBottomY, stemX, stemTopY };
-
-    juce::Path head;
-    juce::Path stem;
-    juce::Path flag;
-
-    cursorGraphics.setColour(juce::Colours::black);
-
-    head.addEllipse(headBounds);
-    head.applyTransform(juce::AffineTransform::rotation(headTilt, headX, headY));
-
-    cursorGraphics.fillPath(head);
-
-    stem.addLineSegment(stemLine, stemThickness);
-
-    cursorGraphics.fillPath(stem);
-
-    flag.startNewSubPath(flagStart);
-    flag.cubicTo(flagOuterControl, flagOuterBulge, flagTip);
-    flag.cubicTo(flagInnerControl, flagInnerBulge, flagJoin);
-    flag.closeSubPath();
-
-    cursorGraphics.fillPath(flag);
-
-    return juce::MouseCursor(cursorImage, hotspot, hotspot);
 }

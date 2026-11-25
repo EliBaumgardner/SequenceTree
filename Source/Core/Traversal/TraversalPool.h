@@ -9,23 +9,17 @@
 #include <vector>
 
 /*
-    The container for a group of running traversals: a fixed number of slots, each holding one
-    traversal under its run id, reserved ahead of time so a traversal can start during playback
-    without allocating.
+    A container for the traversals that are running, with a fixed number of slots reserved before
+    playback so a traversal can start during playback without allocating. Each traversal is filed
+    under a run id, beside a record of whether a traversal flag or a jump from another tree started
+    it, where it came from, and whether it is waiting to be removed. A counter that changes whenever
+    a traversal starts or stops lets the session skip its work when nothing changed, and the pool
+    keeps the script variables its traversals share. Its traversals also share one block of memory,
+    sized before playback, for what each remembers about the nodes it passes: a traversal's part is
+    given back when it is removed or the pool is cleared, while one that has ended keeps it, since
+    it can resume with its counts.
 
-    prepare reserves the slots. acquire puts a new traversal in a free slot under a run id from
-    nextRunId and sets it up with the pool's mode, script and shared variables, so the
-    same type serves playback and note preview. erase removes one, and clear removes them all.
-    find and findRunFor look a traversal up by run id, or by its root and traversal key. Next to
-    each traversal, a TraversalRuntime records whether a traversal flag or a jump from another tree
-    started it, where it came from, and whether it is waiting to be removed. epoch goes up whenever
-    a traversal starts or stops, so TraversalSession::syncWithGraph can skip its work when nothing
-    changed.
-
-    TraversalSession owns two: traversals for playback and previewTraversals for note preview. Each
-    pool has its own shared script variables (ScriptGlobals), reset by clear. Before a jump starts
-    traversals on another tree, TraversalDispatcher calls hasAllRegisteredRunsOnTree and skips the
-    trees whose traversals are all running already.
+    TraversalSession owns two, one for playback and one for note preview.
 */
 
 struct TraversalRuntime
@@ -50,19 +44,23 @@ class TraversalPool
 public:
     struct Instance;
 
-    void prepare(int capacity, const TraversalRule& rule)
+    void prepare(int capacity, int rowCapacity, const TraversalRule& rule)
     {
         if (slotCount() != capacity) {
             const std::size_t slotTotal = static_cast<std::size_t>(capacity);
 
-            slots.assign(slotTotal, Slot{});
+            slots = std::vector<Slot>(slotTotal);
 
             activeCount = 0;
             ++epoch;
         }
 
-        for (auto& slot : slots) {
-            slot.entry.second.logic.childSelector.nodeState.prepare();
+        nodeStateRows.prepare(rowCapacity);
+
+        for (int owner = 0; owner < capacity; ++owner) {
+            Slot& slot = slots[static_cast<std::size_t>(owner)];
+
+            slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
 
             slot.entry.second.logic.childSelector.rule = &rule;
         }
@@ -100,7 +98,7 @@ public:
         return &slots[static_cast<std::size_t>(index)].entry.second;
     }
 
-    Instance* acquire(int runId, int rootId, const RTtraversal& traversal)
+    Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal)
     {
         for (auto& slot : slots) {
             if (slot.active) {
@@ -118,6 +116,7 @@ public:
             slot.entry.second.logic.previewVisitCount = previewVisitCount;
             slot.entry.second.logic.script            = script;
             slot.entry.second.logic.sharedGlobals     = &globals;
+            slot.entry.second.logic.scriptRuns        = &scriptRuns;
             ++activeCount;
             ++epoch;
 
@@ -135,15 +134,25 @@ public:
             return;
         }
 
-        slots[static_cast<std::size_t>(index)].active = false;
+        Slot& slot = slots[static_cast<std::size_t>(index)];
+
+        slot.entry.second.logic.childSelector.nodeState.clear();
+
+        slot.active = false;
         --activeCount;
         ++epoch;
     }
 
     void clear()
     {
-        for (auto& slot : slots) {
+        nodeStateRows.resetAll();
+
+        for (int owner = 0; owner < slotCount(); ++owner) {
+            Slot& slot = slots[static_cast<std::size_t>(owner)];
+
             slot.active = false;
+
+            slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
         }
 
         activeCount        = 0;
@@ -156,7 +165,7 @@ public:
         return activeCount == 0;
     }
 
-    int findRunFor(int rootId, const TraversalKey& key) const
+    int findRunFor(int rootId, const TraversalInfo::Key& key) const
     {
         for (const auto& [runId, instance] : entries()) {
             if (instance.logic.rootId == rootId && instance.logic.traversal.key == key) {
@@ -167,9 +176,9 @@ public:
         return -1;
     }
 
-    bool hasAllRegisteredRunsOnTree(const RTNode& rootNode) const
+    bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode) const
     {
-        for (const RTtraversal& registered : rootNode.traversals) {
+        for (const TraversalInfo::Settings& registered : rootNode.traversals) {
             const int runId = findRunFor(rootNode.nodeID, registered.key);
 
             if (runId == -1) {
@@ -213,7 +222,9 @@ public:
 
     const RTScript* script = nullptr;
 
-    ScriptGlobals globals;
+    ScriptGlobals  globals;
+    ScriptRunStack scriptRuns;
+    NodeRowSlab    nodeStateRows;
 
     int runIdCounter = 0;
 

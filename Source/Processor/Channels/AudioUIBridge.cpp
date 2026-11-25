@@ -1,6 +1,6 @@
 #include "AudioUIBridge.h"
 
-void AudioUIBridge::beginRecording()
+void AudioUIBridge::beginRecording() noexcept [[clang::nonblocking]]
 {
     delivery                 = CommandDelivery::Record;
     recordClockMs            = 0.0;
@@ -9,7 +9,7 @@ void AudioUIBridge::beginRecording()
     recordedCounts.count     = 0;
 }
 
-void AudioUIBridge::deliverRecording()
+void AudioUIBridge::deliverRecording() noexcept [[clang::nonblocking]]
 {
     delivery = CommandDelivery::Deliver;
 
@@ -76,7 +76,7 @@ void AudioUIBridge::send(const BridgeCommands::HighlightCommand& command)
     }
 }
 
-void AudioUIBridge::send(const BridgeCommands::ArrowCommand& command)
+void AudioUIBridge::send(const BridgeCommands::ArrowCommand& command) noexcept [[clang::nonblocking]]
 {
     if (delivery == CommandDelivery::Deliver) {
         arrows.push(command);
@@ -131,27 +131,27 @@ void AudioUIBridge::send(const BridgeCommands::CountCommand& command)
     }
 }
 
-void AudioUIBridge::highlightNode(int nodeId, BridgeCommands::HighlightKind kind, int runId, int traversalId)
+void AudioUIBridge::highlightNode(int nodeId, BridgeCommands::HighlightKind kind, int runId, int traversalId) noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::HighlightCommand { kind, nodeId, runId, traversalId });
 }
 
-void AudioUIBridge::highlightNode(const RTNode& node, BridgeCommands::HighlightKind kind, int runId, int traversalId)
+void AudioUIBridge::highlightNode(const GraphSnapshot::Node& node, BridgeCommands::HighlightKind kind, int runId, int traversalId) noexcept [[clang::nonblocking]]
 {
     highlightNode(node.nodeID, kind, runId, traversalId);
 }
 
-void AudioUIBridge::clearAllHighlights()
+void AudioUIBridge::clearAllHighlights() noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::HighlightCommand { BridgeCommands::HighlightKind::ClearEveryNode });
 }
 
-void AudioUIBridge::pushArrowReset(int trailId)
+void AudioUIBridge::pushArrowReset(int trailId) noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::ArrowCommand { BridgeCommands::ArrowKind::TrailReset, 0, 0, 0, trailId, -1 });
 }
 
-void AudioUIBridge::pushCount(int nodeId, int currentCount, int countLimit)
+void AudioUIBridge::pushCount(int nodeId, int currentCount, int countLimit) noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::CountCommand { nodeId, currentCount, countLimit });
 }

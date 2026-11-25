@@ -1,26 +1,20 @@
 #pragma once
 
-#include "Core/Model/RTData.h"
+#include "Core/Model/TraversalInfo.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
 #include <vector>
 
 /*
-    The store of traversal settings. A traversal is a walk through the graph that plays the notes
-    it reaches; its traversal id is its type, and a TraversalKey adds an instance number so one
-    type can be equipped several times, each instance walking on its own. map holds one
-    TraversalData tree per traversal id with the settings all its instances play with: tempo
-    multiplier, colour, MIDI channel, transpose and velocity multiplier.
+    The settings of every traversal. A traversal is a walk through the graph that plays the notes it
+    reaches; one traversal can be started several times, each instance walking on its own but all
+    sharing one tempo multiplier, colour, MIDI channel, transpose and velocity. It creates the
+    settings when a traversal is first named, and can list every traversal and instance the graph
+    uses, so a new instance gets the lowest free number.
 
-    addTraversalData creates the settings for a traversal id with default values, or returns the
-    existing ones. collectKeys returns every key the graph uses, once each: the keys nodes list in
-    their TraversalChildrenIds and the keys traversal flag nodes name. unusedInstance returns the
-    smallest instance number of a traversal id that none of those keys has, and findReference
-    finds a key's entry in a node's TraversalChildrenIds.
-
-    GraphState owns one as traversals and saves map with nodeMap. TraversalMenu and
-    AllowedTraversalsMenu edit the settings, and RTGraphBuilder copies them into each RTtraversal.
+    GraphState owns it and saves it with the graph. The traversal menus edit it, and the audio model
+    copies it for playback.
 */
 
 class GraphState;
@@ -33,11 +27,14 @@ public:
 
     juce::ValueTree addTraversalData(int traversalId, juce::UndoManager* undoManager);
 
-    void collectKeys(std::vector<TraversalKey>& keys) const;
+    TraversalInfo::Settings settingsFor(TraversalInfo::Key key) const;
+
+    void collectKeys(std::vector<TraversalInfo::Key>& keys) const;
+    void equipRoot  (juce::ValueTree rootNode, const std::vector<TraversalInfo::Key>& keys, juce::UndoManager* undoManager);
 
     int unusedInstance(int traversalTypeId) const;
 
-    static juce::ValueTree findReference(const juce::ValueTree& references, const TraversalKey& key);
+    static juce::ValueTree findReference(const juce::ValueTree& references, const TraversalInfo::Key& key);
 
     juce::ValueTree map;
 

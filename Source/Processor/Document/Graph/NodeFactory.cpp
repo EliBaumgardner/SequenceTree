@@ -34,8 +34,6 @@ void NodeFactory::createDanglingArrow(juce::ValueTree nodeTree, const juce::Poin
 
     ArrowProperties arrowProperties(arrowTree);
 
-    inheritArrowBindings(arrowInfo, nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id), {});
-
     if (!arrowList.isValid()) {
         arrowList = juce::ValueTree(ArsNovaUI::CanvasIdentifiers::DanglingArrows);
 
@@ -93,7 +91,7 @@ void NodeFactory::applyArrowInfo(int parentNodeId, int childNodeId, ArrowInfo::S
         arrowInfo.type = rootConnectionType;
     }
 
-    inheritArrowBindings(arrowInfo, parentNodeId, connection);
+    swapBindingsForAlternative(arrowInfo, connection);
 
     ArrowBindingOps::setArrowInfo(connection, arrowInfo, undoManager);
 
@@ -243,54 +241,17 @@ void NodeFactory::inheritFromParent(int parentNodeId, int newNodeId, juce::Value
     }
 }
 
-void NodeFactory::inheritArrowBindings(ArrowInfo::Settings& arrowInfo, int nodeId, const juce::ValueTree& newArrow) const
+void NodeFactory::swapBindingsForAlternative(ArrowInfo::Settings& arrowInfo, const juce::ValueTree& newArrow) const
 {
-    const juce::ValueTree node = state.getNode(nodeId);
-
-    if (! node.isValid()) {
+    if (! newArrow.hasProperty(ArsNovaUI::CanvasIdentifiers::Id)) {
         return;
     }
 
-    auto targetsAlternative = [this](const juce::ValueTree& arrowTree) {
-        if (! arrowTree.hasProperty(ArsNovaUI::CanvasIdentifiers::Id)) {
-            return false;
-        }
+    const int targetId = newArrow.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-        const int targetId = arrowTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const NodeInfo::KindTraits& targetTraits = NodeInfo::kindTraits[static_cast<int>(GraphState::kindOf(state.getNode(targetId)))];
 
-        const NodeInfo::KindTraits& targetTraits = NodeInfo::kindTraits[static_cast<int>(GraphState::kindOf(state.getNode(targetId)))];
-
-        return targetTraits.isAlternative;
-    };
-
-    juce::ValueTree establishedArrow;
-
-    const juce::ValueTree childIds = node.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-
-    for (int i = 0; i < childIds.getNumChildren() && ! establishedArrow.isValid(); ++i) {
-        if (childIds.getChild(i) != newArrow && ! targetsAlternative(childIds.getChild(i))) {
-            establishedArrow = childIds.getChild(i);
-        }
-    }
-
-    const juce::ValueTree danglingArrows = node.getChildWithName(ArsNovaUI::CanvasIdentifiers::DanglingArrows);
-
-    for (int i = 0; i < danglingArrows.getNumChildren() && ! establishedArrow.isValid(); ++i) {
-        if (danglingArrows.getChild(i) != newArrow) {
-            establishedArrow = danglingArrows.getChild(i);
-        }
-    }
-
-    if (establishedArrow.isValid()) {
-        const ArrowInfo::Settings establishedInfo = ArrowBindingOps::getArrowInfo(establishedArrow);
-
-        arrowInfo.xBinding    = establishedInfo.xBinding;
-        arrowInfo.yBinding    = establishedInfo.yBinding;
-        arrowInfo.xMultiplier = establishedInfo.xMultiplier;
-        arrowInfo.yMultiplier = establishedInfo.yMultiplier;
-    }
-
-    if (targetsAlternative(newArrow)) {
+    if (targetTraits.isAlternative) {
         std::swap(arrowInfo.xBinding,    arrowInfo.yBinding);
         std::swap(arrowInfo.xMultiplier, arrowInfo.yMultiplier);
 

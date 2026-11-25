@@ -1,42 +1,43 @@
 #pragma once
 
 #include <juce_data_structures/juce_data_structures.h>
+#include "Editor/Canvas/CanvasToolHandler.h"
 
 /*
-    The encapsulation features of the canvas: making and dissolving groups with the span tool, and
-    expanding and collapsing them. selectSpanNode handles a click with the span tool. On a group
-    it dissolves the group; on the first plain node or root it marks the node as the span's start;
-    on a second node in the same tree it creates a group of the nodes between them
-    (GraphState::nodeIdsBetween). toggleEncapsulationExpansion handles a right-click: on a
-    collapsed group it expands it, on the first or last member of an expanded group it collapses
-    it, and it returns whether it did either. adoptCreatedChild adds a child just dragged out of a
-    member of an expanded group to that group, directly after its parent, unless the parent is
-    the group's last member. NodeController routes to it. Group changes go
-    through GraphState and NodeFactory in an undo transaction; expanding and collapsing are
-    EncapsulationView's.
+    The grouping features of the canvas. With the span tool, clicking two nodes in one tree groups
+    the nodes between them, and clicking a group dissolves it. A right-click expands a collapsed
+    group, or collapses an expanded one from its first or last member. A child dragged out of a
+    member of an expanded group joins the group directly after its parent, unless the parent is the
+    last member. Each change is one undo step.
+
+    NodeController routes to it, and EncapsulationView draws the result.
 */
 
 class Node;
 class NodeCanvas;
 class GraphState;
 
-class EncapsulationGestures
+class EncapsulationGestures : public CanvasToolHandler
 {
 public:
 
     EncapsulationGestures(NodeCanvas& nodeCanvas, GraphState& graphState, juce::UndoManager& undoManager);
 
-    void selectSpanNode(Node& node);
-
-    void adoptCreatedChild(int parentNodeId, const juce::ValueTree& child);
-
+    bool respondToToolMouse          (const juce::MouseEvent& event, MouseAction action) override;
     bool toggleEncapsulationExpansion(Node& node);
+
+    void switchTool       (NodeCanvas& canvas, ToolSwitch toolSwitch) override;
+    void adoptCreatedChild(int parentNodeId, const juce::ValueTree& child);
 
     int spanAnchorNodeId = -1;
 
 private:
 
+    juce::MouseCursor spanCursor () const;
+
     NodeCanvas&        nodeCanvas;
     GraphState&        graphState;
     juce::UndoManager& undoManager;
+
+    static constexpr int spanCursorSize = 16;
 };

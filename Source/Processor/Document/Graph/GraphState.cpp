@@ -20,9 +20,7 @@ GraphState::~GraphState()
 
 juce::ValueTree GraphState::addRootNode(juce::UndoManager* undoManager)
 {
-    nodeIdIncrement = nodeIdIncrement + 1;
-
-    const int rootId = nodeIdIncrement;
+    const int rootId = allocateNodeId();
 
     juce::ValueTree rootNode             {ValueTreeIdentifiers::RootNodeData};
     juce::ValueTree nodeChildrenIds      {ArsNovaUI::CanvasIdentifiers::NodeChildrenIds};
@@ -57,9 +55,8 @@ juce::ValueTree GraphState::addChildNode(int parentNodeId, const juce::Identifie
 
     const NodeProperties parentProperties(parentNode);
 
-    const int rootId = parentProperties.rootNodeId;
-
-    nodeIdIncrement = nodeIdIncrement + 1;
+    const int rootId    = parentProperties.rootNodeId;
+    const int newNodeId = allocateNodeId();
 
     juce::ValueTree node            {nodeType};
     juce::ValueTree nodeChildrenIds {ArsNovaUI::CanvasIdentifiers::NodeChildrenIds};
@@ -74,13 +71,14 @@ juce::ValueTree GraphState::addChildNode(int parentNodeId, const juce::Identifie
 
     properties.rootNodeId.setValue(rootId, undoManager);
 
-    node.setProperty(ArsNovaUI::CanvasIdentifiers::Id, nodeIdIncrement, undoManager);
+    node.setProperty(ArsNovaUI::CanvasIdentifiers::Id, newNodeId, undoManager);
 
     if (! parentProperties.nodeColour.isUsingDefault()) {
         properties.nodeColour.setValue(parentProperties.nodeColour, undoManager);
     }
 
-    connectNodes(parentNodeId, nodeIdIncrement, undoManager);
+    connectNodes(parentNodeId, newNodeId, undoManager);
+
     nodeMap.addChild(node, -1, undoManager);
 
     return node;
@@ -119,9 +117,9 @@ juce::ValueTree GraphState::addModulator(int parentNodeId, NodeInfo::Kind kind, 
     jassert(newNodeTraits.isModulator);
     jassert(parentFitsKind);
 
-    nodeIdIncrement = nodeIdIncrement + 1;
+    const int newNodeId = allocateNodeId();
 
-    juce::ValueTree modulatorNode = addModulatorNode(parentNode, kind, nodeIdIncrement, undoManager);
+    juce::ValueTree modulatorNode = addModulatorNode(parentNode, kind, newNodeId, undoManager);
 
     nodeMap.addChild(modulatorNode, -1, undoManager);
 
@@ -428,6 +426,13 @@ bool GraphState::connectsToOtherTreeRoot(int parentNodeId, int childNodeId) cons
     const NodeProperties parentProperties(parentTree);
 
     return parentProperties.rootNodeId != childNodeId;
+}
+
+int GraphState::allocateNodeId()
+{
+    nodeIdIncrement = nodeIdIncrement + 1;
+
+    return nodeIdIncrement;
 }
 
 std::vector<int> GraphState::nodeIdsBetween(int startNodeId, int endNodeId) const

@@ -4,21 +4,16 @@
 #include <cmath>
 
 /*
-    The settings of one arrow as a plain value (Settings): its Type, what its horizontal (x) and
-    vertical (y) extent is bound to (a Binding: pitch, duration or nothing), a multiplier for each
-    axis, an isSynced flag (TraversalDispatcher and TraversalLogic read it on the arrow into a
-    modulator's root), and an optional fixed duration that replaces the one its length would give.
+    The settings of one arrow as a plain value, and the two rules that turn an arrow's length into
+    music. An arrow's horizontal and vertical extent can each be bound to pitch, to duration or to
+    nothing, with a multiplier for each direction. Its duration is the distance along every
+    direction bound to duration, at 250 ms per grid space and capped at an hour, unless the user
+    typed a fixed duration; its pitch change is the distance along every direction bound to pitch,
+    in whole semitones, rising as the arrow points up. The settings also hold the arrow's type and
+    whether an arrow into a modulator is synced.
 
-    The arrow's length is how its duration and pitch are chosen. durationFromDelta turns the
-    pixel offset from parent to child into milliseconds: every axis bound to duration adds its
-    distance in grid spaces times its multiplier, at 250 ms per grid space and capped at an hour,
-    unless durationOverride is set. pitchOffsetFromDelta turns the same offset into a whole
-    number of semitones from every axis bound to pitch, where moving up raises the pitch.
-    bindsTo asks whether either axis uses a binding.
-
-    ArrowBindingOps stores it in an arrow's ValueTree and reads it back, and also reads the one
-    new arrows start from out of the processor's canvasSettings, which BottomBar edits. Arrow,
-    RTGraphBuilder and Clipboard call the two conversions.
+    ArrowBindingOps keeps the settings in the saved graph, and the canvas, the audio model and the
+    clipboard use the two conversions.
 */
 
 namespace ArrowInfo
@@ -54,7 +49,7 @@ struct Settings {
     {
         return info.xBinding == binding || info.yBinding == binding;
     }
-
+    //template maybe
     static int durationFromDelta(const Settings& info, int deltaX, int deltaY)
     {
         const double offsetX = deltaX;

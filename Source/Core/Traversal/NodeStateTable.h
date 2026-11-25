@@ -1,88 +1,44 @@
 #pragma once
 
-#include "NodeRowMap.h"
+#include "NodeRowSlab.h"
 
 #include <array>
 #include <cstddef>
-#include <vector>
 
 /*
-    Everything one traversal remembers about the nodes it has passed through: for each node a whole
-    number per NodeStateSlot, saying how many times the walk has left the node, its switch,
-    sub-loop, modulator and trigger counts, which alternative is active and which child was chosen
-    last. Those counts decide which children the traversal may take next, so each traversal keeps
-    its own table.
+    Everything one traversal remembers about the nodes it has passed through: for each node, how
+    many times the walk has left it, its switch, sub-loop, modulator and trigger counts, which
+    alternative is playing and which child it chose last. Those counts decide which children the
+    traversal may take next, so each traversal keeps its own table and clears it when it restarts.
 
-    get, set, increment and ref read and write one value by slot and node id. A NodeRowMap gives
-    each node id its row the first time it is written, and the values sit in one fixed block,
-    a row per node and a column per slot. A node that was never written reads as its default: -1
-    for slots that hold a node id, 0 for counts. ActiveAlternative holds -1 until the host is first
-    reached, hostPlays while the host itself plays, and otherwise the playing alternative's id. It
-    can hold 1024 different nodes. Writes past that
-    are thrown away, and assert in debug builds. clear puts every value back to its default.
+    The values sit in rows of a block of memory reserved before playback, a row per node and a
+    column per kind of count, so reading and writing never allocates. The block belongs to the pool
+    the traversal runs in and is shared by all its traversals, so one traversal can remember as
+    many nodes as the pool has rows; a table used on its own keeps a smaller block of its own. A
+    node never written reads as none or zero, writes made once every row is taken are dropped, and
+    clearing the table gives its rows back. A table is never copied, since a copy would share the
+    original's rows.
 
-    Each TraversalLogic owns one, so every traversal keeps its own counts, and clears it when the
-    traversal restarts. TraversalPool::prepare reserves its memory before playback, so
-    reading and writing it never allocates. The traversal rule and scripts read it to decide which
-    children can be chosen, and scripts can change it.
+    TraversalLogic owns one. The built-in rule and scripts read it, and scripts can change it.
 */
-
-enum class NodeStateSlot
-{
-    Count,
-    SwitchCount,
-    SubRootCount,
-    ModulatorCount,
-    Trigger,
-    Chord,
-    CrossTree,
-    CrossTreeSwitch,
-    ActiveAlternative,
-    LastNode,
-    SwitchCandidate,
-    Total
-};
-
-[[nodiscard]] constexpr int defaultNodeStateSlotValue(NodeStateSlot slot) noexcept
-{
-    switch (slot) {
-        case NodeStateSlot::ActiveAlternative:
-        case NodeStateSlot::LastNode:
-        case NodeStateSlot::SwitchCandidate:
-            return -1;
-
-        case NodeStateSlot::Count:
-        case NodeStateSlot::SwitchCount:
-        case NodeStateSlot::SubRootCount:
-        case NodeStateSlot::ModulatorCount:
-        case NodeStateSlot::Trigger:
-        case NodeStateSlot::Chord:
-        case NodeStateSlot::CrossTree:
-        case NodeStateSlot::CrossTreeSwitch:
-        case NodeStateSlot::Total:
-            return 0;
-    }
-
-    return 0;
-}
 
 class NodeStateTable
 {
 public:
 
-    static constexpr int hostPlays  = -2;
-    static constexpr int slotCount  = static_cast<int>(NodeStateSlot::Total);
-    static constexpr int maxNodeIds = NodeRowMap::maxRows;
+    NodeStateTable() = default;
+    NodeStateTable(const NodeStateTable&) = delete;
 
-    static constexpr std::size_t valueCount = static_cast<std::size_t>(slotCount) * maxNodeIds;
+    NodeStateTable& operator=(const NodeStateTable&) = delete;
 
-    void prepare();
-    void clear  () noexcept;
+    void prepare ();
+    void bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]];
+    void clear () noexcept [[clang::nonblocking]];
 
-    int                increment(NodeStateSlot slot, int nodeId) noexcept;
-    [[nodiscard]] int  get      (NodeStateSlot slot, int nodeId) const noexcept;
-    [[nodiscard]] int& ref      (NodeStateSlot slot, int nodeId) noexcept;
-    void               set      (NodeStateSlot slot, int nodeId, int value) noexcept;
+    int                increment(NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
+    [[nodiscard]] int  get      (NodeStateSlot slot, int nodeId) const      noexcept [[clang::nonblocking]];
+    [[nodiscard]] int& ref      (NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
+    void               set      (NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]];
 
     [[nodiscard]] static constexpr int defaultValue(NodeStateSlot slot) noexcept
     {
@@ -94,26 +50,22 @@ public:
         return row * slotCount + static_cast<int>(slot);
     }
 
-    static constexpr std::array<int, slotCount> defaultRowValues = [] {
-        std::array<int, slotCount> defaults {};
-        for (int slot = 0; slot < slotCount; ++slot) {
-            const std::size_t   slotIndex = static_cast<std::size_t>(slot);
-            const NodeStateSlot slotKind  = static_cast<NodeStateSlot>(slot);
+    [[nodiscard]] bool isPrepared() const noexcept { return rows != nullptr; }
 
-            defaults[slotIndex] = defaultNodeStateSlotValue(slotKind);
-        }
-        return defaults;
-    }();
-
-    [[nodiscard]] bool isPrepared() const noexcept { return !values.empty(); }
+    static constexpr int hostPlays      = -2;
+    static constexpr int slotCount      = NodeRowSlab::slotCount;
+    static constexpr int ownRowCapacity = 1024;
 
 private:
 
     [[nodiscard]] bool isAddressable(int nodeId) const noexcept;
 
-    std::vector<int> values;
+    NodeRowSlab ownRows;
 
-    NodeRowMap rows;
+    NodeRowSlab* rows = nullptr;
 
-    std::array<int, slotCount> outOfRangeSinks = defaultRowValues;
+    int owner    = 0;
+    int firstRow = NodeRowSlab::noRow;
+
+    std::array<int, slotCount> outOfRangeSinks = NodeRowSlab::defaultRowValues;
 };

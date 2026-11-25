@@ -8,28 +8,23 @@
 NodeMenu::NodeMenu(NodeCanvas& nodeCanvas, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
     : graphState    (graphState),
       undoManager   (undoManager),
+      nodeManager   (nodeCanvas.nodeManager),
       colourSelector(colourPresets, undoManager)
 {
-    editTraversalRulesButton.painter = [this](juce::Graphics& graphics, juce::Rectangle<float> bounds, const ArsNovaUI::ButtonState& state) {
-        ArsNovaUI::CustomLookAndFeel::get(*this).drawCodeButton(graphics, bounds, state, ArsNovaUI::Theme::textHeight);
-    };
-
     colourLabel.setText("COL", juce::dontSendNotification);
 
     for (const LabeledRow& row : labeledRows) {
         auto format = std::make_unique<ArsNovaUI::NumberFormat>(row.minimum, row.maximum);
 
-        format->prefix = row.prefix;
-        format->suffix = row.suffix;
-
+        format->prefix            = row.prefix;
+        format->suffix            = row.suffix;
+        row.field.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
         row.field.editor.setFormat(std::move(format));
 
         row.field.label.setText(row.labelText, juce::dontSendNotification);
 
         addChildComponent(row.field);
     }
-
-    editTraversalRulesButton.setText("edit traversal rules");
 
     colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
         if (selectedNodeId < 0) {
@@ -41,36 +36,13 @@ NodeMenu::NodeMenu(NodeCanvas& nodeCanvas, GraphState& graphState, juce::ValueTr
 
     addChildComponent(colourLabel);
     addChildComponent(colourSelector);
-    addChildComponent(editTraversalRulesButton);
 
-    nodeCanvas.nodeManager.nodeSelectedListeners.push_back([this](ArsNovaUI::CanvasNode* canvasNode, bool selected) {
-        Node* const node = static_cast<Node*>(canvasNode);
+    nodeManager.nodeSelectedListeners.add(this);
+}
 
-        if (selected && node != nullptr) {
-            selectedNodeId        = node->nodeId;
-            colourSelector.colour = node->nodeColour;
-
-            colourLabel.setVisible(true);
-            colourSelector.setVisible(true);
-            editTraversalRulesButton.setVisible(true);
-
-            bindToNode(node);
-        }
-        else {
-            selectedNodeId = -1;
-
-            colourLabel.setVisible(false);
-            colourSelector.setVisible(false);
-            editTraversalRulesButton.setVisible(false);
-
-            for (const LabeledRow& row : labeledRows) {
-                row.field.setVisible(false);
-            }
-        }
-
-        resized();
-        repaint();
-    });
+NodeMenu::~NodeMenu()
+{
+    nodeManager.nodeSelectedListeners.remove(this);
 }
 
 void NodeMenu::paint(juce::Graphics& graphics)
@@ -81,6 +53,22 @@ void NodeMenu::paint(juce::Graphics& graphics)
 
     if (selectedNodeId >= 0) {
         lookAndFeel.drawPane(graphics, getLocalBounds().toFloat());
+
+        graphics.setColour(lookAndFeel.borderColour);
+
+        for (const LabeledRow& row : labeledRows) {
+            if (! row.field.isVisible()) {
+                continue;
+            }
+
+            const juce::Rectangle<float> fieldBounds = row.field.getBounds().toFloat();
+
+            const float dividerY = fieldBounds.getY() - spacing * 0.5f;
+
+            const juce::Rectangle<float> divider = fieldBounds.withY(dividerY).withHeight(ArsNovaUI::Theme::borderThickness);
+
+            graphics.fillRect(divider);
+        }
 
         return;
     }
@@ -101,7 +89,7 @@ void NodeMenu::resized()
     const int barHeight      = ArsNovaUI::Theme::barHeight;
     const int spacing        = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
     const int rowHeight      = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
-    const int buttonHeight   = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuButtonHeightRatio);
+
     const int valueWidth     = juce::GlyphArrangement::getStringWidthInt(textFont, widestValue) + juce::roundToInt(ArsNovaUI::Theme::fieldTextInset) * 2;
     const int availableWidth = getWidth() - spacing * 2;
 
@@ -119,7 +107,6 @@ void NodeMenu::resized()
 
     auto bounds = getLocalBounds().reduced(spacing).withWidth(contentWidth);
 
-    editTraversalRulesButton.setBounds(bounds.removeFromBottom(buttonHeight));
 
     auto colourRowBounds = bounds.removeFromTop(rowHeight);
 
@@ -149,13 +136,41 @@ void NodeMenu::resized()
 
 int NodeMenu::narrowestHeight() const
 {
-    const int barHeight    = ArsNovaUI::Theme::barHeight;
-    const int spacing      = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
-    const int rowHeight    = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
-    const int buttonHeight = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuButtonHeightRatio);
-    const int rowCount     = static_cast<int>(labeledRows.size());
+    const int barHeight = ArsNovaUI::Theme::barHeight;
+    const int spacing   = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
+    const int rowHeight = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
+    const int rowCount  = static_cast<int>(labeledRows.size());
 
-    return spacing * 2 + buttonHeight + rowHeight + rowCount * (spacing + rowHeight);
+    return spacing * 2 + rowHeight + rowCount * (spacing + rowHeight);
+}
+
+void NodeMenu::nodeSelectionChanged(ArsNovaUI::CanvasNode* canvasNode, bool selected)
+{
+    Node* const node = static_cast<Node*>(canvasNode);
+
+    if (selected && node != nullptr) {
+        selectedNodeId        = node->nodeId;
+        colourSelector.colour = node->nodeColour;
+
+        colourLabel.setVisible(true);
+        colourSelector.setVisible(true);
+
+        bindToNode(node);
+    }
+    else {
+        selectedNodeId = -1;
+
+        colourLabel.setVisible(false);
+        colourSelector.setVisible(false);
+
+        for (const LabeledRow& row : labeledRows) {
+            row.field.setVisible(false);
+        }
+    }
+
+    resized();
+
+    repaint();
 }
 
 void NodeMenu::bindToNode(const Node* node)

@@ -55,7 +55,7 @@ void Node::paint(juce::Graphics& graphics)
     lookAndFeel.drawCircleNode(graphics, visual);
 
     if (showIncrementButtons) {
-        lookAndFeel.drawIncrementIcon(graphics, incrementUpBounds.toFloat(), true);
+        lookAndFeel.drawIncrementIcon(graphics, incrementUpBounds.toFloat(),   true);
         lookAndFeel.drawIncrementIcon(graphics, incrementDownBounds.toFloat(), false);
     }
 }
@@ -110,7 +110,7 @@ void Node::setHoverVisual(bool isHovered)
 {
     ArsNovaUI::CanvasNode::setHoverVisual(isHovered);
 
-    if (nodeType == NodeInfo::Type::TraversalFlag) {
+    if (nodeType == NodeInfo::Kind::TraversalFlag) {
         for (auto& [childId, arrow] : nodeArrows) {
             if (arrow != nullptr) {
                 Arrow* const flagArrow = static_cast<Arrow*>(arrow);

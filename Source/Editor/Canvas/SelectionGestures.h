@@ -6,18 +6,12 @@
 #include <vector>
 
 /*
-    The selection features of the canvas: choosing nodes and acting on the chosen ones. Whether a
-    node is selected is the isSelected flag on its Node component, which NodeManager changes for
-    every node at once (selectAll, clearAll, deselectAllExcept). The selection rectangle is the
-    library's BoxSelectionGestures, which NodeController routes to.
+    The selection features of the graph canvas: choosing nodes, and copying, pasting and deleting
+    the chosen ones from the keyboard or a right-click menu. A delete removes every selected node in
+    one undo step, and a paste selects what it pasted. It owns the clipboard; the box selection
+    itself comes from the canvas library.
 
-    copySelection, deleteSelection and pasteAt act on the selected nodes. It owns the Clipboard
-    and hands it the selected ids; after a paste it selects the ids the clipboard returns. Deleting
-    removes every selected node in one undo transaction. showSelectionMenu offers the same three
-    actions at a point on the canvas.
-
-    NodeController routes the mouse to it, and PluginEditor's key handler calls it for delete,
-    copy, paste and select all.
+    NodeController routes the mouse to it, and the editor's keys call it.
 */
 
 class Node;

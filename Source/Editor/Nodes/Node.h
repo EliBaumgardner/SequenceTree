@@ -11,22 +11,13 @@
 #include <ArsNovaUI/Theme/Visuals.h>
 
 /*
-    The component that shows one node of the graph on the canvas, drawn as a circle. It holds the
-    node's tree (nodeValueTree) and the tree of its MIDI note (midiNoteData), which its editors
-    are bound to: a main editor for the property the NodeInfo::DisplayMode picks (pitch, velocity, count
-    limit, channel, repeat value or probability; bindValueEditorForMode binds it), and small
-    badge editors for the count limit, the switch count limit and the sub-loop limit.
+    One node of the graph on the canvas, drawn as a circle. It shows the value the display mode
+    picks (pitch, velocity, count limit and so on) in a field the user can edit, with small badges
+    for its limits, and shows how the node stands right now: selected, outlined, in a group, or lit
+    in the colour of each traversal playing it, with a pulse as a highlight begins.
 
-    It derives from ArsNovaUI::CanvasNode, which holds the node's id and tree, the arrows that
-    start at it, its hover and selection, and where its body is. Here it also holds how the node
-    looks right now: outlined, in an encapsulation group, and highlighted. activeHighlights maps
-    the id of each traversal run that is on the node to its colour, and while a highlight begins,
-    advancePulse animates a pulse once per display frame. setHoverVisual also fades in the arrows
-    that leave a traversal flag. respondToClick starts editing the editor under a click.
-
-    RootNode, Modulator, TraversalFlagNode and Encapsulator derive from it and change the shape
-    or the editors. NodeManager creates every node and sets its id, trees and colour;
-    NodeController and the gesture classes route the mouse to it.
+    Root nodes, modulators, traversal flags and groups are variations of it. NodeManager creates
+    every node, and NodeController routes the mouse to it.
 */
 
 class NodeCanvas;
@@ -34,13 +25,6 @@ class NodeCanvas;
 class Node : public ArsNovaUI::CanvasNode, public juce::SettableTooltipClient
 {
 public:
-
-    static constexpr float pulseRatePerSecond          = 4.2f;
-    static constexpr float nodeEditorWidthFactor       = 0.45f;
-    static constexpr float nodeEditorHeightFactor      = 0.30f;
-    static constexpr int   editorAreaBoundsReduction   = 3;
-    static constexpr float incrementButtonHeightFactor = 0.25f;
-    static constexpr float nodeValueTextInsetRatio     = 0.167f;
 
     explicit Node(juce::UndoManager& undoManager);
 
@@ -67,6 +51,14 @@ public:
 
     ArsNovaUI::NodeVisual getNodeVisual(juce::Rectangle<float> bounds) const;
 
+    static constexpr float pulseRatePerSecond          = 4.2f;
+    static constexpr float nodeEditorWidthFactor       = 0.45f;
+    static constexpr float nodeEditorHeightFactor      = 0.30f;
+    static constexpr float incrementButtonHeightFactor = 0.25f;
+    static constexpr float nodeValueTextInsetRatio     = 0.167f;
+
+    static constexpr int editorAreaBoundsReduction = 3;
+
     juce::ValueTree midiNoteData;
 
     NodeInfo::DisplayMode mode = NodeInfo::DisplayMode::Pitch;
@@ -81,7 +73,7 @@ public:
     juce::Colour nodeColour;
     juce::Colour encapsulationRingColour;
 
-    NodeInfo::Type nodeType = NodeInfo::Type::Node;
+    NodeInfo::Kind nodeType = NodeInfo::Kind::Node;
 
     bool showIncrementButtons  = false;
     bool isHighlighted         = false;

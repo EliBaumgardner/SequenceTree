@@ -1,10 +1,12 @@
 #include "EventManager.h"
 
-EventManager::EventManager(AudioUIBridge& bridgeRef) : bridge(bridgeRef)
+EventManager::EventManager(AudioUIBridge& bridgeRef, NoteBudget& budget)
+    : bridge   (bridgeRef),
+      scheduler(budget)
 {
 }
 
-void EventManager::followTempo(double tempoMultiplier)
+void EventManager::followTempo(double tempoMultiplier) noexcept [[clang::nonblocking]]
 {
     if (lastTempoMultiplier > 0.0 && tempoMultiplier != lastTempoMultiplier) {
         const double remainingScale = lastTempoMultiplier / tempoMultiplier;
@@ -22,7 +24,7 @@ void EventManager::followTempo(double tempoMultiplier)
     lastTempoMultiplier = tempoMultiplier;
 }
 
-void EventManager::processEvents(int numSamples, const DispatchContext& context)
+void EventManager::processEvents(int numSamples, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     handleOrphanNotes(context);
 
@@ -50,7 +52,7 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
         const NoteScheduler::ActiveNote expiredNote = scheduler.expireNext(context.midiMessages, expirySample);
 
         if (expiredNote.ornament.remainingSamples > 0.0) {
-            scheduler.continueOrnament(expiredNote, context.nodes.find(expiredNote.nodeId), context.midiMessages, expiryTime);
+            scheduler.continueOrnament(expiredNote, context.nodes.find(expiredNote.nodeId), context, expiryTime);
 
             continue;
         }
@@ -105,7 +107,7 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
 
         TraversalLogic& traversal = orphanedInstance->logic;
 
-        const RTNode* rootNode = context.nodes.find(traversal.rootId);
+        const GraphSnapshot::Node* rootNode = context.nodes.find(traversal.rootId);
 
         if (rootNode == nullptr) {
             continue;

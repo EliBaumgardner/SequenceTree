@@ -6,6 +6,7 @@
 #include "Editor/Canvas/NodeCanvas.h"
 #include "Editor/Canvas/CanvasFrame.h"
 #include "Editor/Canvas/NodeLimitWarning.h"
+#include "Editor/Canvas/DroppedNotesWarning.h"
 #include "Editor/Nodes/Node.h"
 #include "Processor/AudioModel/RTGraphBuilder.h"
 #include <ArsNovaUI/Canvas/DynamicPort.h>
@@ -26,28 +27,15 @@
 #include <ArsNovaUI/ScaledView.h>
 
 /*
-    The plugin's window, which exists only while it is open. Its constructor builds every UI part
-    and gives each one the processor members it uses: the look-and-feel and interface settings, the
-    NodeCanvas, the NodeController that routes the canvas's mouse events, the NotePreviewGestures
-    that the controller, TraversalMenu and BottomBar share, the DynamicPort that zooms and pans the
-    canvas, the TraversalMenu and NodeMenu, the MenuArea, Titlebar and BottomBar, and the
-    CanvasFrame that frames them. It owns the traversal-rules, settings and ornament windows and
-    wires the buttons that open them.
-    It also attaches the canvas's tree listener to the graph, so edits reach the screen.
+    The plugin's window, which exists only while it is open. It builds every part of the interface -
+    the canvas and its mouse routing, the bars, the side menus and the frame - gives each the parts
+    of the processor it uses, and owns the rules, settings and ornament windows. Once per display
+    frame it shows playback on the canvas and follows play and stop. It handles the window-wide
+    keys: space for play, and delete, undo, redo, copy, paste and select all on the graph, while the
+    ornament window keeps its own undo and redo.
 
-    audioCommandFrames, a VBlankAttachment, runs once per display frame: it applies a play or stop
-    change to the Titlebar and has the canvas drain the AudioUIBridge, which is how playback is
-    shown. resized lays the parts out, and configureWindowSize sets the zoom and size limits.
-    It is the target of the window-wide commands: space toggles playback, and delete, undo and
-    redo, copy, paste and select all act on the graph (through nodeController's
-    selectionGestures). getCommandInfo gives each command its name and keys, and perform runs it.
-    commandManager, an EditorCommandManager, listens for those keys on the top-level window and
-    sends each command to the focused component's target when that target lists the command, and
-    here otherwise; the OrnamentWindow listens on itself for the same manager's undo and redo keys
-    and lists only those two.
-
-    It holds only views and input. The processor owns everything the sound needs, so destroying
-    the editor does not affect playback.
+    It holds only views and input: the processor owns everything the sound needs, so closing the
+    window does not affect playback.
 */
 
 class SequenceTreeAudioProcessor;
@@ -64,7 +52,6 @@ public:
     void paint  (juce::Graphics&) override;
     void resized() override;
 
-    void setManualMenuBounds   (juce::Rectangle<int> b);
     void parentHierarchyChanged() override;
 
     void getAllCommands(juce::Array<juce::CommandID>& commands) override;
@@ -73,6 +60,9 @@ public:
     bool perform(const InvocationInfo& info) override;
 
     juce::ApplicationCommandTarget* getNextCommandTarget() override;
+
+    std::unique_ptr<NodeCanvas> nodeCanvas = nullptr;
+    std::unique_ptr<Titlebar>   titleBar   = nullptr;
 
 private:
 
@@ -83,7 +73,7 @@ private:
 
     std::unique_ptr<ArsNovaUI::SettingsMenu> makeSettingsMenu();
 
-    juce::Component* keyListenerTarget = nullptr;
+    juce::Component::SafePointer<juce::Component> keyListenerTarget;
 
     SequenceTreeAudioProcessor& audioProcessor;
 
@@ -100,6 +90,7 @@ private:
     GraphDocument       graphDocument;
     NotePreviewGestures notePreviewGestures;
     NodeLimitWarning    nodeLimitWarning;
+    DroppedNotesWarning droppedNotesWarning;
 
     ArsNovaUI::PopupWindowLauncher traversalRulesLauncher {
         "Traversal Rules",
@@ -139,11 +130,6 @@ private:
         }
     };
 
-public:
-    std::unique_ptr<NodeCanvas> nodeCanvas = nullptr;
-    std::unique_ptr<Titlebar>   titleBar   = nullptr;
-
-private:
     std::unique_ptr<NodeController>         nodeController = nullptr;
     std::unique_ptr<BottomBar>              bottomBar      = nullptr;
     std::unique_ptr<ArsNovaUI::DynamicPort> port           = nullptr;

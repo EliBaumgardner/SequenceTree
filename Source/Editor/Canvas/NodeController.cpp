@@ -6,7 +6,6 @@
 
 #include "GraphDocument.h"
 
-
 NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, OrnamentLibraries& ornamentLibraries)
     : ArsNovaUI::CanvasController(nodeCanvas, graphDocument),
       selectionGestures          (graphDocument.graphState, graphDocument.undoManager, nodeCanvas),
@@ -20,55 +19,35 @@ NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocum
         encapsulationGestures.adoptCreatedChild(parentNodeId, child);
     };
 
-    nodeCanvas.onToolLeft = [this](NodeCanvas::CanvasTool previousTool) {
-        if (previousTool == NodeCanvas::CanvasTool::Span) {
-            encapsulationGestures.spanAnchorNodeId = -1;
-        }
-
-        if (previousTool == NodeCanvas::CanvasTool::NotePreview) {
-            this->notePreviewGestures.stopPreview();
-        }
-    };
+    nodeCanvas.toolHandlers = { { NodeCanvas::CanvasTool::Paint,       &nodeCanvas.valueField },
+                                { NodeCanvas::CanvasTool::Span,        &encapsulationGestures },
+                                { NodeCanvas::CanvasTool::NotePreview, &notePreviewGestures },
+                                { NodeCanvas::CanvasTool::Ornament,    &ornamentApplier } };
 }
 
-NodeController::~NodeController() = default;
+NodeController::~NodeController()
+{
+    nodeCanvas.toolHandlers.clear();
+
+    nodeCanvas.activeToolHandler = nullptr;
+}
 
 void NodeController::mouseDown(const juce::MouseEvent& e)
 {
     const juce::Point<float> clickPoint = e.getEventRelativeTo(&nodeCanvas).position.transformedBy(nodeCanvas.modelTransform);
 
+    CanvasToolHandler* const toolHandler = nodeCanvas.activeToolHandler;
+
     gesture           = Gesture::Idle;
     graphGesture      = GraphGesture::None;
     draggingValueNode = nullptr;
 
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
-        if (e.mods.isLeftButtonDown() || e.mods.isRightButtonDown()) {
-            auto canvasEvent = e.getEventRelativeTo(&nodeCanvas);
-            nodeCanvas.valueField.paintStroke(canvasEvent.position, true, e.mods.isRightButtonDown());
-        }
-        return;
-    }
-
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Span) {
-        if (Node* spanNode = dynamic_cast<Node*>(e.eventComponent)) {
-            encapsulationGestures.selectSpanNode(*spanNode);
-        }
-        return;
-    }
-
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::NotePreview) {
-        notePreviewGestures.respondToClick(e.eventComponent);
-
+    if (toolHandler != nullptr && toolHandler->respondToToolMouse(e, CanvasToolHandler::MouseAction::Down)) {
         return;
     }
 
     if (auto* const markView = dynamic_cast<OrnamentMarkView*>(e.eventComponent)) {
         ornamentApplier.respondToMarkClick(e, *markView);
-        return;
-    }
-
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Ornament && e.mods.isLeftButtonDown() && ! e.mods.isAnyModifierKeyDown()) {
-        ornamentApplier.respondToClick(e.eventComponent);
         return;
     }
 
@@ -107,6 +86,8 @@ void NodeController::mouseDown(const juce::MouseEvent& e)
 
 void NodeController::mouseUp(const juce::MouseEvent& e)
 {
+    CanvasToolHandler* const toolHandler = nodeCanvas.activeToolHandler;
+
     if (graphGesture == GraphGesture::BoxSelecting) {
         graphGesture = GraphGesture::None;
 
@@ -115,12 +96,11 @@ void NodeController::mouseUp(const juce::MouseEvent& e)
         return;
     }
 
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
-        nodeCanvas.valueField.endStroke();
+    if (toolHandler != nullptr && toolHandler->respondToToolMouse(e, CanvasToolHandler::MouseAction::Up)) {
         return;
     }
 
-    if (nodeCanvas.activeTool != NodeCanvas::CanvasTool::None && gesture == Gesture::Idle) {
+    if (toolHandler != nullptr && gesture == Gesture::Idle) {
         draggingValueNode = nullptr;
 
         nodeGestures.finishDrag();
@@ -132,7 +112,7 @@ void NodeController::mouseUp(const juce::MouseEvent& e)
 
 void NodeController::mouseEnter(const juce::MouseEvent& e)
 {
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
+    if (! nodeCanvas.mouseTargets.nodes) {
         return;
     }
 
@@ -141,7 +121,7 @@ void NodeController::mouseEnter(const juce::MouseEvent& e)
 
 void NodeController::mouseExit(const juce::MouseEvent& e)
 {
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
+    if (! nodeCanvas.mouseTargets.nodes) {
         return;
     }
 
@@ -150,7 +130,7 @@ void NodeController::mouseExit(const juce::MouseEvent& e)
 
 void NodeController::mouseMove(const juce::MouseEvent& e)
 {
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
+    if (! nodeCanvas.mouseTargets.nodes) {
         return;
     }
 
@@ -161,15 +141,9 @@ void NodeController::mouseMove(const juce::MouseEvent& e)
 
 void NodeController::mouseDrag(const juce::MouseEvent& e)
 {
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
-        if (e.mods.isLeftButtonDown() || e.mods.isRightButtonDown()) {
-            auto canvasEvent = e.getEventRelativeTo(&nodeCanvas);
-            nodeCanvas.valueField.paintStroke(canvasEvent.position, false);
-        }
-        return;
-    }
+    CanvasToolHandler* const toolHandler = nodeCanvas.activeToolHandler;
 
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Span || nodeCanvas.activeTool == NodeCanvas::CanvasTool::NotePreview) {
+    if (toolHandler != nullptr && toolHandler->respondToToolMouse(e, CanvasToolHandler::MouseAction::Drag)) {
         return;
     }
 

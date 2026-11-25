@@ -5,13 +5,9 @@
 #include <ArsNovaUI/Theme/Visuals.h>
 
 /*
-    The small component drawn above a node that carries an ornament. It holds the SymbolMark that
-    says what to draw (nothing, the ornament's symbol, or a marker for an ornament that no longer
-    exists), the symbol's stroke text and the node's tree, and paint draws it with the
-    look-and-feel's drawSymbolMark.
-
-    OrnamentMarks creates and positions one per ornamented node. NodeController hands a click on
-    it to OrnamentApplier::respondToMarkClick, which uses nodeValueTree to find the node.
+    The small mark above a node that carries an ornament: the ornament's symbol, or a marker when
+    the ornament no longer exists. OrnamentMarks creates and places one for each ornamented node,
+    and a click on it goes to OrnamentApplier.
 */
 
 class OrnamentMarkView : public juce::Component, public juce::SettableTooltipClient

@@ -7,27 +7,17 @@
 #include "TraversalRule.h"
 
 /*
-    The interpreter for compiled traversal scripts. Source/Core/Script turns a script the user wrote
-    into bytecode on the message thread; this executes that bytecode on the audio thread against
-    one traversal and returns what the script decided, which stands in for the choice
-    TraversalRule would have made.
+    The interpreter that runs a compiled traversal script on the audio thread, for one traversal. A
+    call runs one of the script's functions, which can read and change the traversal's counts and
+    variables, and returns what the script decided - where the walk goes and what it plays - in
+    place of the built-in rule's choice. A call stops after a fixed number of instructions, so an
+    endless loop cannot hang playback, and uses only memory set aside in advance. A run can also be
+    a trial whose changes are thrown away, so playback can ask where a walk would go without moving
+    it.
 
-    A ScriptRun is made for one ScriptRunContext: the RTScript, the graph, the traversal's
-    NodeStateTable and variables, and whether its writes are kept. call runs one of the script's
-    functions with the given arguments and returns its result, which is how a script chooses where
-    the walk goes and what it plays. A call stops after the script's stepBudget instructions, so an
-    endless loop cannot hang playback, and it returns -1 if the script runs that long or hits an
-    error. It uses only fixed-size memory, so it is safe on the audio thread.
-    TraversalLogic::makeScriptContext gathers what the script can see and change into a
-    ScriptRunContext.
-
-    With ScriptWrites::Commit, the changes a script makes to counts and variables are kept. With
-    ScriptWrites::Trial they are thrown away when the run ends, so TraversalLogic::peekNextTarget
-    can ask where the walk would go without moving it.
-
-    ScriptHost is how a script tells playback to advance, asks a note's length, or plays a note,
-    and TraversalDispatcher implements it. ScriptGlobals are the script's variables shared by every
-    traversal in a pool, and ScriptMembers are the variables of one traversal.
+    TraversalLogic gathers what the script may see into a run, and TraversalDispatcher is what the
+    script calls to step the walk or play a note. A script's variables belong either to one
+    traversal or to every traversal in a pool.
 */
 
 enum class ScriptWrites { Commit, Trial };
@@ -50,9 +40,9 @@ public:
 
     virtual ~ScriptHost() = default;
 
-    virtual int  advance     (int steps) = 0;
-    virtual int  noteDuration(int nodeId) = 0;
-    virtual void playNote    (const ScriptNote& note) = 0;
+    virtual int  advance     (int steps)              noexcept [[clang::nonblocking]] = 0;
+    virtual int  noteDuration(int nodeId)             noexcept [[clang::nonblocking]] = 0;
+    virtual void playNote    (const ScriptNote& note) noexcept [[clang::nonblocking]] = 0;
 };
 
 using ScriptMembers = std::array<double, RTScript::maxMembers>;
@@ -64,15 +54,17 @@ struct ScriptGlobals
     std::uint64_t generation = 0;
 };
 
+struct ScriptRunStack;
+
 struct ScriptRunContext
 {
     const RTScript& script;
-    const NodeMap&  nodes;
+    const GraphSnapshot::NodeMap&  nodes;
 
     NodeStateTable& nodeState;
     ScriptMembers&  members;
 
-    TraversalKey traversalKey;
+    TraversalInfo::Key traversalKey;
 
     int randomValue   = 0;
     int currentNodeId = -1;
@@ -82,17 +74,24 @@ struct ScriptRunContext
 
     ScriptWrites writes = ScriptWrites::Commit;
 
-    ScriptHost*    host    = nullptr;
-    ScriptGlobals* globals = nullptr;
+    ScriptHost*     host    = nullptr;
+    ScriptGlobals*  globals = nullptr;
+    ScriptRunStack* runs    = nullptr;
 };
 
 class ScriptRun
 {
 public:
 
-    explicit ScriptRun(const ScriptRunContext& runContext);
+    explicit ScriptRun(const ScriptRunContext& runContext) noexcept [[clang::nonblocking]];
+    ~ScriptRun ()                                          noexcept [[clang::nonblocking]];
 
-    int call(int functionIndex, std::span<const int> arguments);
+    int call(int functionIndex, std::span<const int> arguments) noexcept [[clang::nonblocking]];
+
+    ScriptRun           (const ScriptRun&) = delete;
+    ScriptRun& operator=(const ScriptRun&) = delete;
+
+    struct Memory;
 
 private:
 
@@ -107,7 +106,7 @@ private:
     Progress drawRandom ();
 
     int readField  (ScriptField field, int nodeId);
-    int noteValue  (ScriptField field, const RTNode& node) const;
+    int noteValue  (ScriptField field, const GraphSnapshot::Node& node) const;
     int readContext(ScriptContextValue value) const;
     int readState  (NodeStateSlot slot, int nodeId) const;
     int childAt    (int parentId, int childIndex) const;
@@ -153,6 +152,7 @@ private:
 
     static constexpr int stackCapacity         = RTScript::maxStack * RTScript::maxCallDepth;
     static constexpr int localCapacity         = RTScript::maxLocals * RTScript::maxCallDepth;
+
     static constexpr int playNoteArgumentCount = 4;
     static constexpr int randomDiscardedBits   = 8;
     static constexpr int xorshiftFirstShift    = 13;
@@ -164,17 +164,30 @@ private:
 
     ScriptRunContext context;
 
-    Trial trial;
-
+    Memory*        memory       = nullptr;
     ScriptMembers* memberValues = nullptr;
     ScriptMembers* globalValues = nullptr;
-
-    std::array<double, stackCapacity>         stack {};
-    std::array<double, localCapacity>         locals {};
-    std::array<Frame, RTScript::maxCallDepth> frames {};
 
     int stackTop   = 0;
     int frameCount = 0;
 
     unsigned int randomState = 1;
+};
+
+struct ScriptRun::Memory
+{
+    std::array<double, stackCapacity>         stack {};
+    std::array<double, localCapacity>         locals {};
+    std::array<Frame, RTScript::maxCallDepth> frames {};
+
+    Trial trial;
+};
+
+struct ScriptRunStack
+{
+    static constexpr int slotCount = 2;
+
+    std::array<ScriptRun::Memory, slotCount> slots {};
+
+    int depth = 0;
 };

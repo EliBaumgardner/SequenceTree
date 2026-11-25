@@ -4,24 +4,13 @@
 #include <span>
 
 /*
-    The functions that draw an encapsulation group on the canvas. A group is an Encapsulator
-    component standing for its member nodes, which are listed in order in the group's tree (see
-    EncapsulationOps). A collapsed group shows its Encapsulator and hides the members and the
-    arrows between them; its last member is the exit whose outgoing arrows stay visible. An
-    expanded group hides the Encapsulator, shows the members and draws a ring in the group's
-    colour around each.
+    How groups are drawn on the canvas. A collapsed group is one node standing for its members,
+    which are hidden with the arrows between them, except the last member's outgoing arrows; an
+    expanded group shows its members, each ringed in the group's colour. It switches groups between
+    the two, closes the gap a collapsed group leaves before the nodes after it, and lets a collapsed
+    group light up when playback reaches one of its members.
 
-    collapse, expand and collapseAll switch groups between the two states, refreshMembership
-    redraws an expanded group after its members changed, and showMembers makes members ordinary
-    visible nodes again, as when a group is removed. collapsedSpanShift gives the offset that
-    closes the gap behind each collapsed group upstream of a node, the distance from the group's
-    exit member to the group's own position, which NodeManager::setPosition applies.
-    syncHighlights makes each Encapsulator show the highlights of its members, and recolourGroup
-    copies a group's colour to the rings of its members.
-
-    NodeCanvas owns it. EncapsulationGestures calls collapse and expand, NodeManager calls it
-    as nodes come and go, and AudioCommandDrainer calls syncHighlights. It changes the
-    components only and never writes the graph.
+    NodeCanvas owns it. It changes only what is drawn, never the graph.
 */
 
 class NodeCanvas;

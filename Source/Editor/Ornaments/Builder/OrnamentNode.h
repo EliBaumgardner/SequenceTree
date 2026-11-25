@@ -3,13 +3,9 @@
 #include "Editor/Nodes/Node.h"
 
 /*
-    The Node for one figure node of an ornament. Its main editor shows the node's pitch offset from
-    the note the ornament is applied to (OrnamentOffset, signed, within
-    OrnamentFigure::maximumOffset), and a badge editor in the corner of the circle shows its
-    velocity as a percentage (OrnamentVelocity). It has none of a graph node's count limit,
-    switch count or sub-loop badges.
-
-    OrnamentCanvas creates one for each node in the figure being edited.
+    One note of an ornament's figure: it shows the note's pitch offset from the note the ornament is
+    played on, and its velocity as a percentage in a badge. It has none of a graph node's limits.
+    OrnamentCanvas creates one for each note of the figure.
 */
 
 class OrnamentNode : public Node

@@ -1,6 +1,7 @@
 #include "TraversalDispatcher.h"
 #include "Processor/Channels/AudioUIBridge.h"
 #include "Core/Model/ArrowInfo.h"
+#include "Core/Model/TrustedNonblocking.h"
 #include <algorithm>
 #include <functional>
 
@@ -9,7 +10,7 @@ TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)
       scheduler    (s),
       bridge       (b)
 {
-    const int chordFrontierCapacity = NodeStateTable::maxNodeIds + 1;
+    const int chordFrontierCapacity = NodeRowMap::maxRows + 1;
 
     chordVisits.prepare();
 
@@ -17,7 +18,7 @@ TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)
     crossTreeScratch.reserve(TraversalLogic::maxCrossTreeTargets);
 }
 
-int TraversalDispatcher::advance(int steps)
+int TraversalDispatcher::advance(int steps) noexcept [[clang::nonblocking]]
 {
     if (mainRun.instance == nullptr) {
         return -1;
@@ -45,7 +46,7 @@ int TraversalDispatcher::advance(int steps)
     return traversal.primary.target;
 }
 
-int TraversalDispatcher::noteDuration(int nodeId)
+int TraversalDispatcher::noteDuration(int nodeId) noexcept [[clang::nonblocking]]
 {
     if (mainRun.instance == nullptr) {
         return 0;
@@ -53,12 +54,12 @@ int TraversalDispatcher::noteDuration(int nodeId)
 
     TraversalLogic& traversal = mainRun.instance->logic;
 
-    const NodeMap& nodes = mainRun.context->nodes;
+    const GraphSnapshot::NodeMap& nodes = mainRun.context->nodes;
 
-    const RTNode* const node        = nodes.find(nodeId);
-    const RTNode* const alternative = nodes.find(traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, nodeId));
-    const RTNode*       voiced      = node;
-    const RTNode*       nextTarget  = nullptr;
+    const GraphSnapshot::Node* const node        = nodes.find(nodeId);
+    const GraphSnapshot::Node* const alternative = nodes.find(traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, nodeId));
+    const GraphSnapshot::Node*       voiced      = node;
+    const GraphSnapshot::Node*       nextTarget  = nullptr;
 
     if (node == nullptr) {
         return 0;
@@ -78,7 +79,7 @@ int TraversalDispatcher::noteDuration(int nodeId)
     return resolveDuration(*voiced, nextTarget, traversal.primary.last, nodes, danglingIndex);
 }
 
-void TraversalDispatcher::playNote(const ScriptNote& note)
+void TraversalDispatcher::playNote(const ScriptNote& note) noexcept [[clang::nonblocking]]
 {
     if (mainRun.context == nullptr || mainRun.context->nodes.find(note.nodeId) == nullptr) {
         return;
@@ -87,11 +88,11 @@ void TraversalDispatcher::playNote(const ScriptNote& note)
     mainRun.note = note;
 }
 
-void TraversalDispatcher::pushNote(const RTNode& node, int runId,
+void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId,
                                    const DispatchContext& context, double sample,
-                                   bool isPrimaryRepeat)
+                                   bool isPrimaryRepeat) noexcept [[clang::nonblocking]]
 {
-    const NodeMap& nodes = context.nodes;
+    const GraphSnapshot::NodeMap& nodes = context.nodes;
 
     TraversalPool::Instance* const traversalInstance = context.traversalMap.find(runId);
 
@@ -111,7 +112,7 @@ void TraversalDispatcher::pushNote(const RTNode& node, int runId,
 
     const NotePlan plan = planNote(node, runId, context, traversalLogic, traversalInstance->runtime.scriptNote, isPrimaryRepeat);
 
-    const TraversalKey activeKey = traversalLogic.traversal.key;
+    const TraversalInfo::Key activeKey = traversalLogic.traversal.key;
 
     BridgeCommands::TrailSource trailSource = BridgeCommands::TrailSource::Live;
 
@@ -154,9 +155,9 @@ void TraversalDispatcher::pushNote(const RTNode& node, int runId,
 
 void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& expiredNote,
                                             double expiryTime,
-                                            const DispatchContext& context)
+                                            const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    const NodeMap& nodes = context.nodes;
+    const GraphSnapshot::NodeMap& nodes = context.nodes;
 
     int runId = expiredNote.runId;
 
@@ -204,17 +205,17 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
         }
     }
     else if (type == NodeInfo::Kind::Root|| type == NodeInfo::Kind::Node) {
-        const RTNode* currentEntry = nodes.find(traversal.primary.target);
+        const GraphSnapshot::Node* currentEntry = nodes.find(traversal.primary.target);
 
         int repeatValue = 1;
 
         if (currentEntry != nullptr) {
-            const RTNode& currentNode = *currentEntry;
+            const GraphSnapshot::Node& currentNode = *currentEntry;
 
             int activeAltId = traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, currentNode.nodeID);
 
             if (activeAltId != -1 && activeAltId != NodeStateTable::hostPlays) {
-                const RTNode* altNode = nodes.find(activeAltId);
+                const GraphSnapshot::Node* altNode = nodes.find(activeAltId);
 
                 repeatValue = 1;
 
@@ -239,7 +240,7 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
 }
 
 TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, int rootId, int startNodeId,
-                                                             const RTtraversal& traversal, const DispatchContext& context)
+                                                             const TraversalInfo::Settings& traversal, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     TraversalPool::Instance* instance = context.traversalMap.find(runId);
 
@@ -253,7 +254,7 @@ TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, int ro
 
     int graphLoopLimit = instance->logic.loop.limit;
 
-    const RTNode* const rootNode = context.nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = context.nodes.find(rootId);
 
     if (rootNode != nullptr) {
         graphLoopLimit = rootNode->graphLoopLimit;
@@ -266,11 +267,11 @@ TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, int ro
     return instance;
 }
 
-void TraversalDispatcher::applyStepResult(const TraversalLogic::StepResult& step, const NodeMap& nodes,
+void TraversalDispatcher::applyStepResult(const TraversalLogic::StepResult& step, const GraphSnapshot::NodeMap& nodes,
                                          int runId, int typeId)
 {
     auto highlight = [&](int nodeId, BridgeCommands::HighlightKind kind) {
-        const RTNode* highlightedNode = nodes.find(nodeId);
+        const GraphSnapshot::Node* highlightedNode = nodes.find(nodeId);
 
         jassert(highlightedNode != nullptr);
 
@@ -302,13 +303,13 @@ void TraversalDispatcher::applyStepResult(const TraversalLogic::StepResult& step
     if (step.pushCounts && step.countSourceNodeId != -1) {
         bridge.pushCount(step.countSourceNodeId, 0, 1);
 
-        const RTNode* countSourceNode = nodes.find(step.countSourceNodeId);
+        const GraphSnapshot::Node* countSourceNode = nodes.find(step.countSourceNodeId);
 
         if (countSourceNode != nullptr) {
-            for (const RTConnection& connection : countSourceNode->connections) {
+            for (const GraphSnapshot::Connection& connection : countSourceNode->connections) {
                 const int childId = connection.childId;
 
-                const RTNode* childNode = nodes.find(childId);
+                const GraphSnapshot::Node* childNode = nodes.find(childId);
 
                 if (childNode == nullptr) {
                     continue;
@@ -343,7 +344,7 @@ void TraversalDispatcher::applyTreeJump(const TraversalLogic::StepResult& step, 
         runtime.originRootId = step.jumpedFromRootId;
     }
 
-    const RTNode* const rootNode = context.nodes.find(traversal.rootId);
+    const GraphSnapshot::Node* const rootNode = context.nodes.find(traversal.rootId);
 
     if (traversal.mode == TraversalMode::Preview) {
         return;
@@ -380,7 +381,7 @@ void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int r
     runtime.scriptNote = mainRun.note;
     mainRun            = {};
 
-    const RTNode* nextEntry = context.nodes.find(traversal.primary.target);
+    const GraphSnapshot::Node* nextEntry = context.nodes.find(traversal.primary.target);
 
     if (runtime.scriptNote.kind != ScriptNote::Kind::Default) {
         nextEntry = context.nodes.find(runtime.scriptNote.nodeId);
@@ -401,11 +402,11 @@ void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int r
     }
 }
 
-void TraversalDispatcher::dispatchModulator(const RTNode& node, int runId, const DispatchContext& context,
-                                            TraversalLogic& traversalLogic, const RTNode*& modulatorNode,
+void TraversalDispatcher::dispatchModulator(const GraphSnapshot::Node& node, int runId, const DispatchContext& context,
+                                            TraversalLogic& traversalLogic, const GraphSnapshot::Node*& modulatorNode,
                                             bool isPrimaryRepeat)
 {
-    const NodeMap& nodes = context.nodes;
+    const GraphSnapshot::NodeMap& nodes = context.nodes;
 
     ModulatorWalk& mod = traversalLogic.mod;
 
@@ -445,7 +446,7 @@ void TraversalDispatcher::dispatchModulator(const RTNode& node, int runId, const
         return;
     }
 
-    const RTNode* targetNode = nodes.find(mod.walker.target);
+    const GraphSnapshot::Node* targetNode = nodes.find(mod.walker.target);
 
     modulatorNode = nullptr;
 
@@ -461,7 +462,7 @@ void TraversalDispatcher::dispatchModulator(const RTNode& node, int runId, const
     }
 
     if (modulatorNode != nullptr) {
-        const RTNode* displayedNode = nodes.find(displayedId);
+        const GraphSnapshot::Node* displayedNode = nodes.find(displayedId);
 
         if (displayedNode != nullptr) {
             bridge.highlightNode(*displayedNode, BridgeCommands::HighlightKind::Show, runId, typeId);
@@ -473,7 +474,7 @@ void TraversalDispatcher::dispatchModulator(const RTNode& node, int runId, const
     }
 
     if (lastDisplayedId != -1 && lastDisplayedId != displayedId) {
-        const RTNode* lastNode = nodes.find(lastDisplayedId);
+        const GraphSnapshot::Node* lastNode = nodes.find(lastDisplayedId);
 
         if (lastNode != nullptr) {
             bridge.highlightNode(*lastNode, BridgeCommands::HighlightKind::Hide, runId, typeId);
@@ -494,11 +495,11 @@ void TraversalDispatcher::hideModulatorHighlight(const Walker& walker, int runId
     }
 }
 
-void TraversalDispatcher::scaleByModulator(NotePlan& plan, TraversalLogic& traversalLogic, const NodeMap& nodes)
+void TraversalDispatcher::scaleByModulator(NotePlan& plan, TraversalLogic& traversalLogic, const GraphSnapshot::NodeMap& nodes)
 {
-    const TraversalKey activeKey = traversalLogic.traversal.key;
+    const TraversalInfo::Key activeKey = traversalLogic.traversal.key;
 
-    const RTNode* modulatorValueNode = plan.modulatorNode;
+    const GraphSnapshot::Node* modulatorValueNode = plan.modulatorNode;
 
     if (plan.alternativeModulatorNode != nullptr) {
         modulatorValueNode = plan.alternativeModulatorNode;
@@ -516,16 +517,16 @@ void TraversalDispatcher::scaleByModulator(NotePlan& plan, TraversalLogic& trave
     const double scaledDuration = plan.duration * modulatorScale;
 
     plan.duration = static_cast<int>(juce::jlimit(0.0, ArrowInfo::maximumDurationMs, scaledDuration));
-    plan.transpose += modulatorValueNode->pitchOffset;
+    plan.transpose += modulatorValueNode->modulatorPitchOffset;
 }
 
-void TraversalDispatcher::overrideVoicing(NotePlan& plan, const RTNode& node, const TraversalLogic& traversalLogic, const DispatchContext& context,
+void TraversalDispatcher::overrideVoicing(NotePlan& plan, const GraphSnapshot::Node& node, const TraversalLogic& traversalLogic, const DispatchContext& context,
                                           const ScriptNote& scriptNote, ScriptNote::Kind scriptKind)
 {
     const int activeAlternativeId = traversalLogic.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, node.nodeID);
 
     if (activeAlternativeId != -1 && !node.notes.empty()) {
-        const RTNode* altNode = context.nodes.find(activeAlternativeId);
+        const GraphSnapshot::Node* altNode = context.nodes.find(activeAlternativeId);
 
         if (altNode != nullptr) {
             plan.alternativeNode = altNode;
@@ -538,7 +539,7 @@ void TraversalDispatcher::overrideVoicing(NotePlan& plan, const RTNode& node, co
     }
 
     if (scriptKind == ScriptNote::Kind::Played) {
-        int voicedPitch = RTNote::fallbackValue;
+        int voicedPitch = GraphSnapshot::Note::fallbackValue;
 
         if (!node.notes.empty()) {
             voicedPitch = node.notes[0].pitch;
@@ -554,18 +555,18 @@ void TraversalDispatcher::overrideVoicing(NotePlan& plan, const RTNode& node, co
     }
 }
 
-TraversalDispatcher::NotePlan TraversalDispatcher::planNote(const RTNode& node, int runId, const DispatchContext& context, TraversalLogic& traversalLogic,
+TraversalDispatcher::NotePlan TraversalDispatcher::planNote(const GraphSnapshot::Node& node, int runId, const DispatchContext& context, TraversalLogic& traversalLogic,
                                                             const ScriptNote& scriptNote, bool isPrimaryRepeat)
 {
-    const NodeMap& nodes = context.nodes;
+    const GraphSnapshot::NodeMap& nodes = context.nodes;
 
-    const TraversalKey activeKey = traversalLogic.traversal.key;
+    const TraversalInfo::Key activeKey = traversalLogic.traversal.key;
 
     ScriptNote::Kind scriptKind = ScriptNote::Kind::Default;
 
     NotePlan plan;
 
-    auto danglingArrowFor = [&](const RTNode& target) {
+    auto danglingArrowFor = [&](const GraphSnapshot::Node& target) {
         const int count = traversalLogic.childSelector.nodeState.get(NodeStateSlot::Count, target.nodeID) + 1;
 
         return traversalLogic.childSelector.rule->selectDanglingArrow(target, count, activeKey);
@@ -619,29 +620,25 @@ TraversalDispatcher::NotePlan TraversalDispatcher::planNote(const RTNode& node, 
     return plan;
 }
 
-void TraversalDispatcher::pushChordNotes(const NoteDispatch& dispatch, const DispatchContext& context, int parentCount, int transpose)
+void TraversalDispatcher::pushChordNotes(const NoteDispatch& dispatch, const DispatchContext& context, int parentCount, int transpose) noexcept [[clang::nonblocking]]
 {
-    const NodeMap& nodes = context.nodes;
+    const GraphSnapshot::NodeMap& nodes = context.nodes;
 
     const NoteScheduler::NoteTiming chordTiming { .runId = dispatch.runId, .duration = dispatch.duration, .sample = dispatch.sample,
                                                   .tempoMultiplier = dispatch.tempoMultiplier };
 
-    chordVisits.clear();
-    chordFrontier.clear();
-    chordFrontier.push_back({ dispatch.node.nodeID, parentCount });
-
-    auto scheduleChordMember = [&](int childId, int chainCount) {
+    auto scheduleChordMember = [&](int childId, int chainCount) noexcept [[clang::nonblocking]] {
         if (!markChordVisited(childId)) {
             return;
         }
 
-        const RTNode* childNode = nodes.find(childId);
+        const GraphSnapshot::Node* childNode = nodes.find(childId);
 
         if (childNode == nullptr) {
             return;
         }
 
-        const RTNode& chordNode = *childNode;
+        const GraphSnapshot::Node& chordNode = *childNode;
 
         if (!(NoteScheduler::isNodeAudible(chordNode.nodeType)
         && chordNode.nodeType != NodeInfo::Kind::Root)) {
@@ -662,8 +659,17 @@ void TraversalDispatcher::pushChordNotes(const NoteDispatch& dispatch, const Dis
 
         int chordPlayCount = dispatch.traversal.childSelector.nodeState.increment(NodeStateSlot::Chord, chordNode.nodeID);
 
-        chordFrontier.push_back({ chordNode.nodeID, chordPlayCount });
+        if (chordFrontier.size() < chordFrontier.capacity()) {
+            TRUSTED_NONBLOCKING(chordFrontier.push_back({ chordNode.nodeID, chordPlayCount }));
+        }
     };
+
+    chordVisits.clear();
+    chordFrontier.clear();
+
+    if (chordFrontier.size() < chordFrontier.capacity()) {
+        TRUSTED_NONBLOCKING(chordFrontier.push_back({ dispatch.node.nodeID, parentCount }));
+    }
 
     while (!chordFrontier.empty())
     {
@@ -671,15 +677,15 @@ void TraversalDispatcher::pushChordNotes(const NoteDispatch& dispatch, const Dis
 
         chordFrontier.pop_back();
 
-        const RTNode* chainEntry = nodes.find(chainNodeId);
+        const GraphSnapshot::Node* chainEntry = nodes.find(chainNodeId);
 
         if (chainEntry == nullptr) {
             continue;
         }
 
-        const RTNode& chainNode = *chainEntry;
+        const GraphSnapshot::Node& chainNode = *chainEntry;
 
-        for (const RTConnection& connection : chainNode.connections)
+        for (const GraphSnapshot::Connection& connection : chainNode.connections)
         {
             if (connection.duration == 0) {
                 scheduleChordMember(connection.childId, chainCount);
@@ -692,10 +698,10 @@ void TraversalDispatcher::pushChordNotes(const NoteDispatch& dispatch, const Dis
     }
 }
 
-void TraversalDispatcher::dispatchVisualProgress(const NoteDispatch& dispatch, const NotePlan& plan, const NodeMap& nodes)
+void TraversalDispatcher::dispatchVisualProgress(const NoteDispatch& dispatch, const NotePlan& plan, const GraphSnapshot::NodeMap& nodes)
 {
     if (plan.alternativeNode != nullptr) {
-        const RTNode* alternativeNodeParent = nodes.find(plan.alternativeNode->parentId);
+        const GraphSnapshot::Node* alternativeNodeParent = nodes.find(plan.alternativeNode->parentId);
 
         if (alternativeNodeParent != nullptr) {
             dispatchPrimaryArrow(dispatch, *plan.alternativeNode, nullptr, alternativeNodeParent, plan.alternativeDanglingIndex);
@@ -707,7 +713,7 @@ void TraversalDispatcher::dispatchVisualProgress(const NoteDispatch& dispatch, c
     dispatchModulatorArrow(dispatch, plan.modulatorNode, plan.nextModulatorTarget, plan.modulatorDanglingIndex);
 
     if (plan.alternativeModulatorNode != nullptr) {
-        const RTNode* alternativeModulatorHost = nodes.find(plan.alternativeModulatorNode->parentId);
+        const GraphSnapshot::Node* alternativeModulatorHost = nodes.find(plan.alternativeModulatorNode->parentId);
 
         if (alternativeModulatorHost != nullptr) {
             dispatchModulatorArrow(dispatch, plan.alternativeModulatorNode, alternativeModulatorHost, plan.modulatorDanglingIndex);
@@ -715,8 +721,8 @@ void TraversalDispatcher::dispatchVisualProgress(const NoteDispatch& dispatch, c
     }
 }
 
-void TraversalDispatcher::dispatchPrimaryArrow(const NoteDispatch& dispatch, const RTNode& arrowNode, const RTNode* voicedAlternative,
-                                               const RTNode* nextTarget, int danglingIndex)
+void TraversalDispatcher::dispatchPrimaryArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative,
+                                               const GraphSnapshot::Node* nextTarget, int danglingIndex)
 {
     if (nextTarget == nullptr && danglingIndex < 0) {
         return;
@@ -726,7 +732,7 @@ void TraversalDispatcher::dispatchPrimaryArrow(const NoteDispatch& dispatch, con
     int targetId = (-(danglingIndex + 1));
 
     if (voicedAlternative != nullptr && nextTarget != nullptr) {
-        const RTConnection* const alternativeJump = voicedAlternative->findConnection(nextTarget->nodeID);
+        const GraphSnapshot::Connection* const alternativeJump = voicedAlternative->findConnection(nextTarget->nodeID);
 
         if (alternativeJump != nullptr && alternativeJump->isTreeJump) {
             sourceId = voicedAlternative->nodeID;
@@ -742,7 +748,7 @@ void TraversalDispatcher::dispatchPrimaryArrow(const NoteDispatch& dispatch, con
                                                .source = dispatch.source });
 }
 
-void TraversalDispatcher::dispatchModulatorArrow(const NoteDispatch& dispatch, const RTNode* modulatorNode, const RTNode* nextModulatorTarget,
+void TraversalDispatcher::dispatchModulatorArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node* modulatorNode, const GraphSnapshot::Node* nextModulatorTarget,
                                                  int danglingIndex)
 {
     if (modulatorNode == nullptr) {
@@ -768,8 +774,8 @@ void TraversalDispatcher::dispatchModulatorArrow(const NoteDispatch& dispatch, c
 
 void TraversalDispatcher::dispatchCrossTree(const NoteDispatch& dispatch, const DispatchContext& context)
 {
-    const RTNode&  node  = dispatch.node;
-    const NodeMap& nodes = context.nodes;
+    const GraphSnapshot::Node&  node  = dispatch.node;
+    const GraphSnapshot::NodeMap& nodes = context.nodes;
 
     TraversalLogic& traversal = dispatch.traversal;
 
@@ -781,13 +787,13 @@ void TraversalDispatcher::dispatchCrossTree(const NoteDispatch& dispatch, const 
 
     for (int crossTreeRootId : crossTreeScratch)
     {
-        const RTNode* crossTreeNode = nodes.find(crossTreeRootId);
+        const GraphSnapshot::Node* crossTreeNode = nodes.find(crossTreeRootId);
 
         if (crossTreeNode == nullptr) {
             continue;
         }
 
-        const RTNode& crossTreeRoot = *crossTreeNode;
+        const GraphSnapshot::Node& crossTreeRoot = *crossTreeNode;
 
         if (context.traversalMap.hasAllRegisteredRunsOnTree(crossTreeRoot)) {
             continue;
@@ -798,16 +804,16 @@ void TraversalDispatcher::dispatchCrossTree(const NoteDispatch& dispatch, const 
         int connectionDuration = NodeInfo::defaultNoteDurationMs;
         int progressSourceId   = node.nodeID;
 
-        const RTConnection* const crossTreeConnection = node.findConnection(crossTreeRootId);
+        const GraphSnapshot::Connection* const crossTreeConnection = node.findConnection(crossTreeRootId);
 
         if (crossTreeConnection != nullptr && crossTreeConnection->duration >= 0) {
             connectionDuration = crossTreeConnection->duration;
         }
         else if (traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, node.nodeID) != -1) {
-            const RTNode* altNode = nodes.find(traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, node.nodeID));
+            const GraphSnapshot::Node* altNode = nodes.find(traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, node.nodeID));
 
             if (altNode != nullptr) {
-                const RTConnection* const alternativeConnection = altNode->findConnection(crossTreeRootId);
+                const GraphSnapshot::Connection* const alternativeConnection = altNode->findConnection(crossTreeRootId);
 
                 if (alternativeConnection != nullptr && alternativeConnection->duration >= 0) {
                     connectionDuration = alternativeConnection->duration;
@@ -837,7 +843,7 @@ void TraversalDispatcher::dispatchCrossTree(const NoteDispatch& dispatch, const 
     }
 }
 
-void TraversalDispatcher::startCrossTreeTraversal(const RTNode& targetRootNode, const RTtraversal& traversal,
+void TraversalDispatcher::startCrossTreeTraversal(const GraphSnapshot::Node& targetRootNode, const TraversalInfo::Settings& traversal,
                                                   double sample, const DispatchContext& context)
 {
     const int rootId = targetRootNode.nodeID;
@@ -870,25 +876,25 @@ void TraversalDispatcher::startCrossTreeTraversal(const RTNode& targetRootNode, 
 
 void TraversalDispatcher::pushRootNodeConnection(int rootNodeId, const DispatchContext& context, double sample)
 {
-    const RTNode* rootNode = context.nodes.find(rootNodeId);
+    const GraphSnapshot::Node* rootNode = context.nodes.find(rootNodeId);
 
     if (rootNode == nullptr) {
         return;
     }
 
-    const RTNode& targetRootNode = *rootNode;
+    const GraphSnapshot::Node& targetRootNode = *rootNode;
 
     if (context.traversalMap.hasAllRegisteredRunsOnTree(targetRootNode)) {
         return;
     }
 
-    for (const RTtraversal& registeredTraversal : targetRootNode.traversals) {
+    for (const TraversalInfo::Settings& registeredTraversal : targetRootNode.traversals) {
         startCrossTreeTraversal(targetRootNode, registeredTraversal, sample, context);
     }
 }
 
-int TraversalDispatcher::resolveDuration(const RTNode& node, const RTNode* nextTarget,
-                                          int lastTargetId, const NodeMap& nodes, int danglingIndex)
+int TraversalDispatcher::resolveDuration(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget,
+                                          int lastTargetId, const GraphSnapshot::NodeMap& nodes, int danglingIndex)
 {
     int duration = NodeInfo::defaultNoteDurationMs;
 
@@ -904,7 +910,7 @@ int TraversalDispatcher::resolveDuration(const RTNode& node, const RTNode* nextT
         }
         else {
             if (nextTarget->nodeType != NodeInfo::Kind::TraversalFlag) {
-                const RTConnection* const connection = node.findConnection(nextTarget->nodeID);
+                const GraphSnapshot::Connection* const connection = node.findConnection(nextTarget->nodeID);
 
                 if (connection != nullptr) {
                     connectionDuration = connection->duration;
@@ -932,10 +938,10 @@ int TraversalDispatcher::resolveDuration(const RTNode& node, const RTNode* nextT
             duration = danglingDuration;
         }
         else {
-            const RTNode* parentNode = nodes.find(lastTargetId);
+            const GraphSnapshot::Node* parentNode = nodes.find(lastTargetId);
 
             if (parentNode != nullptr) {
-                const RTConnection* const connection = parentNode->findConnection(node.nodeID);
+                const GraphSnapshot::Connection* const connection = parentNode->findConnection(node.nodeID);
 
                 if (connection != nullptr && connection->duration > 0) {
                     duration = connection->duration;
@@ -956,7 +962,7 @@ bool TraversalDispatcher::markChordVisited(int nodeId)
     return chordVisits.claim(nodeId) >= 0;
 }
 
-void TraversalDispatcher::applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, const RTtraversal& traversal,
+void TraversalDispatcher::applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, const TraversalInfo::Settings& traversal,
                                           const DispatchContext& context, int transpose)
 {
     const int totalTranspose = transpose + context.transpose;
@@ -970,12 +976,12 @@ void TraversalDispatcher::applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, 
 
 double TraversalDispatcher::traversalTempoMultiplier(const TraversalLogic& traversalLogic, const DispatchContext& context)
 {
-    const RTNode* const rootNode = context.nodes.find(traversalLogic.rootId);
+    const GraphSnapshot::Node* const rootNode = context.nodes.find(traversalLogic.rootId);
 
     double traversalMultiplier = traversalLogic.traversal.tempoMultiplier;
 
     if (rootNode != nullptr) {
-        for (const RTtraversal& rootTraversal : rootNode->traversals) {
+        for (const TraversalInfo::Settings& rootTraversal : rootNode->traversals) {
             if (rootTraversal.key == traversalLogic.traversal.key) {
                 traversalMultiplier = rootTraversal.tempoMultiplier;
 
@@ -990,5 +996,5 @@ double TraversalDispatcher::traversalTempoMultiplier(const TraversalLogic& trave
 
     const double combinedMultiplier = context.tempoMultiplier * traversalMultiplier;
 
-    return juce::jlimit(RTtraversal::minimumTempoMultiplier, RTtraversal::maximumTempoMultiplier, combinedMultiplier);
+    return juce::jlimit(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier, combinedMultiplier);
 }

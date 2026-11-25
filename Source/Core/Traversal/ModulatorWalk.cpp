@@ -21,7 +21,7 @@ void ModulatorWalk::deactivate()
     decidedRestart = false;
 }
 
-void ModulatorWalk::decide(const NodeMap& nodes, ChildSelector& selector, TraversalMode mode, std::optional<int> scriptChoice)
+void ModulatorWalk::decide(const GraphSnapshot::NodeMap& nodes, ChildSelector& selector, TraversalMode mode, std::optional<int> scriptChoice) noexcept [[clang::nonblocking]]
 {
     int chosen = -1;
 
@@ -48,7 +48,7 @@ void ModulatorWalk::decide(const NodeMap& nodes, ChildSelector& selector, Traver
             }
         }
 
-        const RTNode* const restartNode = nodes.find(decidedTarget);
+        const GraphSnapshot::Node* const restartNode = nodes.find(decidedTarget);
 
         if (restartNode != nullptr && restartNode->encapsulationEntryId == decidedTarget) {
             selector.armSubLoop(walker, *restartNode, mode);
@@ -59,15 +59,15 @@ void ModulatorWalk::decide(const NodeMap& nodes, ChildSelector& selector, Traver
 
     decidedTarget = chosen;
 
-    const RTNode* const chosenNode = nodes.find(chosen);
+    const GraphSnapshot::Node* const chosenNode = nodes.find(chosen);
 
     if (chosenNode != nullptr && ! scriptChoice.has_value()) {
         selector.armSubLoop(walker, *chosenNode, mode);
     }
 }
 
-ModulatorWalk::Change ModulatorWalk::followMainWalk(const NodeMap& nodes, ChildSelector& selector, const RTNode& enteredNode,
-                                                    bool isPrimaryRepeat)
+ModulatorWalk::Change ModulatorWalk::followMainWalk(const GraphSnapshot::NodeMap& nodes, ChildSelector& selector, const GraphSnapshot::Node& enteredNode,
+                                                    bool isPrimaryRepeat) noexcept [[clang::nonblocking]]
 {
     const int triggeredRootId = findActiveModulatorRoot(nodes, selector, enteredNode.nodeID);
 
@@ -98,7 +98,7 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const NodeMap& nodes, ChildS
     }
 
     if (isHost) {
-        const RTConnection* const modRootConnection = enteredNode.findConnection(gate.activeRootId);
+        const GraphSnapshot::Connection* const modRootConnection = enteredNode.findConnection(gate.activeRootId);
 
         if (modRootConnection != nullptr && ! modRootConnection->isSynced) {
             advancesOnHost = true;
@@ -113,7 +113,7 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const NodeMap& nodes, ChildS
         repeatSourceId = walker.alternativeTarget;
     }
 
-    const RTNode* const repeatSource = nodes.find(repeatSourceId);
+    const GraphSnapshot::Node* const repeatSource = nodes.find(repeatSourceId);
 
     if (repeatSource != nullptr) {
         modulatorRepeatValue = repeatSource->repeatValue;
@@ -141,25 +141,25 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const NodeMap& nodes, ChildS
     return Change::None;
 }
 
-int ModulatorWalk::findActiveModulatorRoot(const NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const
+int ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const
 {
-    const RTNode* const hostNode = nodes.find(regularNodeId);
+    const GraphSnapshot::Node* const hostNode = nodes.find(regularNodeId);
 
     if (hostNode == nullptr) {
         return -1;
     }
 
-    const RTNode& host = *hostNode;
+    const GraphSnapshot::Node& host = *hostNode;
 
     const int hostCount   = selector.nodeState.get(NodeStateSlot::Count, regularNodeId) + 1;
     const int randomValue = static_cast<int>(selector.selectionRandom >> 1);
 
-    const RTNode* chosenRoot = nullptr;
+    const GraphSnapshot::Node* chosenRoot = nullptr;
 
     WeightedPick weightedPick;
 
-    for (const RTConnection& connection : host.connections) {
-        const RTNode* const modRoot = eligibleModulatorRoot(nodes, selector.traversalKey, connection, hostCount);
+    for (const GraphSnapshot::Connection& connection : host.connections) {
+        const GraphSnapshot::Node* const modRoot = eligibleModulatorRoot(nodes, selector.traversalKey, connection, hostCount);
 
         if (modRoot == nullptr) {
             continue;
@@ -172,8 +172,8 @@ int ModulatorWalk::findActiveModulatorRoot(const NodeMap& nodes, const ChildSele
         return -1;
     }
 
-    for (const RTConnection& connection : host.connections) {
-        const RTNode* const modRoot = eligibleModulatorRoot(nodes, selector.traversalKey, connection, hostCount);
+    for (const GraphSnapshot::Connection& connection : host.connections) {
+        const GraphSnapshot::Node* const modRoot = eligibleModulatorRoot(nodes, selector.traversalKey, connection, hostCount);
 
         if (modRoot == nullptr) {
             continue;
@@ -190,7 +190,7 @@ int ModulatorWalk::findActiveModulatorRoot(const NodeMap& nodes, const ChildSele
         return -1;
     }
 
-    const RTConnection* const modRootConnection = host.findConnection(chosenRoot->nodeID);
+    const GraphSnapshot::Connection* const modRootConnection = host.findConnection(chosenRoot->nodeID);
 
     const bool alreadyWalking = gate.activeRootId == chosenRoot->nodeID && gate.hostId == regularNodeId;
 
@@ -201,7 +201,7 @@ int ModulatorWalk::findActiveModulatorRoot(const NodeMap& nodes, const ChildSele
     return chosenRoot->nodeID;
 }
 
-bool ModulatorWalk::isActive() const
+bool ModulatorWalk::isActive() const noexcept [[clang::nonblocking]]
 {
     return gate.activeRootId != -1;
 }
@@ -237,12 +237,12 @@ bool ModulatorWalk::tickRepeat(int repeatLimit)
     return false;
 }
 
-const RTNode* ModulatorWalk::eligibleModulatorRoot(const NodeMap& nodes, const TraversalKey& traversalKey, const RTConnection& connection,
+const GraphSnapshot::Node* ModulatorWalk::eligibleModulatorRoot(const GraphSnapshot::NodeMap& nodes, const TraversalInfo::Key& traversalKey, const GraphSnapshot::Connection& connection,
                                                    int hostCount) const
 {
-    const RTNode* const childNode = nodes.find(connection.childId);
+    const GraphSnapshot::Node* const childNode = nodes.find(connection.childId);
 
-    const std::vector<TraversalKey>& disabled = connection.disabledTraversals;
+    const std::vector<TraversalInfo::Key>& disabled = connection.disabledTraversals;
 
     if (childNode == nullptr) {
         return nullptr;
@@ -267,7 +267,7 @@ const RTNode* ModulatorWalk::eligibleModulatorRoot(const NodeMap& nodes, const T
     return childNode;
 }
 
-bool ModulatorWalk::isDescendantOf(const NodeMap& nodes, int nodeId, int ancestorId)
+bool ModulatorWalk::isDescendantOf(const GraphSnapshot::NodeMap& nodes, int nodeId, int ancestorId)
 {
     int current = nodeId;
     int guard   = 0;
@@ -277,7 +277,7 @@ bool ModulatorWalk::isDescendantOf(const NodeMap& nodes, int nodeId, int ancesto
     }
 
     while (current != 0 && guard++ < maximumAncestorSteps) {
-        const RTNode* const currentNode = nodes.find(current);
+        const GraphSnapshot::Node* const currentNode = nodes.find(current);
 
         if (currentNode == nullptr) {
             return false;

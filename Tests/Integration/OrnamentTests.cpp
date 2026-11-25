@@ -46,16 +46,16 @@ TEST_CASE("an ornament's figure plays its chain in order, each step weighted by 
     libraries.load(temporary.folder);
 
     const juce::ValueTree           ornament = buildLowerGrace(libraries);
-    const std::vector<OrnamentStep> steps    = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
+    const std::vector<OrnamentInfo::Step> steps    = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
 
     REQUIRE(steps.size() == 2);
 
-    CHECK(steps[0].kind            == OrnamentNodeKind::Note);
+    CHECK(steps[0].kind            == OrnamentInfo::NodeKind::Note);
     CHECK(steps[0].offset          == -1);
     CHECK(steps[0].velocityPercent == 70);
     CHECK(steps[0].durationWeight  == 500);
 
-    CHECK(steps[1].kind            == OrnamentNodeKind::Host);
+    CHECK(steps[1].kind            == OrnamentInfo::NodeKind::Host);
     CHECK(steps[1].offset          == 0);
     CHECK(steps[1].velocityPercent == 100);
     CHECK(steps[1].durationWeight  == 1000);
@@ -79,7 +79,7 @@ TEST_CASE("a node added to the chain does not get a dangling arrow and assumes t
 
     CHECK(! second.getChildWithName(ArsNovaUI::CanvasIdentifiers::DanglingArrows).isValid());
 
-    const std::vector<OrnamentStep> initialSteps = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
+    const std::vector<OrnamentInfo::Step> initialSteps = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
 
     REQUIRE(initialSteps.size() == 2);
 
@@ -88,7 +88,7 @@ TEST_CASE("a node added to the chain does not get a dangling arrow and assumes t
 
     OrnamentFigure::addDanglingArrow(ornament, secondId, { 200, 0 }, nullptr);
 
-    const std::vector<OrnamentStep> stepsWithDangling = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
+    const std::vector<OrnamentInfo::Step> stepsWithDangling = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
 
     REQUIRE(stepsWithDangling.size() == 2);
 
@@ -97,7 +97,7 @@ TEST_CASE("a node added to the chain does not get a dangling arrow and assumes t
 
     OrnamentFigure::removeDanglingArrow(ornament, nullptr);
 
-    const std::vector<OrnamentStep> stepsAfterRemoval = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
+    const std::vector<OrnamentInfo::Step> stepsAfterRemoval = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
 
     REQUIRE(stepsAfterRemoval.size() == 2);
 
@@ -138,12 +138,12 @@ TEST_CASE("the host is a mark one node carries: picking another node moves it, p
 
     OrnamentFigure::toggleHost(ornament, noteId, nullptr);
 
-    const std::vector<OrnamentStep> moved = OrnamentFigure::steps(figure);
+    const std::vector<OrnamentInfo::Step> moved = OrnamentFigure::steps(figure);
 
     REQUIRE(moved.size() == 2);
 
-    CHECK(moved[0].kind == OrnamentNodeKind::Host);
-    CHECK(moved[1].kind == OrnamentNodeKind::Note);
+    CHECK(moved[0].kind == OrnamentInfo::NodeKind::Host);
+    CHECK(moved[1].kind == OrnamentInfo::NodeKind::Note);
     CHECK(OrnamentFigure::isPublishable(ornament));
 
     OrnamentFigure::toggleHost(ornament, noteId, nullptr);
@@ -177,13 +177,13 @@ TEST_CASE("removing the middle of three nodes joins its neighbours", "[ornament]
     OrnamentFigure::toggleHost(ornament, last.getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
     OrnamentFigure::removeNode(ornament, middle.getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
 
-    const std::vector<OrnamentStep> steps = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
+    const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
 
     REQUIRE(steps.size() == 2);
 
     CHECK(first.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id) == last.getProperty(ArsNovaUI::CanvasIdentifiers::Id));
     CHECK(steps[0].durationWeight == 1500);
-    CHECK(steps[1].kind           == OrnamentNodeKind::Host);
+    CHECK(steps[1].kind           == OrnamentInfo::NodeKind::Host);
     CHECK(steps[1].durationWeight == 1500);
 }
 
@@ -200,7 +200,7 @@ TEST_CASE("removing the last node hands its length to the node before it", "[orn
 
     OrnamentFigure::removeNode(ornament, figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
 
-    const std::vector<OrnamentStep> steps = OrnamentFigure::steps(figure);
+    const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(figure);
 
     REQUIRE(steps.size() == 1);
 
@@ -220,7 +220,7 @@ TEST_CASE("moving the host sideways retimes the arrow that reaches it", "[orname
 
     OrnamentFigure::setNodePosition(ornament, figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 150, 0 }, nullptr);
 
-    const std::vector<OrnamentStep> steps = OrnamentFigure::steps(figure);
+    const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(figure);
 
     REQUIRE(steps.size() == 2);
 
@@ -263,7 +263,7 @@ TEST_CASE("moving a node carries the nodes after it, so the arrows after it keep
 
     OrnamentFigure::setNodePosition(ornament, figure.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 50, -100 }, nullptr);
 
-    const std::vector<OrnamentStep> steps = OrnamentFigure::steps(figure);
+    const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(figure);
 
     REQUIRE(steps.size() == 2);
 

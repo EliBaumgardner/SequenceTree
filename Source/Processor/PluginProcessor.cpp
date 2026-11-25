@@ -6,6 +6,7 @@
 #include "Processor/Document/ValueTreeIdentifiers.h"
 #include "Core/Model/ArrowInfo.h"
 #include "Core/Model/NodeInfo.h"
+#include "Core/Model/TrustedNonblocking.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -63,7 +64,7 @@ bool SequenceTreeAudioProcessor::isBusesLayoutSupported (const BusesLayout& layo
 
 void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
-    juce::ScopedNoDenormals noDenormals;
+    TRUSTED_NONBLOCKING(juce::ScopedNoDenormals noDenormals);
 
     const BlockScope blockScope { snapshots };
 
@@ -83,8 +84,8 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     const PlaybackEngine::BlockInfo block { .playHead = playHead, .tempoParameter = tempo, .velocityParameter = velocity, .numSamples = numSamples,
                                             .transpose = transpose, .followsHost = followsHost, .syncedToHost = syncedToHost, .offline = offline };
 
-    buffer.clear();
-    midiMessages.clear();
+    TRUSTED_NONBLOCKING(buffer.clear());
+    TRUSTED_NONBLOCKING(midiMessages.clear());
 
     playback.processBlock(snap, midiMessages, block);
 
@@ -163,19 +164,19 @@ void SequenceTreeAudioProcessor::changeProgramName (int index, const juce::Strin
 
 void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (pendingRestoreState.isValid()
-        && juce::MessageManager::getInstance()->isThisTheMessageThread()) {
+    juce::ValueTree state;
+
+    if (juce::MessageManager::getInstance()->isThisTheMessageThread()) {
         applyRestoredState();
     }
 
-    const bool stateIsLive = ! pendingRestoreState.isValid();
+    {
+        const juce::ScopedLock lock(restoreLock);
 
-    juce::ValueTree state;
-
-    if (! stateIsLive) {
         state = pendingRestoreState;
     }
-    else {
+
+    if (! state.isValid()) {
         const juce::ValueTree parameters = valueTreeState.copyState();
 
         state = document.createState(parameters);
@@ -190,6 +191,8 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
 
 void SequenceTreeAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
+    const juce::ScopedLock lock(restoreLock);
+
     loadError.clear();
 
     if (data == nullptr || sizeInBytes == 0) {
@@ -269,11 +272,17 @@ void SequenceTreeAudioProcessor::setStateInformation (const void* data, int size
 
 void SequenceTreeAudioProcessor::applyRestoredState()
 {
-    if (!pendingRestoreState.isValid()) {
-        return;
+    juce::ValueTree restoredTree;
+
+    {
+        const juce::ScopedLock lock(restoreLock);
+
+        restoredTree = pendingRestoreState;
     }
 
-    const juce::ValueTree restoredTree = pendingRestoreState;
+    if (!restoredTree.isValid()) {
+        return;
+    }
 
     document.restore(restoredTree);
 
@@ -283,7 +292,13 @@ void SequenceTreeAudioProcessor::applyRestoredState()
 
     snapshots.publishActiveTraversalRule();
 
-    pendingRestoreState = juce::ValueTree();
+    {
+        const juce::ScopedLock lock(restoreLock);
+
+        if (pendingRestoreState == restoredTree) {
+            pendingRestoreState = juce::ValueTree();
+        }
+    }
 
     if (auto* editor = dynamic_cast<SequenceTreeAudioProcessorEditor*>(getActiveEditor())) {
         editor->nodeCanvas->rebuildFromNodeMap(document.graphState.nodeMap);
@@ -319,8 +334,8 @@ bool SequenceTreeAudioProcessor::savePatchFile()
 
 juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::createParameterLayout()
 {
-    juce::NormalisableRange<float> tempoRange { static_cast<float>(RTtraversal::minimumTempoMultiplier),
-                                                static_cast<float>(RTtraversal::maximumTempoMultiplier) };
+    juce::NormalisableRange<float> tempoRange { static_cast<float>(TraversalInfo::Settings::minimumTempoMultiplier),
+                                                static_cast<float>(TraversalInfo::Settings::maximumTempoMultiplier) };
     tempoRange.setSkewForCentre(1.0f);
 
     juce::AudioProcessorValueTreeState::ParameterLayout layout;

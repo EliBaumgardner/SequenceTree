@@ -1,14 +1,29 @@
+
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "EventManager.h"
 #include "TraversalSession.h"
 #include "Processor/Channels/AudioUIBridge.h"
-#include "Core/Model/RTData.h"
+#include "Processor/AudioModel/AudioSnapshotPublisher.h"
 
 #include <atomic>
 #include <optional>
 #include <vector>
+
+/*
+    The playback of one audio block: it takes the current snapshot of the graph, the host's
+    transport and the plugin's parameters, and runs the walks. It follows the host's play state and
+    tempo, turns a jump in the host's position into a silent catch-up, sends the note-offs left over
+    from the previous block, and silences, suspends or resumes notes when playback is reset, stopped
+    or started, before driving the block's traversals and the note preview beside them. While the
+    preview tool is in use the live traversals are suspended as if stopped; when it is left they
+    resume where they were, or, synced to the host, catch up silently to the host's position.
+
+    It owns the running traversals and two event managers, one for playback and one for preview. The
+    processor owns it and calls it from its audio callback; the editor starts, stops and resets
+    playback through flags it reads at the start of each block.
+*/
 
 class PlaybackEngine
 {
@@ -19,7 +34,7 @@ public:
     explicit PlaybackEngine(AudioUIBridge& bridge);
 
     void prepare     (double sampleRate);
-    void processBlock(const Snapshot* snapshot, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept;
+    void processBlock(const Snapshot* snapshot, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept [[clang::nonblocking]];
     void releaseNotes ();
 
     struct TempoInfo
@@ -59,7 +74,10 @@ public:
     std::atomic<bool> resetRequested       { false };
     std::atomic<bool> playbackStateChanged { false };
 
-    bool wasPlaying = false;
+    bool wasLivePlaying       = false;
+    bool previewToolWasActive = false;
+
+    NoteBudget noteBudget;
 
     EventManager eventManager;
     EventManager previewEventManager;
@@ -72,7 +90,7 @@ private:
 
     struct WalkRequest;
 
-    void followHostTransport(const BlockInfo& block) noexcept;
+    void followHostTransport(const BlockInfo& block, bool previewToolLeft) noexcept [[clang::nonblocking]];
     void driveWalk          (const Snapshot& snap, juce::MidiBuffer& midiMessages, const BlockInfo& block, const WalkRequest& request) noexcept;
 
     struct WalkRequest

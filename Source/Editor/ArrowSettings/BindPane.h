@@ -2,17 +2,27 @@
 
 #include <ArsNovaUI/Buttons/ButtonPane.h>
 #include <ArsNovaUI/Buttons/IconButton.h>
-#include <ArsNovaUI/Buttons/ValueSlider.h>
+#include "Editor/Bars/MenuFieldRow.h"
 #include "Core/Model/ArrowInfo.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
 #include <array>
 
+/*
+    The two bind buttons on the bottom bar, X and Y, which set what the length of each new arrow
+    means. Clicking a button turns its direction's binding on or off; right-clicking it chooses
+    whether that direction sets pitch or duration, and sets a multiplier from 0.25x to 4x in quarter
+    steps. The choices are kept in the canvas settings that every new arrow starts from, so they are
+    saved with the patch, and the buttons show the stored state whenever it changes.
+
+    BottomBar owns it.
+*/
+
 class BindPane : public ArsNovaUI::ButtonPane, private juce::ValueTree::Listener
 {
 public:
 
-    explicit BindPane(juce::ValueTree canvasSettings);
+    BindPane(juce::ValueTree canvasSettings, juce::UndoManager& undoManager);
 
     ~BindPane() override;
 
@@ -30,7 +40,7 @@ private:
     {
         ArsNovaUI::IconButton* button;
 
-        ArsNovaUI::ValueSlider multiplierSlider;
+        MenuFieldRow multiplierField;
 
         juce::Identifier bindingProperty;
         juce::Identifier multiplierProperty;
@@ -53,10 +63,8 @@ private:
     static constexpr double maximumBindMultiplier  = 4.0;
     static constexpr double bindMultiplierInterval = 0.25;
 
-    static constexpr int multiplierSliderWidth = 150;
-
     juce::ValueTree canvasSettings;
 
-    BindAxis xAxis { nullptr, {}, ValueTreeIdentifiers::ArrowXBinding, ValueTreeIdentifiers::ArrowXMultiplier, ValueTreeIdentifiers::ArrowXTarget };
-    BindAxis yAxis { nullptr, {}, ValueTreeIdentifiers::ArrowYBinding, ValueTreeIdentifiers::ArrowYMultiplier, ValueTreeIdentifiers::ArrowYTarget };
+    BindAxis xAxis;
+    BindAxis yAxis;
 };

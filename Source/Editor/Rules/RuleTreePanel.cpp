@@ -38,18 +38,19 @@ RuleTreePanel::RuleTreePanel(TraversalRuleState& traversalRuleState, juce::UndoM
 
 void RuleTreePanel::paint(juce::Graphics& graphics)
 {
-    const int separatorX     = ArsNovaUI::RowList::rowInset / 2;
-    const int separatorWidth = getWidth() - ArsNovaUI::RowList::rowInset;
+    const int separatorX       = ArsNovaUI::RowList::rowInset / 2;
+    const int separatorWidth   = getWidth() - ArsNovaUI::RowList::rowInset;
+    const int filterSeparatorY = filterEditor.getY() - separatorHeight;
 
     graphics.setColour(ArsNovaUI::CustomLookAndFeel::get(*this).borderColour);
-    graphics.fillRect(separatorX, filterEditor.getBottom(), separatorWidth, separatorHeight);
+    graphics.fillRect(separatorX, filterSeparatorY, separatorWidth, separatorHeight);
 }
 
 void RuleTreePanel::resized()
 {
     auto bounds    = getLocalBounds();
     auto header    = bounds.removeFromTop(ArsNovaUI::Theme::barHeight).reduced(headerInset);
-    auto filterRow = bounds.removeFromTop(ArsNovaUI::RowList::rowHeight);
+    auto filterRow = bounds.removeFromBottom(ArsNovaUI::RowList::rowHeight);
 
     const int buttonSize   = header.getHeight();
     const int filterIndent = ArsNovaUI::RowList::rowInset + ArsNovaUI::RowList::leadingWidth;
@@ -60,7 +61,7 @@ void RuleTreePanel::resized()
 
     addButton.setBounds(header.removeFromRight(buttonSize));
 
-    bounds.removeFromTop(separatorHeight);
+    bounds.removeFromBottom(separatorHeight);
 
     filterEditor.setBounds(filterRow.withTrimmedLeft(filterIndent).withTrimmedRight(ArsNovaUI::RowList::rowInset));
     viewport.setBounds(bounds);

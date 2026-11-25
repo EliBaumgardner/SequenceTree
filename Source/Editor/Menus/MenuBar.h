@@ -4,15 +4,9 @@
 #include <ArsNovaUI/Buttons/IconButton.h>
 
 /*
-    The vertical bar of icons at the side of the editor: a settings icon, then, a group gap below
-    it, a node icon and a traversal icon. A tree icon (disabled) is kept under the settings icon
-    but not shown. It is a Bar drawn as frosted glass over the NodeCanvas, and it stacks the node and
-    traversal icons at the size of the Titlebar's buttons, turned to run down the bar. The settings
-    icon is placed level with the Titlebar's buttons, at their height. paintOverBar draws an accent
-    marker beside the node or traversal icon while that icon is selected.
-
-    The bar only holds and lays out the buttons. MenuArea owns it and decides what clicking the
-    settings, node and traversal icons does.
+    The vertical bar of icons at the side of the editor: settings, then node, traversal and terminal
+    (the rules), with a marker beside the icon whose panel is open. It only holds and lays out the
+    buttons; MenuArea decides what each one does.
 */
 
 class NodeCanvas;
@@ -27,6 +21,7 @@ public:
     ArsNovaUI::IconButton settingsIcon;
     ArsNovaUI::IconButton nodeIcon;
     ArsNovaUI::IconButton traversalIcon;
+    ArsNovaUI::IconButton terminalIcon;
 
     static constexpr float iconInsetRatio = 0.167f;
     static constexpr float groupGapRatio    = 0.75f;

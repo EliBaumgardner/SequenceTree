@@ -6,6 +6,12 @@
 
 #include "RuleTreeView.h"
 
+/*
+    The side panel of the rules window: a header with a button for a new rule and a menu (new rule,
+    new folder, expand or collapse all folders), the scrolling list of rules in their folders, and a
+    filter field along the bottom that narrows the list by name. TraversalRulesWindow owns it.
+*/
+
 class RuleTreePanel : public juce::Component
 {
 public:

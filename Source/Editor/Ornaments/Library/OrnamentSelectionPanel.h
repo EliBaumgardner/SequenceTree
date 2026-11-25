@@ -11,17 +11,11 @@
 #include <vector>
 
 /*
-    The scrolling list of ornament libraries in the OrnamentWindow: one OrnamentLibrarySection for
-    each library in OrnamentLibraries, stacked in a viewport. Its title bar has two buttons: one
-    adds a new empty library named "New Library", and the other opens a file chooser to add a
-    library from disk, with a warning when the file is already added or is not an ornament library.
-    A resizer on its left edge lets the window change its width.
+    The scrolling list of ornament libraries in the ornament window, with buttons to add an empty
+    library or one from disk and a handle to resize it. It follows the ornament store and rebuilds
+    its sections when a library or ornament is added or removed, keeping those still there.
 
-    It listens to the libraries tree. When a library or an ornament is added or removed, it
-    rebuilds its list of sections on the next message-loop turn, keeping the section of every
-    library that is still there, and lays the sections out again when one is folded.
-
-    OrnamentWindow owns it and sizes it from narrowestSize.
+    OrnamentWindow owns it.
 */
 
 class OrnamentLibraries;

@@ -12,7 +12,7 @@ AllowedTraversalsMenu::AllowedTraversalsMenu(ArsNovaUI::CustomLookAndFeel& lookA
       connection (connection)
 {
     const juce::ValueTree     traversalMap = graphState.traversals.map;
-    std::vector<TraversalKey> keys;
+    std::vector<TraversalInfo::Key> keys;
 
     setLookAndFeel(&lookAndFeel);
 
@@ -32,7 +32,7 @@ AllowedTraversalsMenu::AllowedTraversalsMenu(ArsNovaUI::CustomLookAndFeel& lookA
 
     std::ranges::sort(keys);
 
-    for (const TraversalKey& key : keys) {
+    for (const TraversalInfo::Key& key : keys) {
         TraversalRow row;
 
         row.key          = key;
@@ -44,8 +44,8 @@ AllowedTraversalsMenu::AllowedTraversalsMenu(ArsNovaUI::CustomLookAndFeel& lookA
             setTraversalEnabled(key, enabled);
         };
 
+        row.label->fontHeight = ArsNovaUI::Theme::labelFontHeight;
         row.label->setText("Traversal " + TraversalFlagFormat::describe(key), juce::dontSendNotification);
-        row.label->setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::labelFontHeight));
 
         addAndMakeVisible(row.label.get());
         addAndMakeVisible(row.toggle.get());
@@ -58,9 +58,9 @@ void AllowedTraversalsMenu::paint(juce::Graphics& graphics)
 {
     const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    graphics.fillAll(theme.surfaceColour);
+    graphics.fillAll(theme.popupMenuColour);
 
-    graphics.setColour(theme.borderColour);
+    graphics.setColour(theme.popupMenuBorderColour);
     graphics.drawRect(getLocalBounds(), 1);
 }
 
@@ -69,12 +69,12 @@ void AllowedTraversalsMenu::resized()
     auto bounds = getLocalBounds().reduced(contentInset);
 
     for (auto& row : rows) {
-        auto rowArea = bounds.removeFromTop(rowHeight).reduced(0, rowInset);
+        juce::Rectangle<int> rowArea = bounds.removeFromTop(ArsNovaUI::Theme::popupMenuItemHeight);
 
-        row.toggle->setBounds(rowArea.removeFromRight(toggleWidth));
+        const juce::Rectangle<int> controlArea = rowArea.removeFromRight(MenuFieldRow::controlWidth);
+        const juce::Rectangle<int> toggleArea  = controlArea.withSizeKeepingCentre(MenuFieldRow::controlWidth, MenuFieldRow::controlHeight);
 
-        rowArea.removeFromRight(toggleGap);
-
+        row.toggle->setBounds(toggleArea);
         row.label->setBounds(rowArea);
     }
 }
@@ -84,10 +84,10 @@ int AllowedTraversalsMenu::getIdealHeight() const
     const int rowCount  = static_cast<int>(rows.size());
     const int shownRows = juce::jmax(1, rowCount);
 
-    return contentInset * 2 + rowHeight * shownRows;
+    return contentInset * 2 + ArsNovaUI::Theme::popupMenuItemHeight * shownRows;
 }
 
-bool AllowedTraversalsMenu::isTraversalEnabled(const TraversalKey& key) const
+bool AllowedTraversalsMenu::isTraversalEnabled(const TraversalInfo::Key& key) const
 {
     const juce::ValueTree disabled = connection.getChildWithName(ValueTreeIdentifiers::DisabledTraversalIds);
 
@@ -98,7 +98,7 @@ bool AllowedTraversalsMenu::isTraversalEnabled(const TraversalKey& key) const
     return !TraversalState::findReference(disabled, key).isValid();
 }
 
-void AllowedTraversalsMenu::setTraversalEnabled(const TraversalKey& key, bool enabled)
+void AllowedTraversalsMenu::setTraversalEnabled(const TraversalInfo::Key& key, bool enabled)
 {
     juce::ValueTree disabled = connection.getChildWithName(ValueTreeIdentifiers::DisabledTraversalIds);
 

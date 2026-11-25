@@ -1,10 +1,11 @@
 #include "TraversalLogic.h"
+#include "Core/Model/TrustedNonblocking.h"
 
 #include <algorithm>
 #include <optional>
 #include <ranges>
 
-void TraversalLogic::reset(int root, const RTtraversal& newTraversal)
+void TraversalLogic::reset(int root, const TraversalInfo::Settings& newTraversal) noexcept [[clang::nonblocking]]
 {
     childSelector.nodeState.clear();
 
@@ -25,14 +26,15 @@ void TraversalLogic::reset(int root, const RTtraversal& newTraversal)
                                      ^ seedOffset) | 1u;
 }
 
-void TraversalLogic::begin(const NodeMap& nodes, int startNodeId, int graphLoopLimit)
+void TraversalLogic::begin(const GraphSnapshot::NodeMap& nodes, int startNodeId, int graphLoopLimit) noexcept [[clang::nonblocking]]
 {
     const int seededCount = previewVisitCount - 1;
 
-    const auto seedableNodes = nodes.sortedById | std::views::take(NodeStateTable::maxNodeIds);
+    const auto seedableNodes = nodes.sortedById | std::views::take(NodeRowSlab::previewRowCapacity);
 
     primary.target = startNodeId;
     state = TraversalState::Active;
+
     loop.active   = true;
     loop.count    = 0;
     loop.limit    = graphLoopLimit;
@@ -41,7 +43,7 @@ void TraversalLogic::begin(const NodeMap& nodes, int startNodeId, int graphLoopL
     if (mode == TraversalMode::Preview) {
         loop.limit = 1;
 
-        for (const RTNode& node : seedableNodes) {
+        for (const GraphSnapshot::Node& node : seedableNodes) {
             childSelector.nodeState.set(NodeStateSlot::ModulatorCount, node.nodeID, seededCount);
             childSelector.nodeState.set(NodeStateSlot::Chord,          node.nodeID, seededCount);
 
@@ -60,7 +62,7 @@ void TraversalLogic::begin(const NodeMap& nodes, int startNodeId, int graphLoopL
             }
         }
 
-        for (const RTNode& host : seedableNodes) {
+        for (const GraphSnapshot::Node& host : seedableNodes) {
             if (host.alternativeRootId == -1 || !ChildSelector::isAudibleChild(host.nodeType)) {
                 continue;
             }
@@ -80,7 +82,7 @@ void TraversalLogic::begin(const NodeMap& nodes, int startNodeId, int graphLoopL
     childSelector.advanceAlternative(nodes, primary, Walk::Primary, startNodeId);
 }
 
-void TraversalLogic::beginPreview(const NodeMap& nodes, int startNodeId, int alternativeId)
+void TraversalLogic::beginPreview(const GraphSnapshot::NodeMap& nodes, int startNodeId, int alternativeId) noexcept [[clang::nonblocking]]
 {
     begin(nodes, startNodeId, 1);
 
@@ -95,7 +97,7 @@ void TraversalLogic::beginPreview(const NodeMap& nodes, int startNodeId, int alt
     primary.alternativeTarget = alternativeId;
 }
 
-void TraversalLogic::advance(const NodeMap& nodes, int steps)
+void TraversalLogic::advance(const GraphSnapshot::NodeMap& nodes, int steps)
 {
     const int targetId = primary.target;
 
@@ -111,7 +113,7 @@ void TraversalLogic::advance(const NodeMap& nodes, int steps)
         deadEndState = TraversalState::Reset;
     }
 
-    const RTNode* const targetNode = nodes.find(targetId);
+    const GraphSnapshot::Node* const targetNode = nodes.find(targetId);
 
     if (targetNode == nullptr) {
         state = deadEndState;
@@ -148,7 +150,7 @@ void TraversalLogic::advance(const NodeMap& nodes, int steps)
     chosenNodeId = childSelector.chooseChild(nodes, primary, NodeStateSlot::Count, &ChildSelector::isAdvanceableChild);
 
     if (chosenNodeId  != -1) {
-        const RTNode* const nextTargetNode = nodes.find(chosenNodeId);
+        const GraphSnapshot::Node* const nextTargetNode = nodes.find(chosenNodeId);
 
         if (nextTargetNode == nullptr) {
             primary.alternativeTarget = -1;
@@ -171,19 +173,17 @@ void TraversalLogic::advance(const NodeMap& nodes, int steps)
     skipAhead(nodes, steps);
 }
 
-void TraversalLogic::advanceCrossTreeCounts(const NodeMap& nodes, std::vector<int>& traverserIds)
+void TraversalLogic::advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes, std::vector<int>& traverserIds) noexcept [[clang::nonblocking]]
 {
-    traverserIds.clear();
-
-    auto scanHost = [&](int hostId) {
-        const RTNode* const hostNode = nodes.find(hostId);
+    auto scanHost = [&](int hostId) noexcept [[clang::nonblocking]] {
+        const GraphSnapshot::Node* const hostNode = nodes.find(hostId);
 
         if (hostNode == nullptr) {
             return;
         }
 
-        for (const RTConnection& connection : hostNode->connections) {
-            if (static_cast<int>(traverserIds.size()) >= maxCrossTreeTargets) {
+        for (const GraphSnapshot::Connection& connection : hostNode->connections) {
+            if (static_cast<int>(traverserIds.size()) >= maxCrossTreeTargets || traverserIds.size() >= traverserIds.capacity()) {
                 return;
             }
 
@@ -191,7 +191,7 @@ void TraversalLogic::advanceCrossTreeCounts(const NodeMap& nodes, std::vector<in
                 continue;
             }
 
-            const std::vector<TraversalKey>& disabled = connection.disabledTraversals;
+            const std::vector<TraversalInfo::Key>& disabled = connection.disabledTraversals;
 
             if (std::ranges::find(disabled, traversal.key) != disabled.end()) {
                 continue;
@@ -199,13 +199,13 @@ void TraversalLogic::advanceCrossTreeCounts(const NodeMap& nodes, std::vector<in
 
             const int childId = connection.childId;
 
-            const RTNode* const childEntry = nodes.find(childId);
+            const GraphSnapshot::Node* const childEntry = nodes.find(childId);
 
             if (childEntry == nullptr) {
                 continue;
             }
 
-            const RTNode& childNode = *childEntry;
+            const GraphSnapshot::Node& childNode = *childEntry;
 
             if (childNode.nodeType != NodeInfo::Kind::Root) {
                 continue;
@@ -219,11 +219,11 @@ void TraversalLogic::advanceCrossTreeCounts(const NodeMap& nodes, std::vector<in
                 continue;
             }
 
-            int& count       = childSelector.nodeState.ref(NodeStateSlot::CrossTree, childId);
+            int& count       = childSelector.nodeState.ref(NodeStateSlot::CrossTree      , childId);
             int& switchCount = childSelector.nodeState.ref(NodeStateSlot::CrossTreeSwitch, childId);
 
             if (switchCount > 0) {
-                traverserIds.push_back(childId);
+                TRUSTED_NONBLOCKING(traverserIds.push_back(childId));
 
                 switchCount++;
 
@@ -236,7 +236,7 @@ void TraversalLogic::advanceCrossTreeCounts(const NodeMap& nodes, std::vector<in
                 count++;
 
                 if (count >= childNode.countLimit) {
-                    traverserIds.push_back(childId);
+                    TRUSTED_NONBLOCKING(traverserIds.push_back(childId));
 
                     if (childNode.switchCountLimit > 1) {
                         switchCount = 1;
@@ -249,6 +249,8 @@ void TraversalLogic::advanceCrossTreeCounts(const NodeMap& nodes, std::vector<in
         }
     };
 
+    traverserIds.clear();
+
     scanHost(primary.target);
 
     if (primary.alternativeTarget != -1) {
@@ -256,7 +258,7 @@ void TraversalLogic::advanceCrossTreeCounts(const NodeMap& nodes, std::vector<in
     }
 }
 
-TraversalLogic::StepResult TraversalLogic::handleNodeEvent(const NodeMap& nodes, int steps) {
+TraversalLogic::StepResult TraversalLogic::handleNodeEvent(const GraphSnapshot::NodeMap& nodes, int steps) noexcept [[clang::nonblocking]] {
     switch (state) {
         case TraversalState::Active:
             return stepActive(nodes, steps);
@@ -275,12 +277,12 @@ TraversalLogic::StepResult TraversalLogic::handleNodeEvent(const NodeMap& nodes,
     return {};
 }
 
-ScriptRunContext TraversalLogic::makeScriptContext(const NodeMap& nodes, Walk walk, ScriptWrites writes,
-                                                   ScriptHost* host)
+ScriptRunContext TraversalLogic::makeScriptContext(const GraphSnapshot::NodeMap& nodes, Walk walk, ScriptWrites writes,
+                                                   ScriptHost* host) noexcept [[clang::nonblocking]]
 {
     ScriptRunContext context { *script, nodes, childSelector.nodeState, scriptMembers, traversal.key,
                                static_cast<int>(childSelector.selectionRandom >> 1), primary.target, NodeStateSlot::Count,
-                               &ChildSelector::isAdvanceableChild, writes, host, sharedGlobals };
+                               &ChildSelector::isAdvanceableChild, writes, host, sharedGlobals, scriptRuns };
 
     const std::size_t memberCount = std::min(script->memberDefaults.size(), scriptMembers.size());
     const std::size_t globalCount = std::min(script->globalDefaults.size(), scriptMembers.size());
@@ -319,18 +321,18 @@ ScriptRunContext TraversalLogic::makeScriptContext(const NodeMap& nodes, Walk wa
     return context;
 }
 
-const RTNode* TraversalLogic::peekNextTarget(const NodeMap& nodes)
+const GraphSnapshot::Node* TraversalLogic::peekNextTarget(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
 {
     const int count = childSelector.nodeState.get(NodeStateSlot::Count, primary.target) + 1;
 
-    const RTNode* const targetNode = nodes.find(primary.target);
+    const GraphSnapshot::Node* const targetNode = nodes.find(primary.target);
 
     if (script != nullptr && script->advanceFunction != -1) {
         ScriptRun run(makeScriptContext(nodes, Walk::Primary, ScriptWrites::Trial, nullptr));
 
         const int scriptArguments[] = { 1 };
 
-        const RTNode* const scriptTarget = nodes.find(run.call(script->advanceFunction, scriptArguments));
+        const GraphSnapshot::Node* const scriptTarget = nodes.find(run.call(script->advanceFunction, scriptArguments));
 
         if (scriptTarget == nullptr || scriptTarget->nodeID == primary.target) {
             return nullptr;
@@ -343,7 +345,7 @@ const RTNode* TraversalLogic::peekNextTarget(const NodeMap& nodes)
         const int jumpTargetId = childSelector.selectTreeJumpChild(nodes, primary, *targetNode);
 
         if (jumpTargetId != -1) {
-            const RTNode* const jumpTargetNode = nodes.find(jumpTargetId);
+            const GraphSnapshot::Node* const jumpTargetNode = nodes.find(jumpTargetId);
 
             if (jumpTargetNode != nullptr) {
                 return jumpTargetNode;
@@ -351,7 +353,7 @@ const RTNode* TraversalLogic::peekNextTarget(const NodeMap& nodes)
         }
     }
 
-    const RTNode* const switchCandidate = nodes.find(childSelector.nodeState.get(NodeStateSlot::SwitchCandidate, primary.target));
+    const GraphSnapshot::Node* const switchCandidate = nodes.find(childSelector.nodeState.get(NodeStateSlot::SwitchCandidate, primary.target));
 
     if (switchCandidate != nullptr && switchCandidate->nodeID != primary.target) {
         const int switchCountLimit = switchCandidate->switchCountLimit;
@@ -368,13 +370,13 @@ const RTNode* TraversalLogic::peekNextTarget(const NodeMap& nodes)
         return nullptr;
     }
 
-    const RTNode* const peekNode = nodes.find(peekTargetId);
+    const GraphSnapshot::Node* const peekNode = nodes.find(peekTargetId);
 
     if (peekNode == nullptr) {
         return nullptr;
     }
 
-    const RTNode* const entryNode = ChildSelector::subLoopEntryFor(nodes, primary, primary.target, peekTargetId);
+    const GraphSnapshot::Node* const entryNode = ChildSelector::subLoopEntryFor(nodes, primary, primary.target, peekTargetId);
 
     if (entryNode == nullptr) {
         return peekNode;
@@ -389,7 +391,7 @@ const RTNode* TraversalLogic::peekNextTarget(const NodeMap& nodes)
     return entryNode;
 }
 
-const RTNode* TraversalLogic::decideNextModulator(const NodeMap& nodes)
+const GraphSnapshot::Node* TraversalLogic::decideNextModulator(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
 {
     const bool scriptAdvances = script != nullptr && script->advanceFunction != -1;
 
@@ -417,12 +419,12 @@ const RTNode* TraversalLogic::decideNextModulator(const NodeMap& nodes)
     return nodes.find(mod.decidedTarget);
 }
 
-bool TraversalLogic::shouldTraverse() const
+bool TraversalLogic::shouldTraverse() const noexcept [[clang::nonblocking]]
 {
     return state != TraversalState::End;
 }
 
-TraversalLogic::StepResult TraversalLogic::stepActive(const NodeMap& nodes, int steps)
+TraversalLogic::StepResult TraversalLogic::stepActive(const GraphSnapshot::NodeMap& nodes, int steps)
 {
     StepResult result;
 
@@ -464,9 +466,9 @@ TraversalLogic::StepResult TraversalLogic::stepActive(const NodeMap& nodes, int 
     return result;
 }
 
-void TraversalLogic::handleLoopReset(const NodeMap& nodes, StepResult& result)
+void TraversalLogic::handleLoopReset(const GraphSnapshot::NodeMap& nodes, StepResult& result)
 {
-    const RTNode* const returnNode = nodes.find(loop.returnId);
+    const GraphSnapshot::Node* const returnNode = nodes.find(loop.returnId);
 
     loop.count++;
 
@@ -504,7 +506,7 @@ void TraversalLogic::handleLoopReset(const NodeMap& nodes, StepResult& result)
     result.enteredAlternativeId = primary.alternativeTarget;
     result.clearTrail = true;
 
-    const RTNode* const enteredNode = nodes.find(primary.target);
+    const GraphSnapshot::Node* const enteredNode = nodes.find(primary.target);
 
     if (enteredNode != nullptr && enteredNode->encapsulationEntryId == primary.target) {
         childSelector.armSubLoop(primary, *enteredNode, mode);
@@ -513,14 +515,14 @@ void TraversalLogic::handleLoopReset(const NodeMap& nodes, StepResult& result)
     state = TraversalState::Active;
 }
 
-void TraversalLogic::handleTreeJump(const NodeMap& nodes, StepResult& result)
+void TraversalLogic::handleTreeJump(const GraphSnapshot::NodeMap& nodes, StepResult& result)
 {
     const int jumpTargetId = pendingJumpTargetId;
 
     pendingJumpTargetId    = -1;
     state = TraversalState::Active;
 
-    const RTNode* const jumpTargetNode = nodes.find(jumpTargetId);
+    const GraphSnapshot::Node* const jumpTargetNode = nodes.find(jumpTargetId);
 
     if (jumpTargetNode == nullptr) {
         return;
@@ -561,7 +563,7 @@ void TraversalLogic::fillEndedResult(StepResult& result) const
     result.clearTrail        = true;
 }
 
-void TraversalLogic::advanceByScript(const NodeMap& nodes, const RTNode& leavingNode, int steps,
+void TraversalLogic::advanceByScript(const GraphSnapshot::NodeMap& nodes, const GraphSnapshot::Node& leavingNode, int steps,
                                      TraversalState deadEndState)
 {
     const int scriptArguments[] = { std::min(steps, maxAdvanceSteps) };
@@ -570,8 +572,8 @@ void TraversalLogic::advanceByScript(const NodeMap& nodes, const RTNode& leaving
 
     const int chosenId = run.call(script->advanceFunction, scriptArguments);
 
-    const RTNode*       const chosenNode = nodes.find(chosenId);
-    const RTConnection* const connection = leavingNode.findConnection(chosenId);
+    const GraphSnapshot::Node*       const chosenNode = nodes.find(chosenId);
+    const GraphSnapshot::Connection* const connection = leavingNode.findConnection(chosenId);
 
     if (chosenNode == nullptr || chosenId == leavingNode.nodeID) {
         state = deadEndState;
@@ -591,12 +593,12 @@ void TraversalLogic::advanceByScript(const NodeMap& nodes, const RTNode& leaving
     childSelector.advanceAlternative(nodes, primary, Walk::Primary, chosenId);
 }
 
-void TraversalLogic::skipAhead(const NodeMap& nodes, int steps)
+void TraversalLogic::skipAhead(const GraphSnapshot::NodeMap& nodes, int steps)
 {
     const int stepCount = std::min(steps, maxAdvanceSteps);
 
     for (int skipped = 1; skipped < stepCount; ++skipped) {
-        const RTNode* const skipTarget = peekNextTarget(nodes);
+        const GraphSnapshot::Node* const skipTarget = peekNextTarget(nodes);
 
         if (skipTarget == nullptr || skipTarget->nodeType == NodeInfo::Kind::Root) {
             return;

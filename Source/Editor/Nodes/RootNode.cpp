@@ -14,7 +14,6 @@ RootNode::RootNode(juce::UndoManager& undoManager, GraphState& graphState)
       rootRectangle(undoManager),
       graphState   (graphState)
 {
-    nodeType          = NodeInfo::Type::Root;
     interiorLeftInset = loopLimitRectangleWidth;
 
     isRoot            = true;
@@ -28,6 +27,11 @@ RootNode::RootNode(juce::UndoManager& undoManager, GraphState& graphState)
     rootRectangle.traversalEditor.onValueChange = [this]() { equipTraversals(); };
 
     addAndMakeVisible(rootRectangle);
+}
+
+RootNode::~RootNode()
+{
+    equippedTraversals.removeListener(this);
 }
 
 void RootNode::paint(juce::Graphics& graphics)
@@ -52,67 +56,21 @@ void RootNode::resized()
     Node::resized();
 }
 
-void RootNode::equipTraversals()
-{
-    if (! nodeValueTree.isValid()) {
-        return;
-    }
-
-    const std::vector<TraversalKey> keys = TraversalFlagFormat::parseKeys(rootRectangle.traversalEditor.boundValue.getValue().toString());
-
-    juce::ValueTree traversalChildrenIds = nodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
-
-    for (int referenceIndex = traversalChildrenIds.getNumChildren() - 1; referenceIndex >= 0; --referenceIndex) {
-        const juce::ValueTree reference = traversalChildrenIds.getChild(referenceIndex);
-
-        const TraversalReferenceProperties referenceProperties(reference);
-
-        const TraversalKey existingKey { referenceProperties.traversalId, referenceProperties.traversalInstance };
-
-        if (std::ranges::find(keys, existingKey) == keys.end()) {
-            traversalChildrenIds.removeChild(referenceIndex, nullptr);
-        }
-    }
-
-    for (const TraversalKey& key : keys) {
-        graphState.traversals.addTraversalData(key.typeId, nullptr);
-
-        if (TraversalState::findReference(traversalChildrenIds, key).isValid()) {
-            continue;
-        }
-
-        juce::ValueTree traversalIdTree { ValueTreeIdentifiers::TraversalId };
-
-        TraversalReferenceProperties reference(traversalIdTree);
-
-        reference.traversalId      .setValue(key.typeId,   nullptr);
-        reference.traversalInstance.setValue(key.instance, nullptr);
-
-        traversalChildrenIds.addChild(traversalIdTree, -1, nullptr);
-    }
-}
-
 void RootNode::bindToTree()
 {
     Node::bindToTree();
 
+    equippedTraversals.removeListener(this);
+
     if (! nodeValueTree.isValid()) {
         return;
     }
 
-    const juce::ValueTree traversalChildrenIds = nodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
+    equippedTraversals = nodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
 
-    juce::StringArray equippedReferences;
+    equippedTraversals.addListener(this);
 
-    for (int referenceIndex = 0; referenceIndex < traversalChildrenIds.getNumChildren(); ++referenceIndex) {
-        const TraversalReferenceProperties reference(traversalChildrenIds.getChild(referenceIndex));
-
-        const TraversalKey key { reference.traversalId, reference.traversalInstance };
-
-        equippedReferences.add(TraversalFlagFormat::describe(key));
-    }
-
-    rootRectangle.traversalEditor.commitText(equippedReferences.joinIntoString(" "));
+    handleAsyncUpdate();
 }
 
 juce::Point<int> RootNode::getNodeCentre() const
@@ -192,4 +150,46 @@ float RootNode::getBodyExtent(juce::Point<float> approachDirection) const
     }
 
     return std::max(circleExtent, exit);
+}
+
+void RootNode::equipTraversals()
+{
+    const std::vector<TraversalInfo::Key> keys = TraversalFlagFormat::parseKeys(rootRectangle.traversalEditor.boundValue.getValue().toString());
+
+    if (! nodeValueTree.isValid()) {
+        return;
+    }
+
+    undoManager.beginNewTransaction();
+
+    graphState.traversals.equipRoot(nodeValueTree, keys, &undoManager);
+}
+
+void RootNode::handleAsyncUpdate()
+{
+    juce::StringArray equippedReferences;
+
+    for (int referenceIndex = 0; referenceIndex < equippedTraversals.getNumChildren(); ++referenceIndex) {
+        const TraversalReferenceProperties reference(equippedTraversals.getChild(referenceIndex));
+
+        const TraversalInfo::Key key { reference.traversalId, reference.traversalInstance };
+
+        equippedReferences.add(TraversalFlagFormat::describe(key));
+    }
+
+    rootRectangle.traversalEditor.commitText(equippedReferences.joinIntoString(" "));
+}
+
+void RootNode::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree&)
+{
+    if (parent == equippedTraversals) {
+        triggerAsyncUpdate();
+    }
+}
+
+void RootNode::valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree&, int)
+{
+    if (parent == equippedTraversals) {
+        triggerAsyncUpdate();
+    }
 }

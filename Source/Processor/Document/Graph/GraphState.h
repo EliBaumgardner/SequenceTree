@@ -4,7 +4,6 @@
 #include "Core/Model/ArrowInfo.h"
 #include "ArrowBindingOps.h"
 #include "EncapsulationOps.h"
-#include "Core/Model/RTData.h"
 #include "TraversalState.h"
 
 #include <juce_data_structures/juce_data_structures.h>
@@ -14,25 +13,15 @@
 #include <vector>
 
 /*
-    The owner of the graph's ValueTree, which is the document the canvas, the audio model and the
-    saved file are all built from. nodeMap holds one tree per node (root, node,
-    alternative, modulator, traversal flag or encapsulation group) with its position, limits, MIDI
-    notes and a NodeChildrenIds list whose entries are the arrows to its children. Every edit to
-    the graph goes through this class or the parts it owns (encapsulation, arrows, traversals), so
-    node ids, root ids and parent links stay consistent.
+    The owner of the graph: the saved document that the canvas, the audio model and the patch file
+    are all built from. It holds every node (root, node, alternative, modulator, traversal flag or
+    group) with its position, limits and notes, and each node's arrows to its children. Every edit
+    to the graph goes through it or the parts it owns (groups, arrows, traversals), so ids and
+    parent links stay consistent, and moving a node also updates the arrows the move affects. It
+    keeps an index of nodes and their parents, which undo, redo and paste keep current, and checks a
+    saved graph before it is loaded.
 
-    The add functions create each kind of node with the next id. connectNodes and disconnectNodes
-    add and remove an arrow, removeNode deletes a node and the arrows into and out of it, and
-    setNodePosition moves a node and updates the arrow durations and pitch bindings the move
-    affects. getNode,
-    getNodeParent and parentIdsOf find nodes by id without searching nodeMap, using an index this
-    class's listener on nodeMap keeps current, so undo, redo and paste update it too. replaceState
-    loads a saved graph and traversal map, and findNodeMapProblem says in words why a saved node
-    map cannot be loaded (a node of an unknown type, a node id outside lowestNodeId to
-    highestNodeId, or two nodes with one id), or returns an empty string when it can.
-
-    The processor owns it, and it is used on the message thread only. NodeFactory, Clipboard and
-    the input gestures edit it; CanvasTreeListener and RTGraphBuilder listen to nodeMap.
+    The processor owns it, and it is used on the message thread only.
 */
 
 class GraphState : public juce::ValueTree::Listener {
@@ -67,6 +56,8 @@ public:
 
     bool connectsToOtherTreeRoot(int parentNodeId, int childNodeId) const;
 
+    int allocateNodeId ();
+
     std::vector<int> nodeIdsBetween(int startNodeId, int endNodeId) const;
 
     static NodeInfo::Kind kindOf(const juce::ValueTree& node);
@@ -80,8 +71,6 @@ public:
     TraversalState   traversals    {*this};
 
     std::unordered_map<int, std::vector<int>> parentIdsOf;
-
-    int nodeIdIncrement = 0;
 
     static constexpr int defaultSwitchCountLimit  {1};
     static constexpr int defaultNodeCountLimit    {1};
@@ -111,4 +100,6 @@ private:
     juce::ValueTree addModulatorNode(juce::ValueTree parentNode, NodeInfo::Kind kind, int newNodeId, juce::UndoManager* undoManager);
 
     std::unordered_map<int, juce::ValueTree> nodeIndex;
+
+    int nodeIdIncrement = 0;
 };

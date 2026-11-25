@@ -1,11 +1,12 @@
 #include "PlaybackEngine.h"
 #include "Core/Model/NodeInfo.h"
+#include "Core/Model/TrustedNonblocking.h"
 
 #include <cmath>
 
 PlaybackEngine::PlaybackEngine(AudioUIBridge& bridge)
-    : eventManager       (bridge),
-      previewEventManager(bridge),
+    : eventManager       (bridge, noteBudget),
+      previewEventManager(bridge, noteBudget),
       traversalSession   (eventManager, previewEventManager)
 {
 }
@@ -21,6 +22,9 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
 {
     bool resetHit = resetRequested.exchange(false);
 
+    const bool previewToolActive = traversalSession.previewToolActive.load();
+    const bool previewToolLeft   = previewToolWasActive && !previewToolActive;
+
     if (resetHit && traversalSession.playback == TraversalSession::Playback::Replaying) {
         tempoInfo.expectedPpq.reset();
 
@@ -28,14 +32,14 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
     }
 
     if (block.followsHost) {
-        followHostTransport(block);
+        followHostTransport(block, previewToolLeft);
     }
 
-    const bool playing         = isPlaying.load();
-    const bool suspended       = wasPlaying && !playing;
+    const bool livePlaying     = isPlaying.load() && !previewToolActive;
+    const bool suspended       = wasLivePlaying && !livePlaying;
     const bool hasGraph        = snap != nullptr && snap->globalNodes != nullptr;
     const bool replayWanted    = tempoInfo.pendingRelocationSamples.has_value() || traversalSession.playback == TraversalSession::Playback::Replaying;
-    const bool replayThisBlock = replayWanted && !resetHit;
+    const bool replayThisBlock = replayWanted && !resetHit && !previewToolActive;
 
     const RTScript* activeScript = nullptr;
 
@@ -43,11 +47,16 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
         activeScript = snap->traversalScript.get();
     }
 
+    noteBudget.blockBytes   = 0;
+    noteBudget.notesDropped = false;
+
     for (const auto& noteOff : pendingNoteOffs) {
-        midiMessages.addEvent(noteOff, 0);
+        noteBudget.blockBytes += NoteBudget::bytesPerNoteEvent;
+
+        TRUSTED_NONBLOCKING(midiMessages.addEvent(noteOff, 0));
     }
 
-    pendingNoteOffs.clear();
+    TRUSTED_NONBLOCKING(pendingNoteOffs.clear());
 
     if (resetHit) {
         traversalSession.silenceAllNotes(midiMessages);
@@ -57,17 +66,22 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
         traversalSession.suspendActiveNotes(midiMessages);
     }
 
-    wasPlaying = playing;
+    wasLivePlaying       = livePlaying;
+    previewToolWasActive = previewToolActive;
 
     traversalSession.setTraversalScript(activeScript);
 
     if (hasGraph) {
-        const WalkRequest request { .playing = playing, .resetHit = resetHit, .replayThisBlock = replayThisBlock };
+        const WalkRequest request { .playing = livePlaying, .resetHit = resetHit, .replayThisBlock = replayThisBlock };
 
         driveWalk(*snap, midiMessages, block, request);
     }
     else if (resetHit) {
         traversalSession.clearTraversals();
+    }
+
+    if (noteBudget.notesDropped) {
+        eventManager.bridge.notesDropped.store(true);
     }
 }
 
@@ -86,12 +100,12 @@ void PlaybackEngine::releaseNotes()
     }
 }
 
-void PlaybackEngine::followHostTransport(const BlockInfo& block) noexcept
+void PlaybackEngine::followHostTransport(const BlockInfo& block, bool previewToolLeft) noexcept [[clang::nonblocking]]
 {
     bool hostPlaying = false;
 
     if (block.playHead != nullptr) {
-        if (const juce::Optional<juce::AudioPlayHead::PositionInfo> position = block.playHead->getPosition()) {
+        if (const juce::Optional<juce::AudioPlayHead::PositionInfo> position = TRUSTED_NONBLOCKING(block.playHead->getPosition())) {
             hostPlaying = position->getIsPlaying();
 
             if (const juce::Optional<double> hostBpm = position->getBpm()) {
@@ -103,8 +117,9 @@ void PlaybackEngine::followHostTransport(const BlockInfo& block) noexcept
             if (hostPpq && tempoInfo.hostBpm > 0.0) {
                 const bool resumed           = hostPlaying && !tempoInfo.hostWasPlaying;
                 const bool resumeNeedsReplay = resumed && traversalSession.playback == TraversalSession::Playback::Live;
+                const bool previewEnded      = previewToolLeft && hostPlaying;
                 const bool moved             = tempoInfo.hostPositionKnown && (!tempoInfo.expectedPpq || std::abs(*hostPpq - *tempoInfo.expectedPpq) > TempoInfo::relocationToleranceBeats);
-                const bool jumped            = resumeNeedsReplay || moved;
+                const bool jumped            = resumeNeedsReplay || previewEnded || moved;
 
                 if (jumped && block.syncedToHost) {
                     const double hostBeats   = juce::jmax(0.0, *hostPpq);
@@ -184,7 +199,7 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
     }
 
     if (traversalSession.playback == TraversalSession::Playback::Suspended) {
-        traversalSession.resumeSuspendedNotes(midiMessages);
+        traversalSession.resumeSuspendedNotes(context);
     }
 
     if (request.resetHit) {

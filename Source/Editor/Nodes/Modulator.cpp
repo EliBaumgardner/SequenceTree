@@ -7,8 +7,6 @@
 
 Modulator::Modulator(juce::UndoManager& undoManager) : Node(undoManager)
 {
-    nodeType = NodeInfo::Type::Modulator;
-
     setTooltip("Modulator");
 }
 

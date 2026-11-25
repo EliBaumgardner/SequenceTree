@@ -48,7 +48,7 @@ Two classes outside the processor write the document. `NodeFactory` is a set of 
 
 ### 2.2 Audio model
 
-The audio thread cannot read a `ValueTree`. This layer turns the document into plain structs (`RTData.h`: `RTNode`, `RTConnection`, `NodeMap`) and the script source into bytecode (`RTScript`), then publishes both.
+The audio thread cannot read a `ValueTree`. This layer turns the document into plain structs (`GraphSnapshot.h`: `GraphSnapshot::Node`, `Connection`, `NodeMap`, holding each traversal's settings from `TraversalInfo.h` and ornament steps from `OrnamentInfo.h`) and the script source into bytecode (`RTScript`), then publishes both.
 
 - **`RTGraphBuilder`** is a `ValueTree::Listener` on `nodeMap`, the traversal map and the ornament libraries. It collects what each change touched into `PendingChanges`. Its `handleAsyncUpdate` rebuilds each affected tree with `makeRTGraph` (or `discardGraph` for a deleted root), freezes it into a sorted `NodeMap` (`freezeNodes`) and hands it to the publisher. Arrow durations are computed here from arrow geometry (`fillDurationMap`). It reads the document and never writes to it.
 - **`AudioSnapshotPublisher`** owns everything the audio thread reads: one immutable `Snapshot { globalNodes, traversalScript, generation }` behind an atomic pointer. Every change copies the current snapshot (`beginEdit`), replaces one member and calls `publish`. `publishGraph` merges a rebuilt tree into the nodes. `publishScript` and `publishActiveTraversalRule` publish a compiled rule. Old snapshots are freed only once `blockEpoch` shows that no block can still be reading them (see 2.3).
@@ -76,7 +76,7 @@ One block, in order:
 
 ### 2.4 Output channels
 
-- **The `MidiBuffer`** goes back to the host. The plugin declares itself a synth that only sends MIDI, and its audio buffer is always cleared.
+- **The `MidiBuffer`** goes back to the host. The plugin declares itself a synth, and its audio buffer is always cleared. It does not declare a MIDI output bus (`NEEDS_MIDI_OUTPUT FALSE`), so Live offers only the virtual port as a MIDI source, with all 16 channels.
 - **`VirtualMidiOutput`** copies each block's MIDI into a `CommandFifo`. A high-resolution timer on its own thread sends those messages to a virtual MIDI port, so other apps can receive them. Each message is stamped with the wall-clock time its block started, not a sample position, so delivery is best effort and does not keep the sample-accurate timing of the host's MIDI output.
 - **`AudioUIBridge`** is the only channel from audio to screen: three `CommandFifo`s (`highlights`, `arrows`, `counts`) of plain command structs. During a replay its `delivery` is `Record`, so commands fold into fixed tables instead and `deliverRecording` sends the net state when the replay ends.
 
@@ -161,7 +161,7 @@ The top level follows the two roots, plus the code that uses no JUCE, which both
 
 | Folder | Holds | Includes from |
 |---|---|---|
-| `Source/Core/Model/` | `RTData.h` (the structs the audio thread reads), `NodeInfo`, `ArrowInfo` | `Core` |
+| `Source/Core/Model/` | `GraphSnapshot` (the graph the audio thread reads), `TraversalInfo`, `OrnamentInfo`, `NodeInfo`, `ArrowInfo` | `Core` |
 | `Source/Core/Script/` | the script compiler and `RTScript` | `Core` |
 | `Source/Core/Traversal/` | one walk and its state | `Core` |
 | `Source/Processor/` | `PluginProcessor`, `PluginDocument` | `Core`, `Processor`, and `Editor/PluginEditor.h` for `createEditor` and `applyRestoredState` |

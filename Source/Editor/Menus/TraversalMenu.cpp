@@ -23,10 +23,6 @@ TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphStat
 
     int firstTraversalId = -1;
 
-    editTraversalRulesButton.painter = [this](juce::Graphics& graphics, juce::Rectangle<float> bounds, const ArsNovaUI::ButtonState& state) {
-        ArsNovaUI::CustomLookAndFeel::get(*this).drawCodeButton(graphics, bounds, state, ArsNovaUI::Theme::textHeight);
-    };
-
     displayMenu.labelEditor.autoFitText = false;
     displayMenu.look                    = ArsNovaUI::ItemSelector::Look::Header;
     transposeFormat->showsPositiveSign  = true;
@@ -37,18 +33,21 @@ TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphStat
     velocityField.label.setText("Velocity", juce::dontSendNotification);
     colourLabel.setText("Colour", juce::dontSendNotification);
 
-    multiplierField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumTraversalMultiplier, RTtraversal::maximumTempoMultiplier,
+    multiplierField.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
+    channelField.editor.backdrop    = ArsNovaUI::ValueEditor::Backdrop::None;
+    transposeField.editor.backdrop  = ArsNovaUI::ValueEditor::Backdrop::None;
+    velocityField.editor.backdrop   = ArsNovaUI::ValueEditor::Backdrop::None;
+
+    multiplierField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumTraversalMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
                                                                                ArsNovaUI::ValueFormat::editableDecimalPlaces));
     channelField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
     transposeField.editor.setFormat(std::move(transposeFormat));
     velocityField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, ArsNovaUI::ValueFormat::editableDecimalPlaces));
 
-    editTraversalRulesButton.setText("edit traversal rules");
-
     colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
         TraversalProperties traversal(currentTraversalData);
 
-        traversal.colour.setValue(pickedColour.toString(), nullptr);
+        traversal.colour.setValue(pickedColour.toString(), &this->undoManager);
     };
 
     displayMenu.onItemSelected = [this](int traversalId) { selectTraversal(traversalId); };
@@ -60,7 +59,6 @@ TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphStat
     addChildComponent(velocityField);
     addChildComponent(colourLabel);
     addChildComponent(colourSelector);
-    addChildComponent(editTraversalRulesButton);
 
     graphState.traversals.map.addListener(this);
 
@@ -114,6 +112,16 @@ void TraversalMenu::paint(juce::Graphics& graphics)
 
     graphics.setColour(lookAndFeel.borderColour);
     graphics.fillRect(0.0f, dividerTop, dividerWidth, ArsNovaUI::Theme::borderThickness);
+
+    for (const ArsNovaUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
+        const juce::Rectangle<float> fieldBounds = field->getBounds().toFloat();
+
+        const float rowDividerY = fieldBounds.getBottom() + spacing * 0.5f;
+
+        const juce::Rectangle<float> rowDivider = fieldBounds.withY(rowDividerY).withHeight(ArsNovaUI::Theme::borderThickness);
+
+        graphics.fillRect(rowDivider);
+    }
 }
 
 void TraversalMenu::resized()
@@ -127,7 +135,7 @@ void TraversalMenu::resized()
     const int barHeight      = ArsNovaUI::Theme::barHeight;
     const int spacing        = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
     const int rowHeight      = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
-    const int buttonHeight   = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuButtonHeightRatio);
+
     const int valueWidth     = juce::GlyphArrangement::getStringWidthInt(textFont, widestValue) + juce::roundToInt(ArsNovaUI::Theme::fieldTextInset) * 2;
     const int availableWidth = getWidth() - spacing * 2;
 
@@ -156,7 +164,6 @@ void TraversalMenu::resized()
 
     bounds = bounds.reduced(spacing).withWidth(contentWidth);
 
-    editTraversalRulesButton.setBounds(bounds.removeFromBottom(buttonHeight));
 
     for (ArsNovaUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
         auto rowArea = bounds.removeFromTop(rowHeight);
@@ -231,10 +238,10 @@ int TraversalMenu::narrowestHeight() const
     const int barHeight     = ArsNovaUI::Theme::barHeight;
     const int spacing       = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
     const int rowHeight     = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
-    const int buttonHeight  = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuButtonHeightRatio);
+
     const int fieldRowCount = 4;
 
-    return barHeight + spacing * 2 + buttonHeight + fieldRowCount * (rowHeight + spacing) + rowHeight;
+    return barHeight + spacing * 2 + fieldRowCount * (rowHeight + spacing) + rowHeight;
 }
 
 void TraversalMenu::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree& child)

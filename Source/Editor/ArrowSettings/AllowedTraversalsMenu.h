@@ -4,24 +4,20 @@
 #include <memory>
 #include <vector>
 
-#include "Core/Model/RTData.h"
+#include "Core/Model/TraversalInfo.h"
 #include <ArsNovaUI/Buttons/ToggleSwitch.h>
 #include <ArsNovaUI/Editors/LabeledEditor.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include "Editor/Bars/MenuFieldRow.h"
 
 /*
-    The list of switches that decides which traversals may follow one arrow. It has a row for
-    every traversal key in the graph (a traversal id and an instance number, see TraversalState),
-    each with an on or off switch. A key is on unless the arrow's connection tree lists it in its
-    DisabledTraversalIds child. Turning a switch off adds an entry for the key to that child, and
-    turning it on removes the entry, each as its own undo transaction.
+    The list of switches that decides which traversals may follow one arrow: a row for every
+    traversal in the graph, each switched on unless the arrow is marked as closed to it. Each switch
+    is its own undo step, and the audio model copies the closed traversals into the arrow that
+    playback reads.
 
-    ArrowGestures opens it in a pop-up from the arrow's context menu and sizes it with
-    getIdealHeight. RTGraphBuilder copies the disabled keys into the arrow's RTConnection for the
-    audio thread.
-
-    The menu is a pop-up root with no parent, so it takes the CustomLookAndFeel in its constructor
-    and sets it on itself.
+    It opens in a pop-up from the arrow's right-click menu. Having no parent, it sets its own
+    look-and-feel.
 */
 
 class GraphState;
@@ -37,21 +33,16 @@ public:
 
     int getIdealHeight() const;
 
-    static constexpr int defaultWidth = 160;
-    static constexpr int rowHeight    = 26;
-    static constexpr int toggleWidth  = 40;
-    static constexpr int contentInset = 8;
-    static constexpr int rowInset     = 2;
-    static constexpr int toggleGap    = 6;
+    static constexpr int contentInset = MenuFieldRow::edgeInset;
 
 private:
 
-    bool isTraversalEnabled(const TraversalKey& key) const;
-    void setTraversalEnabled(const TraversalKey& key, bool enabled);
+    bool isTraversalEnabled(const TraversalInfo::Key& key) const;
+    void setTraversalEnabled(const TraversalInfo::Key& key, bool enabled);
 
     struct TraversalRow
     {
-        TraversalKey                             key;
+        TraversalInfo::Key                             key;
         std::unique_ptr<ArsNovaUI::CaptionLabel> label;
         std::unique_ptr<ArsNovaUI::ToggleSwitch> toggle;
     };

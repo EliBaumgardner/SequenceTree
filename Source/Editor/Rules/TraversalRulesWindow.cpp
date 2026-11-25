@@ -8,7 +8,6 @@
 
 TraversalRulesWindow::TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : resizer           (ArsNovaUI::PanelResizer::Edge::Right),
-      panelBar          (ArsNovaUI::Bar::Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio),
       treePanel         (traversalRuleState, undoManager),
       traversalRuleState(traversalRuleState),
       undoManager       (undoManager)
@@ -40,13 +39,12 @@ TraversalRulesWindow::TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAnd
     panelTitle.setInterceptsMouseClicks(false, false);
     panelTitle.setText("Rules", juce::dontSendNotification);
 
-    panelBar.addAndMakeVisible(panelTitle);
-    sidePanel.addAndMakeVisible(panelBar);
+    sidePanel.addAndMakeVisible(panelTitle);
     sidePanel.addAndMakeVisible(treePanel);
     sidePanel.addAndMakeVisible(resizer);
 
-    addAndMakeVisible(sidePanel);
     addAndMakeVisible(tabBar);
+    addAndMakeVisible(sidePanel);
     addAndMakeVisible(pathBar);
 
     setLookAndFeel(&lookAndFeel);
@@ -108,33 +106,44 @@ void TraversalRulesWindow::paint(juce::Graphics& graphics)
 
 void TraversalRulesWindow::paintOverChildren(juce::Graphics& graphics)
 {
-    const int separatorWidth = 1;
-    const int separatorX     = sidePanel.getRight() - separatorWidth;
+    const int separatorWidth  = 1;
+    const int separatorX      = sidePanel.getRight() - separatorWidth;
+    const int separatorTop    = sidePanel.getY();
+    const int separatorHeight = sidePanel.getBottom() - separatorTop;
+    const int borderHeight    = juce::roundToInt(ArsNovaUI::Theme::borderThickness);
+    const int headerBorderY   = RuleTabBar::preferredHeight - borderHeight;
 
     graphics.setColour(ArsNovaUI::CustomLookAndFeel::get(*this).borderColour);
-    graphics.fillRect(separatorX, sidePanel.getY(), separatorWidth, sidePanel.getHeight());
+    graphics.fillRect(separatorX, separatorTop, separatorWidth, separatorHeight);
+    graphics.fillRect(0, headerBorderY, sidePanel.getWidth(), borderHeight);
 }
 
 void TraversalRulesWindow::resized()
 {
-    const int resizerWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * resizerWidthRatio);
+    const int resizerWidth      = juce::roundToInt(ArsNovaUI::Theme::barHeight * resizerWidthRatio);
+    const int shownPanelWidth   = clampPanelWidth(panelWidth);
+    const int panelContentWidth = juce::jmax(shownPanelWidth, minPanelWidth);
 
     auto bounds = getLocalBounds();
 
     bounds.removeFromBottom(statusBarHeight);
 
-    panelWidth = clampPanelWidth(panelWidth);
+    sidePanel.setBounds(bounds.removeFromLeft(shownPanelWidth));
 
-    sidePanel.setBounds(bounds.removeFromLeft(panelWidth));
+    const juce::Rectangle<int> barArea = bounds.withHeight(RuleTabBar::preferredHeight);
 
-    auto side = sidePanel.getLocalBounds();
+    auto side         = sidePanel.getLocalBounds();
+    auto panelContent = side.withWidth(panelContentWidth).withTrimmedRight(resizerWidth);
 
     resizer.setBounds(side.removeFromRight(resizerWidth));
-    panelBar.setBounds(side.withHeight(ArsNovaUI::Theme::barHeight));
-    panelTitle.setBounds(panelBar.getLocalBounds().reduced(ArsNovaUI::Theme::windowGutter, 0));
-    treePanel.setBounds(side);
+    panelTitle.setBounds(panelContent.withHeight(ArsNovaUI::Theme::barHeight).reduced(ArsNovaUI::Theme::windowGutter, 0));
+    treePanel.setBounds(panelContent);
+    tabBar.setBounds(barArea);
 
-    tabBar.setBounds(bounds.removeFromTop(RuleTabBar::preferredHeight));
+    tabBar.resized();
+
+    bounds.removeFromTop(RuleTabBar::preferredHeight);
+
     pathBar.setBounds(bounds.removeFromTop(ArsNovaUI::PathBar::preferredHeight));
 
     editorArea = bounds;
@@ -544,10 +553,11 @@ void TraversalRulesWindow::valueTreePropertyChanged(juce::ValueTree& tree, const
 
 int TraversalRulesWindow::clampPanelWidth(int newWidth) const
 {
-    const int available = getWidth() - minContentWidth;
-    const int maxWidth  = juce::jmax(minPanelWidth, available);
+    const int resizerWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * resizerWidthRatio);
+    const int available    = getWidth() - minContentWidth;
+    const int maxWidth     = juce::jmax(resizerWidth, available);
 
-    return juce::jlimit(minPanelWidth, maxWidth, newWidth);
+    return juce::jlimit(resizerWidth, maxWidth, newWidth);
 }
 
 int TraversalRulesWindow::outlineEntryAt(int line) const

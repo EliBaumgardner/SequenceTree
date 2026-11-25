@@ -1,9 +1,9 @@
 #include "WeightedPick.h"
-#include "Core/Model/RTData.h"
+#include "Core/Model/GraphSnapshot.h"
 
 #include <algorithm>
 
-void WeightedPick::tally(int countLimit, int probability)
+void WeightedPick::tally(int countLimit, int probability) noexcept [[clang::nonblocking]]
 {
     const int weight = std::max(probability, 0);
 
@@ -16,7 +16,7 @@ void WeightedPick::tally(int countLimit, int probability)
     }
 }
 
-bool WeightedPick::draw(int randomValue)
+bool WeightedPick::draw(int randomValue) noexcept [[clang::nonblocking]]
 {
     int selectionSpan = totalWeight;
 
@@ -24,8 +24,8 @@ bool WeightedPick::draw(int randomValue)
         return false;
     }
 
-    if (selectionSpan < RTNode::probabilityScale) {
-        selectionSpan = RTNode::probabilityScale;
+    if (selectionSpan < GraphSnapshot::Node::probabilityScale) {
+        selectionSpan = GraphSnapshot::Node::probabilityScale;
     }
 
     pick = randomValue % selectionSpan;
@@ -33,7 +33,7 @@ bool WeightedPick::draw(int randomValue)
     return true;
 }
 
-bool WeightedPick::accepts(int countLimit, int probability)
+bool WeightedPick::accepts(int countLimit, int probability) noexcept [[clang::nonblocking]]
 {
     const int weight = std::max(probability, 0);
 

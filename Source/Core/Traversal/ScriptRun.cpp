@@ -5,26 +5,39 @@
 #include <cstddef>
 #include <limits>
 
-ScriptRun::ScriptRun(const ScriptRunContext& runContext)
+ScriptRun::ScriptRun(const ScriptRunContext& runContext) noexcept [[clang::nonblocking]]
     : context(runContext)
 {
-    memberValues = &context.members;
-    globalValues = &trial.globals;
-    randomState  = (static_cast<unsigned int>(context.randomValue) * randomSeedMultiplier ^ randomSeedOffset) | 1u;
+    if (context.runs == nullptr || context.runs->depth >= ScriptRunStack::slotCount) {
+        return;
+    }
+
+    memory        = &context.runs->slots[static_cast<std::size_t>(context.runs->depth++)];
+    memory->trial = {};
+    memberValues  = &context.members;
+    globalValues  = &memory->trial.globals;
+    randomState   = (static_cast<unsigned int>(context.randomValue) * randomSeedMultiplier ^ randomSeedOffset) | 1u;
 
     if (context.globals != nullptr) {
-        trial.globals = context.globals->values;
-        globalValues  = &context.globals->values;
+        memory->trial.globals = context.globals->values;
+        globalValues          = &context.globals->values;
     }
 
     if (context.writes == ScriptWrites::Trial) {
-        trial.members = context.members;
-        memberValues  = &trial.members;
-        globalValues  = &trial.globals;
+        memory->trial.members = context.members;
+        memberValues          = &memory->trial.members;
+        globalValues          = &memory->trial.globals;
     }
 }
 
-int ScriptRun::call(int functionIndex, std::span<const int> arguments)
+ScriptRun::~ScriptRun() noexcept [[clang::nonblocking]]
+{
+    if (memory != nullptr) {
+        --context.runs->depth;
+    }
+}
+
+int ScriptRun::call(int functionIndex, std::span<const int> arguments) noexcept [[clang::nonblocking]]
 {
     const int instructionCount = static_cast<int>(context.script.instructions.size());
 
@@ -32,12 +45,12 @@ int ScriptRun::call(int functionIndex, std::span<const int> arguments)
     int stepsRemaining = context.script.stepBudget;
     int result         = -1;
 
-    if (static_cast<int>(arguments.size()) > RTScript::maxStack) {
+    if (memory == nullptr || static_cast<int>(arguments.size()) > RTScript::maxStack) {
         return -1;
     }
 
     for (const int argument : arguments) {
-        stack[static_cast<std::size_t>(stackTop++)] = argument;
+        memory->stack[static_cast<std::size_t>(stackTop++)] = argument;
     }
 
     if (!enterFunction(functionIndex, -1, programCounter)) {
@@ -59,7 +72,7 @@ int ScriptRun::call(int functionIndex, std::span<const int> arguments)
             return result;
         }
 
-        if (progress == Progress::Faulted || trial.overflowed) {
+        if (progress == Progress::Faulted || memory->trial.overflowed) {
             return -1;
         }
     }
@@ -83,7 +96,7 @@ bool ScriptRun::enterFunction(int functionIndex, int returnAddress, int& program
     }
 
     for (int slot = 0; slot < RTScript::maxLocals; ++slot) {
-        locals[static_cast<std::size_t>(localBase + slot)] = 0;
+        memory->locals[static_cast<std::size_t>(localBase + slot)] = 0;
     }
 
     stackTop -= function.parameterCount;
@@ -92,10 +105,10 @@ bool ScriptRun::enterFunction(int functionIndex, int returnAddress, int& program
         const std::size_t localSlot = static_cast<std::size_t>(localBase + parameter);
         const std::size_t stackSlot = static_cast<std::size_t>(stackTop + parameter);
 
-        locals[localSlot] = stack[stackSlot];
+        memory->locals[localSlot] = memory->stack[stackSlot];
     }
 
-    frames[static_cast<std::size_t>(frameCount++)] = { returnAddress, localBase, stackTop };
+    memory->frames[static_cast<std::size_t>(frameCount++)] = { returnAddress, localBase, stackTop };
     programCounter = function.entry;
 
     return true;
@@ -150,7 +163,7 @@ ScriptRun::Progress ScriptRun::execute(const ScriptInstruction& instruction, int
                 return Progress::Faulted;
             }
 
-            double& value = stack[static_cast<std::size_t>(stackTop - 1)];
+            double& value = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
             value = calculate(instruction, 0.0, value);
             return Progress::Running;
@@ -161,7 +174,7 @@ ScriptRun::Progress ScriptRun::execute(const ScriptInstruction& instruction, int
                 return Progress::Faulted;
             }
 
-            double& value = stack[static_cast<std::size_t>(stackTop - 1)];
+            double& value = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
             const ScriptNumber targetNumber = static_cast<ScriptNumber>(instruction.operand);
 
@@ -180,9 +193,9 @@ ScriptRun::Progress ScriptRun::execute(const ScriptInstruction& instruction, int
         return Progress::Faulted;
     }
 
-    const double right = stack[static_cast<std::size_t>(--stackTop)];
+    const double right = memory->stack[static_cast<std::size_t>(--stackTop)];
 
-    double& left = stack[static_cast<std::size_t>(stackTop - 1)];
+    double& left = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
     left = calculate(instruction, left, right);
 
@@ -192,20 +205,20 @@ ScriptRun::Progress ScriptRun::execute(const ScriptInstruction& instruction, int
 ScriptRun::Progress ScriptRun::popValue(const ScriptInstruction& instruction, int& programCounter, int& result)
 {
     const int operand   = instruction.operand;
-    const int localBase = frames[static_cast<std::size_t>(frameCount - 1)].localBase;
+    const int localBase = memory->frames[static_cast<std::size_t>(frameCount - 1)].localBase;
 
     if (stackTop < 1) {
         return Progress::Faulted;
     }
 
-    const double value = stack[static_cast<std::size_t>(--stackTop)];
+    const double value = memory->stack[static_cast<std::size_t>(--stackTop)];
 
     if (instruction.opcode == ScriptOpcode::StoreLocal) {
         if (operand < 0 || operand >= RTScript::maxLocals) {
             return Progress::Faulted;
         }
 
-        locals[static_cast<std::size_t>(localBase + operand)] = value;
+        memory->locals[static_cast<std::size_t>(localBase + operand)] = value;
     }
 
     if (instruction.opcode == ScriptOpcode::StoreMember) {
@@ -230,7 +243,7 @@ ScriptRun::Progress ScriptRun::popValue(const ScriptInstruction& instruction, in
     }
 
     if (instruction.opcode == ScriptOpcode::Return) {
-        const Frame frame = frames[static_cast<std::size_t>(--frameCount)];
+        const Frame frame = memory->frames[static_cast<std::size_t>(--frameCount)];
 
         stackTop = frame.stackBase;
 
@@ -241,7 +254,12 @@ ScriptRun::Progress ScriptRun::popValue(const ScriptInstruction& instruction, in
         }
 
         programCounter = frame.returnAddress;
-        stack[static_cast<std::size_t>(stackTop++)] = value;
+
+        if (stackTop >= stackCapacity) {
+            return Progress::Faulted;
+        }
+
+        memory->stack[static_cast<std::size_t>(stackTop++)] = value;
     }
 
     return Progress::Running;
@@ -250,7 +268,7 @@ ScriptRun::Progress ScriptRun::popValue(const ScriptInstruction& instruction, in
 ScriptRun::Progress ScriptRun::pushValue(const ScriptInstruction& instruction)
 {
     const int operand   = instruction.operand;
-    const int localBase = frames[static_cast<std::size_t>(frameCount - 1)].localBase;
+    const int localBase = memory->frames[static_cast<std::size_t>(frameCount - 1)].localBase;
 
     double value = operand;
 
@@ -271,7 +289,7 @@ ScriptRun::Progress ScriptRun::pushValue(const ScriptInstruction& instruction)
             return Progress::Faulted;
         }
 
-        value = locals[static_cast<std::size_t>(localBase + operand)];
+        value = memory->locals[static_cast<std::size_t>(localBase + operand)];
     }
 
     if (instruction.opcode == ScriptOpcode::PushMember) {
@@ -296,7 +314,7 @@ ScriptRun::Progress ScriptRun::pushValue(const ScriptInstruction& instruction)
         value = readContext(contextValue);
     }
 
-    stack[static_cast<std::size_t>(stackTop++)] = value;
+    memory->stack[static_cast<std::size_t>(stackTop++)] = value;
 
     return Progress::Running;
 }
@@ -311,7 +329,7 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
                 return Progress::Faulted;
             }
 
-            double& top = stack[static_cast<std::size_t>(stackTop - 1)];
+            double& top = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
             const int nodeId = static_cast<int>(top);
 
@@ -324,8 +342,8 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
                 return Progress::Faulted;
             }
 
-            const int value  = static_cast<int>(stack[static_cast<std::size_t>(--stackTop)]);
-            const int nodeId = static_cast<int>(stack[static_cast<std::size_t>(--stackTop)]);
+            const int value  = static_cast<int>(memory->stack[static_cast<std::size_t>(--stackTop)]);
+            const int nodeId = static_cast<int>(memory->stack[static_cast<std::size_t>(--stackTop)]);
 
             writeField(field, nodeId, value);
             return Progress::Running;
@@ -336,9 +354,9 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
                 return Progress::Faulted;
             }
 
-            const int childIndex = static_cast<int>(stack[static_cast<std::size_t>(--stackTop)]);
+            const int childIndex = static_cast<int>(memory->stack[static_cast<std::size_t>(--stackTop)]);
 
-            double& top = stack[static_cast<std::size_t>(stackTop - 1)];
+            double& top = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
             const int parentId = static_cast<int>(top);
 
@@ -351,7 +369,7 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
                 return Progress::Faulted;
             }
 
-            double& top = stack[static_cast<std::size_t>(stackTop - 1)];
+            double& top = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
             if (context.host == nullptr) {
                 top = -1;
@@ -375,16 +393,16 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
 
             const std::size_t argumentStart = static_cast<std::size_t>(stackTop);
 
-            const int nodeId   = static_cast<int>(stack[argumentStart]);
-            const int pitch    = static_cast<int>(stack[argumentStart + 1]);
-            const int duration = static_cast<int>(stack[argumentStart + 2]);
-            const int velocity = static_cast<int>(stack[argumentStart + 3]);
+            const int nodeId   = static_cast<int>(memory->stack[argumentStart]);
+            const int pitch    = static_cast<int>(memory->stack[argumentStart + 1]);
+            const int duration = static_cast<int>(memory->stack[argumentStart + 2]);
+            const int velocity = static_cast<int>(memory->stack[argumentStart + 3]);
 
             if (context.host != nullptr) {
                 context.host->playNote({ ScriptNote::Kind::Played, nodeId, pitch, duration, velocity });
             }
 
-            stack[static_cast<std::size_t>(stackTop++)] = 0;
+            memory->stack[static_cast<std::size_t>(stackTop++)] = 0;
             return Progress::Running;
         }
 
@@ -401,9 +419,9 @@ ScriptRun::Progress ScriptRun::drawRandom()
         return Progress::Faulted;
     }
 
-    const double spread = stack[static_cast<std::size_t>(--stackTop)];
+    const double spread = memory->stack[static_cast<std::size_t>(--stackTop)];
 
-    double& centre = stack[static_cast<std::size_t>(stackTop - 1)];
+    double& centre = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
     randomState ^= randomState << xorshiftFirstShift;
     randomState ^= randomState >> xorshiftSecondShift;
@@ -418,7 +436,7 @@ ScriptRun::Progress ScriptRun::drawRandom()
 
 int ScriptRun::readField(ScriptField field, int nodeId)
 {
-    const RTNode* const node = context.nodes.find(nodeId);
+    const GraphSnapshot::Node* const node = context.nodes.find(nodeId);
 
     if (node == nullptr) {
         if (field == ScriptField::Id || field == ScriptField::LastChild || field == ScriptField::Parent
@@ -468,17 +486,17 @@ int ScriptRun::readField(ScriptField field, int nodeId)
     return 0;
 }
 
-int ScriptRun::noteValue(ScriptField field, const RTNode& node) const
+int ScriptRun::noteValue(ScriptField field, const GraphSnapshot::Node& node) const
 {
     const int alternativeId = readState(NodeStateSlot::ActiveAlternative, node.nodeID);
 
     int velocity = 0;
 
-    const RTNode* const alternative = context.nodes.find(alternativeId);
-    const RTNode*       voiced      = &node;
+    const GraphSnapshot::Node* const alternative = context.nodes.find(alternativeId);
+    const GraphSnapshot::Node*       voiced      = &node;
 
     if (node.notes.empty()) {
-        return RTNote::fallbackValue;
+        return GraphSnapshot::Note::fallbackValue;
     }
 
     if (alternative != nullptr && !alternative->notes.empty()) {
@@ -492,7 +510,7 @@ int ScriptRun::noteValue(ScriptField field, const RTNode& node) const
     velocity = voiced->notes[0].velocity;
 
     if (velocity <= 0) {
-        velocity = RTNote::fallbackValue;
+        velocity = GraphSnapshot::Note::fallbackValue;
     }
 
     return velocity;
@@ -512,8 +530,8 @@ int ScriptRun::readContext(ScriptContextValue value) const
 
 int ScriptRun::readState(NodeStateSlot slot, int nodeId) const
 {
-    for (int index = trial.writeCount; index > 0; --index) {
-        const TrialWrite& write = trial.writes[static_cast<std::size_t>(index - 1)];
+    for (int index = memory->trial.writeCount; index > 0; --index) {
+        const TrialWrite& write = memory->trial.writes[static_cast<std::size_t>(index - 1)];
 
         if (write.slot == slot && write.nodeId == nodeId) {
             return write.value;
@@ -525,7 +543,7 @@ int ScriptRun::readState(NodeStateSlot slot, int nodeId) const
 
 int ScriptRun::childAt(int parentId, int childIndex) const
 {
-    const RTNode* const parent = context.nodes.find(parentId);
+    const GraphSnapshot::Node* const parent = context.nodes.find(parentId);
 
     if (parent == nullptr || childIndex < 0 || childIndex >= static_cast<int>(parent->connections.size())) {
         return -1;
@@ -566,8 +584,8 @@ void ScriptRun::writeState(NodeStateSlot slot, int nodeId, int value)
         return;
     }
 
-    for (int index = 0; index < trial.writeCount; ++index) {
-        TrialWrite& write = trial.writes[static_cast<std::size_t>(index)];
+    for (int index = 0; index < memory->trial.writeCount; ++index) {
+        TrialWrite& write = memory->trial.writes[static_cast<std::size_t>(index)];
 
         if (write.slot == slot && write.nodeId == nodeId) {
             write.value = value;
@@ -576,11 +594,11 @@ void ScriptRun::writeState(NodeStateSlot slot, int nodeId, int value)
         }
     }
 
-    if (trial.writeCount < Trial::writeCapacity) {
-        trial.writes[static_cast<std::size_t>(trial.writeCount++)] = { slot, nodeId, value };
+    if (memory->trial.writeCount < Trial::writeCapacity) {
+        memory->trial.writes[static_cast<std::size_t>(memory->trial.writeCount++)] = { slot, nodeId, value };
     }
     else {
-        trial.overflowed = true;
+        memory->trial.overflowed = true;
     }
 }
 

@@ -6,29 +6,20 @@
 #include <ArsNovaUI/Menus/ItemSelector.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "PatchControls.h"
-#include "TempoDisplay.h"
+#include "MenuFieldRow.h"
 #include "Editor/Canvas/NodeController.h"
 
 /*
-    The bar along the top of the editor, holding the controls for playback and for what new nodes
-    are: play, reset and (in a plugin host) host sync buttons; the tempo multiplier; undo and redo;
-    patch controls; three buttons that choose whether dragging creates a node, a modulator or a
-    traversal flag; and a selector for which property nodes display. It is a Bar drawn as frosted
-    glass over the NodeCanvas, with the controls in groups divided by hairlines: transport (play,
-    reset, host sync, tempo), edit (undo and redo), patch, creation (the three buttons) and view
-    (the display selector).
+    The bar along the top of the editor, for playback, editing and what new nodes are: play and
+    reset (and, in a plugin host, host sync) beside the note preview tool, the patch controls with
+    undo and redo, three buttons that choose whether a drag creates a node, a modulator or a
+    traversal flag, and a selector for which value nodes display. Play starts the roots' traversals
+    and the arrows' progress, and makes sure the audio thread has the traversals before the next
+    block; in a plugin host it follows the host's transport instead. Right-clicking the play button
+    sets the tempo multiplier, and right-clicking the note preview tool sets how many notes a
+    preview plays and whether it repeats.
 
-    The play button calls applyPlaybackState, which stores the processor's play state, has
-    NodeCanvas::setPlaybackActive equip the roots and start or pause the arrows' progress, and
-    then flushes RTGraphBuilder so the equipped traversals reach the audio thread before a block
-    plays; in a plugin host it only follows the host transport. Reset
-    sets the processor's resetRequested flag and clears the arrows' progress. The tempo editor and
-    the sync button are connected to the processor's parameters through ParameterAttachments. The
-    creation buttons set GraphDocument::creationMode and switch arrow mode through
-    arrowGestures. The undo and redo buttons use the UndoManager and are enabled to match it. The
-    display selector sets NodeCanvas's display mode and then calls onDisplayModeChanged.
-
-    PluginEditor owns it and asks narrowestWidth for the smallest window the controls fit in.
+    It is drawn as frosted glass over the canvas. PluginEditor owns it.
 */
 
 class NodeCanvas;
@@ -39,7 +30,7 @@ class Titlebar : public ArsNovaUI::Bar, private juce::ChangeListener
 {
 public:
 
-    Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument);
+    Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures);
     ~Titlebar() override;
 
     void resized() override;
@@ -50,6 +41,10 @@ public:
 
     std::function<void(NodeInfo::DisplayMode)> onDisplayModeChanged;
 
+    PatchControls patchControls;
+
+    ArsNovaUI::IconButton* quaverTool = nullptr;
+
 private:
 
     ArsNovaUI::Bar::Layout makeLayout();
@@ -57,28 +52,34 @@ private:
     void configureTransportPane  ();
     void configureModePane       ();
     void configureUndoRedoPane   ();
+    void configureQuaverPane     ();
     void configureDisplaySelector();
-    void configureTempoDisplay   ();
+    void configureTempoField     ();
 
-    void resetTraversals();
+    void resetTraversals   ();
+    void showQuaverMenu    ();
+    void showTransportMenu ();
 
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
 
-    static constexpr int tempoDisplayWidth    = 40;
     static constexpr int displaySelectorWidth = 70;
 
     SequenceTreeAudioProcessor& processor;
     NodeCanvas&                 nodeCanvas;
     NodeController&             nodeController;
     GraphDocument&              graphDocument;
+    NotePreviewGestures&        notePreviewGestures;
     juce::UndoManager&          undoManager;
 
-    ArsNovaUI::ButtonPane   transportPane;
-    ArsNovaUI::ButtonPane   buttonPane;
+    ArsNovaUI::ButtonPane transportPane;
+    ArsNovaUI::ButtonPane buttonPane;
+    ArsNovaUI::ButtonPane undoRedoPane;
+    ArsNovaUI::ButtonPane quaverPane;
+
     ArsNovaUI::ItemSelector displaySelector;
-    TempoDisplay            tempoDisplay;
-    ArsNovaUI::ButtonPane   undoRedoPane;
-    PatchControls           patchControls;
+
+    MenuFieldRow countField;
+    MenuFieldRow tempoField;
 
     ArsNovaUI::IconButton* playButton = nullptr;
     ArsNovaUI::IconButton* syncButton = nullptr;

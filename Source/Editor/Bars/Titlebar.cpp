@@ -2,28 +2,33 @@
 #include <ArsNovaUI/Theme/IconLibrary.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Processor/PluginProcessor.h"
+#include "Core/Model/TraversalInfo.h"
 #include "Editor/Canvas/GraphDocument.h"
+#include <ArsNovaUI/Menus/ContextMenu.h>
 
 #include "Titlebar.h"
 
-Titlebar::Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument)
-    : ArsNovaUI::Bar (nodeCanvas, Orientation::Horizontal, 0.0f),
-      processor      (processor),
-      nodeCanvas     (nodeCanvas),
-      nodeController (nodeController),
-      graphDocument  (graphDocument),
-      undoManager    (processor.document.undoManager),
-      displaySelector(undoManager),
-      tempoDisplay   (undoManager),
-      patchControls  (processor, processor.document.patch, processor.document.patchFolder)
+Titlebar::Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures)
+    : ArsNovaUI::Bar     (nodeCanvas, Orientation::Horizontal, 0.0f),
+      patchControls      (processor, processor.document.patch, processor.document.patchFolder),
+      processor          (processor),
+      nodeCanvas         (nodeCanvas),
+      nodeController     (nodeController),
+      graphDocument      (graphDocument),
+      notePreviewGestures(notePreviewGestures),
+      undoManager        (processor.document.undoManager),
+      displaySelector    (undoManager),
+      countField         (undoManager),
+      tempoField         (undoManager)
 {
     transportPane.look   = ArsNovaUI::ButtonPane::Look::Flat;
     buttonPane.look      = ArsNovaUI::ButtonPane::Look::Flat;
     undoRedoPane.look    = ArsNovaUI::ButtonPane::Look::Flat;
+    quaverPane.look      = ArsNovaUI::ButtonPane::Look::Flat;
     displaySelector.look = ArsNovaUI::ItemSelector::Look::Flat;
 
     addAndMakeVisible(transportPane);
-    addAndMakeVisible(tempoDisplay);
+    addAndMakeVisible(quaverPane);
     addAndMakeVisible(buttonPane);
     addAndMakeVisible(displaySelector);
     addAndMakeVisible(undoRedoPane);
@@ -32,9 +37,11 @@ Titlebar::Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas
     configureTransportPane();
     configureModePane();
     configureUndoRedoPane();
+    configureQuaverPane();
 
     configureDisplaySelector();
-    configureTempoDisplay();
+
+    configureTempoField();
 }
 
 Titlebar::~Titlebar()
@@ -48,7 +55,6 @@ void Titlebar::resized()
 
     const ArsNovaUI::Bar::Layout layout = makeLayout();
 
-    tempoDisplay.editor.setFontHeight(textHeight);
     displaySelector.labelEditor.setFontHeight(textHeight);
 
     placeLayout(layout);
@@ -74,15 +80,21 @@ int Titlebar::narrowestWidth()
 
 ArsNovaUI::Bar::Layout Titlebar::makeLayout()
 {
-    const int height = getContentBounds().getHeight();
+    const int height          = getContentBounds().getHeight();
+    const int transportWidth  = transportPane.idealWidth(height);
+    const int quaverWidth     = quaverPane.idealWidth(height);
+    const int patchWidth      = patchControls.idealWidth(height);
+    const int undoRedoWidth   = undoRedoPane.idealWidth(height);
+    const int patchInset      = juce::roundToInt(height * ArsNovaUI::Theme::contentInsetRatio);
+    const int undoRedoInset   = juce::roundToInt(height * undoRedoPane.insetRatio);
+    const int saveToUndoSpace = -(patchInset + undoRedoInset);
 
-    const ArsNovaUI::Bar::Group transportGroup { { &transportPane, transportPane.idealWidth(height) }, { &tempoDisplay, tempoDisplayWidth } };
-    const ArsNovaUI::Bar::Group editGroup      { { &undoRedoPane, undoRedoPane.idealWidth(height) } };
-    const ArsNovaUI::Bar::Group patchGroup     { { &patchControls, patchControls.idealWidth(height) } };
+    const ArsNovaUI::Bar::Group transportGroup { { &transportPane, transportWidth }, { &quaverPane, quaverWidth, unrelatedItemSpace } };
+    const ArsNovaUI::Bar::Group patchGroup     { { &patchControls, patchWidth, saveToUndoSpace }, { &undoRedoPane, undoRedoWidth } };
     const ArsNovaUI::Bar::Group createGroup    { { &buttonPane, buttonPane.idealWidth(height) } };
     const ArsNovaUI::Bar::Group viewGroup      { { &displaySelector, displaySelectorWidth } };
 
-    return { { transportGroup, editGroup, patchGroup }, { createGroup, viewGroup } };
+    return { { transportGroup, patchGroup }, { createGroup, viewGroup } };
 }
 
 void Titlebar::configureTransportPane()
@@ -90,7 +102,8 @@ void Titlebar::configureTransportPane()
     playButton = &transportPane.addButton(ArsNovaUI::IconLibrary::get().play, "Play / Pause",
                                           [this]() { applyPlaybackState(!processor.playback.isPlaying.load()); });
 
-    playButton->state.look = ArsNovaUI::ButtonState::Look::Raised;
+    playButton->state.look   = ArsNovaUI::ButtonState::Look::Raised;
+    playButton->onRightClick = [this]() { showTransportMenu(); };
 
     if (processor.wrapperType != juce::AudioProcessor::wrapperType_Standalone) {
         playButton->onClick = nullptr;
@@ -159,6 +172,34 @@ void Titlebar::configureUndoRedoPane()
     changeListenerCallback(&undoManager);
 }
 
+void Titlebar::configureQuaverPane()
+{
+    auto countFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit);
+
+    quaverTool = &quaverPane.addButton(ArsNovaUI::IconLibrary::get().quaver, "Note",
+        [this]() {
+            if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::NotePreview) {
+                nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+
+                return;
+            }
+
+            nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+        });
+
+    quaverTool->state.look   = ArsNovaUI::ButtonState::Look::Raised;
+    quaverTool->onRightClick = [this]() { showQuaverMenu(); };
+
+    countFormat->suffix = "x";
+
+    countField.label.setText("count", juce::dontSendNotification);
+
+    countField.editor.setFormat(std::move(countFormat));
+    countField.editor.setTooltip("Preview count");
+
+    countField.editor.boundValue.referTo(notePreviewGestures.count);
+}
+
 void Titlebar::configureDisplaySelector()
 {
     auto addDisplayMode = [this](int itemId, juce::String label, NodeInfo::DisplayMode mode) {
@@ -184,14 +225,24 @@ void Titlebar::configureDisplaySelector()
     displaySelector.setSelectedItem(1);
 }
 
-void Titlebar::configureTempoDisplay()
+void Titlebar::configureTempoField()
 {
+    auto tempoFormat = std::make_unique<ArsNovaUI::NumberFormat>(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
+                                                                 ArsNovaUI::ValueFormat::editableDecimalPlaces);
+
+    tempoFormat->suffix = "x";
+
+    tempoField.label.setText("tempo", juce::dontSendNotification);
+
+    tempoField.editor.setFormat(std::move(tempoFormat));
+    tempoField.editor.setTooltip("Tempo multiplier");
+
     tempoAttachment = std::make_unique<juce::ParameterAttachment>(
         *processor.valueTreeState.getParameter(SequenceTreeAudioProcessor::tempoParameterId),
-        [this](float tempoMultiplier) { tempoDisplay.editor.boundValue.setValue(tempoMultiplier); });
+        [this](float tempoMultiplier) { tempoField.editor.boundValue.setValue(tempoMultiplier); });
 
-    tempoDisplay.editor.onValueChange = [this]() {
-        const double typedTempo = tempoDisplay.editor.boundValue.getValue();
+    tempoField.editor.onValueChange = [this]() {
+        const double typedTempo = tempoField.editor.boundValue.getValue();
 
         const float tempoValue = static_cast<float>(typedTempo);
 
@@ -206,6 +257,28 @@ void Titlebar::resetTraversals()
     processor.playback.resetRequested.store(true);
 
     nodeCanvas.resetAllProgress();
+}
+
+void Titlebar::showQuaverMenu()
+{
+    ArsNovaUI::ContextMenu menu;
+
+    menu.addItem("repeat", ArsNovaUI::ContextMenu::ItemKind::Toggle, [this]() { notePreviewGestures.toggleRepeat(); }, true, notePreviewGestures.repeat);
+
+    menu.addSeparator();
+
+    menu.addComponent(countField, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
+
+    menu.show(*quaverTool);
+}
+
+void Titlebar::showTransportMenu()
+{
+    ArsNovaUI::ContextMenu menu;
+
+    menu.addComponent(tempoField, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
+
+    menu.show(*playButton);
 }
 
 void Titlebar::changeListenerCallback(juce::ChangeBroadcaster*)

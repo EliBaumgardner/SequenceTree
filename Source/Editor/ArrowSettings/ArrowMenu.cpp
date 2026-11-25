@@ -34,7 +34,7 @@ void ArrowMenu::showArrowContextMenu(Arrow* arrow)
         allowedTraversalsLauncher.show(nodeCanvas, [this, connection]() {
             auto content = std::make_unique<AllowedTraversalsMenu>(ArsNovaUI::CustomLookAndFeel::get(nodeCanvas), graphDocument.graphState, graphDocument.undoManager, connection);
 
-            content->setSize(AllowedTraversalsMenu::defaultWidth, content->getIdealHeight());
+            content->setSize(ArsNovaUI::Theme::menuContentWidth, content->getIdealHeight());
 
             return content;
         });
@@ -115,7 +115,7 @@ bool ArrowMenu::connectsToModulatorRoot(const Arrow* arrow) const
 
     const juce::ValueTree childTree = graphDocument.graphState.getNode(childNodeId);
 
-    return childTree.getType() == ValueTreeIdentifiers::ModulatorRootData;
+    return GraphState::kindOf(childTree) == NodeInfo::Kind::ModulatorRoot;
 }
 
 juce::ValueTree ArrowMenu::connectionTreeFor(const Arrow* arrow) const

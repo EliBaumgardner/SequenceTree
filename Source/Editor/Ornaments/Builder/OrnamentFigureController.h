@@ -5,19 +5,12 @@
 #include <ArsNovaUI/Canvas/CanvasController.h>
 
 /*
-    The mouse router of an OrnamentCanvas: a CanvasController over the figure's FigureDocument,
-    so a figure is edited with the gestures every canvas shares (see CanvasController). Shift
-    dragging from the last node grows the chain with a new node that follows the cursor or, in
-    arrow mode, draws the dangling arrow; dragging a node moves it and the nodes after it;
-    dragging an arrow's head moves the node it points at; dragging the dangling tip sets the last
-    note's length; a Ctrl drag scrubs a node's value; and a Shift right-click removes a node or
-    the dangling arrow. What it handles itself is a Shift-click on the empty canvas, which adds
-    the first node snapped to the grid, and the click mode: in ClickMode::PickHost the next
-    click on a node makes it the host, or unmarks it, through OrnamentFigure::toggleHost, and
-    the mode returns to Build.
+    The mouse handling of the ornament canvas. Most of it is the gestures every canvas shares:
+    Shift-dragging out of the last note adds the next one, dragging moves notes, dragging the loose
+    tip sets the last note's length, and a Shift right-click removes. What it adds is placing the
+    first note, and a mode in which the next click picks the host note.
 
-    OrnamentBuildPanel owns it and shows its click mode and arrow mode on the title bar through
-    onClickModeChanged and onArrowModeChanged; OrnamentWindow leaves either mode on Escape.
+    OrnamentBuildPanel owns it and shows its modes on the title bar.
 */
 
 class OrnamentCanvas;

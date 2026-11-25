@@ -6,6 +6,15 @@
 
 #include <functional>
 
+/*
+    The ornament tool's button on the bottom bar. Clicking it turns the ornament tool on or off,
+    right-clicking asks for the ornament window, and the button draws the active ornament's symbol
+    over a small grid (or a wave icon when there is no symbol), with the ornament's name in its
+    tooltip. It redraws whenever the active ornament, its name or its symbol changes.
+
+    BottomBar owns it.
+*/
+
 class NodeCanvas;
 class OrnamentLibraries;
 

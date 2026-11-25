@@ -33,7 +33,7 @@ int main(int argc, char* argv[])
     return Catch::Session().run(argc, argv);
 }
 
-static const NodeMap& rebuildAndPublish(SequenceTreeAudioProcessor& processor)
+static const GraphSnapshot::NodeMap& rebuildAndPublish(SequenceTreeAudioProcessor& processor)
 {
     processor.rtGraphBuilder.rebuildAllGraphs();
 
@@ -71,7 +71,7 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes 
     const int rootId  = createRoot(graph, 0, 0);
     const int childId = createChild(graph, rootId, 100, 0);
 
-    const NodeMap& built = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
     REQUIRE(built.find(rootId)->findConnection(childId) != nullptr);
     CHECK(built.find(rootId)->findConnection(childId)->duration == 500);
@@ -80,7 +80,7 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes 
     const std::vector<int> movedIds { childId };
     processor.rtGraphBuilder.updateDurationMaps(movedIds);
 
-    const NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
+    const GraphSnapshot::NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
 
     CHECK(moved.find(rootId)->findConnection(childId)->duration == 1000);
 }
@@ -97,7 +97,7 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
 
     graph.connectNodes(secondParentId, sharedChildId, nullptr);
 
-    const NodeMap& built = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
     REQUIRE(built.find(secondParentId)->findConnection(sharedChildId) != nullptr);
     CHECK(built.find(firstParentId) ->findConnection(sharedChildId)->duration == 500);
@@ -107,7 +107,7 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
     const std::vector<int> movedIds { sharedChildId };
     processor.rtGraphBuilder.updateDurationMaps(movedIds);
 
-    const NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
+    const GraphSnapshot::NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
 
     CHECK(moved.find(firstParentId) ->findConnection(sharedChildId)->duration == 1000);
     CHECK(moved.find(secondParentId)->findConnection(sharedChildId)->duration == 1000);
@@ -121,14 +121,14 @@ TEST_CASE("a child directly below its parent is a chord link and is never steppe
     const int rootId  = createRoot(graph, 0, 0);
     const int chordId = createChild(graph, rootId, 0, 100);
 
-    const NodeMap& nodes = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
     CHECK(nodes.find(rootId)->findConnection(chordId)->duration == 0);
 
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(rootId, RTtraversal {});
+    logic.reset(rootId, TraversalInfo::Settings {});
     logic.begin(nodes, rootId, 0);
 
     for (int step = 0; step < 8; ++step) {
@@ -150,7 +150,7 @@ TEST_CASE("a created child inherits its parent's limits", "[graph]")
 
     const int childId = createChild(graph, parentId, 200, 0);
 
-    const NodeMap& nodes = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
     CHECK(nodes.find(childId)->countLimit       == 3);
     CHECK(nodes.find(childId)->switchCountLimit == 2);
@@ -878,6 +878,52 @@ TEST_CASE("a new arrow takes the arrow multiplier the canvas settings hold when 
     CHECK(static_cast<double>(arrow.getProperty(ValueTreeIdentifiers::ArrowXMultiplier)) == 2.5);
 }
 
+TEST_CASE("a new arrow takes the bindings the canvas settings hold, even from a parent whose other arrow was made under different bindings", "[graph][canvas]")
+{
+    SequenceTreeAudioProcessor processor;
+    GraphDocument              document(processor.document.graphState, processor.document.undoManager, processor.document.canvasSettings);
+
+    const juce::Point<int>   firstChildPosition  { 100, 0 };
+    const juce::Point<int>   secondChildPosition { 200, 0 };
+    const juce::ModifierKeys noModifiers;
+
+    const int noBinding       = static_cast<int>(ArrowInfo::Binding::NoBind);
+    const int pitchBinding    = static_cast<int>(ArrowInfo::Binding::PitchBind);
+    const int durationBinding = static_cast<int>(ArrowInfo::Binding::DurationBind);
+
+    const int rootId = createRoot(processor.document.graphState, 0, 0);
+
+    processor.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowXBinding, durationBinding, nullptr);
+    processor.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowYBinding, noBinding, nullptr);
+
+    const juce::ValueTree firstChild = document.addChildNode(rootId, firstChildPosition, noModifiers);
+
+    processor.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowXBinding, noBinding, nullptr);
+    processor.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowYBinding, pitchBinding, nullptr);
+
+    const juce::ValueTree secondChild = document.addChildNode(rootId, secondChildPosition, noModifiers);
+
+    REQUIRE(firstChild.isValid());
+    REQUIRE(secondChild.isValid());
+
+    const int             firstChildId  = firstChild.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int             secondChildId = secondChild.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const juce::ValueTree children      = processor.document.graphState.getNode(rootId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree firstArrow    = children.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, firstChildId);
+    const juce::ValueTree secondArrow   = children.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, secondChildId);
+
+    REQUIRE(firstArrow.isValid());
+    REQUIRE(secondArrow.isValid());
+
+    const ArrowInfo::Settings firstSettings  = ArrowBindingOps::getArrowInfo(firstArrow);
+    const ArrowInfo::Settings secondSettings = ArrowBindingOps::getArrowInfo(secondArrow);
+
+    CHECK(firstSettings.xBinding  == ArrowInfo::Binding::DurationBind);
+    CHECK(firstSettings.yBinding  == ArrowInfo::Binding::NoBind);
+    CHECK(secondSettings.xBinding == ArrowInfo::Binding::NoBind);
+    CHECK(secondSettings.yBinding == ArrowInfo::Binding::PitchBind);
+}
+
 TEST_CASE("a chain built through the graph walks in order and loops", "[graph][traversal]")
 {
     SequenceTreeAudioProcessor processor;
@@ -887,12 +933,12 @@ TEST_CASE("a chain built through the graph walks in order and loops", "[graph][t
     const int middleId = createChild(graph, rootId, 100, 0);
     const int leafId   = createChild(graph, middleId, 200, 0);
 
-    const NodeMap& nodes = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(rootId, RTtraversal {});
+    logic.reset(rootId, TraversalInfo::Settings {});
     logic.begin(nodes, rootId, 0);
 
     std::vector<int> visited { logic.primary.target };
@@ -924,12 +970,12 @@ TEST_CASE("a modulator chain built through the graph walks like a node chain", "
     const juce::ValueTree modulatorLeaf = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, modulatorMiddleId, NodeInfo::Position { 200, 200, 25 });
     const int modulatorLeafId = modulatorLeaf.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-    const NodeMap& nodes = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
     TraversalLogic logic;
 
     logic.childSelector.nodeState.prepare();
-    logic.reset(rootId, RTtraversal {});
+    logic.reset(rootId, TraversalInfo::Settings {});
     logic.mod.activate(modulatorRootId, rootId);
     logic.childSelector.advanceAlternative(nodes, logic.mod.walker, Walk::Modulator, modulatorRootId);
 
@@ -1024,7 +1070,7 @@ TEST_CASE("moving a pitch-bound node transposes around the pitch last typed", "[
 
     CHECK(static_cast<int>(childNote.getProperty(ValueTreeIdentifiers::MidiPitch)) == 68);
 
-    const NodeMap& nodes = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
     REQUIRE_FALSE(nodes.find(childId)->notes.empty());
     CHECK(nodes.find(childId)->notes.front().pitch == 68);
@@ -1238,7 +1284,7 @@ TEST_CASE("removing an encapsulator removes its members and every link to them",
     CHECK(graph.parentIdsOf.count(lastId)  == 0);
     CHECK(graph.parentIdsOf.count(afterId) == 0);
 
-    const NodeMap& nodes = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
     CHECK(nodes.find(firstId) == nullptr);
     CHECK(nodes.find(lastId)  == nullptr);
@@ -1269,7 +1315,7 @@ TEST_CASE("dissolving an encapsulator keeps its members and their arrows", "[gra
     CHECK(graph.getConnection(rootId, firstId).isValid());
     CHECK(graph.getConnection(firstId, lastId).isValid());
 
-    const NodeMap& nodes = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
     CHECK(nodes.find(firstId)->encapsulationEntryId == -1);
 }
@@ -1324,19 +1370,19 @@ TEST_CASE("a restored graph indexes, numbers and walks like the one it was saved
 
     restored.document.graphState.replaceState(original.document.graphState.nodeMap, original.document.graphState.traversals.map);
 
-    CHECK(restored.document.graphState.nodeIdIncrement == original.document.graphState.nodeIdIncrement);
-    CHECK(restored.document.graphState.parentIdsOf     == original.document.graphState.parentIdsOf);
+    CHECK(restored.document.graphState.allocateNodeId() == original.document.graphState.allocateNodeId());
+    CHECK(restored.document.graphState.parentIdsOf      == original.document.graphState.parentIdsOf);
     CHECK(restored.document.graphState.getNode(everyId).isValid());
 
     std::vector<std::vector<int>> walks;
 
     for (SequenceTreeAudioProcessor* processor : { &original, &restored }) {
-        const NodeMap& nodes = rebuildAndPublish(*processor);
+        const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(*processor);
 
         TraversalLogic logic;
 
         logic.childSelector.nodeState.prepare();
-        logic.reset(rootId, RTtraversal {});
+        logic.reset(rootId, TraversalInfo::Settings {});
         logic.begin(nodes, rootId, 0);
 
         std::vector<int> visited { logic.primary.target };
@@ -1373,11 +1419,14 @@ struct PlayedNote
     bool operator==(const PlayedNote&) const = default;
 };
 
-static std::vector<PlayedNote> playProcessor(SequenceTreeAudioProcessor& processor)
+static constexpr int playedBlockSize  = 512;
+static constexpr int playedBlockCount = 400;
+
+static std::vector<PlayedNote> playProcessor(SequenceTreeAudioProcessor& processor, int toolFromBlock = 0, int toolUntilBlock = 0)
 {
     constexpr double sampleRate = 48000.0;
-    constexpr int    blockSize  = 512;
-    constexpr int    blockCount = 400;
+    constexpr int    blockSize  = playedBlockSize;
+    constexpr int    blockCount = playedBlockCount;
 
     HostPlayHead             playHead;
     juce::AudioBuffer<float> buffer(2, blockSize);
@@ -1394,6 +1443,10 @@ static std::vector<PlayedNote> playProcessor(SequenceTreeAudioProcessor& process
     midi.ensureSize(2048);
 
     for (int block = 0; block < blockCount; ++block) {
+        const bool toolInUse = block >= toolFromBlock && block < toolUntilBlock;
+
+        processor.playback.traversalSession.previewToolActive.store(toolInUse);
+
         playHead.position.setPpqPosition(ppq);
         processor.processBlock(buffer, midi);
 
@@ -1413,9 +1466,8 @@ static std::vector<PlayedNote> playProcessor(SequenceTreeAudioProcessor& process
     return played;
 }
 
-static std::vector<PlayedNote> playChainWithScript(const char* scriptSource)
+static void addPlayedChain(SequenceTreeAudioProcessor& processor)
 {
-    SequenceTreeAudioProcessor processor;
     GraphState& graph = processor.document.graphState;
 
     const int rootId  = createRoot(graph, 0, 0);
@@ -1423,6 +1475,13 @@ static std::vector<PlayedNote> playChainWithScript(const char* scriptSource)
 
     createChild(graph, firstId, 220, 0);
     rebuildAndPublish(processor);
+}
+
+static std::vector<PlayedNote> playChainWithScript(const char* scriptSource)
+{
+    SequenceTreeAudioProcessor processor;
+
+    addPlayedChain(processor);
 
     processor.snapshots.publishScript(nullptr);
 
@@ -1437,10 +1496,76 @@ static std::vector<PlayedNote> playChainWithScript(const char* scriptSource)
     return playProcessor(processor);
 }
 
+static std::vector<PlayedNote> playChainWithPreviewTool(float hostSync, int toolFromBlock, int toolUntilBlock)
+{
+    SequenceTreeAudioProcessor processor;
+
+    addPlayedChain(processor);
+
+    processor.hostSyncParameter.store(hostSync);
+    processor.setNonRealtime(true);
+
+    return playProcessor(processor, toolFromBlock, toolUntilBlock);
+}
+
+static std::vector<PlayedNote> notesFrom(const std::vector<PlayedNote>& notes, int firstSample, int endSample, int shiftSamples)
+{
+    std::vector<PlayedNote> found;
+
+    for (PlayedNote note : notes) {
+        if (note.sample < firstSample || note.sample >= endSample) {
+            continue;
+        }
+
+        note.sample += shiftSamples;
+
+        found.push_back(note);
+    }
+
+    return found;
+}
+
 static std::string traversalWithMain(const std::string& mainBody)
 {
     return "class Traversal : defaultTraversal {\npublic:\n    Node selectedNode;\n    void main() {\n"
            + mainBody + "\n    }\n};\n";
+}
+
+TEST_CASE("the note preview tool pauses the live walk, and a plugin not synced to the host resumes it where it paused", "[graph][playback][preview]")
+{
+    constexpr int toolFromBlock  = 100;
+    constexpr int toolUntilBlock = 160;
+    constexpr int toolFrom       = toolFromBlock * playedBlockSize;
+    constexpr int toolUntil      = toolUntilBlock * playedBlockSize;
+    constexpr int pause          = toolUntil - toolFrom;
+    constexpr int end            = playedBlockCount * playedBlockSize;
+
+    const std::vector<PlayedNote> uninterrupted = playChainWithPreviewTool(0.0f, 0, 0);
+    const std::vector<PlayedNote> paused        = playChainWithPreviewTool(0.0f, toolFromBlock, toolUntilBlock);
+
+    const std::vector<PlayedNote> expectedAfter = notesFrom(uninterrupted, toolFrom + 1, end - pause, pause);
+
+    REQUIRE(expectedAfter.size() > 2);
+    CHECK(notesFrom(paused, toolFrom, toolUntil, 0).empty());
+    CHECK(notesFrom(paused, toolUntil + 1, end, 0) == expectedAfter);
+}
+
+TEST_CASE("the note preview tool pauses the live walk, and a plugin synced to the host resumes it at the host's position", "[graph][playback][preview]")
+{
+    constexpr int toolFromBlock  = 100;
+    constexpr int toolUntilBlock = 160;
+    constexpr int toolFrom       = toolFromBlock * playedBlockSize;
+    constexpr int toolUntil      = toolUntilBlock * playedBlockSize;
+    constexpr int end            = playedBlockCount * playedBlockSize;
+
+    const std::vector<PlayedNote> uninterrupted = playChainWithPreviewTool(1.0f, 0, 0);
+    const std::vector<PlayedNote> paused        = playChainWithPreviewTool(1.0f, toolFromBlock, toolUntilBlock);
+
+    const std::vector<PlayedNote> expectedAfter = notesFrom(uninterrupted, toolUntil, end, 0);
+
+    REQUIRE(expectedAfter.size() > 2);
+    CHECK(notesFrom(paused, toolFrom, toolUntil, 0).empty());
+    CHECK(notesFrom(paused, toolUntil, end, 0) == expectedAfter);
 }
 
 TEST_CASE("the default script plays exactly what the built-in traversal plays", "[graph][script]")
@@ -1748,9 +1873,9 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
     const int rootId  = createRoot(graph, 0, 0);
     const int childId = createChild(graph, rootId, childOffset, 0);
 
-    const NodeMap& nodes = rebuildAndPublish(processor);
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    const RTNode* const rootNode = nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
 
     const DispatchContext context { nodes, pool, midi, sampleRate };
 
@@ -1759,7 +1884,7 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    pool.prepare(poolCapacity, NativeTraversalRule::instance());
+    pool.prepare(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
 
     TraversalPool::Instance* const orphanedWalk = pool.acquire(orphanedRunId, rootId, rootNode->traversals.front());
     TraversalPool::Instance* const keptWalk     = pool.acquire(keptRunId, rootId, rootNode->traversals.front());
@@ -1788,4 +1913,81 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
 
     CHECK(orphanedWalk->logic.primary.target != deletedNodeId);
     CHECK(keptWalk->logic.primary.target == childId);
+}
+
+TEST_CASE("a chord wider than a block's MIDI room drops its extra voices, stays inside the host's reserve and leaves no note sounding", "[playback]")
+{
+    constexpr double sampleRate       = 48000.0;
+    constexpr int    blockSize        = 512;
+    constexpr int    playedBlocks     = 50;
+    constexpr int    stoppedBlocks    = 5;
+    constexpr int    chordVoices      = 400;
+    constexpr int    voiceSpacing     = 10;
+
+    SequenceTreeAudioProcessor processor;
+    GraphState& graph = processor.document.graphState;
+
+    HostPlayHead             playHead;
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    juce::MidiBuffer         midi;
+
+    int noteOns           = 0;
+    int noteOffs          = 0;
+    int largestBlockBytes = 0;
+
+    double ppq = 0.0;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    for (int voice = 1; voice <= chordVoices; ++voice) {
+        const int voiceY = voice * voiceSpacing;
+
+        createChild(graph, rootId, 0, voiceY);
+    }
+
+    rebuildAndPublish(processor);
+
+    playHead.position.setIsPlaying(true);
+    playHead.position.setBpm(120.0);
+
+    processor.setPlayHead(&playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    midi.ensureSize(NoteBudget::hostReserveBytes);
+
+    auto playBlocks = [&](int blockCount) {
+        for (int block = 0; block < blockCount; ++block) {
+            playHead.position.setPpqPosition(ppq);
+            processor.processBlock(buffer, midi);
+
+            if (playHead.position.getIsPlaying()) {
+                ppq += blockSize / sampleRate * *playHead.position.getBpm() / 60.0;
+            }
+
+            largestBlockBytes = juce::jmax(largestBlockBytes, midi.data.size());
+
+            for (const auto event : midi) {
+                if (event.getMessage().isNoteOn()) {
+                    ++noteOns;
+                }
+
+                if (event.getMessage().isNoteOff()) {
+                    ++noteOffs;
+                }
+            }
+        }
+    };
+
+    playBlocks(playedBlocks);
+
+    playHead.position.setIsPlaying(false);
+    playBlocks(stoppedBlocks);
+
+    processor.setPlayHead(nullptr);
+
+    CHECK(noteOns > 0);
+    CHECK(noteOns < chordVoices);
+    CHECK(noteOffs == noteOns);
+    CHECK(largestBlockBytes <= NoteBudget::hostReserveBytes);
+    CHECK(processor.bridge.notesDropped.load());
 }

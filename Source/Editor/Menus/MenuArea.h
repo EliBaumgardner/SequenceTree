@@ -6,18 +6,13 @@
 #include <ArsNovaUI/PanelResizer.h>
 
 /*
-    The panel along the side of the editor that holds the MenuBar of icons and the two menus the
-    icons open. It lays out a bar across the top of the menu column, a resizer on its inner edge,
-    and the TraversalMenu and NodeMenu in the space beside the MenuBar. It draws frosted glass
-    over the NodeCanvas behind them.
+    The panel down the side of the editor: the bar of icons and the node and traversal menus they
+    open. Choosing the node or traversal icon shows that menu and hides the other, and choosing it
+    again hides it; the terminal icon opens and closes the rules window, and the settings icon opens
+    the settings. A handle on its inner edge resizes it, and it is drawn as frosted glass over the
+    canvas.
 
-    Clicking the settings icon calls onSettingsClicked. Clicking the traversal icon or the node
-    icon calls togglePanel, which shows that menu and hides the other, or hides it when it was
-    already shown, and marks the icon as selected.
-    narrowestHeight is the least height that fits the icons and both menus, and the resizer's
-    onWidthDragged is how PluginEditor changes the panel's width.
-
-    PluginEditor owns it, and owns the two menus it hands it.
+    PluginEditor owns it and the two menus inside it.
 */
 
 class MenuBar;
@@ -36,15 +31,19 @@ public:
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
+    void setRulesSelected(bool isSelected);
+
     int narrowestHeight() const;
 
-    static constexpr int menuIconCount = 3;
+    static constexpr int menuIconCount = 4;
     static constexpr int stripHeight   = 20;
 
     static constexpr float resizerWidthRatio = 0.167f;
     static constexpr float menuBarWidthRatio = 1.0f;
 
     std::function<void()> onSettingsClicked;
+    std::function<void()> onRulesOpened;
+    std::function<void()> onRulesClosed;
 
     ArsNovaUI::PanelResizer resizer;
 
@@ -53,6 +52,7 @@ private:
     enum class ActivePanel;
 
     void togglePanel(ActivePanel panel);
+    void toggleRules ();
 
     enum class ActivePanel { None, Traversal, Node };
 

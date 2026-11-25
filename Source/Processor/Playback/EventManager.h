@@ -5,29 +5,25 @@
 #include "TraversalDispatcher.h"
 
 /*
-    The part of playback that starts and ends notes. Once per block, processEvents works through
-    everything that falls inside the block in time order: it ends each note whose length runs out
-    (sending the note-off at its exact sample), then either moves the note's ornament to its next
-    step, hides a chord voice, or has TraversalDispatcher play the node the traversal moves to
-    next, and it starts the traversals that traversal flags delayed. It first handles orphan
-    notes: a note whose node was deleted while it sounds gets a note-off, and its traversal
-    restarts from its root.
+    The part of playback that starts and ends notes over time. Each block it works through
+    everything due inside the block, in order: a note whose length runs out is ended at its exact
+    sample, and then its ornament moves on, a chord voice ends, or the traversal plays its next
+    node; traversals that flags delayed are started. A note whose node was deleted while it sounds
+    is ended and its traversal restarts from its root. When the tempo changes, everything waiting is
+    rescaled so it still lands at the same point in the music.
 
-    processEvents runs one block. followTempo rescales the time left on every waiting event when
-    the tempo changes, so each still lands at the same point in the music.
-
-    It owns the NoteScheduler and TraversalDispatcher it plays through. The processor owns two, one
-    for playback and one for note preview, and TraversalSession drives both on the audio thread.
+    PlaybackEngine has two, one for playback and one for note preview, each with its own list of
+    notes and its own dispatcher, run on the audio thread.
 */
 
 class EventManager
 {
 public:
 
-    explicit EventManager(AudioUIBridge& bridgeRef);
+    EventManager(AudioUIBridge& bridgeRef, NoteBudget& budget);
 
-    void followTempo  (double tempoMultiplier);
-    void processEvents(int numSamples, const DispatchContext& context);
+    void followTempo  (double tempoMultiplier) noexcept [[clang::nonblocking]];
+    void processEvents(int numSamples, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     AudioUIBridge& bridge;
 

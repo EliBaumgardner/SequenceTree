@@ -1,6 +1,7 @@
 #include "VirtualMidiOutput.h"
 #include "Core/Model/NodeInfo.h"
 #include "Core/Model/ArrowInfo.h"
+#include "Core/Model/TrustedNonblocking.h"
 #include <algorithm>
 
 VirtualMidiOutput::VirtualMidiOutput()
@@ -36,20 +37,20 @@ VirtualMidiOutput::~VirtualMidiOutput()
 
     port->stopBackgroundThread();
 
-    for (int channel = NodeInfo::minimumMidiChannel; channel <= NodeInfo::maximumMidiChannel; ++channel) {
-        port->sendMessageNow(juce::MidiMessage::allNotesOff(channel));
-    }
+    silenceAllChannels();
 }
 
 void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const double sampleRate) noexcept
 {
-    const double blockStartMs = juce::Time::getMillisecondCounterHiRes();
+    const double blockStartMs = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
 
     if (port == nullptr) {
         return;
     }
 
-    for (const juce::MidiMessageMetadata metadata : midiMessages) {
+    for (juce::MidiBufferIterator iterator = midiMessages.cbegin(); iterator != midiMessages.cend(); TRUSTED_NONBLOCKING(++iterator)) {
+        const juce::MidiMessageMetadata metadata = TRUSTED_NONBLOCKING(*iterator);
+
         TimedMessage message;
 
         if (metadata.numBytes > static_cast<int>(message.bytes.size())) {
@@ -67,10 +68,25 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
 
 void VirtualMidiOutput::hiResTimerCallback()
 {
+    const bool droppedMessages = messages.overflowed.exchange(false);
+
     messages.drain([this](const TimedMessage& message) {
         outgoing.clear();
         outgoing.addEvent(message.bytes.data(), message.size, 0);
 
         port->sendBlockOfMessages(outgoing, message.timeMs, ArrowInfo::millisecondsPerSecond);
     });
+
+    if (droppedMessages) {
+        silenceAllChannels();
+    }
+}
+
+void VirtualMidiOutput::silenceAllChannels()
+{
+    port->clearAllPendingMessages();
+
+    for (int channel = NodeInfo::minimumMidiChannel; channel <= NodeInfo::maximumMidiChannel; ++channel) {
+        port->sendMessageNow(juce::MidiMessage::allNotesOff(channel));
+    }
 }
