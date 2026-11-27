@@ -149,6 +149,32 @@ TEST_CASE("the note preview tool marks the session as previewing from entering i
     CHECK_FALSE(previewToolActive.load());
 }
 
+TEST_CASE("closing the editor while the note preview tool is selected leaves the tool, so live playback is no longer held and the preview stops", "[gestures][preview]")
+{
+    GestureCanvas fixture;
+
+    TraversalSession& traversalSession = fixture.processor.playback.traversalSession;
+
+    std::vector<EditorCommands::Preview::Kind> requestKinds;
+
+    auto recordKind = [&requestKinds](const EditorCommands::Preview& request) { requestKinds.push_back(request.kind); };
+
+    {
+        NodeController closingController { fixture.canvas, fixture.document, fixture.notePreview, fixture.processor.document.ornamentLibraries };
+
+        fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+
+        REQUIRE(traversalSession.previewToolActive.load());
+    }
+
+    traversalSession.previewRequests.drain(recordKind);
+
+    CHECK_FALSE(traversalSession.previewToolActive.load());
+
+    REQUIRE_FALSE(requestKinds.empty());
+    CHECK(requestKinds.back() == EditorCommands::Preview::Kind::Stop);
+}
+
 TEST_CASE("deleting the selection removes every selected node in one undo transaction", "[gestures][selection]")
 {
     GestureCanvas fixture;

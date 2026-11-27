@@ -16,6 +16,8 @@
     those whose root or assignment was deleted, and silences, suspends or resumes their notes as
     playback stops and resumes. When the host jumps to a new position, it runs the walks forward silently
     to that point, a share of each  block at a time (all at once when rendering offline), before playing live again.
+    A jump made while the host is stopped leaves the walks waiting at the new point, so starting the host plays
+    on from there. The notes of a silent run never count against the room the host's MIDI buffer has.
     Note preview runs beside it in a set of traversals of its own, and while the preview tool is in use the live
     traversals stand still, so only the previewed part is heard.
 
@@ -33,7 +35,6 @@ public:
 
     TraversalSession(EventManager& eventManager, EventManager& previewEventManager);
 
-    void prepare ();
     void clearTraversals ()                         noexcept [[clang::nonblocking]];
     void setTraversalScript(const RTScript* script) noexcept [[clang::nonblocking]];
 
@@ -51,7 +52,7 @@ public:
 
     Playback continueReplay(const DispatchContext& context, std::uint64_t graphGeneration, int numSamples, bool playing) noexcept [[clang::nonblocking]];
 
-    enum class Playback { Live, Suspended, Replaying };
+    enum class Playback { Live, Suspended, Replaying, Cued };
 
     TraversalPool traversals;
     TraversalPool previewTraversals;
@@ -80,6 +81,8 @@ private:
 
     void startPreview(const EditorCommands::Preview& request, const DispatchContext& context);
     void stopPreview (juce::MidiBuffer& midiMessages);
+
+    static int homeRootId(const TraversalPool::Instance& instance) noexcept [[clang::nonblocking]];
 
     EventManager& eventManager;
     EventManager& previewEventManager;

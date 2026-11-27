@@ -4,6 +4,8 @@
 #include "Editor/PluginEditor.h"
 #include "Editor/Canvas/NodeCanvas.h"
 #include "Editor/Ornaments/OrnamentWindow.h"
+
+#include <ArsNovaUI/Editors/FilePage.h>
 #include "Editor/Rules/TraversalRulesWindow.h"
 #include "Processor/Document/TraversalRuleState.h"
 #include "Processor/Document/Graph/GraphState.h"
@@ -812,4 +814,35 @@ TEST_CASE("a node menu stops listening for node selection when it is destroyed",
     }
 
     CHECK(canvas.nodeManager.nodeSelectedListeners.size() == listenersBefore);
+}
+
+
+TEST_CASE("the rules window shows a rule's source when it is changed from outside the window", "[editor][rules]")
+{
+    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    TraversalRuleState           ruleState;
+    juce::UndoManager            undoManager;
+
+    TraversalRulesWindow window(lookAndFeel, ruleState, undoManager);
+
+    const juce::String changedSource = "class Walk { main() { advance(); } }";
+
+    const int ruleId = ruleState.activeRuleId;
+
+    ArsNovaUI::FilePage* shownPage = nullptr;
+
+    window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
+
+    window.openRule(ruleId);
+
+    ruleState.setRuleSource(ruleId, changedSource, nullptr);
+
+    for (juce::Component* child : window.getChildren()) {
+        if (auto* page = dynamic_cast<ArsNovaUI::FilePage*>(child)) {
+            shownPage = page;
+        }
+    }
+
+    REQUIRE(shownPage != nullptr);
+    CHECK(shownPage->getDocument().getAllContent() == changedSource);
 }

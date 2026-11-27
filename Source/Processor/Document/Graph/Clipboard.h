@@ -11,9 +11,11 @@
 /*
     The copy-and-paste buffer for nodes. Copying records the chosen nodes with their notes and
     arrows, and any group whose members were all copied. Pasting is most of the work: each node gets
-    a new id, its arrows are reconnected to the new ids, a node whose parent was not copied becomes
-    a root (or is left out when it cannot be one or was part of a chord), and groups are rebuilt
-    around their new members. A paste is centred on a point and is one undo step.
+    a new id, its arrows are reconnected to the new ids and it keeps its own colour, a node none of
+    whose parents was copied becomes a root (or is left out when it cannot be one or was part of a
+    chord), copied nodes that no root reaches get one of their own or are left out when none of them
+    can be one, and groups are rebuilt around their new members. A paste is centred on a point and
+    is one undo step.
 
     SelectionGestures owns it. It works on the graph only, never on the canvas.
 */
@@ -62,21 +64,24 @@ private:
     std::vector<juce::ValueTree> clipboardNodes       () const;
     std::vector<juce::ValueTree> pastedSources        (const PasteLayout& layout) const;
 
-    std::map<int,int> mapClipboardParents () const;
+    std::map<int, std::set<int>> mapClipboardParents() const;
+
     std::map<int,int> allocatePastedIds   (const PasteLayout& layout) const;
     std::map<int,int> resolvePastedRootIds(const PasteLayout& layout) const;
 
-    std::set<int> findDiscardedOrphans(const std::map<int,int>& parentOf) const;
+    std::set<int> findDiscardedOrphans(const std::map<int, std::set<int>>& parentsOf) const;
     std::set<int> findOrphansToPromote(const PasteLayout& layout) const;
     std::set<int> findRootlessHeads   (const PasteLayout& layout) const;
+    std::set<int> findUnreachedNodes  (const PasteLayout& layout) const;
 
     struct PasteLayout
     {
-        std::map<int,int> parentOf;
-        std::set<int>     discarded;
-        std::set<int>     promotedToRoot;
-        std::map<int,int> idMap;
-        std::map<int,int> rootIdOf;
+        std::map<int, std::set<int>> parentsOf;
+        std::map<int,int>            idMap;
+        std::map<int,int>            rootIdOf;
+
+        std::set<int> discarded;
+        std::set<int> promotedToRoot;
     };
 
     GraphState&        graphState;

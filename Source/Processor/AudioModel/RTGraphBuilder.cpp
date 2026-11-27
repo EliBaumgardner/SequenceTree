@@ -159,11 +159,25 @@ void RTGraphBuilder::updateDurationMaps(std::span<const int> nodeIds)
     durationRefreshScratch.clear();
 
     for (int nodeId : nodeIds) {
+        const juce::ValueTree childIds = graphState.getNode(nodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+
+        const auto parents = graphState.parentIdsOf.find(nodeId);
+
         if (std::ranges::find(durationRefreshScratch, nodeId) == durationRefreshScratch.end()) {
             durationRefreshScratch.push_back(nodeId);
         }
 
-        const auto parents = graphState.parentIdsOf.find(nodeId);
+        for (const juce::ValueTree& childIdTree : childIds) {
+            const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+            const juce::ValueTree childTree = graphState.getNode(childId);
+
+            const bool isAlternativeChild = childTree.isValid() && NodeInfo::kindTraits[static_cast<int>(GraphState::kindOf(childTree))].isAlternative;
+
+            if (isAlternativeChild && std::ranges::find(durationRefreshScratch, childId) == durationRefreshScratch.end()) {
+                durationRefreshScratch.push_back(childId);
+            }
+        }
 
         if (parents == graphState.parentIdsOf.end()) {
             continue;
@@ -256,7 +270,6 @@ void RTGraphBuilder::handleAsyncUpdate()
     publishQueuedGraphs();
 }
 
-
 void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
 {
     if (!nodeValueTree.isValid()) {
@@ -296,6 +309,7 @@ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
     NodeBuildMap builtNodes;
 
     createRTNodes(rootNodeValueTree, builtNodes, tempNodeMap);
+    linkRTNodeParents(builtNodes, tempNodeMap);
     createRTNodeConnections(builtNodes, tempNodeMap);
 
     builtGraphIds.insert(rootNodeId);
@@ -369,6 +383,8 @@ void RTGraphBuilder::publishQueuedGraphs()
 void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap) {
     std::vector<juce::ValueTree> stack = {rootNodeValueTree};
 
+    const int builtRootId = rootNodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
     while(!stack.empty()) {
 
         juce::ValueTree currentValueTree = stack.back();
@@ -381,88 +397,21 @@ void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildM
             continue;
         }
 
-        const NodeProperties properties(currentValueTree);
+        GraphSnapshot::Node rtNode = makeRTNode(currentValueTree, nodeId);
 
-        const juce::String ornamentUid = properties.ornamentUid;
+        juce::ValueTree nodeValueTreeChildren = currentValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
 
-        juce::ValueTree nodeValueTreeChildren   = currentValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-        juce::ValueTree nodeValueTreeTraversals = currentValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
-        juce::ValueTree nodeMidiNotes           = currentValueTree.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
-        juce::ValueTree publishedFigure         = ornamentLibraries.findOrnament(ornamentUid).getChildWithName(ValueTreeIdentifiers::PublishedFigure);
+        tempNodeMap[nodeId] = currentValueTree;
 
-        int loopLimit = properties.loopLimit;
+        if (rtNode.nodeType != NodeInfo::Kind::TraversalFlag) {
+            for (const juce::ValueTree& childIdTree : nodeValueTreeChildren) {
+                const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-        GraphSnapshot::Node rtNode;
+                const juce::ValueTree childDataTree = graphState.getNode(childId);
 
-        tempNodeMap[nodeId]      = currentValueTree;
-        rtNode.graphID           = properties.rootNodeId;
-        rtNode.nodeID            = nodeId;
-        rtNode.nodeType          = GraphState::kindOf(currentValueTree);
-        rtNode.countLimit        = properties.countLimit;
-        rtNode.triggerLimit      = properties.triggerLimit;
-        rtNode.switchCountLimit  = properties.switchCountLimit;
-        rtNode.subLoopCountLimit = properties.subLoopCountLimit;
-        rtNode.repeatValue       = properties.repeatValue;
-        rtNode.probability       = properties.probability;
+                const bool isOtherRoot = childDataTree.getType() == ValueTreeIdentifiers::RootNodeData && childId != builtRootId;
 
-        const bool isAlternative = NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isAlternative;
-
-        if (rtNode.nodeType == NodeInfo::Kind::Root) {
-            rtNode.subLoopCountLimit = loopLimit;
-            rtNode.graphLoopLimit    = loopLimit;
-        }
-
-        if (isAlternative) {
-            rtNode.subLoopCountLimit = GraphState::defaultSubLoopCountLimit;
-        }
-
-        if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isModulator) {
-            rtNode.modulatorPitchOffset = properties.modAmount;
-        }
-
-        for (int i = 0; i < nodeValueTreeTraversals.getNumChildren(); i++) {
-            const TraversalReferenceProperties reference(nodeValueTreeTraversals.getChild(i));
-
-            const TraversalInfo::Key key { reference.traversalId, reference.traversalInstance };
-
-            rtNode.traversals.push_back(graphState.traversals.settingsFor(key));
-        }
-
-        juce::ValueTree parentValueTree = graphState.getNodeParent(rtNode.nodeID);
-
-        if (parentValueTree.isValid()) {
-            const int parentId = parentValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-            auto parentIt = builtNodes.find(parentId);
-
-            if (parentIt != builtNodes.end()) {
-                GraphSnapshot::Node& parentNode = parentIt->second;
-
-                rtNode.parentId = parentId;
-
-                if (isAlternative && !NodeInfo::kindTraits[static_cast<int>(parentNode.nodeType)].isAlternative) {
-                    parentNode.alternativeRootId = rtNode.nodeID;
-                    rtNode.alternativeRootId     = rtNode.nodeID;
-                }
-                else if (isAlternative) {
-                    rtNode.alternativeRootId = parentNode.alternativeRootId;
-                }
-            }
-        }
-
-        fillDurationMap(currentValueTree, rtNode);
-        fillEncapsulation(currentValueTree, rtNode);
-
-        if (rtNode.nodeType == NodeInfo::Kind::TraversalFlag) {
-            fillTraversalFlag(currentValueTree, rtNode);
-        }
-        else {
-            for (int i = 0; i < nodeValueTreeChildren.getNumChildren(); i++) {
-                juce::ValueTree childIdTree = nodeValueTreeChildren.getChild(i);
-                int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-                juce::ValueTree childDataTree = graphState.getNode(childId);
-
-                if (!childDataTree.isValid()) {
+                if (!childDataTree.isValid() || isOtherRoot) {
                     continue;
                 }
 
@@ -470,24 +419,56 @@ void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildM
             }
         }
 
-        for (int i = 0; i < nodeMidiNotes.getNumChildren(); i++) {
-            const NoteProperties note(nodeMidiNotes.getChild(i));
+        builtNodes[nodeId] = std::move(rtNode);
+    }
+}
 
-            const int storedChannel = note.midiChannel;
+void RTGraphBuilder::linkRTNodeParents(NodeBuildMap& builtNodes, const std::unordered_map<int, juce::ValueTree>& tempNodeMap)
+{
+    const int maximumChainSteps = static_cast<int>(builtNodes.size());
 
-            GraphSnapshot::Note rtNote;
+    auto isAlternative = [](const GraphSnapshot::Node& node) { return NodeInfo::kindTraits[static_cast<int>(node.nodeType)].isAlternative; };
 
-            rtNote.pitch       = note.midiPitch;
-            rtNote.velocity    = note.midiVelocity;
-            rtNote.duration    = note.midiDuration;
-            rtNote.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, storedChannel);
+    for (auto& [nodeId, rtNode] : builtNodes) {
+        const juce::ValueTree parentValueTree = graphState.getNodeParent(nodeId);
 
-            rtNode.notes.push_back(std::move(rtNote));
+        const int parentId = parentValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+        if (parentValueTree.isValid() && builtNodes.count(parentId) > 0) {
+            rtNode.parentId = parentId;
+        }
+    }
+
+    for (auto& [nodeId, rtNode] : builtNodes) {
+        int firstAlternativeId = nodeId;
+
+        if (!isAlternative(rtNode) || builtNodes.count(rtNode.parentId) == 0) {
+            continue;
         }
 
-        rtNode.ornament = OrnamentFigure::steps(publishedFigure);
+        for (int step = 0; step < maximumChainSteps; ++step) {
+            const auto parent = builtNodes.find(builtNodes.at(firstAlternativeId).parentId);
 
-        builtNodes[nodeId] = std::move(rtNode);
+            if (parent == builtNodes.end() || !isAlternative(parent->second)) {
+                break;
+            }
+
+            firstAlternativeId = parent->first;
+        }
+
+        const auto host = builtNodes.find(builtNodes.at(firstAlternativeId).parentId);
+
+        rtNode.alternativeRootId = firstAlternativeId;
+
+        if (host != builtNodes.end() && !isAlternative(host->second)) {
+            host->second.alternativeRootId = firstAlternativeId;
+        }
+    }
+
+    for (auto& [nodeId, rtNode] : builtNodes) {
+        if (rtNode.nodeType == NodeInfo::Kind::TraversalFlag) {
+            fillTraversalFlag(tempNodeMap.at(nodeId), rtNode);
+        }
     }
 }
 
@@ -698,6 +679,74 @@ void RTGraphBuilder::rememberOwners(juce::ValueTree graphOwner, const juce::Valu
     }
 
     triggerAsyncUpdate();
+}
+
+GraphSnapshot::Node RTGraphBuilder::makeRTNode(const juce::ValueTree& nodeValueTree, int nodeId)
+{
+    const NodeProperties properties(nodeValueTree);
+
+    const juce::String ornamentUid = properties.ornamentUid;
+
+    juce::ValueTree nodeValueTreeTraversals = nodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
+    juce::ValueTree nodeMidiNotes           = nodeValueTree.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
+    juce::ValueTree publishedFigure         = ornamentLibraries.findOrnament(ornamentUid).getChildWithName(ValueTreeIdentifiers::PublishedFigure);
+
+    int loopLimit = properties.loopLimit;
+
+    GraphSnapshot::Node rtNode;
+
+    rtNode.graphID           = properties.rootNodeId;
+    rtNode.nodeID            = nodeId;
+    rtNode.nodeType          = GraphState::kindOf(nodeValueTree);
+    rtNode.countLimit        = properties.countLimit;
+    rtNode.triggerLimit      = properties.triggerLimit;
+    rtNode.switchCountLimit  = properties.switchCountLimit;
+    rtNode.subLoopCountLimit = properties.subLoopCountLimit;
+    rtNode.repeatValue       = properties.repeatValue;
+    rtNode.probability       = properties.probability;
+
+    if (rtNode.nodeType == NodeInfo::Kind::Root) {
+        rtNode.subLoopCountLimit = loopLimit;
+        rtNode.graphLoopLimit    = loopLimit;
+    }
+
+    if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isAlternative) {
+        rtNode.subLoopCountLimit = GraphState::defaultSubLoopCountLimit;
+    }
+
+    if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isModulator) {
+        rtNode.modulatorPitchOffset = properties.modAmount;
+    }
+
+    for (int i = 0; i < nodeValueTreeTraversals.getNumChildren(); i++) {
+        const TraversalReferenceProperties reference(nodeValueTreeTraversals.getChild(i));
+
+        const TraversalInfo::Key key { reference.traversalId, reference.traversalInstance };
+
+        rtNode.traversals.push_back(graphState.traversals.settingsFor(key));
+    }
+
+    fillDurationMap(nodeValueTree, rtNode);
+    fillEncapsulation(nodeValueTree, rtNode);
+
+    for (int i = 0; i < nodeMidiNotes.getNumChildren(); i++) {
+        const NoteProperties note(nodeMidiNotes.getChild(i));
+
+        const int storedChannel = note.midiChannel;
+
+        GraphSnapshot::Note rtNote;
+
+        rtNote.pitch       = note.midiPitch;
+        rtNote.velocity    = note.midiVelocity;
+        rtNote.duration    = note.midiDuration;
+        rtNote.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, storedChannel);
+
+        rtNode.notes.push_back(std::move(rtNote));
+    }
+
+    rtNode.ornament = OrnamentFigure::steps(publishedFigure);
+
+    return rtNode;
 }
 
 void RTGraphBuilder::collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys)

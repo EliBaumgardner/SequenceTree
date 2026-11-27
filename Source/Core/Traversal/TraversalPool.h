@@ -9,13 +9,13 @@
 #include <vector>
 
 /*
-    A container for the traversals that are running, with a fixed number of slots reserved before
-    playback so a traversal can start during playback without allocating. Each traversal is filed
-    under a run id, beside a record of whether a traversal flag or a jump from another tree started
-    it, where it came from, and whether it is waiting to be removed. A counter that changes whenever
-    a traversal starts or stops lets the session skip its work when nothing changed, and the pool
+    A container for the traversals that are running, with a fixed number of slots sized when it is
+    made so a traversal can start during playback without allocating. Each traversal is filed under
+    a run id, beside a record of whether a traversal flag or a jump from another tree started it,
+    where it came from, and whether it is waiting to be removed. A counter that changes whenever a
+    traversal starts or stops lets the session skip its work when nothing changed, and the pool
     keeps the script variables its traversals share. Its traversals also share one block of memory,
-    sized before playback, for what each remembers about the nodes it passes: a traversal's part is
+    sized when it is made, for what each remembers about the nodes it passes: a traversal's part is
     given back when it is removed or the pool is cleared, while one that has ended keeps it, since
     it can resume with its counts.
 
@@ -36,7 +36,7 @@ struct TraversalRuntime
 
     ScriptNote scriptNote;
 
-    bool isSpawned() const { return asFlag || asCrossTree; }
+    bool isSpawned() const noexcept [[clang::nonblocking]];
 };
 
 class TraversalPool
@@ -44,158 +44,32 @@ class TraversalPool
 public:
     struct Instance;
 
-    void prepare(int capacity, int rowCapacity, const TraversalRule& rule)
-    {
-        if (slotCount() != capacity) {
-            const std::size_t slotTotal = static_cast<std::size_t>(capacity);
+    TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule);
 
-            slots = std::vector<Slot>(slotTotal);
-
-            activeCount = 0;
-            ++epoch;
-        }
-
-        nodeStateRows.prepare(rowCapacity);
-
-        for (int owner = 0; owner < capacity; ++owner) {
-            Slot& slot = slots[static_cast<std::size_t>(owner)];
-
-            slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
-
-            slot.entry.second.logic.childSelector.rule = &rule;
-        }
-    }
-
-    auto entries()
+    auto entries() noexcept
     {
         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
     }
 
-    auto entries() const
+    auto entries() const noexcept
     {
         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
     }
 
-    Instance* find(int runId)
-    {
-        const int index = findSlotIndex(runId);
+    Instance*       find(int runId)       noexcept [[clang::nonblocking]];
+    const Instance* find(int runId) const noexcept [[clang::nonblocking]];
 
-        if (index == -1) {
-            return nullptr;
-        }
+    Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
 
-        return &slots[static_cast<std::size_t>(index)].entry.second;
-    }
+    void erase(int runId) noexcept [[clang::nonblocking]];
+    void clear()          noexcept [[clang::nonblocking]];
 
-    const Instance* find(int runId) const
-    {
-        const int index = findSlotIndex(runId);
+    bool empty() const noexcept [[clang::nonblocking]];
 
-        if (index == -1) {
-            return nullptr;
-        }
+    int  findRunFor                (int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
+    bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode)       const noexcept [[clang::nonblocking]];
 
-        return &slots[static_cast<std::size_t>(index)].entry.second;
-    }
-
-    Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal)
-    {
-        for (auto& slot : slots) {
-            if (slot.active) {
-                continue;
-            }
-
-            slot.active      = true;
-            slot.entry.first = runId;
-
-            slot.entry.second.logic.reset(rootId, traversal);
-            slot.entry.second.logic.mode              = mode;
-
-            slot.entry.second.runtime = {};
-
-            slot.entry.second.logic.previewVisitCount = previewVisitCount;
-            slot.entry.second.logic.script            = script;
-            slot.entry.second.logic.sharedGlobals     = &globals;
-            slot.entry.second.logic.scriptRuns        = &scriptRuns;
-            ++activeCount;
-            ++epoch;
-
-            return &slot.entry.second;
-        }
-
-        return nullptr;
-    }
-
-    void erase(int runId)
-    {
-        const int index = findSlotIndex(runId);
-
-        if (index == -1) {
-            return;
-        }
-
-        Slot& slot = slots[static_cast<std::size_t>(index)];
-
-        slot.entry.second.logic.childSelector.nodeState.clear();
-
-        slot.active = false;
-        --activeCount;
-        ++epoch;
-    }
-
-    void clear()
-    {
-        nodeStateRows.resetAll();
-
-        for (int owner = 0; owner < slotCount(); ++owner) {
-            Slot& slot = slots[static_cast<std::size_t>(owner)];
-
-            slot.active = false;
-
-            slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
-        }
-
-        activeCount        = 0;
-        globals.generation = 0;
-        ++epoch;
-    }
-
-    constexpr bool empty() const
-    {
-        return activeCount == 0;
-    }
-
-    int findRunFor(int rootId, const TraversalInfo::Key& key) const
-    {
-        for (const auto& [runId, instance] : entries()) {
-            if (instance.logic.rootId == rootId && instance.logic.traversal.key == key) {
-                return runId;
-            }
-        }
-
-        return -1;
-    }
-
-    bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode) const
-    {
-        for (const TraversalInfo::Settings& registered : rootNode.traversals) {
-            const int runId = findRunFor(rootNode.nodeID, registered.key);
-
-            if (runId == -1) {
-                return false;
-            }
-
-            const Instance* const instance = find(runId);
-
-            if (instance == nullptr || !instance->logic.shouldTraverse()) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    int nextRunId() { return ++runIdCounter; }
+    int nextRunId() noexcept [[clang::nonblocking]];
 
     struct Instance
     {
@@ -205,7 +79,6 @@ public:
 
     using Entry = std::pair<int, Instance>;
 
-
     struct Slot
     {
         Entry entry;
@@ -214,7 +87,6 @@ public:
     };
 
     std::uint64_t epoch = 0;
-
 
     TraversalMode mode = TraversalMode::Live;
 
@@ -229,21 +101,8 @@ public:
     int runIdCounter = 0;
 
 private:
-    constexpr int slotCount() const
-    {
-        return static_cast<int>(slots.size());
-    }
-
-    int findSlotIndex(int runId) const
-    {
-        for (std::size_t i = 0; i < slots.size(); ++i) {
-            if (slots[i].active && slots[i].entry.first == runId) {
-                return static_cast<int>(i);
-            }
-        }
-
-        return -1;
-    }
+    int slotCount()          const noexcept [[clang::nonblocking]];
+    int findSlotIndex(int runId) const noexcept [[clang::nonblocking]];
 
     std::vector<Slot> slots;
 

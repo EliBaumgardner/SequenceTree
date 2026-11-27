@@ -596,3 +596,72 @@ TEST_CASE("a library saved as one .ornaments file converts to a folder once, and
     CHECK(reloaded.libraries.getNumChildren() == 0);
     CHECK(legacyFolder.getChildFile("Old.ornaments").existsAsFile());
 }
+
+TEST_CASE("moving a node in a figure whose chain loops back on itself moves each node once and returns", "[ornament]")
+{
+    TemporaryFolder   temporary;
+    OrnamentLibraries libraries;
+
+    libraries.load(temporary.folder);
+
+    juce::ValueTree       ornament = buildLowerGrace(libraries);
+    const juce::ValueTree figure   = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
+    const juce::ValueTree note     = figure.getChild(0);
+
+    juce::ValueTree host = figure.getChild(1);
+
+    juce::ValueTree loopBack { ValueTreeIdentifiers::NodeId };
+
+    const int noteId = note.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    loopBack.setProperty(ArsNovaUI::CanvasIdentifiers::Id, noteId, nullptr);
+
+    host.getOrCreateChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds, nullptr).addChild(loopBack, -1, nullptr);
+
+    OrnamentFigure::setNodePosition(ornament, noteId, { 50, 0 }, nullptr);
+
+    CHECK(note.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition) == juce::var(50));
+    CHECK(host.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition) == juce::var(150));
+}
+
+TEST_CASE("an ornament file that could not be written keeps its old file as the one to replace, so no stale copy is left behind", "[ornament]")
+{
+    TemporaryFolder   temporary;
+    OrnamentLibraries libraries;
+
+    juce::Array<juce::File> savedFiles;
+    juce::Array<juce::File> remainingFiles;
+
+    const juce::String ornamentPattern = juce::String("*") + OrnamentLibraries::ornamentExtension;
+
+    libraries.load(temporary.folder);
+
+    juce::ValueTree ornament = libraries.addOrnament({}, nullptr);
+
+    ornament.setProperty(ValueTreeIdentifiers::OrnamentName, "First", nullptr);
+
+    libraries.timerCallback();
+
+    temporary.folder.findChildFiles(savedFiles, juce::File::findFiles, true, ornamentPattern);
+
+    REQUIRE(savedFiles.size() == 1);
+
+    const juce::File libraryFolder = savedFiles.getFirst().getParentDirectory();
+
+    libraryFolder.setReadOnly(true);
+
+    ornament.setProperty(ValueTreeIdentifiers::OrnamentName, "Second", nullptr);
+
+    libraries.timerCallback();
+
+    libraryFolder.setReadOnly(false);
+
+    ornament.setProperty(ValueTreeIdentifiers::OrnamentName, "Third", nullptr);
+
+    libraries.timerCallback();
+
+    temporary.folder.findChildFiles(remainingFiles, juce::File::findFiles, true, ornamentPattern);
+
+    REQUIRE(remainingFiles.size() == 1);
+    CHECK(remainingFiles.getFirst().getFileNameWithoutExtension() == "Third");
+}

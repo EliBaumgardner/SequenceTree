@@ -14,8 +14,6 @@ PlaybackEngine::PlaybackEngine(AudioUIBridge& bridge)
 void PlaybackEngine::prepare(double sampleRate)
 {
     tempoInfo.currentSampleRate = sampleRate;
-
-    traversalSession.prepare();
 }
 
 void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept
@@ -200,6 +198,10 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
 
     if (traversalSession.playback == TraversalSession::Playback::Suspended) {
         traversalSession.resumeSuspendedNotes(context);
+    }
+
+    if (traversalSession.playback == TraversalSession::Playback::Cued) {
+        traversalSession.playback = TraversalSession::Playback::Live;
     }
 
     if (request.resetHit) {

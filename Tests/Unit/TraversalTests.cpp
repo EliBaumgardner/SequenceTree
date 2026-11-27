@@ -10,6 +10,8 @@
 #include <limits>
 #include <vector>
 
+static constexpr int ownRowCapacity = 1024;
+
 static GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds)
 {
     GraphSnapshot::Node node;
@@ -76,9 +78,10 @@ static std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int roo
 {
     ScriptRunStack runs;
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(rootId, TraversalInfo::Settings {});
     logic.childSelector.rule = &rule;
     logic.script             = script;
@@ -111,9 +114,10 @@ static std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int m
 
     ScriptRunStack runs;
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(hostId, TraversalInfo::Settings {});
     logic.script     = script;
     logic.scriptRuns = &runs;
@@ -145,9 +149,10 @@ static constexpr int maxPreviewSteps = 64;
 
 static std::vector<int> walkPreview(const GraphSnapshot::NodeMap& nodes, int startId, int alternativeId, int visitCount)
 {
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
     logic.mode              = TraversalMode::Preview;
     logic.previewVisitCount = visitCount;
@@ -425,9 +430,10 @@ TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
     const int steps = 64;
 
     for (const GraphSnapshot::NodeMap& nodes : { countGap, switchCountShape(), hostHoldWithAlternativeShape(), alternativeShape(3), encapsulationShape() }) {
+        NodeRowSlab    rows(ownRowCapacity);
         TraversalLogic logic;
 
-        logic.childSelector.nodeState.prepare();
+        logic.childSelector.nodeState.bind(rows, 0);
         logic.reset(1, TraversalInfo::Settings {});
         logic.begin(nodes, 1, 0);
 
@@ -481,11 +487,14 @@ TEST_CASE("peeking at the next target leaves the walk unchanged", "[traversal]")
 
     for (const GraphSnapshot::NodeMap& nodes : { countGap, tiedLimits, switchCountShape(),
                                   alternativeShapeWithTreeJump(10, 1), alternativeShapeWithTreeJump(2, 2) }) {
+        NodeRowSlab    rows(ownRowCapacity);
         TraversalLogic stepped;
         TraversalLogic peeked;
 
+        int owner = 0;
+
         for (TraversalLogic* logic : { &stepped, &peeked }) {
-            logic->childSelector.nodeState.prepare();
+            logic->childSelector.nodeState.bind(rows, owner++);
             logic->reset(1, TraversalInfo::Settings {});
             logic->begin(nodes, 1, 0);
         }
@@ -533,9 +542,10 @@ TEST_CASE("the graph loop limit ends the traversal", "[traversal]")
         makeNode(2, 1, NodeInfo::Kind::Node,     1, {})
     });
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 2);
 
@@ -618,9 +628,10 @@ TEST_CASE("a traversal arrow relocates the walker onto the other tree for good",
 
     CHECK(walkPrimary(nodes, 1, 8, NativeTraversalRule::instance()) == expected);
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 0);
 
@@ -666,9 +677,10 @@ TEST_CASE("a cross root tree connection fires on its count limit and holds for i
         makeNode(7, 0, NodeInfo::Kind::Root, 1, {})
     });
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 0);
 
@@ -679,7 +691,10 @@ TEST_CASE("a cross root tree connection fires on its count limit and holds for i
 
     for (int visit = 0; visit < 8; ++visit) {
         logic.advanceCrossTreeCounts(nodes, spawned);
-        spawnedPerVisit.push_back(static_cast<int>(spawned.size()));
+
+        const int spawnedThisVisit = static_cast<int>(spawned.size());
+
+        spawnedPerVisit.push_back(spawnedThisVisit);
 
         if (!spawned.empty()) {
             CHECK(spawned.front() == 5);
@@ -718,9 +733,10 @@ TEST_CASE("a modulator root starts on its count limit, and an unsynced one is no
         makeNode(20, 1, NodeInfo::Kind::ModulatorRoot, 2, {})
     });
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
 
     CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector, 1) == -1);
@@ -751,9 +767,10 @@ TEST_CASE("the modulator walk starts on its host, steps under it and stops outsi
         makeNode(21, 20, NodeInfo::Kind::Modulator, 1, {})
     });
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
 
     logic.reset(1, TraversalInfo::Settings {});
 
@@ -963,14 +980,17 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
     const int steps = 32;
 
     for (const GraphSnapshot::NodeMap& nodes : { countLimitShape(), weightedShape() }) {
+        NodeRowSlab    rows(ownRowCapacity);
         TraversalLogic stepped;
         TraversalLogic peeked;
 
         std::vector<int> steppedWalk;
         std::vector<int> peekedWalk;
 
+        int owner = 0;
+
         for (TraversalLogic* logic : { &stepped, &peeked }) {
-            logic->childSelector.nodeState.prepare();
+            logic->childSelector.nodeState.bind(rows, owner++);
             logic->reset(1, TraversalInfo::Settings {});
             logic->script = &script;
             logic->begin(nodes, 1, 0);
@@ -1004,9 +1024,10 @@ TEST_CASE("advancing two steps skips the node in between without counting it", "
         makeNode(4, 3, NodeInfo::Kind::Node,     1, {})
     });
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 0);
 
@@ -1046,9 +1067,10 @@ TEST_CASE("a scripted advance receives the number of steps to take", "[traversal
 
     ScriptRunStack runs;
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
     logic.script     = &script;
     logic.scriptRuns = &runs;
@@ -1093,12 +1115,13 @@ TEST_CASE("node ids past the state table size walk like small ones", "[traversal
 
 TEST_CASE("every row of the state table holds its own value when the ids are far apart and every row is taken", "[state]")
 {
+    NodeRowSlab    rows(ownRowCapacity);
     NodeStateTable table;
-    table.prepare();
+    table.bind(rows, 0);
 
-    const int spreadStride = NodeStateTable::ownRowCapacity * NodeRowSlab::bucketsPerRow;
+    const int spreadStride = ownRowCapacity * NodeRowSlab::bucketsPerRow;
 
-    for (int row = 0; row < NodeStateTable::ownRowCapacity; ++row) {
+    for (int row = 0; row < ownRowCapacity; ++row) {
         const int nodeId = row * spreadStride;
         const int count  = row + 1;
 
@@ -1108,7 +1131,7 @@ TEST_CASE("every row of the state table holds its own value when the ids are far
 
     int mismatches = 0;
 
-    for (int row = 0; row < NodeStateTable::ownRowCapacity; ++row) {
+    for (int row = 0; row < ownRowCapacity; ++row) {
         if (table.get(NodeStateSlot::Count, row * spreadStride) != row + 1
             || table.get(NodeStateSlot::LastNode, row * spreadStride) != row
             || table.get(NodeStateSlot::Trigger, row * spreadStride) != 0) {
@@ -1122,10 +1145,11 @@ TEST_CASE("every row of the state table holds its own value when the ids are far
 
 TEST_CASE("clearing the state table restores every default and frees every row", "[state]")
 {
+    NodeRowSlab    rows(ownRowCapacity);
     NodeStateTable table;
-    table.prepare();
+    table.bind(rows, 0);
 
-    for (int nodeId = 0; nodeId < NodeStateTable::ownRowCapacity; ++nodeId) {
+    for (int nodeId = 0; nodeId < ownRowCapacity; ++nodeId) {
         table.set(NodeStateSlot::Count, nodeId, 5);
         table.set(NodeStateSlot::ActiveAlternative, nodeId, 9);
     }
@@ -1138,12 +1162,14 @@ TEST_CASE("clearing the state table restores every default and frees every row",
 
     const int freshIdOffset = 100000;
 
-    for (int nodeId = 0; nodeId < NodeStateTable::ownRowCapacity; ++nodeId) {
-        table.increment(NodeStateSlot::Count, nodeId + freshIdOffset);
+    for (int nodeId = 0; nodeId < ownRowCapacity; ++nodeId) {
+        const int freshNodeId = nodeId + freshIdOffset;
+
+        table.increment(NodeStateSlot::Count, freshNodeId);
     }
 
     CHECK(table.get(NodeStateSlot::Count, freshIdOffset) == 1);
-    CHECK(table.get(NodeStateSlot::Count, freshIdOffset + NodeStateTable::ownRowCapacity - 1) == 1);
+    CHECK(table.get(NodeStateSlot::Count, freshIdOffset + ownRowCapacity - 1) == 1);
     CHECK(table.get(NodeStateSlot::Count, 0) == 0);
 }
 
@@ -1176,19 +1202,20 @@ TEST_CASE("ref on an unaddressable node does not alias between different slots",
     CHECK(table.get(NodeStateSlot::CrossTreeSwitch, 5) == 0);
 }
 
-TEST_CASE("calling prepare on an already prepared state table resets it idempotently", "[state]")
+TEST_CASE("binding a state table to a reset slab restores its defaults", "[state]")
 {
+    NodeRowSlab    rows(ownRowCapacity);
     NodeStateTable table;
-    CHECK(!table.isPrepared());
 
-    table.prepare();
-    CHECK(table.isPrepared());
+    table.set(NodeStateSlot::Count, 10, 50);
+    CHECK(table.get(NodeStateSlot::Count, 10) == 0);
 
+    table.bind(rows, 0);
     table.set(NodeStateSlot::Count, 10, 50);
     CHECK(table.get(NodeStateSlot::Count, 10) == 50);
 
-    table.prepare();
-    CHECK(table.isPrepared());
+    rows.resetAll();
+    table.bind(rows, 0);
     CHECK(table.get(NodeStateSlot::Count, 10) == 0);
 }
 
@@ -1196,8 +1223,9 @@ TEST_CASE("incrementing a count already at the largest int leaves it there", "[s
 {
     constexpr int largestInt = std::numeric_limits<int>::max();
 
+    NodeRowSlab    rows(ownRowCapacity);
     NodeStateTable table;
-    table.prepare();
+    table.bind(rows, 0);
 
     table.set(NodeStateSlot::Count, 10, largestInt);
 
@@ -1209,12 +1237,10 @@ TEST_CASE("a traversal on shared rows keeps a count for every node past 1,024", 
 {
     const int nodeTotal = 3000;
 
-    NodeRowSlab    rows;
+    NodeRowSlab    rows(NodeRowSlab::previewRowCapacity);
     NodeStateTable table;
 
     int countedNodes = 0;
-
-    rows.prepare(NodeRowSlab::previewRowCapacity);
 
     table.bind(rows, 0);
 
@@ -1236,11 +1262,9 @@ TEST_CASE("traversals sharing rows keep their own values for one node, and clear
 {
     const int nodeId = 7;
 
-    NodeRowSlab    rows;
+    NodeRowSlab    rows(ownRowCapacity);
     NodeStateTable first;
     NodeStateTable second;
-
-    rows.prepare(NodeStateTable::ownRowCapacity);
 
     first .bind(rows, 0);
     second.bind(rows, 1);
@@ -1266,13 +1290,11 @@ TEST_CASE("giving back one traversal's rows from a full slab keeps every row of 
     const int keptOwner    = 1;
     const int spreadStride = 7;
 
-    NodeRowSlab    rows;
+    NodeRowSlab    rows(rowCapacity);
     NodeStateTable released;
     NodeStateTable kept;
 
     int mismatches = 0;
-
-    rows.prepare(rowCapacity);
 
     released.bind(rows, 0);
     kept    .bind(rows, keptOwner);
@@ -1301,7 +1323,7 @@ TEST_CASE("giving back one traversal's rows from a full slab keeps every row of 
     CHECK(rows.rowsInUse == nodesEach);
 }
 
-TEST_CASE("once every shared row is taken further writes are dropped and the rows already held keep their values", "[state]")
+TEST_CASE("once every shared row is taken further writes are dropped, a count without a row reads as having reached its limit, and the rows already held keep their values", "[state]")
 {
     const int rowCapacity  = 4;
     const int starvedNode  = 9;
@@ -1311,11 +1333,9 @@ TEST_CASE("once every shared row is taken further writes are dropped and the row
 
     const int lastFilledNode = rowCapacity - 1;
 
-    NodeRowSlab    rows;
+    NodeRowSlab    rows(rowCapacity);
     NodeStateTable filling;
     NodeStateTable starved;
-
-    rows.prepare(rowCapacity);
 
     filling.bind(rows, 0);
     starved.bind(rows, 1);
@@ -1327,8 +1347,8 @@ TEST_CASE("once every shared row is taken further writes are dropped and the row
     starved.set(NodeStateSlot::Count, starvedNode, droppedValue);
     starved.ref(NodeStateSlot::CrossTree, starvedNode) = sinkValue;
 
-    CHECK(starved.get(NodeStateSlot::Count, starvedNode) == 0);
-    CHECK(starved.ref(NodeStateSlot::CrossTree, starvedNode) == 0);
+    CHECK(starved.get(NodeStateSlot::Count, starvedNode) == NodeStateTable::limitReachedCount);
+    CHECK(starved.ref(NodeStateSlot::CrossTree, starvedNode) == NodeStateTable::limitReachedCount);
     CHECK(filling.get(NodeStateSlot::Count, lastFilledNode) == heldValue);
 
     filling.clear();
@@ -1350,9 +1370,7 @@ TEST_CASE("a pool gives a traversal's rows back when it is erased or cleared, an
     const int erasedCount  = 3;
     const int endedCount   = 4;
 
-    TraversalPool pool;
-
-    pool.prepare(poolCapacity, NodeStateTable::ownRowCapacity, NativeTraversalRule::instance());
+    TraversalPool pool(poolCapacity, ownRowCapacity, NativeTraversalRule::instance());
 
     TraversalPool::Instance* const erased = pool.acquire(erasedRunId, rootId, TraversalInfo::Settings {});
     TraversalPool::Instance* const ended  = pool.acquire(endedRunId, rootId, TraversalInfo::Settings {});
@@ -1474,11 +1492,12 @@ TEST_CASE("a scripted advance never lands on an alternative, and alternatives st
 
     ScriptRunStack runs;
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
     bool alternativeVoiced = false;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
     logic.script     = &script;
     logic.scriptRuns = &runs;
@@ -1513,9 +1532,10 @@ TEST_CASE("a preview at count N voices the alternative the live walk voices on i
 {
     const GraphSnapshot::NodeMap nodes = alternativeShape(1);
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic live;
 
-    live.childSelector.nodeState.prepare();
+    live.childSelector.nodeState.bind(rows, 0);
     live.reset(1, TraversalInfo::Settings {});
     live.begin(nodes, 1, 0);
 
@@ -1555,9 +1575,10 @@ TEST_CASE("a preview ends at its leaf and pushes no counts", "[traversal][previe
     const GraphSnapshot::NodeMap          nodes = chainShape();
     const std::vector<int> expected { 1, 2, 3 };
 
+    NodeRowSlab    rows(ownRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
     logic.reset(1, TraversalInfo::Settings {});
     logic.mode = TraversalMode::Preview;
     logic.beginPreview(nodes, 1, -1);
@@ -1587,10 +1608,11 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
         const GraphSnapshot::NodeMap          nodes = chainShape();
         const std::vector<int> expected { 2, 3, 2, 3, 2, 3, 2 };
 
+        NodeRowSlab      rows(ownRowCapacity);
         TraversalLogic   logic;
         std::vector<int> visited;
 
-        logic.childSelector.nodeState.prepare();
+        logic.childSelector.nodeState.bind(rows, 0);
         logic.reset(1, TraversalInfo::Settings {});
         logic.mode = TraversalMode::Preview;
         logic.beginPreview(nodes, 2, -1);
@@ -1621,10 +1643,11 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
         const GraphSnapshot::NodeMap          nodes = makeMap({ root, leaving, foreignRoot, foreignLeaf });
         const std::vector<int> expected { 2, 5, 6, 2, 5, 6, 2 };
 
+        NodeRowSlab      rows(ownRowCapacity);
         TraversalLogic   logic;
         std::vector<int> visited;
 
-        logic.childSelector.nodeState.prepare();
+        logic.childSelector.nodeState.bind(rows, 0);
         logic.reset(1, TraversalInfo::Settings {});
         logic.mode = TraversalMode::Preview;
         logic.beginPreview(nodes, 2, -1);
@@ -1644,10 +1667,11 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
         const GraphSnapshot::NodeMap          nodes = chainShape();
         const std::vector<int> expected { 2, 3, 2, 3 };
 
+        NodeRowSlab      rows(ownRowCapacity);
         TraversalLogic   logic;
         std::vector<int> visited;
 
-        logic.childSelector.nodeState.prepare();
+        logic.childSelector.nodeState.bind(rows, 0);
         logic.reset(1, TraversalInfo::Settings {});
         logic.mode = TraversalMode::Preview;
         logic.beginPreview(nodes, 2, -1);
@@ -1664,4 +1688,32 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
         CHECK(logic.handleNodeEvent(nodes).kind == TraversalLogic::StepResult::Kind::Ended);
         CHECK(visited == expected);
     }
+}
+
+TEST_CASE("once every row is taken, a count the table holds no row for reads as having reached its limit, and a node it names still reads as none", "[traversal]")
+{
+    constexpr int onlyRow     = 1;
+    constexpr int rowOwner    = 0;
+    constexpr int keptNodeId  = 1;
+    constexpr int rowlessId   = 2;
+    constexpr int untouchedId = 3;
+    constexpr int noNode      = -1;
+
+    NodeRowSlab    rows(onlyRow);
+    NodeStateTable table;
+
+    table.bind(rows, rowOwner);
+
+    const int keptCount    = table.increment(NodeStateSlot::SubRootCount, keptNodeId);
+    const int rowlessCount = table.increment(NodeStateSlot::SubRootCount, rowlessId);
+
+    CHECK(keptCount == 1);
+    CHECK(rowlessCount == NodeStateTable::limitReachedCount);
+    CHECK(table.get(NodeStateSlot::Trigger, untouchedId) == NodeStateTable::limitReachedCount);
+    CHECK(table.get(NodeStateSlot::LastNode, untouchedId) == noNode);
+    CHECK(table.get(NodeStateSlot::SubRootCount, keptNodeId) == keptCount);
+
+    table.clear();
+
+    CHECK(table.get(NodeStateSlot::Trigger, untouchedId) == 0);
 }

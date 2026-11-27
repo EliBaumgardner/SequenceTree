@@ -34,7 +34,7 @@ public:
 
     explicit NoteScheduler(NoteBudget& budget);
 
-    void scheduleNote (const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
+    bool scheduleNote (const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
                        const NoteVoicing& voicing)  noexcept [[clang::nonblocking]];
 
     void continueOrnament (ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]];
@@ -116,14 +116,14 @@ public:
 
     std::vector<ActiveNote> activeNotes;
 
+    NoteBudget& budget;
+
 private:
 
     static void applyVoicing     (ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing);
     static void startOrnamentStep(ActiveNote& note, std::span<const OrnamentInfo::Step> figure, double sample);
 
     static constexpr double velocityPercentScale = 100.0;
-
-    NoteBudget& budget;
 
     std::size_t orderedNotes = 0;
 };

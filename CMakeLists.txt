@@ -62,6 +62,7 @@ add_library(SequenceTreeCore STATIC
         Source/Core/Traversal/NodeStateTable.cpp
         Source/Core/Traversal/ScriptRun.cpp
         Source/Core/Traversal/TraversalLogic.cpp
+        Source/Core/Traversal/TraversalPool.cpp
         Source/Core/Traversal/TraversalRule.cpp
         Source/Core/Traversal/WeightedPick.cpp
 )
@@ -81,7 +82,7 @@ target_link_libraries(SequenceTreeCore PRIVATE
         juce::juce_recommended_lto_flags
 )
 
-target_sources(SequenceTree PRIVATE
+set(SEQUENCETREE_SOURCES
         Source/Processor/PluginProcessor.cpp
         Source/Processor/PluginDocument.cpp
         Source/Processor/Document/RecentPatches.cpp
@@ -168,6 +169,8 @@ target_sources(SequenceTree PRIVATE
         Source/Editor/Rules/TraversalRulesWindow.cpp
 )
 
+target_sources(SequenceTree PRIVATE ${SEQUENCETREE_SOURCES})
+
 target_include_directories(SequenceTree PRIVATE Source)
 
 target_sources(SequenceTree_Standalone PRIVATE
@@ -238,7 +241,7 @@ target_link_libraries(SequenceTree_GraphTests PRIVATE SequenceTree Catch2::Catch
 catch_discover_tests(SequenceTree_GraphTests DISCOVERY_MODE PRE_TEST)
 
 if(SEQUENCETREE_REALTIME_SANITIZER)
-    target_compile_options(SequenceTree     PRIVATE -Werror=function-effects)
+    set_source_files_properties(${SEQUENCETREE_SOURCES} PROPERTIES COMPILE_OPTIONS "-Werror=function-effects")
     target_compile_options(SequenceTreeCore PRIVATE -Werror=function-effects)
 
     add_executable(SequenceTree_RealtimeTests

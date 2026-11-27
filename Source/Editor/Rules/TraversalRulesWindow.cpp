@@ -546,8 +546,22 @@ void TraversalRulesWindow::valueTreeChildOrderChanged(juce::ValueTree& parent, i
 
 void TraversalRulesWindow::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
+    const int ruleId = tree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    const juce::String source = tree.getProperty(ValueTreeIdentifiers::RuleSource).toString();
+
+    const auto match = filePages.find(ruleId);
+
     if (property != ValueTreeIdentifiers::RuleSource) {
         triggerAsyncUpdate();
+
+        return;
+    }
+
+    if (match != filePages.end() && match->second->getDocument().getAllContent() != source) {
+        const juce::ScopedValueSetter<bool> silence(match->second->suppressTextChanged, true);
+
+        match->second->loadContent(source);
     }
 }
 

@@ -5,7 +5,7 @@
 #include <vector>
 
 /*
-    A set of node ids reserved before playback, so adding to it never allocates while audio plays.
+    A set of node ids sized when it is made, so adding to it never allocates while audio plays.
     TraversalDispatcher uses it to remember which nodes one chord has reached.
 
     Each member has a row number: the first id added is row 0, the next new id is row 1, and so on,
@@ -21,15 +21,15 @@ public:
     static constexpr int keyCapacity = maxRows * 2;
     static constexpr int emptyKey    = -1;
 
-    void prepare();
-    void clear  () noexcept [[clang::nonblocking]];
+    NodeRowMap();
+
+    void clear() noexcept [[clang::nonblocking]];
 
     [[nodiscard]] int  find    (int nodeId) const noexcept [[clang::nonblocking]];
     [[nodiscard]] int  claim   (int nodeId) noexcept [[clang::nonblocking]];
     [[nodiscard]] bool contains(int nodeId) const noexcept { return find(nodeId) >= 0; }
 
-    [[nodiscard]] int  getRowCount() const noexcept { return rowCount; }
-    [[nodiscard]] bool isPrepared () const noexcept { return !keys.empty(); }
+    [[nodiscard]] int getRowCount() const noexcept { return rowCount; }
 
 private:
 

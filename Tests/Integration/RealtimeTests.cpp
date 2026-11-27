@@ -47,9 +47,7 @@ TEST_CASE("claiming, reading and giving back shared node state rows stays realti
 
     const int rowsAfterErase = nodeTotal * (poolCapacity - 1);
 
-    TraversalPool pool;
-
-    pool.prepare(poolCapacity, NodeRowSlab::playbackRowCapacity, NativeTraversalRule::instance());
+    TraversalPool pool(poolCapacity, NodeRowSlab::playbackRowCapacity, NativeTraversalRule::instance());
 
     for (int runId = 1; runId <= poolCapacity; ++runId) {
         TraversalPool::Instance* const instance = pool.acquire(runId, rootId, TraversalInfo::Settings {});

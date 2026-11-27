@@ -46,6 +46,7 @@ private:
     void applyStepResult(const TraversalLogic::StepResult& step, const GraphSnapshot::NodeMap& nodes, int runId, int typeId);
     void applyTreeJump  (const TraversalLogic::StepResult& step, TraversalLogic& traversal, TraversalRuntime& runtime, const DispatchContext& context);
     void stepTraversal  (TraversalPool::Instance& instance, int runId, const DispatchContext& context, double expiryTime);
+    void removeWalk     (const TraversalLogic& traversal, int shownNodeId, int runId, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     void dispatchModulator(const GraphSnapshot::Node& node, int runId, const DispatchContext& context, TraversalLogic& traversalLogic, const GraphSnapshot::Node*& modulatorNode,
                            bool isPrimaryRepeat);

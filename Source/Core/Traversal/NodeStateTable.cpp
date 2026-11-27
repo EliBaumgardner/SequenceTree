@@ -3,19 +3,13 @@
 #include <cassert>
 #include <limits>
 
-void NodeStateTable::prepare()
-{
-    ownRows.prepare(ownRowCapacity);
-
-    bind(ownRows, 0);
-}
-
 void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept
 {
     rows            = &sharedRows;
     owner           = rowOwner;
     firstRow        = NodeRowSlab::noRow;
     outOfRangeSinks = NodeRowSlab::defaultRowValues;
+    outOfRows       = false;
 }
 
 void NodeStateTable::clear() noexcept
@@ -28,10 +22,13 @@ void NodeStateTable::clear() noexcept
 
     firstRow        = NodeRowSlab::noRow;
     outOfRangeSinks = NodeRowSlab::defaultRowValues;
+    outOfRows       = false;
 }
 
 int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept
 {
+    const auto slotIndex = static_cast<std::size_t>(slot);
+
     if (!isAddressable(nodeId)) {
         return defaultValue(slot);
     }
@@ -39,7 +36,9 @@ int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept
     const int row = rows->claim(owner, nodeId, firstRow);
 
     if (row < 0) {
-        return defaultValue(slot);
+        outOfRows = true;
+
+        return valuesWithoutRow[slotIndex];
     }
 
     int& count = rows->values[static_cast<std::size_t>(indexOf(slot, row))];
@@ -58,6 +57,10 @@ int NodeStateTable::get(NodeStateSlot slot, int nodeId) const noexcept
     }
 
     const int row = rows->find(owner, nodeId);
+
+    if (row < 0 && outOfRows) {
+        return valuesWithoutRow[static_cast<std::size_t>(slot)];
+    }
 
     if (row < 0) {
         return defaultValue(slot);
@@ -79,7 +82,9 @@ int& NodeStateTable::ref(NodeStateSlot slot, int nodeId) noexcept
     const int row = rows->claim(owner, nodeId, firstRow);
 
     if (row < 0) {
-        outOfRangeSinks[slotIndex] = defaultValue(slot);
+        outOfRows = true;
+
+        outOfRangeSinks[slotIndex] = valuesWithoutRow[slotIndex];
 
         return outOfRangeSinks[slotIndex];
     }
@@ -96,6 +101,8 @@ void NodeStateTable::set(NodeStateSlot slot, int nodeId, int value) noexcept
     const int row = rows->claim(owner, nodeId, firstRow);
 
     if (row < 0) {
+        outOfRows = true;
+
         return;
     }
 

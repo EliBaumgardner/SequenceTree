@@ -208,19 +208,21 @@ void PatchControls::createUntitledPatch()
     resetPatch();
 }
 
-void PatchControls::savePatch(std::function<void()> proceed)
+bool PatchControls::savePatch(std::function<void()> proceed)
 {
     const bool saved = processor.savePatchFile();
 
     if (! saved) {
         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not save patch", "The patch file could not be written.");
 
-        return;
+        return false;
     }
 
     if (proceed) {
         proceed();
     }
+
+    return true;
 }
 
 void PatchControls::saveAs(std::function<void()> proceed)
@@ -244,15 +246,20 @@ void PatchControls::saveAs(std::function<void()> proceed)
 
         const juce::File savedFile = chosen.withFileExtension(StateJson::patchExtension);
 
-        const juce::String savedName = savedFile.getFileNameWithoutExtension();
-        const juce::String savedPath = savedFile.getFullPathName();
-
         PatchProperties savedProperties(patch);
+
+        const juce::String savedName    = savedFile.getFileNameWithoutExtension();
+        const juce::String savedPath    = savedFile.getFullPathName();
+        const juce::String previousName = savedProperties.patchName;
+        const juce::String previousPath = savedProperties.patchFile;
 
         savedProperties.patchName.setValue(savedName, nullptr);
         savedProperties.patchFile.setValue(savedPath, nullptr);
 
-        savePatch(proceed);
+        if (! savePatch(proceed)) {
+            savedProperties.patchName.setValue(previousName, nullptr);
+            savedProperties.patchFile.setValue(previousPath, nullptr);
+        }
     });
 }
 

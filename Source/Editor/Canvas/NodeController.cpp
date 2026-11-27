@@ -27,6 +27,10 @@ NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocum
 
 NodeController::~NodeController()
 {
+    if (nodeCanvas.activeToolHandler != nullptr) {
+        nodeCanvas.activeToolHandler->switchTool(nodeCanvas, CanvasToolHandler::ToolSwitch::Left);
+    }
+
     nodeCanvas.toolHandlers.clear();
 
     nodeCanvas.activeToolHandler = nullptr;

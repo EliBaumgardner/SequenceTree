@@ -87,6 +87,8 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
 
         const NoteScheduler::NoteRole orphanedRole = activeNote.role;
 
+        const bool orphanedConnectionTrigger = activeNote.isConnectionTrigger;
+
         if (context.nodes.find(activeNote.nodeId) != nullptr) {
             continue;
         }
@@ -95,7 +97,7 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
 
         scheduler.removeNote(i);
 
-        if (orphanedRole == NoteScheduler::NoteRole::ChordVoice) {
+        if (orphanedRole == NoteScheduler::NoteRole::ChordVoice || orphanedConnectionTrigger) {
             continue;
         }
 

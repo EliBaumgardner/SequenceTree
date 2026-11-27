@@ -49,7 +49,7 @@ void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce:
         clearDurationOverride(candidate.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, nodeId));
     }
 
-    while (moved.isValid()) {
+    for (int visited = 0; moved.isValid() && visited < figure.getNumChildren(); ++visited) {
         const juce::ValueTree outgoing = moved.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);
 
         const juce::Point<int> movedFrom { moved.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition), moved.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition) };

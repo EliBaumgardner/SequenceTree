@@ -19,18 +19,20 @@
 namespace ArrowInfo
 {
 
-enum class Type    { Node   = 0, Traversal    = 2, CrossRootTree = 3, StepIntoTree = 4 };
-enum class Binding { NoBind = 0, PitchBind  = 1, DurationBind = 2 };
+enum class Type    { Node   = 0, Traversal = 2, CrossRootTree = 3, StepIntoTree = 4 };
+enum class Binding { NoBind = 0, PitchBind = 1, DurationBind  = 2 };
 
-inline constexpr int    noDurationOverride             = -1;
-inline constexpr float  pixelsPerGridSpace             = 50.0f;
-inline constexpr double millisecondsPerGridSpace       = 250.0;
-inline constexpr double semitonesPerGridSpace          = 1.0;
-inline constexpr double maximumDurationMs              = 3600000.0;
-inline constexpr double millisecondsPerSecond          = 1000.0;
-inline constexpr int    millisecondsPerDurationPercent = 10;
-inline constexpr int    maximumDurationPercent         = 100;
-inline constexpr double maximumSemitoneOffset          = 127.0;
+inline constexpr double millisecondsPerGridSpace = 250.0;
+inline constexpr double semitonesPerGridSpace    = 1.0;
+inline constexpr double maximumDurationMs        = 3600000.0;
+inline constexpr double millisecondsPerSecond    = 1000.0;
+inline constexpr double maximumSemitoneOffset    = 127.0;
+
+inline constexpr int noDurationOverride             = -1;
+inline constexpr int millisecondsPerDurationPercent = 10;
+inline constexpr int maximumDurationPercent         = 100;
+
+inline constexpr float pixelsPerGridSpace = 50.0f;
 
 struct Settings {
     Type type = Type::Node;
@@ -49,17 +51,17 @@ struct Settings {
     {
         return info.xBinding == binding || info.yBinding == binding;
     }
-    //template maybe
+
     static int durationFromDelta(const Settings& info, int deltaX, int deltaY)
     {
         const double offsetX = deltaX;
         const double offsetY = deltaY;
 
+        double gridSpaces = 0.0;
+
         if (info.durationOverride != noDurationOverride) {
             return info.durationOverride;
         }
-
-        double gridSpaces = 0.0;
 
         if (info.xBinding == Binding::DurationBind) {
             gridSpaces += std::abs(offsetX) * info.xMultiplier / pixelsPerGridSpace;

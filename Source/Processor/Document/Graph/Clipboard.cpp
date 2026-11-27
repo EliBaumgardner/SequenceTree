@@ -128,7 +128,20 @@ void Clipboard::connectClipboardNodes(const PasteLayout& layout) const
             const auto copiedChild        = layout.idMap.find(originalChildId);
 
             if (copiedChild != layout.idMap.end()) {
+                const juce::ValueTree copiedChildNode = contents.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, originalChildId);
+
+                const NodeProperties copiedChildProperties(copiedChildNode);
+
+                NodeProperties pastedChildProperties(graphState.getNode(copiedChild->second));
+
                 graphState.connectNodes(parentId, copiedChild->second, &undoManager);
+
+                if (copiedChildProperties.nodeColour.isUsingDefault()) {
+                    pastedChildProperties.nodeColour.resetToDefault(&undoManager);
+                }
+                else {
+                    pastedChildProperties.nodeColour.setValue(copiedChildProperties.nodeColour, &undoManager);
+                }
 
                 juce::ValueTree pastedArrow = graphState.getConnection(parentId, copiedChild->second);
 
@@ -292,15 +305,16 @@ Clipboard::PasteLayout Clipboard::buildPasteLayout() const
 {
     PasteLayout layout;
 
-    layout.parentOf  = mapClipboardParents();
-    layout.discarded = findDiscardedOrphans(layout.parentOf);
+    auto isDiscarded = [&layout](int nodeId) { return layout.discarded.count(nodeId) > 0; };
 
-    for (auto link = layout.parentOf.begin(); link != layout.parentOf.end(); ) {
-        const bool linksDiscarded = layout.discarded.count(link->first)  > 0
-                                 || layout.discarded.count(link->second) > 0;
+    layout.parentsOf = mapClipboardParents();
+    layout.discarded = findDiscardedOrphans(layout.parentsOf);
 
-        if (linksDiscarded) {
-            link = layout.parentOf.erase(link);
+    for (auto link = layout.parentsOf.begin(); link != layout.parentsOf.end(); ) {
+        std::erase_if(link->second, isDiscarded);
+
+        if (isDiscarded(link->first) || link->second.empty()) {
+            link = layout.parentsOf.erase(link);
         }
         else {
             link = std::next(link);
@@ -309,12 +323,14 @@ Clipboard::PasteLayout Clipboard::buildPasteLayout() const
 
     layout.promotedToRoot = findOrphansToPromote(layout);
 
-    for (const int head : findRootlessHeads(layout)) {
-        layout.promotedToRoot.insert(head);
+    for (std::set<int> heads = findRootlessHeads(layout); ! heads.empty(); heads = findRootlessHeads(layout)) {
+        layout.promotedToRoot.merge(heads);
     }
 
-    layout.idMap          = allocatePastedIds(layout);
-    layout.rootIdOf       = resolvePastedRootIds(layout);
+    layout.discarded.merge(findUnreachedNodes(layout));
+
+    layout.idMap    = allocatePastedIds(layout);
+    layout.rootIdOf = resolvePastedRootIds(layout);
 
     return layout;
 }
@@ -500,34 +516,37 @@ std::vector<juce::ValueTree> Clipboard::pastedSources(const PasteLayout& layout)
     return sources;
 }
 
-std::map<int,int> Clipboard::mapClipboardParents() const
+std::map<int, std::set<int>> Clipboard::mapClipboardParents() const
 {
     const std::vector<juce::ValueTree> nodes = clipboardNodes();
 
-    std::set<int> clipboardIds;
+    std::map<int, std::set<int>> parentsOf;
+
+    std::set<int> nonRootIds;
+
     for (const juce::ValueTree& node : nodes) {
         const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-        clipboardIds.insert(nodeId);
+        if (! isRootNodeType(node)) {
+            nonRootIds.insert(nodeId);
+        }
     }
-
-    std::map<int,int> parentOf;
 
     for (const juce::ValueTree& parent : nodes) {
         const int parentId = parent.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
         const juce::ValueTree childrenIds = parent.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
 
-        for (int child = 0; child < childrenIds.getNumChildren(); ++child) {
-            const int childId = childrenIds.getChild(child).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        for (const juce::ValueTree& childIdTree : childrenIds) {
+            const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-            if (clipboardIds.count(childId) > 0 && parentOf.count(childId) == 0) {
-                parentOf[childId] = parentId;
+            if (nonRootIds.count(childId) > 0) {
+                parentsOf[childId].insert(parentId);
             }
         }
     }
 
-    return parentOf;
+    return parentsOf;
 }
 
 std::map<int,int> Clipboard::allocatePastedIds(const PasteLayout& layout) const
@@ -550,39 +569,40 @@ std::map<int,int> Clipboard::resolvePastedRootIds(const PasteLayout& layout) con
     for (const juce::ValueTree& node : pastedSources(layout)) {
         const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-        juce::ValueTree ancestor = node;
-        std::set<int>   visited;
+        std::vector<int> ancestorIds { nodeId };
 
-        while (true) {
-            const int ancestorId = ancestor.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        std::set<int> visited { nodeId };
+
+        for (std::size_t next = 0; next < ancestorIds.size() && rootIdOf.count(nodeId) == 0; ++next) {
+            const int ancestorId = ancestorIds[next];
+
+            const juce::ValueTree ancestor = contents.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ancestorId);
+
+            const auto parents = layout.parentsOf.find(ancestorId);
 
             if (isRootNodeType(ancestor) || layout.promotedToRoot.count(ancestorId) > 0) {
                 rootIdOf[nodeId] = layout.idMap.at(ancestorId);
-                break;
             }
-
-            const auto parent = layout.parentOf.find(ancestorId);
-
-            if (parent == layout.parentOf.end() || !visited.insert(ancestorId).second) {
-                const NodeProperties ancestorProperties(ancestor);
-
-                rootIdOf[nodeId] = ancestorProperties.rootNodeId;
-
-                break;
+            else if (parents != layout.parentsOf.end()) {
+                for (const int parentId : parents->second) {
+                    if (visited.insert(parentId).second) {
+                        ancestorIds.push_back(parentId);
+                    }
+                }
             }
-
-            ancestor = contents.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, parent->second);
         }
     }
 
     return rootIdOf;
 }
 
-std::set<int> Clipboard::findDiscardedOrphans(const std::map<int,int>& parentOf) const
+std::set<int> Clipboard::findDiscardedOrphans(const std::map<int, std::set<int>>& parentsOf) const
 {
     const std::vector<juce::ValueTree> nodes = clipboardNodes();
 
     std::set<int> discarded;
+
+    auto isDiscarded = [&discarded](int nodeId) { return discarded.count(nodeId) > 0; };
 
     for (bool foundMore = true; foundMore; ) {
         foundMore = false;
@@ -594,8 +614,8 @@ std::set<int> Clipboard::findDiscardedOrphans(const std::map<int,int>& parentOf)
                 continue;
             }
 
-            const auto parent = parentOf.find(nodeId);
-            const bool orphaned = parent == parentOf.end() || discarded.count(parent->second) > 0;
+            const auto parents  = parentsOf.find(nodeId);
+            const bool orphaned = parents == parentsOf.end() || std::ranges::all_of(parents->second, isDiscarded);
 
             if (orphaned && (!canBecomeRoot(node) || copiedChordMemberIds.count(nodeId) > 0)) {
                 discarded.insert(nodeId);
@@ -618,7 +638,7 @@ std::set<int> Clipboard::findOrphansToPromote(const PasteLayout& layout) const
             continue;
         }
 
-        if (layout.parentOf.count(nodeId) == 0) {
+        if (layout.parentsOf.count(nodeId) == 0) {
             promoted.insert(nodeId);
         }
     }
@@ -628,46 +648,40 @@ std::set<int> Clipboard::findOrphansToPromote(const PasteLayout& layout) const
 
 std::set<int> Clipboard::findRootlessHeads(const PasteLayout& layout) const
 {
-    std::map<int, std::vector<int>> adjacency;
+    const std::set<int> unreached = findUnreachedNodes(layout);
 
-    for (const auto& [childId, parentId] : layout.parentOf) {
-        adjacency[childId].push_back(parentId);
-        adjacency[parentId].push_back(childId);
-    }
+    std::map<int, std::vector<int>> adjacency;
 
     std::set<int> visited;
     std::set<int> heads;
 
-    for (const juce::ValueTree& node : pastedSources(layout)) {
-        const int startId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    for (const auto& [childId, parentIds] : layout.parentsOf) {
+        for (const int parentId : parentIds) {
+            adjacency[childId].push_back(parentId);
+            adjacency[parentId].push_back(childId);
+        }
+    }
 
-        if (!visited.insert(startId).second) {
+    for (const int startId : unreached) {
+        if (! visited.insert(startId).second) {
             continue;
         }
 
         std::set<int>    component { startId };
         std::vector<int> frontier  { startId };
 
-        while (!frontier.empty()) {
+        while (! frontier.empty()) {
             const int current = frontier.back();
+
             frontier.pop_back();
 
             for (const int neighbour : adjacency[current]) {
-                if (visited.insert(neighbour).second) {
+                if (unreached.count(neighbour) > 0 && visited.insert(neighbour).second) {
                     component.insert(neighbour);
+
                     frontier.push_back(neighbour);
                 }
             }
-        }
-
-        const bool alreadyRooted = std::ranges::any_of(component,
-            [this, &layout](int memberId) {
-                return layout.promotedToRoot.count(memberId) > 0
-                    || isRootNodeType(contents.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, memberId));
-            });
-
-        if (alreadyRooted) {
-            continue;
         }
 
         const int head = chooseComponentHead(layout, component);
@@ -678,4 +692,52 @@ std::set<int> Clipboard::findRootlessHeads(const PasteLayout& layout) const
     }
 
     return heads;
+}
+
+std::set<int> Clipboard::findUnreachedNodes(const PasteLayout& layout) const
+{
+    std::map<int, std::vector<int>> childrenOf;
+
+    std::set<int> reached;
+    std::set<int> unreached;
+
+    std::vector<int> frontier;
+
+    for (const auto& [childId, parentIds] : layout.parentsOf) {
+        for (const int parentId : parentIds) {
+            childrenOf[parentId].push_back(childId);
+        }
+    }
+
+    for (const juce::ValueTree& node : pastedSources(layout)) {
+        const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+        if (isRootNodeType(node) || layout.promotedToRoot.count(nodeId) > 0) {
+            reached.insert(nodeId);
+
+            frontier.push_back(nodeId);
+        }
+    }
+
+    while (! frontier.empty()) {
+        const int current = frontier.back();
+
+        frontier.pop_back();
+
+        for (const int childId : childrenOf[current]) {
+            if (reached.insert(childId).second) {
+                frontier.push_back(childId);
+            }
+        }
+    }
+
+    for (const juce::ValueTree& node : pastedSources(layout)) {
+        const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+        if (reached.count(nodeId) == 0) {
+            unreached.insert(nodeId);
+        }
+    }
+
+    return unreached;
 }

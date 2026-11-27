@@ -40,7 +40,8 @@ private:
     void chooseFileToOpen    ();
     void createUntitledPatch ();
 
-    void savePatch(std::function<void()> proceed);
+    bool savePatch(std::function<void()> proceed);
+
     void saveAs   (std::function<void()> proceed);
     void openPatch(const juce::File& chosen);
     void loadPatch(const juce::File& chosen);

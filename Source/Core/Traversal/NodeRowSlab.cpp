@@ -2,18 +2,15 @@
 
 #include <algorithm>
 #include <bit>
+#include <cassert>
 
-void NodeRowSlab::prepare(int capacity)
+NodeRowSlab::NodeRowSlab(int capacity)
 {
+    assert(capacity > 0);
+
     const std::size_t rowTotal    = static_cast<std::size_t>(capacity);
     const std::size_t bucketTotal = std::bit_ceil(rowTotal * bucketsPerRow);
     const std::size_t valueTotal  = rowTotal * slotCount;
-
-    if (ownerOfRow.size() == rowTotal) {
-        resetAll();
-
-        return;
-    }
 
     values     .assign(valueTotal, 0);
     rowOfBucket.assign(bucketTotal, noRow);
@@ -53,7 +50,7 @@ void NodeRowSlab::resetAll() noexcept [[clang::nonblocking]]
 {
     const int lastRow = static_cast<int>(nextRow.size()) - 1;
 
-    const bool alreadyEmpty = nextRow.empty() || (rowsInUse == 0 && firstFreeRow != noRow);
+    const bool alreadyEmpty = rowsInUse == 0 && firstFreeRow != noRow;
 
     if (alreadyEmpty) {
         return;
@@ -73,20 +70,12 @@ void NodeRowSlab::resetAll() noexcept [[clang::nonblocking]]
 
 int NodeRowSlab::find(int owner, int nodeId) const noexcept [[clang::nonblocking]]
 {
-    if (rowOfBucket.empty()) {
-        return noRow;
-    }
-
     const std::size_t bucket = findBucket(owner, nodeId);
-
     return rowOfBucket[bucket];
 }
 
 int NodeRowSlab::claim(int owner, int nodeId, int& firstRow) noexcept [[clang::nonblocking]]
 {
-    if (rowOfBucket.empty()) {
-        return noRow;
-    }
 
     const std::size_t bucket = findBucket(owner, nodeId);
 

@@ -55,6 +55,7 @@ private:
     void publishQueuedGraphs ();
 
     void createRTNodes          (juce::ValueTree rootNodeValueTree, NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap);
+    void linkRTNodeParents      (NodeBuildMap& builtNodes, const std::unordered_map<int, juce::ValueTree>& tempNodeMap);
     void createRTNodeConnections(NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap);
 
     void fillDurationMap  (const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode);
@@ -63,6 +64,8 @@ private:
 
     void rememberStructureChange(const juce::ValueTree& parent, const juce::ValueTree& child);
     void rememberOwners         (juce::ValueTree graphOwner, const juce::ValueTree& reshapedNode);
+
+    GraphSnapshot::Node makeRTNode(const juce::ValueTree& nodeValueTree, int nodeId);
 
     static void             collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys);
     static void             classifyRootConnection   (const juce::ValueTree& parentValueTree, const juce::ValueTree& childIdTree,

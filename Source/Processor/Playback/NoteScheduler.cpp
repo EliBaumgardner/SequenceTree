@@ -9,10 +9,11 @@ NoteScheduler::NoteScheduler(NoteBudget& budget) : budget(budget)
     activeNotes.reserve(maxExpectedActiveNotes);
 }
 
-void NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
+bool NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
                                  const NoteVoicing& voicing) noexcept [[clang::nonblocking]]
 {
     const bool isConnectionTrigger = trigger == NoteTrigger::Connection;
+    const bool isHeard             = context.output == NoteOutput::Heard;
 
     const double durationSamples = timing.duration / ArrowInfo::millisecondsPerSecond * context.sampleRate / timing.tempoMultiplier;
     const double lengthInSamples = juce::jmax(1.0, durationSamples);
@@ -22,7 +23,11 @@ void NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role,
     ActiveNote newNote;
 
     if (activeNotes.size() >= activeNotes.capacity()) {
-        return;
+        if (isHeard) {
+            budget.notesDropped = true;
+        }
+
+        return false;
     }
 
     newNote.runId               = timing.runId;
@@ -51,15 +56,23 @@ void NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role,
     }
 
     sendNoteOn(activeNotes.back(), context, noteOnSample);
+
+    return true;
 }
 
 void NoteScheduler::continueOrnament(ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]]
 {
     const int noteOnSample = static_cast<int>(sample);
 
+    const bool isHeard = context.output == NoteOutput::Heard;
+
     std::span<const OrnamentInfo::Step> figure;
 
     if (activeNotes.size() >= activeNotes.capacity()) {
+        if (isHeard) {
+            budget.notesDropped = true;
+        }
+
         return;
     }
 
@@ -194,24 +207,27 @@ bool NoteScheduler::isNodeAudible(NodeInfo::Kind nodeType) noexcept [[clang::non
 
 void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing)
 {
-    if (!note.isConnectionTrigger && !node.notes.empty()) {
+    const bool takesVoicing = !note.isConnectionTrigger;
+    const bool hasNoteData  = takesVoicing && !node.notes.empty();
+
+    if (hasNoteData) {
         const GraphSnapshot::Note& noteData = node.notes[0];
 
         note.event.pitch       = noteData.pitch;
         note.event.velocity    = noteData.velocity;
         note.event.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, noteData.midiChannel);
+    }
 
-        if (voicing.pitchOverride >= 0) {
-            note.event.pitch = voicing.pitchOverride;
-        }
+    if (takesVoicing && voicing.pitchOverride >= 0) {
+        note.event.pitch = voicing.pitchOverride;
+    }
 
-        if (voicing.velocityOverride >= 0) {
-            note.event.velocity = voicing.velocityOverride;
-        }
+    if (takesVoicing && voicing.velocityOverride >= 0) {
+        note.event.velocity = voicing.velocityOverride;
+    }
 
-        if (note.event.velocity <= 0) {
-            note.event.velocity = GraphSnapshot::Note::fallbackValue;
-        }
+    if (takesVoicing && note.event.velocity <= 0) {
+        note.event.velocity = GraphSnapshot::Note::fallbackValue;
     }
 
     if (voicing.channel >= 1) {

@@ -37,15 +37,18 @@ static GraphSnapshot::NodeMap twoNodeGraph()
     return GraphSnapshot::NodeMap { { parent, child } };
 }
 
+static constexpr int testRowCapacity = 1024;
+
 struct ScriptFixture
 {
-    GraphSnapshot::NodeMap        nodes = twoNodeGraph();
-    NodeStateTable nodeState;
-    ScriptMembers  members {};
-    ScriptGlobals  globals;
-    ScriptRunStack runs;
+    GraphSnapshot::NodeMap nodes = twoNodeGraph();
+    NodeRowSlab            rows  { testRowCapacity };
+    NodeStateTable         nodeState;
+    ScriptMembers          members {};
+    ScriptGlobals          globals;
+    ScriptRunStack         runs;
 
-    ScriptFixture() { nodeState.prepare(); }
+    ScriptFixture() { nodeState.bind(rows, 0); }
 
     ScriptRunContext context(const RTScript& script, ScriptWrites writes, ScriptHost* host)
     {
@@ -522,9 +525,10 @@ TEST_CASE("a script compiled at the address of a freed one still starts its memb
 
     ScriptRunStack runs;
 
+    NodeRowSlab    rows(testRowCapacity);
     TraversalLogic logic;
 
-    logic.childSelector.nodeState.prepare();
+    logic.childSelector.nodeState.bind(rows, 0);
 
     logic.script     = &held;
     logic.scriptRuns = &runs;
@@ -549,11 +553,12 @@ TEST_CASE("variables outside the class are shared by every traversal and start a
 
     ScriptRunStack runs;
 
+    NodeRowSlab    rows(testRowCapacity);
     TraversalLogic first;
     TraversalLogic second;
 
-    first.childSelector.nodeState.prepare();
-    second.childSelector.nodeState.prepare();
+    first.childSelector.nodeState.bind(rows, 0);
+    second.childSelector.nodeState.bind(rows, 1);
 
     first.script  = &compiled.script;
     second.script = &compiled.script;

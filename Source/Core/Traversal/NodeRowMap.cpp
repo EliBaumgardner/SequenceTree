@@ -2,19 +2,11 @@
 
 #include <cstdint>
 
-void NodeRowMap::prepare()
+NodeRowMap::NodeRowMap()
+    : keys    (keyCapacity, emptyKey),
+      rowOfKey(keyCapacity, 0),
+      keyOfRow(maxRows, 0)
 {
-    if (keys.size() == static_cast<std::size_t>(keyCapacity)) {
-        clear();
-
-        return;
-    }
-
-    keys    .assign(keyCapacity, emptyKey);
-    rowOfKey.assign(keyCapacity, 0);
-    keyOfRow.assign(maxRows, 0);
-
-    rowCount = 0;
 }
 
 void NodeRowMap::clear() noexcept
@@ -41,7 +33,7 @@ std::size_t NodeRowMap::findSlot(int nodeId) const noexcept
 
 int NodeRowMap::find(int nodeId) const noexcept
 {
-    if (nodeId < 0 || keys.empty()) {
+    if (nodeId < 0) {
         return -1;
     }
 
@@ -52,7 +44,7 @@ int NodeRowMap::find(int nodeId) const noexcept
 
 int NodeRowMap::claim(int nodeId) noexcept
 {
-    if (nodeId < 0 || keys.empty()) {
+    if (nodeId < 0) {
         return -1;
     }
 

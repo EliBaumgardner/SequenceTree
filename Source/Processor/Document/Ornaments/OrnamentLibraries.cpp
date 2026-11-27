@@ -394,11 +394,13 @@ void OrnamentLibraries::saveLibrary(const juce::ValueTree& library, LibraryFolde
         const juce::File renamed = folder.getNonexistentChildFile(folderName, "", false);
 
         if (libraryFolder.folder.moveFileTo(renamed)) {
-            libraryFolder.folder = renamed;
+            libraryFolder.folder    = renamed;
+            libraryFolder.savedName = libraryName;
         }
     }
-
-    libraryFolder.savedName = libraryName;
+    else {
+        libraryFolder.savedName = libraryName;
+    }
 
     if (! libraryFolder.folder.createDirectory().wasOk()) {
         return;
@@ -421,27 +423,37 @@ void OrnamentLibraries::saveLibrary(const juce::ValueTree& library, LibraryFolde
         const juce::String ornamentUid  = ornamentInfo.ornamentUid;
         const juce::String ornamentName = ornamentInfo.ornamentName;
 
-        juce::String                            fileName     = juce::File::createLegalFileName(ornamentName.trim());
-        OrnamentFile&                           ornamentFile = libraryFolder.ornamentFiles[ornamentUid];
-        const juce::String                      previousName = ornamentFile.fileName;
-        const std::unique_ptr<juce::XmlElement> xml          = ornament.createXml();
+        OrnamentFile& ornamentFile = libraryFolder.ornamentFiles[ornamentUid];
+
+        const juce::String previousName = ornamentFile.fileName;
+
+        juce::String fileName   = juce::File::createLegalFileName(ornamentName.trim());
+        juce::String targetName = previousName;
+
+        const std::unique_ptr<juce::XmlElement> xml = ornament.createXml();
 
         if (fileName.isEmpty()) {
             fileName = "Ornament";
         }
 
         if (previousName.isEmpty() || ornamentFile.savedName != ornamentName) {
-            ornamentFile.fileName = libraryFolder.folder.getNonexistentChildFile(fileName, ornamentExtension, false).getFileName();
+            targetName = libraryFolder.folder.getNonexistentChildFile(fileName, ornamentExtension, false).getFileName();
         }
-
-        ornamentFile.savedName = ornamentName;
 
         xml->setAttribute(ValueTreeIdentifiers::OrnamentIndex, index);
 
-        const juce::TemporaryFile temporaryFile(libraryFolder.folder.getChildFile(ornamentFile.fileName));
+        const juce::TemporaryFile temporaryFile(libraryFolder.folder.getChildFile(targetName));
 
-        if (xml->writeTo(temporaryFile.getFile()) && temporaryFile.overwriteTargetFileWithTemporary()
-            && previousName.isNotEmpty() && previousName != ornamentFile.fileName) {
+        const bool written = xml->writeTo(temporaryFile.getFile()) && temporaryFile.overwriteTargetFileWithTemporary();
+
+        if (! written) {
+            continue;
+        }
+
+        ornamentFile.fileName  = targetName;
+        ornamentFile.savedName = ornamentName;
+
+        if (previousName.isNotEmpty() && previousName != targetName) {
             libraryFolder.folder.getChildFile(previousName).deleteFile();
         }
     }

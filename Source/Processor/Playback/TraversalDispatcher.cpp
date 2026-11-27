@@ -12,8 +12,6 @@ TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)
 {
     const int chordFrontierCapacity = NodeRowMap::maxRows + 1;
 
-    chordVisits.prepare();
-
     chordFrontier   .reserve(chordFrontierCapacity);
     crossTreeScratch.reserve(TraversalLogic::maxCrossTreeTargets);
 }
@@ -139,7 +137,15 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId,
 
     const NoteScheduler::NoteTiming stepTiming { .runId = runId, .duration = plan.duration, .sample = sample, .tempoMultiplier = plan.tempoMultiplier };
 
-    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, stepTiming, context, plan.voicing);
+    const bool scheduled = scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, stepTiming, context, plan.voicing);
+
+    if (! scheduled) {
+        removeWalk(traversalLogic, node.nodeID, runId, context);
+
+        --dispatchDepth;
+
+        return;
+    }
 
     if (plan.voicing.sound == NoteScheduler::Sound::Audible) {
         pushChordNotes(dispatch, context, plan.nodeCount, chordTranspose);
@@ -173,22 +179,7 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
     TraversalRuntime& runtime   = traversalInstance->runtime;
 
     if (runtime.pendingRemoval) {
-        const int removedTypeId = traversal.traversal.key.typeId;
-
-        bridge.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
-
-        if (traversal.primary.alternativeTarget != -1) {
-            bridge.highlightNode(traversal.primary.alternativeTarget, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
-        }
-
-        if (traversal.mod.isActive()) {
-            hideModulatorHighlight(traversal.mod.walker, runId, removedTypeId);
-        }
-
-        bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
-        bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
-
-        context.traversalMap.erase(runId);
+        removeWalk(traversal, expiredNote.nodeId, runId, context);
 
         return;
     }
@@ -205,7 +196,7 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
         }
     }
     else if (type == NodeInfo::Kind::Root|| type == NodeInfo::Kind::Node) {
-        const GraphSnapshot::Node* currentEntry = nodes.find(traversal.primary.target);
+        const GraphSnapshot::Node* currentEntry = nodes.find(expiredNote.nodeId);
 
         int repeatValue = 1;
 
@@ -400,6 +391,26 @@ void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int r
 
         bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
     }
+}
+
+void TraversalDispatcher::removeWalk(const TraversalLogic& traversal, int shownNodeId, int runId, const DispatchContext& context) noexcept [[clang::nonblocking]]
+{
+    const int removedTypeId = traversal.traversal.key.typeId;
+
+    bridge.highlightNode(shownNodeId, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
+
+    if (traversal.primary.alternativeTarget != -1) {
+        bridge.highlightNode(traversal.primary.alternativeTarget, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
+    }
+
+    if (traversal.mod.isActive()) {
+        hideModulatorHighlight(traversal.mod.walker, runId, removedTypeId);
+    }
+
+    bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
+    bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+
+    context.traversalMap.erase(runId);
 }
 
 void TraversalDispatcher::dispatchModulator(const GraphSnapshot::Node& node, int runId, const DispatchContext& context,
