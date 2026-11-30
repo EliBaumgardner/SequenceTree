@@ -5,7 +5,7 @@
 #include "Processor/Channels/CommandFifo.h"
 #include "Processor/Channels/EditorCommands.h"
 #include "DispatchContext.h"
-#include "TraversalDispatcher.h"
+#include "Processor/Playback/Dispatch/TraversalDispatcher.h"
 #include "Core/Model/GraphSnapshot.h"
 #include "Core/Script/RTScript.h"
 #include <atomic>

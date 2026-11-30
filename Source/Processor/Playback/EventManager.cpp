@@ -1,5 +1,7 @@
 #include "EventManager.h"
 
+#include <algorithm>
+
 EventManager::EventManager(AudioUIBridge& bridgeRef, NoteBudget& budget)
     : bridge   (bridgeRef),
       scheduler(budget)
@@ -26,12 +28,19 @@ void EventManager::followTempo(double tempoMultiplier) noexcept [[clang::nonbloc
 
 void EventManager::processEvents(int numSamples, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
+    const double blockLength = static_cast<double>(numSamples);
+
+    const bool isHeard = context.output == NoteOutput::Heard;
+
+    const auto isDueInBlock = [blockLength](const FlagScheduler::PendingStart& pending) { return pending.active && pending.remainingSamples < blockLength; };
+
     handleOrphanNotes(context);
 
     for (int eventsProcessed = 0; eventsProcessed < maxEventsPerBlock; ++eventsProcessed)
     {
         const NoteScheduler::ActiveNote* const nextNote = scheduler.nextToExpire();
-        double expiringTime = static_cast<double>(numSamples);
+
+        double expiringTime = blockLength;
 
         if (nextNote != nullptr) {
             expiringTime = juce::jmin(expiringTime, nextNote->remainingSamples);
@@ -41,7 +50,7 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
             continue;
         }
 
-        if (expiringTime >= static_cast<double>(numSamples)) {
+        if (expiringTime >= blockLength) {
             break;
         }
 
@@ -66,6 +75,15 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
         }
 
         dispatcher.handleExpiredNote(expiredNote, expiryTime, context);
+    }
+
+    const NoteScheduler::ActiveNote* const deferredNote = scheduler.nextToExpire();
+
+    const bool noteDeferred  = deferredNote != nullptr && deferredNote->remainingSamples < blockLength;
+    const bool startDeferred = std::ranges::any_of(dispatcher.flagScheduler.pendingStarts, isDueInBlock);
+
+    if (isHeard && (noteDeferred || startDeferred)) {
+        scheduler.budget.eventsDeferred = true;
     }
 
     dispatcher.flagScheduler.advance(numSamples);

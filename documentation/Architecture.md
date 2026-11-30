@@ -64,7 +64,7 @@ Playback runs entirely inside `processBlock` on the audio thread. Three levels o
 2. **`TraversalLogic`** (`Source/Core/Traversal/`) is one walk. It holds the node it is on, and on each `handleNodeEvent` it picks the next node through the script when one is set (run by `ScriptRun`), or otherwise through its `ChildSelector`, which keeps the counts in a `NodeStateTable` and asks the active `TraversalRule`. The modulator walk under it is a `ModulatorWalk`: it starts when the main walk enters the modulator's host, steps while the main walk stays under the host, stops when it leaves, and chooses through the same `ChildSelector`. It returns a `StepResult` and produces no MIDI. This folder uses no JUCE, which is what lets `SequenceTree_Tests` compile it on its own.
 3. **`EventManager`** (one for playback, one for preview) moves time forward. `processEvents` finds each note ending inside the block and handles it at its exact sample. It owns:
    - `NoteScheduler`: the sounding notes (`activeNotes`), note-ons on `scheduleNote` and note-offs on `expireNext`.
-   - `TraversalDispatcher`: turns a step into output. `handleExpiredNote` steps the `TraversalLogic`, and `pushNote` plays the node it entered, with its chord, modulator, cross-tree jumps and traversal flags, and pushes canvas commands into the bridge. It owns `FlagScheduler`, which fires traversal flags and holds delayed traversal starts.
+   - `TraversalDispatcher` (in `Playback/Dispatch/`): turns a step into output. `handleExpiredNote` steps the `TraversalLogic` through `TraversalStepper`, and `pushNote` works out the note with `NotePlan` and plays it, handing its chord to `ChordScheduler`, its cross root tree connections to `CrossRootScheduler`, its traversal flags to `FlagScheduler` and its canvas commands to `TraversalDisplay`, which pushes them into the bridge.
 
 One block, in order:
 
@@ -167,7 +167,7 @@ The top level follows the two roots, plus the code that uses no JUCE, which both
 | `Source/Processor/` | `PluginProcessor`, `PluginDocument` | `Core`, `Processor`, and `Editor/PluginEditor.h` for `createEditor` and `applyRestoredState` |
 | `Source/Processor/Document/` | the document; `Graph/` holds `GraphState` and the parts and operations built on it, `Ornaments/` the ornament libraries, figures and symbols | `Core`, `Processor` |
 | `Source/Processor/AudioModel/` | `RTGraphBuilder`, `AudioSnapshotPublisher` | `Core`, `Processor` |
-| `Source/Processor/Playback/` | the session, the dispatcher, the schedulers, `PlaybackEngine` | `Core`, `Processor` |
+| `Source/Processor/Playback/` | the session, the event managers, `NoteScheduler`, `PlaybackEngine`; `Dispatch/` holds the dispatcher and the parts it owns | `Core`, `Processor` |
 | `Source/Processor/Channels/` | `AudioUIBridge`, `CommandFifo`, `VirtualMidiOutput` | `Core`, `Processor` |
 | `Source/Editor/` | `PluginEditor`, `EditorCommandManager` and the components, one folder per feature: `Canvas/` (the graph canvas, `NodeController` and the gesture features of one class), `Nodes/`, `Encapsulation/`, `ArrowSettings/`, `Paint/`, `Ornaments/` (`OrnamentWindow` with `Builder/` and `Library/`, and `Marks/` for ornaments on the graph), `Rules/`, `Bars/` (the title and bottom bars), `Menus/` (the side panel) | everything |
 

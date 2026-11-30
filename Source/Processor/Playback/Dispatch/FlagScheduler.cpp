@@ -19,6 +19,8 @@ void FlagScheduler::dispatchFlags(const GraphSnapshot::Node& node, const Travers
 
         const GraphSnapshot::Node* childNode = context.nodes.find(childId);
 
+        const std::vector<TraversalInfo::Key>& disabled = connection.disabledTraversals;
+
         if (childNode == nullptr) {
             continue;
         }
@@ -32,8 +34,6 @@ void FlagScheduler::dispatchFlags(const GraphSnapshot::Node& node, const Travers
         if (flagNode.countLimit <= 0 || parentCount % flagNode.countLimit != 0) {
             continue;
         }
-
-        const std::vector<TraversalInfo::Key>& disabled = connection.disabledTraversals;
 
         if (std::ranges::find(disabled, hostKey) != disabled.end()) {
             continue;
@@ -119,6 +119,8 @@ void FlagScheduler::queueRemoval(const GraphSnapshot::Node& flagNode, int hostRu
 {
     const TraversalInfo::Key targetKey = flagNode.flag.traversal.key;
 
+    TraversalPool::Instance* const hostInstance = traversalMap.find(hostRunId);
+
     if (targetKey.typeId <= 0) {
         return;
     }
@@ -126,8 +128,6 @@ void FlagScheduler::queueRemoval(const GraphSnapshot::Node& flagNode, int hostRu
     if (!(hostKey == targetKey)) {
         return;
     }
-
-    TraversalPool::Instance* const hostInstance = traversalMap.find(hostRunId);
 
     if (hostInstance == nullptr) {
         return;

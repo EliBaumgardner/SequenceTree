@@ -15,7 +15,7 @@
     a trial whose changes are thrown away, so playback can ask where a walk would go without moving
     it.
 
-    TraversalLogic gathers what the script may see into a run, and TraversalDispatcher is what the
+    TraversalLogic gathers what the script may see into a run, and TraversalStepper is what the
     script calls to step the walk or play a note. A script's variables belong either to one
     traversal or to every traversal in a pool.
 */

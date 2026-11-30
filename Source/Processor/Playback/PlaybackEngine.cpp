@@ -45,8 +45,9 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
         activeScript = snap->traversalScript.get();
     }
 
-    noteBudget.blockBytes   = 0;
-    noteBudget.notesDropped = false;
+    noteBudget.blockBytes     = 0;
+    noteBudget.notesDropped   = false;
+    noteBudget.eventsDeferred = false;
 
     for (const auto& noteOff : pendingNoteOffs) {
         noteBudget.blockBytes += NoteBudget::bytesPerNoteEvent;
@@ -80,6 +81,10 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
 
     if (noteBudget.notesDropped) {
         eventManager.bridge.notesDropped.store(true);
+    }
+
+    if (noteBudget.eventsDeferred) {
+        eventManager.bridge.eventsDeferred.store(true);
     }
 }
 

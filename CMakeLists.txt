@@ -103,10 +103,16 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/AudioModel/AudioSnapshotPublisher.cpp
         Source/Processor/AudioModel/RTGraphBuilder.cpp
         Source/Processor/Playback/EventManager.cpp
-        Source/Processor/Playback/FlagScheduler.cpp
+        Source/Processor/Playback/Dispatch/ChordScheduler.cpp
+        Source/Processor/Playback/Dispatch/CrossRootScheduler.cpp
+        Source/Processor/Playback/Dispatch/FlagScheduler.cpp
+        Source/Processor/Playback/Dispatch/NotePlan.cpp
+        Source/Processor/Playback/Dispatch/TraversalDispatcher.cpp
+        Source/Processor/Playback/Dispatch/TraversalDisplay.cpp
+        Source/Processor/Playback/Dispatch/TraversalStepper.cpp
         Source/Processor/Playback/NoteScheduler.cpp
         Source/Processor/Playback/PlaybackEngine.cpp
-        Source/Processor/Playback/TraversalDispatcher.cpp
+
         Source/Processor/Playback/TraversalSession.cpp
         Source/Processor/Channels/AudioUIBridge.cpp
         Source/Processor/Channels/VirtualMidiOutput.cpp

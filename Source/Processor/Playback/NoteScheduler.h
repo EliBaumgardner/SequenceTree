@@ -138,5 +138,6 @@ struct NoteBudget
     int blockBytes    = 0;
     int soundingNotes = 0;
 
-    bool notesDropped = false;
+    bool notesDropped   = false;
+    bool eventsDeferred = false;
 };

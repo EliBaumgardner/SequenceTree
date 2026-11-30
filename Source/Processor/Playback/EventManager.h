@@ -2,7 +2,7 @@
 
 #include "Processor/Channels/AudioUIBridge.h"
 #include "NoteScheduler.h"
-#include "TraversalDispatcher.h"
+#include "Processor/Playback/Dispatch/TraversalDispatcher.h"
 
 /*
     The part of playback that starts and ends notes over time. Each block it works through
@@ -11,6 +11,10 @@
     node; traversals that flags delayed are started. A note whose node was deleted while it sounds
     is ended and its traversal restarts from its root. When the tempo changes, everything waiting is
     rescaled so it still lands at the same point in the music.
+
+    A block works through a fixed number of these at most, so a graph with far more due at once
+    cannot hold up the audio thread; whatever is still due then plays at the start of the next
+    block, and a flag tells the editor that notes ran late.
 
     PlaybackEngine has two, one for playback and one for note preview, each with its own list of
     notes and its own dispatcher, run on the audio thread.
@@ -32,9 +36,9 @@ public:
 
     double lastTempoMultiplier = 0.0;
 
-private:
-
     static constexpr int maxEventsPerBlock = 4096;
+
+private:
 
     void handleOrphanNotes(const DispatchContext& context);
 };

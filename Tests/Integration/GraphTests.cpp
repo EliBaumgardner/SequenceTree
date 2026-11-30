@@ -1722,6 +1722,75 @@ static std::string traversalWithMain(const std::string& mainBody)
            + mainBody + "\n    }\n};\n";
 }
 
+static void setNodePitch(GraphState& graph, int nodeId, int pitch)
+{
+    juce::ValueTree note = graph.getMidiNotes(nodeId).getChildWithName(ValueTreeIdentifiers::MidiNoteData);
+
+    REQUIRE(note.isValid());
+
+    note.setProperty(ValueTreeIdentifiers::MidiPitch, pitch, nullptr);
+}
+
+static void addEveryPlaybackMechanic(SequenceTreeAudioProcessor& processor)
+{
+    constexpr int flagTraversalType = 2;
+
+    GraphState& graph = processor.document.graphState;
+
+    NodeFactory factory(graph, nullptr);
+
+    const int rootId      = createRoot(graph, 0, 0);
+    const int hostId      = createChild(graph, rootId, 100, 0);
+    const int stepId      = createChild(graph, hostId, 220, 0);
+    const int chordId     = createChild(graph, hostId, 100, 80);
+    const int otherRootId = createRoot(graph, 0, 600);
+    const int otherStepId = createChild(graph, otherRootId, 120, 600);
+
+    const juce::ValueTree alternative   = factory.createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 100, 150, 25 });
+    const juce::ValueTree flag          = factory.createTraversalFlagNode(stepId, NodeInfo::Position { 300, 0, 25 });
+    const juce::ValueTree modulatorRoot = factory.createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 200, 25 });
+
+    const int alternativeId   = alternative.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    factory.createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 100, 200, 25 });
+
+    factory.createDanglingArrow(graph.getNode(stepId), { 100, 0 }, ArrowInfo::Settings {});
+
+    graph.connectNodes(stepId, otherRootId, nullptr);
+
+    juce::ValueTree(flag).setProperty(ValueTreeIdentifiers::TraversalFlagValue, flagTraversalType, nullptr);
+
+    setNodePitch(graph, hostId, 62);
+    setNodePitch(graph, stepId, 64);
+    setNodePitch(graph, chordId, 67);
+    setNodePitch(graph, alternativeId, 69);
+    setNodePitch(graph, otherStepId, 71);
+
+    rebuildAndPublish(processor);
+}
+
+TEST_CASE("a graph with a chord, an alternative, a modulator, a flag, a dangling arrow and a cross root tree connection plays the notes it played before the dispatcher was split", "[graph][playback][parity]")
+{
+    const std::vector<PlayedNote> playedBeforeTheSplit {
+        { 60, 60, 0 },      { 62, 60, 12000 },  { 67, 60, 12000 },  { 64, 60, 26400 },  { 60, 60, 38400 },  { 64, 60, 45600 },
+        { 69, 60, 50400 },  { 67, 60, 50400 },  { 60, 60, 69600 },  { 64, 60, 74400 },  { 60, 60, 79200 },  { 62, 60, 81600 },
+        { 67, 60, 81600 },  { 60, 60, 86400 },  { 64, 60, 96000 },  { 62, 60, 98400 },  { 67, 60, 98400 },  { 60, 60, 108000 },
+        { 71, 60, 108000 }, { 64, 60, 112800 }, { 69, 60, 120000 }, { 67, 60, 120000 }, { 60, 60, 124800 }, { 69, 60, 136800 },
+        { 67, 60, 136800 }, { 60, 60, 136800 }, { 64, 60, 144000 }, { 60, 60, 156000 }, { 64, 60, 160800 }, { 71, 60, 165600 },
+        { 62, 60, 168000 }, { 67, 60, 168000 }, { 60, 60, 172800 }, { 64, 60, 182400 }, { 62, 60, 184800 }, { 67, 60, 184800 },
+        { 60, 60, 194400 }, { 60, 60, 194400 }, { 64, 60, 199200 }
+    };
+
+    SequenceTreeAudioProcessor processor;
+
+    addEveryPlaybackMechanic(processor);
+
+    processor.snapshots.publishScript(nullptr);
+
+    CHECK(playProcessor(processor) == playedBeforeTheSplit);
+}
+
 TEST_CASE("the note preview tool pauses the live walk, and a plugin not synced to the host resumes it where it paused", "[graph][playback][preview]")
 {
     constexpr int toolFromBlock  = 100;
@@ -2551,4 +2620,171 @@ TEST_CASE("a chord wider than a block's MIDI room drops its extra voices, stays 
     CHECK(noteOffs == noteOns);
     CHECK(largestBlockBytes <= NoteBudget::hostReserveBytes);
     CHECK(processor.bridge.notesDropped.load());
+}
+
+TEST_CASE("a block with more notes due than it may work through plays the rest at the start of the next block and raises the late-notes flag", "[playback]")
+{
+    constexpr int blockSize   = 512;
+    constexpr int playedPitch = 60;
+
+    constexpr double sampleRate       = 48000.0;
+    constexpr double earlyVoiceSample = 10.0;
+    constexpr double lateVoiceSample  = 20.0;
+
+    constexpr std::size_t earlyVoiceCount = EventManager::maxEventsPerBlock;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState&   graph        = processor.document.graphState;
+    EventManager& eventManager = processor.playback.eventManager;
+    NoteBudget&   budget       = processor.playback.noteBudget;
+
+    TraversalPool pool(1, 1, NativeTraversalRule::instance());
+
+    juce::MidiBuffer firstBlockMidi;
+    juce::MidiBuffer secondBlockMidi;
+
+    NoteScheduler::ActiveNote earlyVoice;
+    NoteScheduler::ActiveNote lateVoice;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+
+    const DispatchContext firstBlock  { nodes, pool, firstBlockMidi, sampleRate };
+    const DispatchContext secondBlock { nodes, pool, secondBlockMidi, sampleRate };
+
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    earlyVoice.role             = NoteScheduler::NoteRole::ChordVoice;
+    earlyVoice.nodeId           = rootId;
+    earlyVoice.remainingSamples = earlyVoiceSample;
+    earlyVoice.sound            = NoteScheduler::Sound::Silent;
+
+    lateVoice.role             = NoteScheduler::NoteRole::ChordVoice;
+    lateVoice.nodeId           = rootId;
+    lateVoice.remainingSamples = lateVoiceSample;
+    lateVoice.event.pitch      = playedPitch;
+
+    eventManager.scheduler.activeNotes.assign(earlyVoiceCount, earlyVoice);
+
+    eventManager.scheduler.activeNotes.push_back(lateVoice);
+
+    budget.soundingNotes  = 1;
+    budget.eventsDeferred = false;
+
+    eventManager.processEvents(blockSize, firstBlock);
+
+    CHECK(budget.eventsDeferred);
+    CHECK(firstBlockMidi.isEmpty());
+    REQUIRE(eventManager.scheduler.activeNotes.size() == 1);
+
+    budget.eventsDeferred = false;
+
+    eventManager.processEvents(blockSize, secondBlock);
+
+    CHECK_FALSE(budget.eventsDeferred);
+    CHECK(eventManager.scheduler.activeNotes.empty());
+    REQUIRE(secondBlockMidi.getNumEvents() == 1);
+    CHECK(secondBlockMidi.getFirstEventTime() == 0);
+}
+
+TEST_CASE("a block whose notes due fill exactly the passes it may make raises no late-notes flag", "[playback]")
+{
+    constexpr int blockSize = 512;
+
+    constexpr double sampleRate       = 48000.0;
+    constexpr double earlyVoiceSample = 10.0;
+
+    constexpr std::size_t dueVoiceCount = EventManager::maxEventsPerBlock;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState&   graph        = processor.document.graphState;
+    EventManager& eventManager = processor.playback.eventManager;
+    NoteBudget&   budget       = processor.playback.noteBudget;
+
+    TraversalPool pool(1, 1, NativeTraversalRule::instance());
+
+    juce::MidiBuffer midi;
+
+    NoteScheduler::ActiveNote dueVoice;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+
+    const DispatchContext context { nodes, pool, midi, sampleRate };
+
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    dueVoice.role             = NoteScheduler::NoteRole::ChordVoice;
+    dueVoice.nodeId           = rootId;
+    dueVoice.remainingSamples = earlyVoiceSample;
+    dueVoice.sound            = NoteScheduler::Sound::Silent;
+
+    eventManager.scheduler.activeNotes.assign(dueVoiceCount, dueVoice);
+
+    budget.eventsDeferred = false;
+
+    eventManager.processEvents(blockSize, context);
+
+    CHECK_FALSE(budget.eventsDeferred);
+    CHECK(eventManager.scheduler.activeNotes.empty());
+}
+
+TEST_CASE("a played block with more notes due than it may work through raises the late-notes warning on the bridge", "[playback]")
+{
+    constexpr int blockSize = 512;
+
+    constexpr double sampleRate       = 48000.0;
+    constexpr double hostBpm          = 120.0;
+    constexpr double secondsPerMinute = 60.0;
+    constexpr double earlyVoiceSample = 10.0;
+    constexpr double secondBlockPpq   = blockSize / sampleRate * hostBpm / secondsPerMinute;
+
+    constexpr std::size_t dueVoiceCount = EventManager::maxEventsPerBlock + 1;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState&                             graph       = processor.document.graphState;
+    std::vector<NoteScheduler::ActiveNote>& activeNotes =processor.playback.eventManager.scheduler.activeNotes;
+
+    HostPlayHead             playHead;
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    juce::MidiBuffer         midi;
+
+    NoteScheduler::ActiveNote dueVoice;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    rebuildAndPublish(processor);
+
+    playHead.position.setIsPlaying(true);
+    playHead.position.setBpm(hostBpm);
+    playHead.position.setPpqPosition(0.0);
+
+    processor.setPlayHead(&playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    midi.ensureSize(NoteBudget::hostReserveBytes);
+
+    processor.processBlock(buffer, midi);
+
+    processor.bridge.eventsDeferred.store(false);
+
+    dueVoice.role             = NoteScheduler::NoteRole::ChordVoice;
+    dueVoice.nodeId           = rootId;
+    dueVoice.remainingSamples = earlyVoiceSample;
+    dueVoice.sound            = NoteScheduler::Sound::Silent;
+
+    activeNotes.insert(activeNotes.end(), dueVoiceCount, dueVoice);
+
+    playHead.position.setPpqPosition(secondBlockPpq);
+
+    processor.processBlock(buffer, midi);
+
+    processor.setPlayHead(nullptr);
+
+    CHECK(processor.bridge.eventsDeferred.load());
 }

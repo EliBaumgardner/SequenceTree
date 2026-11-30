@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Core/Traversal/TraversalPool.h"
-#include "DispatchContext.h"
-#include "NoteScheduler.h"
+#include "Processor/Playback/DispatchContext.h"
+#include "Processor/Playback/NoteScheduler.h"
 
 #include <array>
 

@@ -264,11 +264,8 @@ void Titlebar::showQuaverMenu()
     ArsNovaUI::ContextMenu menu;
 
     menu.addItem("repeat", ArsNovaUI::ContextMenu::ItemKind::Toggle, [this]() { notePreviewGestures.toggleRepeat(); }, true, notePreviewGestures.repeat);
-
     menu.addSeparator();
-
     menu.addComponent(countField, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
-
     menu.show(*quaverTool);
 }
 
@@ -277,7 +274,6 @@ void Titlebar::showTransportMenu()
     ArsNovaUI::ContextMenu menu;
 
     menu.addComponent(tempoField, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
-
     menu.show(*playButton);
 }
 

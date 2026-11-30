@@ -20,8 +20,9 @@ enum class CommandDelivery { Deliver, Record };
     editor open the queues fill and overflow, and the canvas starts again from a clean state when it
     next reads them.
 
-    When a block has to leave notes out because its MIDI would not fit, playback raises a flag here
-    that the editor turns into a warning.
+    When a block has to leave notes out because its MIDI would not fit, or has more notes due than
+    it may work through and plays the rest late, playback raises a flag here that the editor turns
+    into a warning.
 
     It is the only way the audio thread reaches the UI, and only the classes that send and read
     commands can use it.
@@ -40,13 +41,17 @@ public:
 
     CommandDelivery delivery = CommandDelivery::Deliver;
 
-    std::atomic<bool> notesDropped { false };
+    std::atomic<bool> notesDropped   { false };
+    std::atomic<bool> eventsDeferred { false };
 
 private:
 
+    friend class ChordScheduler;
+    friend class CrossRootScheduler;
     friend class EventManager;
     friend class FlagScheduler;
     friend class TraversalDispatcher;
+    friend class TraversalDisplay;
     friend class TraversalSession;
     friend class AudioCommandDrainer;
 

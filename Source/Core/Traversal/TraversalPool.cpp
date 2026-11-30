@@ -1,12 +1,6 @@
 #include "TraversalPool.h"
 
 #include <cassert>
-
-bool TraversalRuntime::isSpawned() const noexcept [[clang::nonblocking]]
-{
-    return asFlag || asCrossTree;
-}
-
 TraversalPool::TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule)
     : nodeStateRows(rowCapacity),
       slots(static_cast<std::size_t>(capacity))
@@ -20,6 +14,11 @@ TraversalPool::TraversalPool(int capacity, int rowCapacity, const TraversalRule&
 
         slot.entry.second.logic.childSelector.rule = &rule;
     }
+}
+
+bool TraversalRuntime::isSpawned() const noexcept [[clang::nonblocking]]
+{
+    return asFlag || asCrossTree;
 }
 
 TraversalPool::Instance* TraversalPool::find(int runId) noexcept [[clang::nonblocking]]
