@@ -1,6 +1,6 @@
 #include "ScriptCompiler.h"
 
-#include "ScriptEmitter.h"
+#include "Core/Script/Emitter/ScriptEmitter.h"
 #include "ScriptLexer.h"
 #include "ScriptParser.h"
 

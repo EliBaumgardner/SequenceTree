@@ -162,7 +162,7 @@ The top level follows the two roots, plus the code that uses no JUCE, which both
 | Folder | Holds | Includes from |
 |---|---|---|
 | `Source/Core/Model/` | `GraphSnapshot` (the graph the audio thread reads), `TraversalInfo`, `OrnamentInfo`, `NodeInfo`, `ArrowInfo` | `Core` |
-| `Source/Core/Script/` | the script compiler and `RTScript` | `Core` |
+| `Source/Core/Script/` | the script compiler and `RTScript`; `Emitter/` holds the emitter and the parts it owns | `Core` |
 | `Source/Core/Traversal/` | one walk and its state | `Core` |
 | `Source/Processor/` | `PluginProcessor`, `PluginDocument` | `Core`, `Processor`, and `Editor/PluginEditor.h` for `createEditor` and `applyRestoredState` |
 | `Source/Processor/Document/` | the document; `Graph/` holds `GraphState` and the parts and operations built on it, `Ornaments/` the ornament libraries, figures and symbols | `Core`, `Processor` |

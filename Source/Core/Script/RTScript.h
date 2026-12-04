@@ -151,5 +151,5 @@ struct RTScript
 
     std::uint64_t generation = 0;
 
-    bool isEmpty() const { return instructions.empty(); }
+    [[nodiscard]] bool isEmpty() const { return instructions.empty(); }
 };

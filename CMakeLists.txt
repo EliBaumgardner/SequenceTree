@@ -51,8 +51,13 @@ target_compile_definitions(SequenceTree PUBLIC
 )
 
 add_library(SequenceTreeCore STATIC
+        Source/Core/Script/Emitter/ScriptCodeWriter.cpp
+        Source/Core/Script/Emitter/ScriptEmitter.cpp
+        Source/Core/Script/Emitter/ScriptExpressionEmitter.cpp
+        Source/Core/Script/Emitter/ScriptStatementEmitter.cpp
+        Source/Core/Script/Emitter/ScriptSymbols.cpp
+        Source/Core/Script/Emitter/ScriptTypes.cpp
         Source/Core/Script/ScriptCompiler.cpp
-        Source/Core/Script/ScriptEmitter.cpp
         Source/Core/Script/ScriptLexer.cpp
         Source/Core/Script/ScriptParser.cpp
         Source/Core/Traversal/ChildSelector.cpp

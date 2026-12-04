@@ -16,7 +16,7 @@ void PlaybackEngine::prepare(double sampleRate)
     tempoInfo.currentSampleRate = sampleRate;
 }
 
-void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept
+void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept [[clang::nonblocking]]
 {
     bool resetHit = resetRequested.exchange(false);
 

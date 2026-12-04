@@ -40,7 +40,7 @@ VirtualMidiOutput::~VirtualMidiOutput()
     silenceAllChannels();
 }
 
-void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const double sampleRate) noexcept
+void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const double sampleRate) noexcept [[clang::nonblocking]]
 {
     const double blockStartMs = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
 

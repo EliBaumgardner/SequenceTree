@@ -57,7 +57,7 @@ private:
 
     [[nodiscard]] std::unexpected<ParseFailure> fail(const std::string& message);
 
-    const Token& current() const;
+    [[nodiscard]] const Token& current() const;
 
     [[nodiscard]] Parsed<const Token*> expect(TokenKind kind, const char* description);
 

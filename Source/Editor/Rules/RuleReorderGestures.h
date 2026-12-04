@@ -55,7 +55,7 @@ public:
 
 private:
 
-    int nextSiblingId(std::span<const RuleTreeItem> items, int itemIndex) const;
+    [[nodiscard]] int nextSiblingId(std::span<const RuleTreeItem> items, int itemIndex) const;
 
     TraversalRuleState& traversalRuleState;
     juce::UndoManager&  undoManager;

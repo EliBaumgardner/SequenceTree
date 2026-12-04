@@ -8,6 +8,7 @@ void ModulatorWalk::activate(int rootId, int hostId)
     gate.activeRootId = rootId;
     gate.hostId       = hostId;
     gate.repeatCount  = 0;
+
     walker            = { .target = rootId };
     decidedTarget     = -1;
     decidedRestart    = false;
@@ -18,6 +19,7 @@ void ModulatorWalk::deactivate()
     gate           = {};
     walker         = {};
     decidedTarget  = -1;
+
     decidedRestart = false;
 }
 

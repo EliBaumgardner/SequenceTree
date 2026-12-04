@@ -14,7 +14,7 @@ class RecentPatches
 {
 public:
 
-    juce::Array<juce::File> files() const;
+    [[nodiscard]] juce::Array<juce::File> files() const;
 
     void record(const juce::File& patchFile) const;
 

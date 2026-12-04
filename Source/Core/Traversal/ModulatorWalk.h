@@ -29,9 +29,10 @@ public:
 
     Change followMainWalk(const GraphSnapshot::NodeMap& nodes, ChildSelector& selector, const GraphSnapshot::Node& enteredNode, bool isPrimaryRepeat) noexcept [[clang::nonblocking]];
 
-    int findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const;
+    [[nodiscard]] int findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const;
 
-    bool isActive () const noexcept [[clang::nonblocking]];
+    [[nodiscard]] bool isActive() const noexcept [[clang::nonblocking]];
+
     bool step ();
     bool tickRepeat(int repeatLimit);
 
@@ -53,7 +54,7 @@ public:
 
 private:
 
-    const GraphSnapshot::Node* eligibleModulatorRoot(const GraphSnapshot::NodeMap& nodes, const TraversalInfo::Key& traversalKey, const GraphSnapshot::Connection& connection, int hostCount) const;
+    [[nodiscard]] const GraphSnapshot::Node* eligibleModulatorRoot(const GraphSnapshot::NodeMap& nodes, const TraversalInfo::Key& traversalKey, const GraphSnapshot::Connection& connection, int hostCount) const;
 
     static bool isDescendantOf(const GraphSnapshot::NodeMap& nodes, int nodeId, int ancestorId);
 

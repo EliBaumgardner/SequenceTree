@@ -36,17 +36,18 @@ public:
     void bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]];
     void clear () noexcept [[clang::nonblocking]];
 
-    int                increment(NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
-    [[nodiscard]] int  get      (NodeStateSlot slot, int nodeId) const      noexcept [[clang::nonblocking]];
-    [[nodiscard]] int& ref      (NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
-    void               set      (NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]];
+    [[nodiscard]] int  get(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] int& ref(NodeStateSlot slot, int nodeId)       noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] static constexpr int defaultValue(NodeStateSlot slot) noexcept
+    int  increment(NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
+    void set      (NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]];
+
+    static constexpr int defaultValue(NodeStateSlot slot) noexcept
     {
         return NodeRowSlab::defaultRowValues[static_cast<std::size_t>(slot)];
     }
 
-    [[nodiscard]] static constexpr int indexOf(NodeStateSlot slot, int row) noexcept
+    static constexpr int indexOf(NodeStateSlot slot, int row) noexcept
     {
         return row * slotCount + static_cast<int>(slot);
     }

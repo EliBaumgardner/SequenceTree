@@ -31,7 +31,7 @@ public:
 
 private:
 
-    bool markChordVisited(int nodeId);
+    [[nodiscard]] bool markChordVisited(int nodeId);
 
     NoteScheduler& scheduler;
     AudioUIBridge& bridge;

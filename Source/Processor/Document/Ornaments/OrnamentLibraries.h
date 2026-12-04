@@ -82,9 +82,9 @@ private:
 
     void ensureActiveOrnament();
 
-    static juce::Time      newestChange     (const juce::File& directory);
-    static juce::ValueTree readLibraryFolder(const juce::File& directory, LibraryFolder& libraryFolder);
-    static juce::ValueTree readLibraryFile  (const juce::File& file);
+    static juce::Time                    newestChange     (const juce::File& directory);
+    [[nodiscard]] static juce::ValueTree readLibraryFolder(const juce::File& directory, LibraryFolder& libraryFolder);
+    static juce::ValueTree               readLibraryFile  (const juce::File& file);
 
     static constexpr int saveDelayMs = 500;
 

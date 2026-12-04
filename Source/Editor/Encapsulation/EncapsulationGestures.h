@@ -33,7 +33,7 @@ public:
 
 private:
 
-    juce::MouseCursor spanCursor () const;
+    [[nodiscard]] juce::MouseCursor spanCursor() const;
 
     NodeCanvas&        nodeCanvas;
     GraphState&        graphState;

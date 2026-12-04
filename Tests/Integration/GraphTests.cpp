@@ -286,7 +286,7 @@ TEST_CASE("saving the open patch writes an empty patch to its file and lists it 
 
     CHECK(! patchFile.getFile().existsAsFile());
 
-    processor.savePatchFile();
+    REQUIRE(processor.savePatchFile());
 
     CHECK(patchFile.getFile().existsAsFile());
     CHECK(processor.document.recentPatches.files() == listedFiles);
@@ -331,7 +331,7 @@ TEST_CASE("the open patch has unsaved changes after an edit until it is saved or
 
     CHECK(processor.document.unsavedChanges.hasChanges.load());
 
-    processor.savePatchFile();
+    REQUIRE(processor.savePatchFile());
 
     CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
 
@@ -1595,7 +1595,7 @@ struct HostPlayHead : juce::AudioPlayHead
 {
     PositionInfo position;
 
-    juce::Optional<PositionInfo> getPosition() const override
+    [[nodiscard]] juce::Optional<PositionInfo> getPosition() const override
     {
         return position;
     }

@@ -67,11 +67,11 @@ private:
 
     GraphSnapshot::Node makeRTNode(const juce::ValueTree& nodeValueTree, int nodeId);
 
-    static void             collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys);
-    static void             classifyRootConnection   (const juce::ValueTree& parentValueTree, const juce::ValueTree& childIdTree,
-                                                      const juce::ValueTree& childValueTree, GraphSnapshot::Connection& connection);
-    static GraphSnapshot::Connection&    connectionFor            (GraphSnapshot::Node& node, int childId);
-    static GraphSnapshot::NodeMap          freezeNodes              (NodeBuildMap& source);
+    static void                                     collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys);
+    static void                                     classifyRootConnection   (const juce::ValueTree& parentValueTree, const juce::ValueTree& childIdTree,
+                                                                              const juce::ValueTree& childValueTree, GraphSnapshot::Connection& connection);
+    [[nodiscard]] static GraphSnapshot::Connection& connectionFor            (GraphSnapshot::Node& node, int childId);
+    static GraphSnapshot::NodeMap                   freezeNodes              (NodeBuildMap& source);
 
     struct PendingChanges
     {

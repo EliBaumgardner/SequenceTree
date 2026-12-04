@@ -9,7 +9,7 @@ NodeRowMap::NodeRowMap()
 {
 }
 
-void NodeRowMap::clear() noexcept
+void NodeRowMap::clear() noexcept [[clang::nonblocking]]
 {
     for (int row = 0; row < rowCount; ++row) {
         const auto slot = static_cast<std::size_t>(keyOfRow[static_cast<std::size_t>(row)]);
@@ -31,7 +31,7 @@ std::size_t NodeRowMap::findSlot(int nodeId) const noexcept
     return slot;
 }
 
-int NodeRowMap::find(int nodeId) const noexcept
+int NodeRowMap::find(int nodeId) const noexcept [[clang::nonblocking]]
 {
     if (nodeId < 0) {
         return -1;
@@ -42,7 +42,7 @@ int NodeRowMap::find(int nodeId) const noexcept
     return (keys[slot] == nodeId) ? rowOfKey[slot] : -1;
 }
 
-int NodeRowMap::claim(int nodeId) noexcept
+int NodeRowMap::claim(int nodeId) noexcept [[clang::nonblocking]]
 {
     if (nodeId < 0) {
         return -1;

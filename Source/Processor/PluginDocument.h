@@ -30,7 +30,7 @@ public:
 
     juce::ValueTree createState(const juce::ValueTree& parameters) const;
 
-    juce::File claimUntitledPatch() const;
+    [[nodiscard]] juce::File claimUntitledPatch() const;
 
     void restore(const juce::ValueTree& restoredTree);
 

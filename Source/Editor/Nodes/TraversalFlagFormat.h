@@ -16,9 +16,11 @@ public:
 
     TraversalFlagFormat();
 
-    ArsNovaUI::InputRestrictions restrictions() const override;
-    juce::String                 text (const ArsNovaUI::ValueBinding& binding, ArsNovaUI::TextPurpose purpose) const override;
-    ArsNovaUI::ParsedValue       parse(const ArsNovaUI::ValueBinding& binding, const juce::String& enteredText) const override;
+    [[nodiscard]] ArsNovaUI::InputRestrictions restrictions () const override;
+
+    [[nodiscard]] juce::String text (const ArsNovaUI::ValueBinding& binding, ArsNovaUI::TextPurpose purpose) const override;
+
+    [[nodiscard]] ArsNovaUI::ParsedValue parse(const ArsNovaUI::ValueBinding& binding, const juce::String& enteredText) const override;
 
     static std::vector<TraversalInfo::Key> parseKeys(const juce::String& text);
     static juce::String              describe (const TraversalInfo::Key& key);

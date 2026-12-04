@@ -43,7 +43,7 @@ public:
     const GraphSnapshot::Node* peekNextTarget     (const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
     const GraphSnapshot::Node* decideNextModulator(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
 
-    bool shouldTraverse() const noexcept [[clang::nonblocking]];
+    [[nodiscard]] bool shouldTraverse() const noexcept [[clang::nonblocking]];
 
     struct LoopState
     {

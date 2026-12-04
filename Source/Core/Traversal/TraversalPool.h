@@ -24,19 +24,17 @@
 
 struct TraversalRuntime
 {
-    bool asFlag      = false;
-    bool asCrossTree = false;
+    bool asFlag         = false;
+    bool asCrossTree    = false;
+    bool pendingRemoval = false;
 
     int sourceNodeId = -1;
     int originRootId = -1;
-
-    bool pendingRemoval = false;
-
-    int repeatCount = 0;
+    int repeatCount  = 0;
 
     ScriptNote scriptNote;
 
-    bool isSpawned() const noexcept [[clang::nonblocking]];
+    [[nodiscard]] bool isSpawned() const noexcept [[clang::nonblocking]];
 };
 
 class TraversalPool
@@ -45,31 +43,30 @@ public:
     struct Instance;
 
     TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule);
-
-    auto entries() noexcept
-    {
-        return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
-    }
-
-    auto entries() const noexcept
-    {
-        return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
-    }
-
-    Instance*       find(int runId)       noexcept [[clang::nonblocking]];
-    const Instance* find(int runId) const noexcept [[clang::nonblocking]];
-
-    Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
-
     void erase(int runId) noexcept [[clang::nonblocking]];
     void clear()          noexcept [[clang::nonblocking]];
 
-    bool empty() const noexcept [[clang::nonblocking]];
+    [[nodiscard]] auto entries() noexcept
+    {
+        return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
+    }
 
-    int  findRunFor                (int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
-    bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode)       const noexcept [[clang::nonblocking]];
+    [[nodiscard]] constexpr auto entries() const noexcept
+    {
+        return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
+    }
 
-    int nextRunId() noexcept [[clang::nonblocking]];
+    [[nodiscard]] Instance*       find(int runId)       noexcept [[clang::nonblocking]];
+    [[nodiscard]] const Instance* find(int runId) const noexcept [[clang::nonblocking]];
+
+    [[nodiscard]] Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
+
+    [[nodiscard]] bool empty() const noexcept [[clang::nonblocking]];
+
+    [[nodiscard]] int  findRunFor                (int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode)       const noexcept [[clang::nonblocking]];
+
+    [[nodiscard]] int nextRunId() noexcept [[clang::nonblocking]];
 
     struct Instance
     {
@@ -101,8 +98,9 @@ public:
     int runIdCounter = 0;
 
 private:
-    int slotCount()          const noexcept [[clang::nonblocking]];
-    int findSlotIndex(int runId) const noexcept [[clang::nonblocking]];
+
+    [[nodiscard]] int slotCount () const noexcept [[clang::nonblocking]];
+    [[nodiscard]] int findSlotIndex(int runId) const noexcept [[clang::nonblocking]];
 
     std::vector<Slot> slots;
 

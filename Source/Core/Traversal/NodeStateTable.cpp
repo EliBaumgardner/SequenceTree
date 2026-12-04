@@ -3,7 +3,7 @@
 #include <cassert>
 #include <limits>
 
-void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept
+void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]]
 {
     rows            = &sharedRows;
     owner           = rowOwner;
@@ -12,7 +12,7 @@ void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept
     outOfRows       = false;
 }
 
-void NodeStateTable::clear() noexcept
+void NodeStateTable::clear() noexcept [[clang::nonblocking]]
 {
     if (rows == nullptr) {
         return;
@@ -25,7 +25,49 @@ void NodeStateTable::clear() noexcept
     outOfRows       = false;
 }
 
-int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept
+int NodeStateTable::get(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]]
+{
+    if (!isAddressable(nodeId)) {
+        return defaultValue(slot);
+    }
+
+    const int row = rows->find(owner, nodeId);
+
+    if (row < 0 && outOfRows) {
+        return valuesWithoutRow[static_cast<std::size_t>(slot)];
+    }
+
+    if (row < 0) {
+        return defaultValue(slot);
+    }
+
+    return rows->values[static_cast<std::size_t>(indexOf(slot, row))];
+}
+
+int& NodeStateTable::ref(NodeStateSlot slot, int nodeId) noexcept [[clang::nonblocking]]
+{
+    const auto slotIndex = static_cast<std::size_t>(slot);
+
+    if (!isAddressable(nodeId)) {
+        outOfRangeSinks[slotIndex] = defaultValue(slot);
+
+        return outOfRangeSinks[slotIndex];
+    }
+
+    const int row = rows->claim(owner, nodeId, firstRow);
+
+    if (row < 0) {
+        outOfRows = true;
+
+        outOfRangeSinks[slotIndex] = valuesWithoutRow[slotIndex];
+
+        return outOfRangeSinks[slotIndex];
+    }
+
+    return rows->values[static_cast<std::size_t>(indexOf(slot, row))];
+}
+
+int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept [[clang::nonblocking]]
 {
     const auto slotIndex = static_cast<std::size_t>(slot);
 
@@ -50,49 +92,7 @@ int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept
     return count;
 }
 
-int NodeStateTable::get(NodeStateSlot slot, int nodeId) const noexcept
-{
-    if (!isAddressable(nodeId)) {
-        return defaultValue(slot);
-    }
-
-    const int row = rows->find(owner, nodeId);
-
-    if (row < 0 && outOfRows) {
-        return valuesWithoutRow[static_cast<std::size_t>(slot)];
-    }
-
-    if (row < 0) {
-        return defaultValue(slot);
-    }
-
-    return rows->values[static_cast<std::size_t>(indexOf(slot, row))];
-}
-
-int& NodeStateTable::ref(NodeStateSlot slot, int nodeId) noexcept
-{
-    const auto slotIndex = static_cast<std::size_t>(slot);
-
-    if (!isAddressable(nodeId)) {
-        outOfRangeSinks[slotIndex] = defaultValue(slot);
-
-        return outOfRangeSinks[slotIndex];
-    }
-
-    const int row = rows->claim(owner, nodeId, firstRow);
-
-    if (row < 0) {
-        outOfRows = true;
-
-        outOfRangeSinks[slotIndex] = valuesWithoutRow[slotIndex];
-
-        return outOfRangeSinks[slotIndex];
-    }
-
-    return rows->values[static_cast<std::size_t>(indexOf(slot, row))];
-}
-
-void NodeStateTable::set(NodeStateSlot slot, int nodeId, int value) noexcept
+void NodeStateTable::set(NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]]
 {
     if (!isAddressable(nodeId)) {
         return;

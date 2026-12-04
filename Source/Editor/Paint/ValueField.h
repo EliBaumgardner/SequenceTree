@@ -90,10 +90,10 @@ private:
 
     void timerCallback() override;
 
-    juce::Identifier paintLayerValueId() const;
-    juce::Colour     mapFieldColour   (float factor) const;
+    [[nodiscard]] juce::Identifier paintLayerValueId () const;
+    [[nodiscard]] juce::Colour     mapFieldColour(float factor) const;
 
-    std::optional<float> densityUnderNode(const Node& node) const;
+    [[nodiscard]] std::optional<float> densityUnderNode(const Node& node) const;
 
     struct Stroke
     {

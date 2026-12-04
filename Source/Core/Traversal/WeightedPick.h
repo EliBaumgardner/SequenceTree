@@ -10,9 +10,9 @@
 
 struct WeightedPick
 {
-    void tally(int countLimit, int probability)   noexcept [[clang::nonblocking]];
-    bool draw   (int randomValue)                 noexcept [[clang::nonblocking]];
-    bool accepts(int countLimit, int probability) noexcept [[clang::nonblocking]];
+    void               tally  (int countLimit, int probability) noexcept [[clang::nonblocking]];
+    [[nodiscard]] bool draw   (int randomValue)                 noexcept [[clang::nonblocking]];
+    bool               accepts(int countLimit, int probability) noexcept [[clang::nonblocking]];
 
     int maxLimit      = 0;
     int totalWeight   = 0;

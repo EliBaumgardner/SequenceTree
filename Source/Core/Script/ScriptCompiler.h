@@ -53,7 +53,7 @@ struct ScriptCompileResult
 
     ScriptOutline outline;
 
-    bool succeeded() const { return diagnostics.empty(); }
+    [[nodiscard]] bool succeeded() const { return diagnostics.empty(); }
 };
 
 ScriptCompileResult compileTraversalScript(const std::string& source);

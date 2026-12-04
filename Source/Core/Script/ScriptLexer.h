@@ -113,14 +113,14 @@ private:
     void advance(int count = 1);
     void report (const std::string& message, const Token& token);
 
-    char peek(std::size_t offset) const;
+    [[nodiscard]] char peek(std::size_t offset) const;
 
-    Token readNumber     ();
-    Token readIdentifier ();
-    Token readPunctuation();
+    [[nodiscard]] Token readNumber     ();
+    [[nodiscard]] Token readIdentifier ();
+    [[nodiscard]] Token readPunctuation();
 
-    Token readFixed(TokenKind kind, int length);
-    Token makeToken(TokenKind kind, int length) const;
+    [[nodiscard]] Token readFixed(TokenKind kind, int length);
+    [[nodiscard]] Token makeToken(TokenKind kind, int length) const;
 
     static bool isIdentifierPart(char c);
 

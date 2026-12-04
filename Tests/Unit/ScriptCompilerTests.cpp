@@ -773,6 +773,23 @@ TEST_CASE("a call at the deepest point of an expression counts its arguments onc
     CHECK_FALSE(compileTraversalScript(classWith("int value() { return " + tooDeep + "; }" + helper)).succeeded());
 }
 
+TEST_CASE("a built-in call at the deepest point of an expression counts its arguments once toward the stack", "[script]")
+{
+    std::string fitting = "core::random(1, 0)";
+    std::string tooDeep = "core::random(1, 0)";
+
+    for (int depth = 0; depth < RTScript::maxStack - 2; ++depth) {
+        fitting = "1 + (" + fitting + ")";
+    }
+
+    for (int depth = 0; depth < RTScript::maxStack - 1; ++depth) {
+        tooDeep = "1 + (" + tooDeep + ")";
+    }
+
+    CHECK(compileTraversalScript("import core;\n" + classWith("int value() { return " + fitting + "; }")).succeeded());
+    CHECK_FALSE(compileTraversalScript("import core;\n" + classWith("int value() { return " + tooDeep + "; }")).succeeded());
+}
+
 TEST_CASE("a name declared twice in one block is an error, and a nested block may reuse it", "[script]")
 {
     const ScriptCompileResult twice     = compileTraversalScript(classWith("int value() { int x = 1; int x = 2; return x; }"));
@@ -796,6 +813,39 @@ TEST_CASE("traversal cannot be a member or an outside variable, and a local of t
     CHECK(global.diagnostics.front().message.find("'traversal'") != std::string::npos);
 
     CHECK(runFirstFunction("int value() { int traversal = 7; return traversal; }") == 7);
+}
+
+TEST_CASE("current, traversal and children say what they are for when misused", "[script]")
+{
+    const ScriptCompileResult member   = compileTraversalScript(classWith("Node current;"));
+    const ScriptCompileResult moved    = compileTraversalScript(classWith("void main() { current = none; }"));
+    const ScriptCompileResult bare     = compileTraversalScript(classWith("int value() { return traversal; }"));
+    const ScriptCompileResult walked   = compileTraversalScript(classWith("int value() { return children; }"));
+    const ScriptCompileResult property = compileTraversalScript(classWith("int value() { return current.children; }"));
+
+    REQUIRE(member.diagnostics.size() == 1);
+    REQUIRE(moved.diagnostics.size() == 1);
+    REQUIRE(bare.diagnostics.size() == 1);
+    REQUIRE(walked.diagnostics.size() == 1);
+    REQUIRE(property.diagnostics.size() == 1);
+
+    CHECK(member.diagnostics.front().message == "'current' is the node the walk is on and cannot be a member");
+    CHECK(moved.diagnostics.front().message == "'current' is where the walk is; move it by returning a node from advance");
+    CHECK(bare.diagnostics.front().message == "'traversal' needs a property, such as 'traversal.random'");
+    CHECK(walked.diagnostics.front().message == "'children' can only be walked, as in 'for child in children { }'");
+    CHECK(property.diagnostics.front().message == "'children' can only be walked, as in 'for child in node.children { }'");
+}
+
+TEST_CASE("advance and playNote are called from main, never from advance", "[script]")
+{
+    const ScriptCompileResult playing  = compileTraversalScript(classWith("Node advance(int numSteps) { playNote(current, 60, 1, 100); return none; }"));
+    const ScriptCompileResult stepping = compileTraversalScript(classWith("Node advance(int numSteps) { return advance(1); }"));
+
+    REQUIRE(playing.diagnostics.size() == 1);
+    REQUIRE(stepping.diagnostics.size() == 1);
+
+    CHECK(playing.diagnostics.front().message == "advance only chooses where the walk goes; call 'playNote' from main");
+    CHECK(stepping.diagnostics.front().message == "advance only chooses where the walk goes; call 'advance' from main");
 }
 
 TEST_CASE("a function body missing its closing brace is reported once, and a variable cut off at the end still reports the class", "[script]")

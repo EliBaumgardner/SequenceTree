@@ -34,7 +34,7 @@ struct RuleContext
 
     bool allowTreeJumpChildren = false;
 
-    const GraphSnapshot::Node* eligibleChild(int childId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] const GraphSnapshot::Node* eligibleChild(int childId) const noexcept [[clang::nonblocking]];
 };
 
 class TraversalRule
@@ -43,14 +43,14 @@ public:
 
     virtual ~TraversalRule() = default;
 
-    virtual int selectChild (const RuleContext& context) const noexcept [[clang::nonblocking]] = 0;
-    virtual int selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] virtual int selectChild        (const RuleContext& context) const noexcept [[clang::nonblocking]] = 0;
+    [[nodiscard]] virtual int selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) const noexcept [[clang::nonblocking]];
 };
 
 class NativeTraversalRule : public TraversalRule
 {
 public:
 
-    int selectChild(const RuleContext& context) const noexcept [[clang::nonblocking]] override;
+    [[nodiscard]] int selectChild(const RuleContext& context) const noexcept [[clang::nonblocking]] override;
     static const NativeTraversalRule& instance ();
 };

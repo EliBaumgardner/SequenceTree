@@ -62,7 +62,7 @@ private:
     void send(const BridgeCommands::ArrowCommand&     command) noexcept [[clang::nonblocking]];
     void send(const BridgeCommands::CountCommand&     command);
 
-    void highlightNode(int nodeId,         BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1) noexcept [[clang::nonblocking]];
+    void highlightNode(int nodeId, BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1) noexcept [[clang::nonblocking]];
     void highlightNode(const GraphSnapshot::Node& node, BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1) noexcept [[clang::nonblocking]];
     void clearAllHighlights () noexcept [[clang::nonblocking]];
 

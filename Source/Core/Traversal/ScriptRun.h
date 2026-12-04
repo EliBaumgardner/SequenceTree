@@ -97,7 +97,7 @@ private:
 
     enum class Progress;
 
-    bool enterFunction(int functionIndex, int returnAddress, int& programCounter);
+    [[nodiscard]] bool enterFunction(int functionIndex, int returnAddress, int& programCounter);
 
     Progress execute          (const ScriptInstruction& instruction, int& programCounter, int& result);
     Progress popValue         (const ScriptInstruction& instruction, int& programCounter, int& result);
@@ -105,11 +105,11 @@ private:
     Progress executeNodeOpcode(const ScriptInstruction& instruction);
     Progress drawRandom ();
 
-    int readField  (ScriptField field, int nodeId);
-    int noteValue  (ScriptField field, const GraphSnapshot::Node& node) const;
-    int readContext(ScriptContextValue value) const;
-    int readState  (NodeStateSlot slot, int nodeId) const;
-    int childAt    (int parentId, int childIndex) const;
+    [[nodiscard]] int readField  (ScriptField field, int nodeId);
+    [[nodiscard]] int noteValue  (ScriptField field, const GraphSnapshot::Node& node) const;
+    [[nodiscard]] int readContext(ScriptContextValue value) const;
+    [[nodiscard]] int readState  (NodeStateSlot slot, int nodeId) const;
+    [[nodiscard]] int childAt    (int parentId, int childIndex) const;
 
     void writeField(ScriptField field,  int nodeId, int value);
     void writeState(NodeStateSlot slot, int nodeId, int value);

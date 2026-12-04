@@ -32,7 +32,7 @@ public:
     void syncHighlights() const;
     void recolourGroup (const Encapsulator& encapsulator) const;
 
-    juce::Point<int> collapsedSpanShift(int nodeId) const;
+    [[nodiscard]] juce::Point<int> collapsedSpanShift(int nodeId) const;
 
 private:
 

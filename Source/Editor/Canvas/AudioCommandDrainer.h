@@ -31,7 +31,7 @@ private:
     void drainArrows    ();
     void drainCounts    ();
 
-    juce::Colour getTraversalColour(int traversalId) const;
+    [[nodiscard]] juce::Colour getTraversalColour(int traversalId) const;
 
     NodeCanvas&    nodeCanvas;
     AudioUIBridge& bridge;

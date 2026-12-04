@@ -29,9 +29,9 @@ public:
     void insertNodeAfter(int nodeId, int siblingNodeId, juce::UndoManager* undoManager);
     void removeMember   (int nodeId, int encapsulatorId, juce::UndoManager* undoManager);
 
-    std::vector<int> memberIds(int encapsulatorId) const;
+    [[nodiscard]] std::vector<int> memberIds(int encapsulatorId) const;
 
-    int unusedLabel() const;
+    [[nodiscard]] int unusedLabel() const;
 
 private:
 

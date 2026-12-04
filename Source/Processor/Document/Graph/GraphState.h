@@ -56,7 +56,7 @@ public:
 
     bool connectsToOtherTreeRoot(int parentNodeId, int childNodeId) const;
 
-    int allocateNodeId ();
+    [[nodiscard]] int allocateNodeId ();
 
     std::vector<int> nodeIdsBetween(int startNodeId, int endNodeId) const;
 

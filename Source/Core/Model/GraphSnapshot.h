@@ -44,7 +44,7 @@ struct Connection {
 
 struct Node {
 
-    const Connection* findConnection(int childId) const
+    [[nodiscard]] const Connection* findConnection(int childId) const
     {
         for (const Connection& connection : connections) {
             if (connection.childId == childId) {
@@ -79,17 +79,21 @@ struct Node {
     int nodeID                   = 0;
     int parentId                 = 0;
     int graphID                  = 0;
+    int alternativeRootId        = -1;
+    int encapsulationEntryId     = -1;
+
+    int alternativeArrowDuration = -1;
+    int modulatorPitchOffset     = 0;
+
     int countLimit               = 0;
     int triggerLimit             = 0;
     int switchCountLimit         = 0;
     int subLoopCountLimit        = 0;
     int graphLoopLimit           = 0;
+
     int repeatValue              = 1;
     int probability              = probabilityScale;
-    int modulatorPitchOffset     = 0;
-    int alternativeRootId        = -1;
-    int alternativeArrowDuration = -1;
-    int encapsulationEntryId     = -1;
+
 
     TraversalFlag flag;
 
@@ -106,7 +110,7 @@ struct NodeMap {
 
     int startRootId = -1;
 
-    const Node* find(int nodeId) const
+    [[nodiscard]] const Node* find(int nodeId) const
     {
         const auto position = std::ranges::lower_bound(sortedById, nodeId, {}, &Node::nodeID);
 
