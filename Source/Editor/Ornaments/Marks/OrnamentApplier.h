@@ -1,13 +1,13 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include "Editor/Canvas/CanvasToolHandler.h"
+#include "Editor/Canvas/Gestures/CanvasToolHandler.h"
 
 /*
     The ornament tool on the graph canvas: a click on a node puts the active ornament on it, unless
-    the ornament is still a draft, and a click anywhere else turns the tool off. A right-click on an
-    ornament's mark takes the ornament off, at once with Shift or from a menu otherwise. Each change
-    is one undo step.
+    the ornament's figure is not complete, and a click anywhere else turns the tool off. A
+    right-click on an ornament's mark takes the ornament off, at once with Shift or from a menu
+    otherwise. Each change is one undo step.
 
     NodeController routes to it.
 */

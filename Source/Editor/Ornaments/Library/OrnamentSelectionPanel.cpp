@@ -1,29 +1,27 @@
 #include "OrnamentSelectionPanel.h"
-#include <ArsNovaUI/Theme/IconLibrary.h>
 #include <ArsNovaUI/Menus/Dialog.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <ArsNovaUI/Menus/ContextMenu.h>
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
+#include "Processor/Document/Ornaments/PublishedLibraries.h"
+#include "Processor/Document/TypedProperties.h"
 
 #include <algorithm>
 
-OrnamentSelectionPanel::OrnamentSelectionPanel(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
-    : resizer          (ArsNovaUI::PanelResizer::Edge::Left),
-      ornamentLibraries(ornamentLibraries),
-      undoManager      (undoManager)
+OrnamentSelectionPanel::OrnamentSelectionPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::UndoManager& undoManager)
+    : resizer           (ArsNovaUI::PanelResizer::Edge::Left),
+      ornamentLibraries (ornamentLibraries),
+      publishedLibraries(publishedLibraries),
+      undoManager       (undoManager)
 {
-    titlebar.newLibraryButton.onClick = [this]() {
-        this->undoManager.beginNewTransaction();
-
-        this->ornamentLibraries.addLibrary("New Library", &this->undoManager);
-    };
-
-    titlebar.addLibraryButton.onClick = [this]() { chooseLibraryFile(); };
+    toolBar.addButton->onClick = [this]() { showAddMenu(); };
 
     viewport.setViewedComponent(&sectionList, false);
     viewport.setScrollBarsShown(true, false);
 
-    addAndMakeVisible(titlebar);
-    addAndMakeVisible(viewport);
+    listFrame.addAndMakeVisible(viewport);
+    addAndMakeVisible(listFrame);
+    addAndMakeVisible(toolBar);
     addAndMakeVisible(resizer);
 
     ornamentLibraries.libraries.addListener(this);
@@ -40,38 +38,113 @@ void OrnamentSelectionPanel::paint(juce::Graphics& graphics)
 {
     ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
+    const float lineBottom = static_cast<float>(getHeight());
+
     graphics.setColour(lookAndFeel.windowColour);
     graphics.fillRect(getLocalBounds());
-
-    const float lineBottom = static_cast<float>(getHeight());
 
     graphics.setColour(lookAndFeel.borderColour);
     graphics.drawVerticalLine(0, 0.0f, lineBottom);
 
-    lookAndFeel.drawPane(graphics, viewport.getBounds().toFloat());
+    if (listFrame.getWidth() > 0) {
+        lookAndFeel.drawPane(graphics, listFrame.getBounds().toFloat());
+    }
 }
 
 void OrnamentSelectionPanel::resized()
 {
     auto bounds = getLocalBounds();
 
-    titlebar.setBounds(bounds.removeFromTop(titlebarHeight));
-    viewport.setBounds(bounds.reduced(ArsNovaUI::Theme::windowGutter));
-    resizer.setBounds(bounds.removeFromLeft(ArsNovaUI::Theme::windowGutter));
+    const int resizerWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * resizerWidthRatio);
+
+    bounds.removeFromLeft(ArsNovaUI::Theme::windowGutter);
+
+    resizer.setBounds(bounds.removeFromLeft(resizerWidth));
+    toolBar.setBounds(bounds.removeFromLeft(OrnamentToolBar::barWidth));
+
+    bounds.removeFromRight(ArsNovaUI::Theme::windowGutter);
+
+    listFrame.setBounds(bounds.withTrimmedLeft(ArsNovaUI::Theme::windowGutter).reduced(0, ArsNovaUI::Theme::windowGutter));
+
+    const int viewportWidth = juce::jmax(listFrame.getWidth(), listMinimumWidth());
+    const int viewportX     = listFrame.getWidth() - viewportWidth;
+
+    viewport.setBounds(viewportX, 0, viewportWidth, listFrame.getHeight());
 
     layoutSections();
 }
 
+int OrnamentSelectionPanel::retractedWidth() const
+{
+    const int resizerWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * resizerWidthRatio);
+
+    return ArsNovaUI::Theme::windowGutter * 2 + resizerWidth + OrnamentToolBar::barWidth;
+}
+
 juce::Point<int> OrnamentSelectionPanel::narrowestSize() const
 {
-    const int barInset      = juce::roundToInt(titlebarHeight * titlebarInsetRatio);
-    const int buttonSize    = titlebarHeight - barInset * 2;
-    const int titlebarWidth = barInset * 2 + buttonSize * 2 + ArsNovaUI::Bar::contentSpacing;
-    const int tileArea      = OrnamentLibrarySection::tileGap * 2 + OrnamentTile::tileWidth;
-    const int viewportWidth = ArsNovaUI::Theme::windowGutter * 2 + viewport.getScrollBarThickness() + tileArea;
-    const int sectionHeight = OrnamentLibrarySection::headerHeight + OrnamentLibrarySection::tileGap * 2 + OrnamentTile::tileHeight;
+    const int sectionHeight   = OrnamentLibrarySection::headerHeight + OrnamentLibrarySection::tileGap * 2 + OrnamentTile::tileHeight;
+    const int listHeight      = ArsNovaUI::Theme::windowGutter * 2 + sectionHeight;
+    const int narrowestWidth  = retractedWidth() + ArsNovaUI::Theme::windowGutter + listMinimumWidth();
+    const int narrowestHeight = juce::jmax(toolBar.narrowestHeight(), listHeight);
 
-    return { juce::jmax(titlebarWidth, viewportWidth), titlebarHeight + ArsNovaUI::Theme::windowGutter * 2 + sectionHeight };
+    return { narrowestWidth, narrowestHeight };
+}
+
+void OrnamentSelectionPanel::showAddMenu()
+{
+    ArsNovaUI::ContextMenu menu;
+
+    publishedLibraries.rescan();
+
+    for (const juce::ValueTree& library : publishedLibraries.libraries) {
+        const LibraryProperties libraryInfo(library);
+
+        const juce::String libraryName = libraryInfo.libraryName;
+
+        ArsNovaUI::ContextMenu libraryMenu;
+
+        libraryMenu.addItem("whole library", ArsNovaUI::ContextMenu::ItemKind::Action, [this, library]() {
+            undoManager.beginNewTransaction();
+
+            ornamentLibraries.addPublished(library, {}, &undoManager);
+        });
+
+        libraryMenu.addSeparator();
+
+        for (const juce::ValueTree& ornament : library) {
+            const OrnamentProperties ornamentInfo(ornament);
+
+            const juce::String ornamentUid  = ornamentInfo.ornamentUid;
+            const juce::String ornamentName = ornamentInfo.ornamentName;
+
+            libraryMenu.addItem(ornamentName, ArsNovaUI::ContextMenu::ItemKind::Action, [this, library, ornament, ornamentUid]() {
+                undoManager.beginNewTransaction();
+
+                ornamentLibraries.addPublished(library, ornament, &undoManager);
+
+                ornamentLibraries.activeOrnamentUid.setValue(ornamentUid, nullptr);
+            });
+        }
+
+        menu.addSubMenu(libraryName, std::move(libraryMenu));
+    }
+
+    if (publishedLibraries.libraries.getNumChildren() == 0) {
+        menu.addItem("no saved libraries", ArsNovaUI::ContextMenu::ItemKind::Action, nullptr, false);
+    }
+
+    menu.addSeparator();
+
+    menu.addItem("new library", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() {
+        undoManager.beginNewTransaction();
+
+        ornamentLibraries.addLibrary("New Library", &undoManager);
+    });
+
+    menu.addItem("import from file...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { chooseLibraryFile(); });
+
+    menu.show(*toolBar.addButton);
 }
 
 void OrnamentSelectionPanel::chooseLibraryFile()
@@ -85,12 +158,22 @@ void OrnamentSelectionPanel::chooseLibraryFile()
 
         ArsNovaUI::Dialog dialog;
 
-        if (file == juce::File() || ornamentLibraries.importLibrary(file).isValid()) {
+        if (file == juce::File()) {
+            return;
+        }
+
+        const juce::ValueTree imported = publishedLibraries.importLibrary(file);
+
+        if (imported.isValid()) {
+            undoManager.beginNewTransaction();
+
+            ornamentLibraries.addPublished(imported, {}, &undoManager);
+
             return;
         }
 
         dialog.title   = "Library not added";
-        dialog.message = file.getFileName() + " is already added, or is not an ornament library.";
+        dialog.message = file.getFileName() + " is already a saved library, or is not an ornament library.";
         dialog.addButton("OK", nullptr);
         dialog.show(*this);
     });
@@ -129,7 +212,7 @@ void OrnamentSelectionPanel::handleAsyncUpdate()
             continue;
         }
 
-        synced.push_back(std::make_unique<OrnamentLibrarySection>(ornamentLibraries, library, undoManager));
+        synced.push_back(std::make_unique<OrnamentLibrarySection>(ornamentLibraries, publishedLibraries, library, undoManager));
 
         synced.back()->onFoldChanged = [this]() { layoutSections(); };
 
@@ -170,26 +253,10 @@ void OrnamentSelectionPanel::valueTreePropertyChanged(juce::ValueTree& tree, con
     }
 }
 
-OrnamentSelectionPanel::PanelTitlebar::PanelTitlebar()
-    : ArsNovaUI::Bar(Orientation::Horizontal, titlebarInsetRatio)
+int OrnamentSelectionPanel::listMinimumWidth() const
 {
-    newLibraryButton.icon = &ArsNovaUI::IconLibrary::get().add;
-    addLibraryButton.icon = &ArsNovaUI::IconLibrary::get().import;
+    const int tileArea = OrnamentLibrarySection::tileGap * 2 + OrnamentTile::tileWidth;
 
-    newLibraryButton.setTooltip("New library");
-    addLibraryButton.setTooltip("Add library...");
-
-    addAndMakeVisible(newLibraryButton);
-    addAndMakeVisible(addLibraryButton);
+    return viewport.getScrollBarThickness() + tileArea;
 }
 
-void OrnamentSelectionPanel::PanelTitlebar::resized()
-{
-    auto      bounds     = getContentBounds();
-    const int buttonSize = bounds.getHeight();
-
-    newLibraryButton.setBounds(bounds.removeFromLeft(buttonSize));
-    bounds.removeFromLeft(contentSpacing);
-
-    addLibraryButton.setBounds(bounds.removeFromLeft(buttonSize));
-}

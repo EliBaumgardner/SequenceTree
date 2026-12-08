@@ -10,8 +10,10 @@
 /*
     The compiler's first phase: it splits a script's text into tokens, the words, numbers and
     symbols the grammar is read from, each remembering where in the text it came from so an error
-    can point at it. Whitespace and comments are dropped. A character the language does not use
-    stops the compile, and a number too large is reported as an error.
+    can point at it. Whitespace and comments are dropped. Text in double quotes, which only print
+    takes, becomes one token holding the text with its escapes (\n, \t, \" and \\) worked out. A
+    character the language does not use stops the compile, and a number too large or text with no
+    closing quote is reported as an error.
 
     Each compile makes one and discards it; the parser reads its tokens.
 */
@@ -25,6 +27,7 @@ enum class TokenKind
     Identifier,
     Number,
     Decimal,
+    StringLiteral,
 
     KeywordLet,
     KeywordIf,
@@ -84,6 +87,8 @@ struct Token
     TokenKind        kind         = TokenKind::Null;
     std::string_view text;
 
+    std::string      stringValue;
+
     int              value        = 0;
     double           decimalValue = 0.0;
 
@@ -96,6 +101,12 @@ struct KeywordEntry
 {
     const char* name;
     TokenKind   kind;
+};
+
+struct EscapeEntry
+{
+    char written;
+    char meaning;
 };
 
 class Lexer
@@ -117,6 +128,7 @@ private:
 
     [[nodiscard]] Token readNumber     ();
     [[nodiscard]] Token readIdentifier ();
+    [[nodiscard]] Token readString     ();
     [[nodiscard]] Token readPunctuation();
 
     [[nodiscard]] Token readFixed(TokenKind kind, int length);

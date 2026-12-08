@@ -68,7 +68,8 @@ public:
 
     EncapsulationOps encapsulation {*this};
     ArrowBindingOps  arrows        {*this};
-    TraversalState   traversals    {*this};
+
+    TraversalState traversals {*this};
 
     std::unordered_map<int, std::vector<int>> parentIdsOf;
 
@@ -98,6 +99,8 @@ private:
     void unlinkParent(int parentNodeId, int childNodeId);
 
     juce::ValueTree addModulatorNode(juce::ValueTree parentNode, NodeInfo::Kind kind, int newNodeId, juce::UndoManager* undoManager);
+    void            collectDescendants(std::vector<int>& spanNodeIds) const;
+    std::unordered_map<int, int> searchParentLinks(int startNodeId, int endNodeId) const;
 
     std::unordered_map<int, juce::ValueTree> nodeIndex;
 

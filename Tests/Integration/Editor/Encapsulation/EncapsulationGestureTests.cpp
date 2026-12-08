@@ -1,0 +1,173 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "Processor/Document/Graph/NodeFactory.h"
+#include "Processor/Document/ValueTreeIdentifiers.h"
+#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
+#include "Editor/Canvas/NodeCanvas.h"
+#include "Editor/Nodes/Node.h"
+#include "Editor/Encapsulation/Encapsulator.h"
+#include "Support/GestureCanvas.h"
+
+#include <vector>
+
+TEST_CASE("two span clicks in one tree group the nodes from the first to the second, and a click on the group dissolves it", "[gestures][encapsulation]")
+{
+    GestureCanvas fixture;
+
+    const int rootId   = fixture.addRoot(100);
+    const int firstId  = fixture.addChild(rootId, 200);
+    const int middleId = fixture.addChild(firstId, 300);
+    const int lastId   = fixture.addChild(middleId, 400);
+
+    const juce::ModifierKeys leftButton(juce::ModifierKeys::leftButtonModifier);
+
+    fixture.canvas.handleAsyncUpdate();
+
+    Node& firstNode = fixture.nodeComponent(firstId);
+    Node& lastNode  = fixture.nodeComponent(lastId);
+
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(firstNode, {}, leftButton));
+
+    CHECK(firstNode.isOutlined);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(lastNode, {}, leftButton));
+
+    const int groupId = fixture.graph.getNode(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1);
+
+    REQUIRE(groupId != -1);
+
+    CHECK(fixture.graph.encapsulation.memberIds(groupId) == std::vector<int> { firstId, middleId, lastId });
+
+    fixture.canvas.handleAsyncUpdate();
+
+    Encapsulator& groupNode = fixture.groupComponent(groupId);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(groupNode, {}, leftButton));
+
+    CHECK_FALSE(fixture.graph.getNode(groupId).isValid());
+
+    CHECK(static_cast<int>(fixture.graph.getNode(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1)) == -1);
+}
+
+TEST_CASE("a span click in another tree starts the span again there instead of grouping", "[gestures][encapsulation]")
+{
+    GestureCanvas fixture;
+
+    const int firstRootId  = fixture.addRoot(100);
+    const int firstChildId = fixture.addChild(firstRootId, 200);
+    const int otherRootId  = fixture.addRoot(500);
+    const int otherChildId = fixture.addChild(otherRootId, 600);
+    const int nodeCount    = fixture.graph.nodeMap.getNumChildren();
+
+    const juce::ModifierKeys leftButton(juce::ModifierKeys::leftButtonModifier);
+
+    fixture.canvas.handleAsyncUpdate();
+
+    Node& firstChild = fixture.nodeComponent(firstChildId);
+    Node& otherChild = fixture.nodeComponent(otherChildId);
+
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(firstChild, {}, leftButton));
+    fixture.controller.mouseDown(fixture.mouseEventOn(otherChild, {}, leftButton));
+
+    CHECK_FALSE(firstChild.isOutlined);
+
+    CHECK(otherChild.isOutlined);
+    CHECK(fixture.graph.nodeMap.getNumChildren() == nodeCount);
+}
+
+TEST_CASE("right-clicking expands a collapsed group, and collapses it from its first or last member only", "[gestures][encapsulation]")
+{
+    GestureCanvas fixture;
+
+    const int rootId   = fixture.addRoot(100);
+    const int firstId  = fixture.addChild(rootId, 200);
+    const int middleId = fixture.addChild(firstId, 300);
+    const int lastId   = fixture.addChild(middleId, 400);
+
+    const std::vector<int> memberIds { firstId, middleId, lastId };
+
+    const juce::ValueTree group = NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
+
+    const int groupId = group.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    const juce::ModifierKeys rightButton(juce::ModifierKeys::rightButtonModifier);
+
+    fixture.canvas.handleAsyncUpdate();
+
+    Encapsulator& groupNode = fixture.groupComponent(groupId);
+
+    CHECK_FALSE(groupNode.isExpanded);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(groupNode, {}, rightButton));
+
+    Node& middleNode = fixture.nodeComponent(middleId);
+    Node& lastNode   = fixture.nodeComponent(lastId);
+
+    CHECK(groupNode.isExpanded);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(middleNode, {}, rightButton));
+
+    CHECK(groupNode.isExpanded);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(lastNode, {}, rightButton));
+
+    CHECK_FALSE(groupNode.isExpanded);
+}
+
+TEST_CASE("a child dragged out of an expanded group's member joins the group after its parent, unless the parent is the last member", "[gestures][encapsulation]")
+{
+    GestureCanvas fixture;
+
+    const int rootId  = fixture.addRoot(100);
+    const int firstId = fixture.addChild(rootId, 200);
+    const int lastId  = fixture.addChild(firstId, 300);
+
+    const std::vector<int> memberIds { firstId, lastId };
+
+    const juce::ValueTree group = NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
+
+    const int groupId = group.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    fixture.canvas.handleAsyncUpdate();
+
+    fixture.canvas.encapsulationView.expand(groupId);
+
+    const int firstChildId = fixture.dragOutChild(firstId);
+
+    fixture.dragOutChild(lastId);
+
+    CHECK(fixture.graph.encapsulation.memberIds(groupId) == std::vector<int> { firstId, firstChildId, lastId });
+}
+
+TEST_CASE("leaving the span tool forgets the span start, so the next span click starts a new span", "[gestures][encapsulation]")
+{
+    GestureCanvas fixture;
+
+    const int rootId    = fixture.addRoot(100);
+    const int firstId   = fixture.addChild(rootId, 200);
+    const int secondId  = fixture.addChild(firstId, 300);
+    const int nodeCount = fixture.graph.nodeMap.getNumChildren();
+
+    const juce::ModifierKeys leftButton(juce::ModifierKeys::leftButtonModifier);
+
+    fixture.canvas.handleAsyncUpdate();
+
+    Node& firstNode  = fixture.nodeComponent(firstId);
+    Node& secondNode = fixture.nodeComponent(secondId);
+
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(firstNode, {}, leftButton));
+
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::None);
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(secondNode, {}, leftButton));
+
+    CHECK(secondNode.isOutlined);
+    CHECK(fixture.graph.nodeMap.getNumChildren() == nodeCount);
+}

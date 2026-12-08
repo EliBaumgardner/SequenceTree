@@ -109,7 +109,13 @@ ScriptCompileResult AudioSnapshotPublisher::publishActiveTraversalRule()
     ScriptCompileResult result = compileTraversalScript(compiledRuleSource.toStdString());
 
     if (result.succeeded()) {
-        publishScript(std::make_shared<RTScript>(std::move(result.script)));
+        std::shared_ptr<RTScript> script = std::make_shared<RTScript>(std::move(result.script));
+
+        publishScript(script);
+
+        if (onScriptPublished != nullptr) {
+            onScriptPublished(compiledRuleId, *script);
+        }
     }
 
     return result;

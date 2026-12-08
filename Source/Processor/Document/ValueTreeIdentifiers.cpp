@@ -97,6 +97,7 @@ const juce::Identifier ValueTreeIdentifiers::LibraryName          {"LibraryName"
 const juce::Identifier ValueTreeIdentifiers::OrnamentData         {"OrnamentData"};
 const juce::Identifier ValueTreeIdentifiers::OrnamentFigure       {"OrnamentFigure"};
 const juce::Identifier ValueTreeIdentifiers::PublishedFigure      {"PublishedFigure"};
+const juce::Identifier ValueTreeIdentifiers::PublishedOrnament    {"PublishedOrnament"};
 const juce::Identifier ValueTreeIdentifiers::OrnamentNoteData     {"OrnamentNoteData"};
 
 const juce::Identifier ValueTreeIdentifiers::OrnamentUid          {"OrnamentUid"};

@@ -39,7 +39,7 @@ void OrnamentMarks::refresh(Node& node)
         mark = ArsNovaUI::SymbolMark::Missing;
     }
 
-    if (uid.isNotEmpty() && OrnamentFigure::statusOf(ornament) != OrnamentStatus::Draft) {
+    if (uid.isNotEmpty() && OrnamentFigure::isComplete(ornament)) {
         mark = ArsNovaUI::SymbolMark::Symbol;
     }
 
@@ -72,7 +72,7 @@ void OrnamentMarks::refresh(Node& node)
         view->setTooltip("Ornament");
     }
     else {
-        view->setTooltip("Unpublished ornament");
+        view->setTooltip("Missing or unfinished ornament");
     }
 
     place(node);
@@ -92,7 +92,7 @@ void OrnamentMarks::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, in
 
 void OrnamentMarks::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& property)
 {
-    if (property == ValueTreeIdentifiers::OrnamentSymbol) {
+    if (property != ValueTreeIdentifiers::ActiveOrnamentUid) {
         refreshAll();
     }
 }

@@ -68,6 +68,9 @@ public:
 
 private:
 
+    void configureToolButtons();
+    void configureSizeField  ();
+
     void eraseAlong(juce::Point<float> target);
 
     OrnamentLibraries& ornamentLibraries;

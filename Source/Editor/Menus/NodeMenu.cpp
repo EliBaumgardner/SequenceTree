@@ -11,28 +11,11 @@ NodeMenu::NodeMenu(NodeCanvas& nodeCanvas, GraphState& graphState, juce::ValueTr
       nodeManager   (nodeCanvas.nodeManager),
       colourSelector(colourPresets, undoManager)
 {
-    colourLabel.setText("COL", juce::dontSendNotification);
+    configureMenuControls();
 
     for (const LabeledRow& row : labeledRows) {
-        auto format = std::make_unique<ArsNovaUI::NumberFormat>(row.minimum, row.maximum);
-
-        format->prefix            = row.prefix;
-        format->suffix            = row.suffix;
-        row.field.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
-        row.field.editor.setFormat(std::move(format));
-
-        row.field.label.setText(row.labelText, juce::dontSendNotification);
-
         addChildComponent(row.field);
     }
-
-    colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
-        if (selectedNodeId < 0) {
-            return;
-        }
-
-        this->graphState.setNodeColour(selectedNodeId, pickedColour.toString(), &this->undoManager);
-    };
 
     addChildComponent(colourLabel);
     addChildComponent(colourSelector);
@@ -142,6 +125,30 @@ int NodeMenu::narrowestHeight() const
     const int rowCount  = static_cast<int>(labeledRows.size());
 
     return spacing * 2 + rowHeight + rowCount * (spacing + rowHeight);
+}
+
+void NodeMenu::configureMenuControls()
+{
+    colourLabel.setText("COL", juce::dontSendNotification);
+
+    for (const LabeledRow& row : labeledRows) {
+        auto format = std::make_unique<ArsNovaUI::NumberFormat>(row.minimum, row.maximum);
+
+        format->prefix            = row.prefix;
+        format->suffix            = row.suffix;
+        row.field.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
+        row.field.editor.setFormat(std::move(format));
+
+        row.field.label.setText(row.labelText, juce::dontSendNotification);
+    }
+
+    colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
+        if (selectedNodeId < 0) {
+            return;
+        }
+
+        this->graphState.setNodeColour(selectedNodeId, pickedColour.toString(), &this->undoManager);
+    };
 }
 
 void NodeMenu::nodeSelectionChanged(ArsNovaUI::CanvasNode* canvasNode, bool selected)

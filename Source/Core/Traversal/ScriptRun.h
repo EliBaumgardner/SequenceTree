@@ -13,7 +13,9 @@
     place of the built-in rule's choice. A call stops after a fixed number of instructions, so an
     endless loop cannot hang playback, and uses only memory set aside in advance. A run can also be
     a trial whose changes are thrown away, so playback can ask where a walk would go without moving
-    it.
+    it. What a script prints goes to the host one piece at a time, up to a fixed number of lines
+    per run, and a run that faults tells the host why and which instructions were running, from
+    the faulting one out through each caller; a trial does neither.
 
     TraversalLogic gathers what the script may see into a run, and TraversalStepper is what the
     script calls to step the walk or play a note. A script's variables belong either to one
@@ -34,15 +36,30 @@ struct ScriptNote
     int velocity = 0;
 };
 
+struct ScriptConsoleEvent
+{
+    ScriptPrintKind kind = ScriptPrintKind::LineEnd;
+
+    std::uint64_t scriptGeneration = 0;
+
+    int intValue = 0;
+    int nodeId   = -1;
+
+    double realValue = 0.0;
+};
+
+
 class ScriptHost
 {
 public:
 
     virtual ~ScriptHost() = default;
 
-    virtual int  advance     (int steps)              noexcept [[clang::nonblocking]] = 0;
-    virtual int  noteDuration(int nodeId)             noexcept [[clang::nonblocking]] = 0;
-    virtual void playNote    (const ScriptNote& note) noexcept [[clang::nonblocking]] = 0;
+    virtual int  advance     (int steps)                       noexcept [[clang::nonblocking]] = 0;
+    virtual int  noteDuration(int nodeId)                      noexcept [[clang::nonblocking]] = 0;
+    virtual void playNote    (const ScriptNote& note)          noexcept [[clang::nonblocking]] = 0;
+    virtual void logConsole  (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] = 0;
+    virtual void reportFault (const ScriptFault& fault)        noexcept [[clang::nonblocking]] = 0;
 };
 
 using ScriptMembers = std::array<double, RTScript::maxMembers>;
@@ -99,11 +116,18 @@ private:
 
     [[nodiscard]] bool enterFunction(int functionIndex, int returnAddress, int& programCounter);
 
+    int runUntilReturn(int& programCounter) noexcept;
+
+    void reportFault(int programCounter);
+
     Progress execute          (const ScriptInstruction& instruction, int& programCounter, int& result);
     Progress popValue         (const ScriptInstruction& instruction, int& programCounter, int& result);
+    Progress returnFromFrame  (int& result, const double value, int& programCounter);
     Progress pushValue        (const ScriptInstruction& instruction);
     Progress executeNodeOpcode(const ScriptInstruction& instruction);
-    Progress drawRandom ();
+    Progress executePrint     (const ScriptInstruction& instruction);
+    Progress executeArithmetic(const ScriptInstruction& instruction);
+    Progress drawRandom       ();
 
     [[nodiscard]] int readField  (ScriptField field, int nodeId);
     [[nodiscard]] int noteValue  (ScriptField field, const GraphSnapshot::Node& node) const;
@@ -118,6 +142,7 @@ private:
     static double calculate     (const ScriptInstruction& instruction, double left, double right);
     static double realArithmetic(ScriptOpcode opcode, double left, double right);
     static int    arithmetic    (ScriptOpcode opcode, int left, int right);
+    static int    operandsNeeded(ScriptOpcode opcode);
 
     enum class Progress { Running, Returned, Faulted };
 
@@ -168,8 +193,11 @@ private:
     ScriptMembers* memberValues = nullptr;
     ScriptMembers* globalValues = nullptr;
 
+    ScriptFaultKind faultKind = ScriptFaultKind::None;
+
     int stackTop   = 0;
     int frameCount = 0;
+    int printCount = 0;
 
     unsigned int randomState = 1;
 };

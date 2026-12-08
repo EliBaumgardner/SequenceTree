@@ -13,19 +13,20 @@
 /*
     One library in the ornament list: its editable name, a button that folds it away, and a grid of
     cards for its ornaments ending with one that adds a new ornament. Right-clicking the name
-    reveals the library's folder or removes the library, asking first and moving the folder to the
-    Trash.
+    reveals the library's folder on disk, or removes the library from the patch after asking; its
+    folder on disk stays.
 
     OrnamentSelectionPanel owns one for each library.
 */
 
 class OrnamentLibraries;
+class PublishedLibraries;
 
 class OrnamentLibrarySection : public juce::Component
 {
 public:
 
-    OrnamentLibrarySection(OrnamentLibraries& ornamentLibraries, juce::ValueTree library, juce::UndoManager& undoManager);
+    OrnamentLibrarySection(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree library, juce::UndoManager& undoManager);
 
     void paint  (juce::Graphics& graphics) override;
     void resized() override;
@@ -47,6 +48,8 @@ public:
 
 private:
 
+    void configureLibraryControls();
+
     void toggleFold ();
     void addOrnament();
 
@@ -55,8 +58,9 @@ private:
 
     enum class Fold { Open, Closed };
 
-    OrnamentLibraries& ornamentLibraries;
-    juce::UndoManager& undoManager;
+    OrnamentLibraries&  ornamentLibraries;
+    PublishedLibraries& publishedLibraries;
+    juce::UndoManager&  undoManager;
 
     ArsNovaUI::ValueEditor nameEditor;
     ArsNovaUI::IconButton  foldButton;

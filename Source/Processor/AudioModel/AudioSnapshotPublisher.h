@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -21,7 +22,9 @@
     It watches the traversal rules itself, so a rule made live, deleted or restored by undo reaches
     playback whether or not the rules window is open. It republishes only when the playing rule or
     its text has actually changed - at once, or shortly after typing pauses - so editing other rules
-    never resets the playing script's variables.
+    never resets the playing script's variables. Each script it publishes is announced, with the
+    rule it came from, to whoever listens, which is how the rules window learns the debug table of
+    the script that plays.
 
     The audio thread must never free memory, so a replaced snapshot is freed only when no block is
     running, and is kept until a later publish otherwise. The processor owns it, and publishing
@@ -73,6 +76,8 @@ public:
     std::shared_ptr<Snapshot> beginEdit() const;
 
     const Snapshot* getPublished() const { return publishedSnapshot.get(); }
+
+    std::function<void(int, const RTScript&)> onScriptPublished;
 
 private:
 

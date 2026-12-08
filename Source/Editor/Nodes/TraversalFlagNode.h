@@ -30,6 +30,8 @@ public:
 
 private:
 
+    void configureNumberEditor();
+
     juce::Path buildTrianglePath() const;
 
     static constexpr float bladeInset       = 4.0f;

@@ -95,6 +95,7 @@ void PaintToolSettings::setPaintMode(ValueField::PaintLayer layer)
 }
 
 void PaintToolSettings::componentCallBack() {
+
     colourSelector.onColourPicked = [this](juce::Colour colour) {
         paintLayerColour() = colour;
 

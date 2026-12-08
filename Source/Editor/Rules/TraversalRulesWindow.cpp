@@ -1,43 +1,20 @@
 #include "TraversalRulesWindow.h"
 #include <ArsNovaUI/Theme/IconLibrary.h>
+#include "Processor/PluginDocument.h"
 #include "Processor/Document/TraversalRuleState.h"
 #include "Processor/Document/TypedProperties.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
-TraversalRulesWindow::TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
+TraversalRulesWindow::TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, PluginDocument& document, AudioSnapshotPublisher& snapshots, AudioUIBridge& bridge, const std::atomic<bool>& isPlaying, ArsNovaUI::TerminalSession& terminalSession)
     : resizer           (ArsNovaUI::PanelResizer::Edge::Right),
-      treePanel         (traversalRuleState, undoManager),
-      traversalRuleState(traversalRuleState),
-      undoManager       (undoManager)
+      treePanel         (document.traversalRuleState, document.undoManager),
+      bottomPanel       (document.traversalRuleState, snapshots, bridge, isPlaying, document.workspaceSync, terminalSession),
+      traversalRuleState(document.traversalRuleState),
+      undoManager       (document.undoManager)
 {
-    resizer.onWidthDragged             = [this](int newWidth) { setPanelWidth(newWidth); };
-    treePanel.treeView.onRuleOpened    = [this](int ruleId) { openRule(ruleId); };
-    treePanel.treeView.onRuleAdded     = [this](int folderId) { addRule(folderId); };
-    treePanel.treeView.onRuleRemoved   = [this](int ruleId) { removeRule(ruleId); };
-    treePanel.treeView.onFolderRemoved = [this](int folderId) { removeFolder(folderId); };
-    treePanel.treeView.onRuleMadeLive  = [this](int ruleId) { makeRuleLive(ruleId); };
-    tabBar.tabStrip.onTabClicked       = [this](int ruleId) { viewRule(ruleId); };
-    tabBar.tabStrip.onTabClosed        = [this](int ruleId) { closeTab(ruleId); };
-
-    tabBar.transportPane.addButton(ArsNovaUI::IconLibrary::get().play, "Make this the live traversal rule", [this] { makeRuleLive(viewed.ruleId); });
-
-    tabBar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().undo, "Undo", [this] {
-        if (viewed.page != nullptr) {
-            viewed.page->juce::CodeEditorComponent::undo();
-        }
-    });
-
-    tabBar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().redo, "Redo", [this] {
-        if (viewed.page != nullptr) {
-            viewed.page->juce::CodeEditorComponent::redo();
-        }
-    });
-
-    panelTitle.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::SemiBold, ArsNovaUI::Theme::labelFontHeight));
-    panelTitle.setInterceptsMouseClicks(false, false);
-    panelTitle.setText("Rules", juce::dontSendNotification);
+    configureWindowComponents(lookAndFeel);
 
     sidePanel.addAndMakeVisible(panelTitle);
     sidePanel.addAndMakeVisible(treePanel);
@@ -46,10 +23,11 @@ TraversalRulesWindow::TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAnd
     addAndMakeVisible(tabBar);
     addAndMakeVisible(sidePanel);
     addAndMakeVisible(pathBar);
+    addAndMakeVisible(bottomPanel);
 
     setLookAndFeel(&lookAndFeel);
 
-    traversalRuleState.rules.addListener(this);
+    traversalRuleState.rules.  addListener(this);
     traversalRuleState.folders.addListener(this);
 
     syncWithRuleState();
@@ -67,41 +45,16 @@ void TraversalRulesWindow::paint(juce::Graphics& graphics)
 {
     const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    const juce::Rectangle<int> statusBounds = getLocalBounds().removeFromBottom(statusBarHeight).reduced(ArsNovaUI::Theme::menuEdgeInset, 0);
-
-    const juce::Font statusFont = theme.font(ArsNovaUI::Theme::FontStyle::Mono, ArsNovaUI::Theme::labelFontHeight);
-    const juce::Font hintFont   = theme.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::RowList::rowFontHeight);
+    const juce::Font hintFont = theme.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::RowList::rowFontHeight);
 
     graphics.setColour(theme.surfaceColour);
     graphics.fillRect(getLocalBounds());
-
-    graphics.setColour(theme.raisedColour);
-    graphics.fillRect(getLocalBounds().removeFromBottom(statusBarHeight));
 
     if (viewed.page == nullptr) {
         graphics.setColour(theme.mutedTextColour);
         graphics.setFont(hintFont);
         graphics.drawFittedText("No rule open. Pick one in the Rules panel.", editorArea.reduced(ArsNovaUI::Theme::windowGutter), juce::Justification::centred, 2);
     }
-
-    graphics.setFont(statusFont);
-
-    graphics.setColour(theme.mutedTextColour);
-    graphics.drawText(caretText, statusBounds, juce::Justification::centredRight, false);
-
-    if (statusIsError) {
-        graphics.setColour(theme.errorColour);
-    }
-    else {
-        graphics.setColour(theme.successColour);
-    }
-
-    const int caretReserve = juce::GlyphArrangement::getStringWidthInt(statusFont, caretText) + ArsNovaUI::Theme::windowGutter;
-
-    graphics.drawText(statusText, statusBounds.withTrimmedRight(caretReserve), juce::Justification::centredLeft, true);
-
-    graphics.setColour(theme.borderColour);
-    graphics.drawRect(getLocalBounds(), 1);
 }
 
 void TraversalRulesWindow::paintOverChildren(juce::Graphics& graphics)
@@ -116,6 +69,7 @@ void TraversalRulesWindow::paintOverChildren(juce::Graphics& graphics)
     graphics.setColour(ArsNovaUI::CustomLookAndFeel::get(*this).borderColour);
     graphics.fillRect(separatorX, separatorTop, separatorWidth, separatorHeight);
     graphics.fillRect(0, headerBorderY, sidePanel.getWidth(), borderHeight);
+    graphics.drawRect(getLocalBounds(), borderHeight);
 }
 
 void TraversalRulesWindow::resized()
@@ -123,11 +77,11 @@ void TraversalRulesWindow::resized()
     const int resizerWidth      = juce::roundToInt(ArsNovaUI::Theme::barHeight * resizerWidthRatio);
     const int shownPanelWidth   = clampPanelWidth(panelWidth);
     const int panelContentWidth = juce::jmax(shownPanelWidth, minPanelWidth);
+    const int drawerHeight      = bottomPanel.drawer.heightFor(getHeight());
 
     auto bounds = getLocalBounds();
 
-    bounds.removeFromBottom(statusBarHeight);
-
+    bottomPanel.setBounds(bounds.removeFromBottom(drawerHeight));
     sidePanel.setBounds(bounds.removeFromLeft(shownPanelWidth));
 
     const juce::Rectangle<int> barArea = bounds.withHeight(RuleTabBar::preferredHeight);
@@ -170,6 +124,38 @@ void TraversalRulesWindow::openRule(int ruleId)
     }
 
     viewRule(ruleId);
+}
+
+void TraversalRulesWindow::configureWindowComponents(ArsNovaUI::CustomLookAndFeel& lookAndFeel)
+{
+    resizer.onWidthDragged                        = [this](int newWidth) { setPanelWidth(newWidth); };
+    bottomPanel.drawer.onLayoutChanged            = [this] { resized(); };
+    bottomPanel.errorLogPane.onNavigateToLocation = [this](ErrorLogPane::Location location) { goToLocation(location); };
+    treePanel.treeView.onRuleOpened               = [this](int ruleId)   { openRule(ruleId); };
+    treePanel.treeView.onRuleAdded                = [this](int folderId) { addRule(folderId); };
+    treePanel.treeView.onRuleRemoved              = [this](int ruleId)   { removeRule(ruleId); };
+    treePanel.treeView.onFolderRemoved            = [this](int folderId) { removeFolder(folderId); };
+    treePanel.treeView.onRuleMadeLive             = [this](int ruleId)   { makeRuleLive(ruleId); };
+    tabBar.tabStrip.onTabClicked                  = [this](int ruleId)   { viewRule(ruleId); };
+    tabBar.tabStrip.onTabClosed                   = [this](int ruleId)   { closeTab(ruleId); };
+
+    tabBar.transportPane.addButton(ArsNovaUI::IconLibrary::get().play, "Make this the live traversal rule", [this] { makeRuleLive(viewed.ruleId); });
+
+    tabBar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().undo, "Undo", [this] {
+        if (viewed.page != nullptr) {
+            viewed.page->juce::CodeEditorComponent::undo();
+        }
+    });
+
+    tabBar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().redo, "Redo", [this] {
+        if (viewed.page != nullptr) {
+            viewed.page->juce::CodeEditorComponent::redo();
+        }
+    });
+
+    panelTitle.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::SemiBold, ArsNovaUI::Theme::labelFontHeight));
+    panelTitle.setInterceptsMouseClicks(false, false);
+    panelTitle.setText("Rules", juce::dontSendNotification);
 }
 
 void TraversalRulesWindow::addRule(int folderId)
@@ -222,51 +208,11 @@ void TraversalRulesWindow::syncWithRuleState()
 {
     TraversalRuleState& state = traversalRuleState;
 
-    bool viewedRuleRemoved = false;
-
     state.ensureDefaultRule();
 
-    for (int i = 0; i < state.rules.getNumChildren(); ++i) {
-        const juce::ValueTree rule = state.rules.getChild(i);
+    syncRulePages(state);
 
-        const RuleProperties properties(rule);
-
-        const int ruleId = rule.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-        const juce::String source = properties.ruleSource;
-
-        const auto match = filePages.find(ruleId);
-
-        if (match == filePages.end()) {
-            createPage(ruleId, source);
-        }
-        else if (match->second->getDocument().getAllContent() != source) {
-            const juce::ScopedValueSetter<bool> silence(match->second->suppressTextChanged, true);
-
-            match->second->loadContent(source);
-        }
-    }
-
-    for (auto page = filePages.begin(); page != filePages.end(); ) {
-        const int ruleId = page->first;
-
-        if (state.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId).isValid()) {
-            ++page;
-
-            continue;
-        }
-
-        if (viewed.page == page->second.get()) {
-            removeChildComponent(viewed.page);
-
-            viewed            = {};
-            viewedRuleRemoved = true;
-        }
-
-        std::erase_if(tabBar.tabStrip.tabs, [ruleId](const ArsNovaUI::TabBar::Tab& tab) { return tab.id == ruleId; });
-
-        page = filePages.erase(page);
-    }
+    bool viewedRuleRemoved = removeStalePages(state);
 
     treePanel.treeView.liveRuleId   = state.activeRuleId;
     treePanel.treeView.viewedRuleId = viewed.ruleId;
@@ -304,6 +250,30 @@ void TraversalRulesWindow::refreshTabs()
     tabBar.tabStrip.activeTabId = viewed.ruleId;
 
     tabBar.tabStrip.resized();
+}
+
+void TraversalRulesWindow::syncRulePages(TraversalRuleState& state)
+{
+    for (int i = 0; i < state.rules.getNumChildren(); ++i) {
+        const juce::ValueTree rule = state.rules.getChild(i);
+
+        const RuleProperties properties(rule);
+
+        const int ruleId = rule.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+        const juce::String source = properties.ruleSource;
+
+        const auto match = filePages.find(ruleId);
+
+        if (match == filePages.end()) {
+            createPage(ruleId, source);
+        }
+        else if (match->second->getDocument().getAllContent() != source) {
+            const juce::ScopedValueSetter<bool> silence(match->second->suppressTextChanged, true);
+
+            match->second->loadContent(source);
+        }
+    }
 }
 
 void TraversalRulesWindow::viewRule(int ruleId)
@@ -405,7 +375,9 @@ void TraversalRulesWindow::createPage(int ruleId, const juce::String& source)
 void TraversalRulesWindow::compileViewedPage()
 {
     if (viewed.page == nullptr || viewed.ruleId < 0) {
-        setStatus({}, false);
+        bottomPanel.showStatus({}, ArsNovaUI::BottomDrawer::StatusTone::Neutral);
+
+        bottomPanel.showCompileResult(-1, {}, {});
 
         showCaretPosition();
 
@@ -417,12 +389,6 @@ void TraversalRulesWindow::compileViewedPage()
     const juce::String source = viewed.page->getDocument().getAllContent();
 
     ScriptCompileResult result = compileTraversalScript(source.toStdString());
-
-    const bool isLiveRule = state.activeRuleId == viewed.ruleId;
-
-    const int instructionTotal = static_cast<int>(result.script.instructions.size());
-
-    const juce::String instructionCount = juce::String(instructionTotal);
 
     state.setRuleSource(viewed.ruleId, source, nullptr);
 
@@ -442,30 +408,51 @@ void TraversalRulesWindow::compileViewedPage()
 
     showCaretPosition();
 
-    if (! result.succeeded()) {
-        const ScriptDiagnostic& first = result.diagnostics.front();
+    showCompileStatus(result);
+}
 
-        setStatus(juce::String(first.line) + ":" + juce::String(first.column) + "  " + juce::String(first.message), true);
+void TraversalRulesWindow::showCompileStatus(const ScriptCompileResult& result)
+{
+    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, viewed.ruleId));
+
+    const bool isLiveRule = traversalRuleState.activeRuleId == viewed.ruleId;
+
+    const int instructionTotal = static_cast<int>(result.script.instructions.size());
+    const int errorTotal       = static_cast<int>(result.diagnostics.size());
+
+    const juce::String instructionCount = juce::String(instructionTotal);
+    const juce::String errorCount       = juce::String(errorTotal);
+
+    bottomPanel.showCompileResult(viewed.ruleId, properties.ruleName, result.diagnostics);
+
+    if (errorTotal == 1) {
+        bottomPanel.showStatus("1 error", ArsNovaUI::BottomDrawer::StatusTone::Error);
+
+        return;
+    }
+
+    if (errorTotal > 1) {
+        bottomPanel.showStatus(errorCount + " errors", ArsNovaUI::BottomDrawer::StatusTone::Error);
 
         return;
     }
 
     if (! isLiveRule) {
-        setStatus(instructionCount + " instructions - press play to make this the live rule", false);
+        bottomPanel.showStatus(instructionCount + " instructions - press play to make this the live rule", ArsNovaUI::BottomDrawer::StatusTone::Success);
 
         return;
     }
 
-    setStatus(instructionCount + " instructions - live", false);
+    bottomPanel.showStatus(instructionCount + " instructions - live", ArsNovaUI::BottomDrawer::StatusTone::Success);
 }
 
 void TraversalRulesWindow::showCaretPosition()
 {
     juce::StringArray segments = traversalRuleState.pathOf(viewed.ruleId);
 
-    int entry = -1;
+    juce::String caretText;
 
-    caretText = {};
+    int entry = -1;
 
     if (viewed.page != nullptr) {
         const juce::CodeDocument::Position caret = viewed.page->getCaretPos();
@@ -485,23 +472,11 @@ void TraversalRulesWindow::showCaretPosition()
         segments.add(juce::String(viewed.outline.entries[static_cast<size_t>(entry)].name));
     }
 
-    pathBar.segments = segments;
+    pathBar.segments             = segments;
+    bottomPanel.drawer.caretText = caretText;
 
     pathBar.repaint();
-
-    repaint(getLocalBounds().removeFromBottom(statusBarHeight));
-}
-
-void TraversalRulesWindow::setStatus(const juce::String& text, bool isError)
-{
-    if (statusText == text && statusIsError == isError) {
-        return;
-    }
-
-    statusText    = text;
-    statusIsError = isError;
-
-    repaint(getLocalBounds().removeFromBottom(statusBarHeight));
+    bottomPanel.drawer.repaint();
 }
 
 void TraversalRulesWindow::setPanelWidth(int newWidth)
@@ -515,6 +490,24 @@ void TraversalRulesWindow::setPanelWidth(int newWidth)
     panelWidth = clamped;
 
     resized();
+}
+
+void TraversalRulesWindow::goToLocation(ErrorLogPane::Location location)
+{
+    const int lineIndex   = location.line - 1;
+    const int columnIndex = location.column - 1;
+
+    openRule(location.ruleId);
+
+    if (viewed.page == nullptr || viewed.ruleId != location.ruleId) {
+        return;
+    }
+
+    const juce::CodeDocument::Position position(viewed.page->getDocument(), lineIndex, columnIndex);
+
+    viewed.page->moveCaretTo(position, false);
+    viewed.page->scrollToKeepCaretOnScreen();
+    viewed.page->grabKeyboardFocus();
 }
 
 void TraversalRulesWindow::timerCallback()
@@ -562,6 +555,10 @@ void TraversalRulesWindow::valueTreePropertyChanged(juce::ValueTree& tree, const
         const juce::ScopedValueSetter<bool> silence(match->second->suppressTextChanged, true);
 
         match->second->loadContent(source);
+
+        if (ruleId == viewed.ruleId) {
+            startTimer(compileDelayMs);
+        }
     }
 }
 
@@ -585,4 +582,31 @@ int TraversalRulesWindow::outlineEntryAt(int line) const
     }
 
     return found;
+}
+
+bool TraversalRulesWindow::removeStalePages(TraversalRuleState& state)
+{
+    bool viewedRuleRemoved = false;
+
+    for (auto page = filePages.begin(); page != filePages.end(); ) {
+        const int ruleId = page->first;
+
+        if (state.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId).isValid()) {
+            ++page;
+
+            continue;
+        }
+
+        if (viewed.page == page->second.get()) {
+            removeChildComponent(viewed.page);
+
+            viewed            = {};
+            viewedRuleRemoved = true;
+        }
+
+        std::erase_if(tabBar.tabStrip.tabs, [ruleId](const ArsNovaUI::TabBar::Tab& tab) { return tab.id == ruleId; });
+
+        page = filePages.erase(page);
+    }
+    return viewedRuleRemoved;
 }

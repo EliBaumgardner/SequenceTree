@@ -20,6 +20,8 @@ void Emitter::run(const ClassDeclaration& declaration)
 
     script.globalInitFunction = emitInitializer(declaration.globals, symbols.globals, ScriptOpcode::StoreGlobal);
     script.memberInitFunction = emitInitializer(declaration.members, symbols.members, ScriptOpcode::StoreMember);
+
+    script.debugInfo = makeDebugInfo();
 }
 
 void Emitter::declareMembers(std::span<const MemberDeclaration> declarations, std::vector<LocalBinding>& bindings,
@@ -80,8 +82,8 @@ void Emitter::declareFunctions(const ClassDeclaration& declaration)
             continue;
         }
 
-        if (function.name == "playNote") {
-            diagnostics.push_back({ "'playNote' is built in and cannot be redefined", function.line, function.column, function.length });
+        if (function.name == "playNote" || function.name == "print") {
+            diagnostics.push_back({ "'" + function.name + "' is built in and cannot be redefined", function.line, function.column, function.length });
             continue;
         }
 
@@ -121,6 +123,7 @@ void Emitter::emitFunction(const FunctionDeclaration& declaration, const Functio
 
     symbols.function           = {};
     code.stack                 = {};
+    code.line                  = declaration.line;
     symbols.function.signature = &signature;
     function.entry             = code.here();
     function.parameterCount    = static_cast<int>(declaration.parameters.size());
@@ -135,6 +138,8 @@ void Emitter::emitFunction(const FunctionDeclaration& declaration, const Functio
     }
 
     statements.emitSequence(declaration.body);
+
+    code.line = declaration.line;
 
     if (signature.returnType == ValueType::Node) {
         defaultReturn = -1;
@@ -158,6 +163,23 @@ void Emitter::emitFunction(const FunctionDeclaration& declaration, const Functio
     symbols.function.signature = nullptr;
 }
 
+void Emitter::emitInitialValues(std::span<const MemberDeclaration> declarations, std::span<const LocalBinding> bindings, ScriptOpcode storeOpcode)
+{
+    for (const MemberDeclaration& variable : declarations) {
+        const auto binding = std::ranges::find(bindings, variable.name, &LocalBinding::name);
+
+        if (variable.value == nullptr || binding == bindings.end()) {
+            continue;
+        }
+
+        code.line = variable.line;
+
+        if (! emitInitialValue(variable, binding->slot, storeOpcode)) {
+            code.stack = {};
+        }
+    }
+}
+
 int Emitter::emitInitializer(std::span<const MemberDeclaration> declarations, std::span<const LocalBinding> bindings,
                              ScriptOpcode storeOpcode)
 {
@@ -178,17 +200,7 @@ int Emitter::emitInitializer(std::span<const MemberDeclaration> declarations, st
     symbols.function.signature = &signature;
     function.entry             = code.here();
 
-    for (const MemberDeclaration& variable : declarations) {
-        const auto binding = std::ranges::find(bindings, variable.name, &LocalBinding::name);
-
-        if (variable.value == nullptr || binding == bindings.end()) {
-            continue;
-        }
-
-        if (! emitInitialValue(variable, binding->slot, storeOpcode)) {
-            code.stack = {};
-        }
-    }
+    emitInitialValues(declarations, bindings, storeOpcode);
 
     code.emit(ScriptOpcode::PushInt, 0);
     code.emit(ScriptOpcode::Return);
@@ -224,4 +236,26 @@ EmitStatus Emitter::emitInitialValue(const MemberDeclaration& variable, int slot
     }
 
     return {};
+}
+
+std::shared_ptr<const RTScript::DebugInfo> Emitter::makeDebugInfo() const
+{
+    const std::size_t functionCount = script.functions.size();
+
+    std::shared_ptr<RTScript::DebugInfo> debugInfo = std::make_shared<RTScript::DebugInfo>();
+
+    debugInfo->stringLiterals   = statements.stringLiterals;
+    debugInfo->instructionLines = code.lines;
+
+    for (const FunctionSignature& signature : symbols.functions) {
+        debugInfo->functionNames.push_back(signature.name);
+    }
+
+    debugInfo->functionNames.resize(functionCount, initializerName);
+
+    for (const ScriptFunction& function : script.functions) {
+        debugInfo->functionEntries.push_back(function.entry);
+    }
+
+    return debugInfo;
 }

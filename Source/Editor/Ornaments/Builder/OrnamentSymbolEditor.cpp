@@ -10,44 +10,9 @@ OrnamentSymbolEditor::OrnamentSymbolEditor(OrnamentLibraries& ornamentLibraries,
       ornamentLibraries(ornamentLibraries),
       undoManager      (undoManager)
 {
-    ArsNovaUI::IconButton& pencilButton = toolPane.addButton(ArsNovaUI::IconLibrary::get().pencil, "Pencil: draw the symbol", [this]() { tool = SymbolTool::Pencil; });
+    configureToolButtons();
 
-    toolPane.addButton(ArsNovaUI::IconLibrary::get().eraser, "Eraser: rub out what it touches", [this]() { tool = SymbolTool::Eraser; });
-
-    toolPane.selection = ArsNovaUI::ButtonPane::Selection::Exclusive;
-
-    toolPane.setSelectedButton(&pencilButton);
-
-    clearButton.icon = &ArsNovaUI::IconLibrary::get().remove;
-    clearButton.setTooltip("Clear symbol");
-
-    clearButton.onClick = [this]() {
-        OrnamentProperties properties(ornament);
-
-        this->undoManager.beginNewTransaction();
-
-        properties.symbol.setValue({}, &this->undoManager);
-    };
-
-    sizeField.labelWidth = sizeLabelWidth;
-    sizeField.gap        = sizeFieldGap;
-
-    sizeField.label.setJustificationType(juce::Justification::centredRight);
-    sizeField.label.setText("Size", juce::dontSendNotification);
-
-    sizeField.editor.wheelResponse = ArsNovaUI::ValueEditor::WheelResponse::StepValue;
-    sizeField.editor.backdrop      = ArsNovaUI::ValueEditor::Backdrop::Gauge;
-
-    sizeField.editor.setJustification(juce::Justification::centredLeft);
-    sizeField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(minBrushPercent, maxBrushPercent, brushDecimalPlaces));
-
-    sizeField.editor.boundValue = brushWidth * percent;
-
-    sizeField.editor.onValueChange = [this]() {
-        brushWidth = static_cast<float>(sizeField.editor.boundValue.getValue()) / percent;
-
-        repaint();
-    };
+    configureSizeField();
 
     addAndMakeVisible(toolPane);
     addAndMakeVisible(clearButton);
@@ -197,6 +162,48 @@ juce::MouseCursor OrnamentSymbolEditor::getMouseCursor()
     }
 
     return lookAndFeel.pencilCursor;
+}
+
+void OrnamentSymbolEditor::configureToolButtons()
+{
+    ArsNovaUI::IconButton& pencilButton = toolPane.addButton(ArsNovaUI::IconLibrary::get().pencil, "Pencil: draw the symbol", [this]() { tool = SymbolTool::Pencil; });
+
+    toolPane.addButton(ArsNovaUI::IconLibrary::get().eraser, "Eraser: rub out what it touches", [this]() { tool = SymbolTool::Eraser; });
+
+    toolPane.selection = ArsNovaUI::ButtonPane::Selection::Exclusive;
+    toolPane.setSelectedButton(&pencilButton);
+
+    clearButton.icon = &ArsNovaUI::IconLibrary::get().remove;
+    clearButton.setTooltip("Clear symbol");
+
+    clearButton.onClick = [this]() {
+        OrnamentProperties properties(ornament);
+
+        this->undoManager.beginNewTransaction();
+
+        properties.symbol.setValue({}, &this->undoManager);
+    };
+}
+
+void OrnamentSymbolEditor::configureSizeField()
+{
+    sizeField.labelWidth = sizeLabelWidth;
+    sizeField.gap        = sizeFieldGap;
+
+    sizeField.label.setJustificationType(juce::Justification::centredRight);
+    sizeField.label.setText("Size", juce::dontSendNotification);
+
+    sizeField.editor.wheelResponse = ArsNovaUI::ValueEditor::WheelResponse::StepValue;
+    sizeField.editor.backdrop      = ArsNovaUI::ValueEditor::Backdrop::Gauge;
+    sizeField.editor.setJustification(juce::Justification::centredLeft);
+    sizeField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(minBrushPercent, maxBrushPercent, brushDecimalPlaces));
+    sizeField.editor.boundValue = brushWidth * percent;
+
+    sizeField.editor.onValueChange = [this]() {
+        brushWidth = static_cast<float>(sizeField.editor.boundValue.getValue()) / percent;
+
+        repaint();
+    };
 }
 
 void OrnamentSymbolEditor::eraseAlong(juce::Point<float> target)

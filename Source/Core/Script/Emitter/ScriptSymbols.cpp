@@ -1,24 +1,23 @@
 #include "ScriptSymbols.h"
 
-#include <algorithm>
-
 const LocalBinding* Symbols::find(const std::string& name) const
 {
-    const auto member = std::ranges::find(members, name, &LocalBinding::name);
-    const auto global = std::ranges::find(globals, name, &LocalBinding::name);
-
     for (std::size_t index = function.locals.size(); index > 0; --index) {
         if (function.locals[index - 1].name == name) {
             return &function.locals[index - 1];
         }
     }
 
-    if (member != members.end()) {
-        return &*member;
+    for (const LocalBinding& member : members) {
+        if (member.name == name) {
+            return &member;
+        }
     }
 
-    if (global != globals.end()) {
-        return &*global;
+    for (const LocalBinding& global : globals) {
+        if (global.name == name) {
+            return &global;
+        }
     }
 
     return nullptr;

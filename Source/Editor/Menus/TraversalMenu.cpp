@@ -4,7 +4,7 @@
 #include "Processor/Document/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Core/Model/NodeInfo.h"
-#include "Editor/Canvas/NotePreviewGestures.h"
+#include "Editor/Canvas/Gestures/NotePreviewGestures.h"
 
 TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
     : displayMenu        (undoManager),
@@ -19,38 +19,9 @@ TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphStat
 {
     const juce::ValueTree traversalMap = graphState.traversals.map;
 
-    auto transposeFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumTraversalTranspose, NodeInfo::maximumTraversalTranspose);
+    configureFields();
 
-    int firstTraversalId = -1;
-
-    displayMenu.labelEditor.autoFitText = false;
-    displayMenu.look                    = ArsNovaUI::ItemSelector::Look::Header;
-    transposeFormat->showsPositiveSign  = true;
-
-    multiplierField.label.setText("Multiplier", juce::dontSendNotification);
-    channelField.label.setText("Channel", juce::dontSendNotification);
-    transposeField.label.setText("Transpose", juce::dontSendNotification);
-    velocityField.label.setText("Velocity", juce::dontSendNotification);
-    colourLabel.setText("Colour", juce::dontSendNotification);
-
-    multiplierField.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
-    channelField.editor.backdrop    = ArsNovaUI::ValueEditor::Backdrop::None;
-    transposeField.editor.backdrop  = ArsNovaUI::ValueEditor::Backdrop::None;
-    velocityField.editor.backdrop   = ArsNovaUI::ValueEditor::Backdrop::None;
-
-    multiplierField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumTraversalMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
-                                                                               ArsNovaUI::ValueFormat::editableDecimalPlaces));
-    channelField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
-    transposeField.editor.setFormat(std::move(transposeFormat));
-    velocityField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, ArsNovaUI::ValueFormat::editableDecimalPlaces));
-
-    colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
-        TraversalProperties traversal(currentTraversalData);
-
-        traversal.colour.setValue(pickedColour.toString(), &this->undoManager);
-    };
-
-    displayMenu.onItemSelected = [this](int traversalId) { selectTraversal(traversalId); };
+    wireControls();
 
     addChildComponent(displayMenu);
     addChildComponent(multiplierField);
@@ -62,27 +33,7 @@ TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphStat
 
     graphState.traversals.map.addListener(this);
 
-    for (int traversalIndex = 0; traversalIndex < traversalMap.getNumChildren(); ++traversalIndex) {
-        const juce::ValueTree traversalData = traversalMap.getChild(traversalIndex);
-
-        if (traversalData.getType() != ValueTreeIdentifiers::TraversalData) {
-            continue;
-        }
-
-        const TraversalProperties traversal(traversalData);
-
-        const int traversalId = traversal.traversalId;
-
-        displayMenu.addItem(traversalId, "Traversal " + juce::String(traversalId));
-
-        if (firstTraversalId == -1) {
-            firstTraversalId = traversalId;
-        }
-    }
-
-    if (firstTraversalId != -1) {
-        selectTraversal(firstTraversalId);
-    }
+    populateTraversalItems(traversalMap);
 }
 
 TraversalMenu::~TraversalMenu()
@@ -163,7 +114,6 @@ void TraversalMenu::resized()
     displayMenu.setBounds(barArea);
 
     bounds = bounds.reduced(spacing).withWidth(contentWidth);
-
 
     for (ArsNovaUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
         auto rowArea = bounds.removeFromTop(rowHeight);
@@ -291,4 +241,68 @@ void TraversalMenu::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree& chi
     }
 
     repaint();
+}
+
+void TraversalMenu::populateTraversalItems(const juce::ValueTree& traversalMap)
+{
+    int firstTraversalId = -1;
+
+    for (int traversalIndex = 0; traversalIndex < traversalMap.getNumChildren(); ++traversalIndex) {
+        const juce::ValueTree traversalData = traversalMap.getChild(traversalIndex);
+
+        if (traversalData.getType() != ValueTreeIdentifiers::TraversalData) {
+            continue;
+        }
+
+        const TraversalProperties traversal(traversalData);
+
+        const int traversalId = traversal.traversalId;
+
+        displayMenu.addItem(traversalId, "Traversal " + juce::String(traversalId));
+
+        if (firstTraversalId == -1) {
+            firstTraversalId = traversalId;
+        }
+    }
+
+    if (firstTraversalId != -1) {
+        selectTraversal(firstTraversalId);
+    }
+}
+
+void TraversalMenu::wireControls()
+{
+    colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
+        TraversalProperties traversal(currentTraversalData);
+
+        traversal.colour.setValue(pickedColour.toString(), &this->undoManager);
+    };
+
+    displayMenu.onItemSelected = [this](int traversalId) { selectTraversal(traversalId); };
+}
+
+void TraversalMenu::configureFields()
+{
+    auto transposeFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumTraversalTranspose, NodeInfo::maximumTraversalTranspose);
+
+    displayMenu.labelEditor.autoFitText = false;
+    displayMenu.look                    = ArsNovaUI::ItemSelector::Look::Header;
+    transposeFormat->showsPositiveSign  = true;
+
+    multiplierField.label.setText("Multiplier", juce::dontSendNotification);
+    channelField.label.setText("Channel", juce::dontSendNotification);
+    transposeField.label.setText("Transpose", juce::dontSendNotification);
+    velocityField.label.setText("Velocity", juce::dontSendNotification);
+    colourLabel.setText("Colour", juce::dontSendNotification);
+
+    multiplierField.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
+    channelField.editor.backdrop    = ArsNovaUI::ValueEditor::Backdrop::None;
+    transposeField.editor.backdrop  = ArsNovaUI::ValueEditor::Backdrop::None;
+    velocityField.editor.backdrop   = ArsNovaUI::ValueEditor::Backdrop::None;
+
+    multiplierField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumTraversalMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
+                                                                               ArsNovaUI::ValueFormat::editableDecimalPlaces));
+    channelField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
+    transposeField.editor.setFormat(std::move(transposeFormat));
+    velocityField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, ArsNovaUI::ValueFormat::editableDecimalPlaces));
 }

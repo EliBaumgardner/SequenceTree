@@ -7,11 +7,12 @@
 #include <vector>
 
 /*
-    Whether the open patch differs from its file. It watches the graph, rules, colour presets and
-    canvas settings, turns on at any change to them, and tells its listeners whenever it turns on or
-    off, which is how the save button greys out. Loading and saving turn it off. The patch's own
-    name and file are not watched, since renaming moves the file at once, and nor are the host
-    parameters, which the audio thread may change while a change message would allocate.
+    Whether the open patch differs from its file. It watches the graph, rules, colour presets,
+    canvas settings and the patch's ornament libraries, turns on at any change to them, and tells
+    its listeners whenever it turns on or off, which is how the save button greys out. Loading and
+    saving turn it off. Choosing which ornament to edit is not a change. The patch's own name and
+    file are not watched, since renaming moves the file at once, and nor are the host parameters,
+    which the audio thread may change while a change message would allocate.
 
     PluginDocument owns it.
 */

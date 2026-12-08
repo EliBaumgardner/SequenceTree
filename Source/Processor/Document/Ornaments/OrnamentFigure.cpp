@@ -204,20 +204,6 @@ void OrnamentFigure::setLastNodeLength(juce::ValueTree ornament, juce::Point<int
     }
 }
 
-void OrnamentFigure::publish(juce::ValueTree ornament, juce::UndoManager* undoManager)
-{
-    juce::ValueTree published {ValueTreeIdentifiers::PublishedFigure};
-
-    if (! isPublishable(ornament)) {
-        return;
-    }
-
-    published.copyPropertiesAndChildrenFrom(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure), nullptr);
-
-    ornament.removeChild(ornament.getChildWithName(ValueTreeIdentifiers::PublishedFigure), undoManager);
-    ornament.appendChild(published, undoManager);
-}
-
 juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, int parentNodeId, juce::Point<int> position, juce::UndoManager* undoManager)
 {
     OrnamentProperties properties(ornament);
@@ -270,7 +256,7 @@ juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, int parentNode
     return node;
 }
 
-bool OrnamentFigure::isPublishable(const juce::ValueTree& ornament)
+bool OrnamentFigure::isComplete(const juce::ValueTree& ornament)
 {
     juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
@@ -326,17 +312,20 @@ std::vector<OrnamentInfo::Step> OrnamentFigure::steps(const juce::ValueTree& fig
 
 OrnamentStatus OrnamentFigure::statusOf(const juce::ValueTree& ornament)
 {
-    const juce::ValueTree published = ornament.getChildWithName(ValueTreeIdentifiers::PublishedFigure);
+    const juce::ValueTree published = ornament.getChildWithName(ValueTreeIdentifiers::PublishedOrnament);
 
-    juce::ValueTree comparable {ValueTreeIdentifiers::OrnamentFigure};
+    juce::ValueTree current    = ornament.createCopy();
+    juce::ValueTree comparable {ValueTreeIdentifiers::OrnamentData};
 
     if (! published.isValid()) {
         return OrnamentStatus::Draft;
     }
 
+    current.removeChild(current.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), nullptr);
+
     comparable.copyPropertiesAndChildrenFrom(published, nullptr);
 
-    if (comparable.isEquivalentTo(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure))) {
+    if (comparable.isEquivalentTo(current)) {
         return OrnamentStatus::Published;
     }
 

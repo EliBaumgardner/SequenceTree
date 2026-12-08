@@ -29,9 +29,12 @@ void StatementEmitter::emitBlock(std::span<const StatementPtr> body)
 
 EmitStatus StatementEmitter::emitStatement(const Statement& statement)
 {
+    code.line = statement.line;
+
     switch (statement.kind) {
         case StatementKind::Declare:  return emitDeclare(statement);
         case StatementKind::Assign:   return emitAssign(statement);
+        case StatementKind::Print:    return emitPrint(statement);
         case StatementKind::If:       return emitIf(statement);
         case StatementKind::For:      return emitFor(statement);
         case StatementKind::While:    return emitWhile(statement);
@@ -73,22 +76,10 @@ EmitStatus StatementEmitter::emitDeclare(const Statement& statement)
         code.emit(ScriptOpcode::PushInt, defaultValue);
     }
     else {
-        const Emitted<ValueType> valueType = expressions.emitExpression(*statement.value);
+        const EmitStatus declaredValue = emitDeclaredValue(statement, type);
 
-        if (! valueType) {
-            return std::unexpected(valueType.error());
-        }
-
-        if (*valueType == ValueType::Void) {
-            return fail(diagnostics, "this gives no value to store in '" + statement.name + "'", *statement.value);
-        }
-
-        if (type == ValueType::Inferred) {
-            type = *valueType;
-        }
-
-        if (!expressions.emitConversion(*valueType, type)) {
-            return fail(diagnostics, "'" + statement.name + "' holds " + ScriptTypes::typeName(type) + ", but this is " + ScriptTypes::typeName(*valueType), *statement.value);
+        if (! declaredValue) {
+            return declaredValue;
         }
     }
 
@@ -175,10 +166,6 @@ EmitStatus StatementEmitter::emitAssignField(const Statement& statement)
 
     const FieldEntry& field = **fieldEntry;
 
-    const ScopeMark outer = symbols.openScope();
-
-    const int nodeSlot = symbols.allocateSlot();
-
     if (field.access == FieldAccess::ReadOnly) {
         return fail(diagnostics, "'" + target.name + "' can only be read; a played note's values are passed to playNote", target);
     }
@@ -193,6 +180,10 @@ EmitStatus StatementEmitter::emitAssignField(const Statement& statement)
         return fail(diagnostics, "only a Node has properties", *target.left);
     }
 
+    const ScopeMark outer = symbols.openScope();
+
+    const int nodeSlot = symbols.allocateSlot();
+
     code.emit(ScriptOpcode::StoreLocal, nodeSlot);
     code.emit(ScriptOpcode::PushLocal, nodeSlot);
 
@@ -200,6 +191,8 @@ EmitStatus StatementEmitter::emitAssignField(const Statement& statement)
         code.emit(ScriptOpcode::PushLocal, nodeSlot);
         code.emit(ScriptOpcode::PushNodeField, field.field);
     }
+
+    symbols.restore(outer);
 
     const Emitted<ValueType> emittedType = expressions.emitExpression(*statement.value);
 
@@ -226,8 +219,6 @@ EmitStatus StatementEmitter::emitAssignField(const Statement& statement)
     }
 
     code.emit(ScriptOpcode::StoreNodeField, field.field);
-
-    symbols.restore(outer);
 
     return {};
 }
@@ -267,25 +258,16 @@ EmitStatus StatementEmitter::emitIf(const Statement& statement)
 
 EmitStatus StatementEmitter::emitFor(const Statement& statement)
 {
+    const EmitStatus target = emitForTarget(statement);
+
+    if (! target) {
+        return target;
+    }
+
     const ScopeMark outer = symbols.openScope();
 
     const int parentSlot = symbols.allocateSlot();
     const int indexSlot  = symbols.allocateSlot();
-
-    if (statement.target == nullptr) {
-        code.emit(ScriptOpcode::PushContext, ScriptContextValue::Current);
-    }
-    else {
-        const Emitted<ValueType> targetType = expressions.emitExpression(*statement.target);
-
-        if (! targetType) {
-            return std::unexpected(targetType.error());
-        }
-
-        if (*targetType != ValueType::Node) {
-            return fail(diagnostics, "only a Node has children", *statement.target);
-        }
-    }
 
     code.emit(ScriptOpcode::StoreLocal, parentSlot);
     code.emit(ScriptOpcode::PushInt, 0);
@@ -421,6 +403,98 @@ EmitStatus StatementEmitter::emitReturn(const Statement& statement)
     }
 
     code.emit(ScriptOpcode::Return);
+
+    return {};
+}
+
+EmitStatus StatementEmitter::emitPrint(const Statement& statement)
+{
+    for (const ExpressionPtr& argument : statement.value->arguments) {
+        const EmitStatus printed = emitPrintArgument(*argument);
+
+        if (! printed) {
+            return printed;
+        }
+    }
+
+    code.emit(ScriptOpcode::PrintFlush);
+
+    return {};
+}
+
+EmitStatus StatementEmitter::emitPrintArgument(const Expression& argument)
+{
+    if (argument.kind == ExpressionKind::Text) {
+        const auto literal = std::ranges::find(stringLiterals, argument.name);
+
+        const int literalIndex = static_cast<int>(std::distance(stringLiterals.begin(), literal));
+
+        if (literal == stringLiterals.end()) {
+            stringLiterals.push_back(argument.name);
+        }
+
+        code.emit(ScriptOpcode::PrintString, literalIndex);
+
+        return {};
+    }
+
+    const Emitted<ValueType> printedType = expressions.emitExpression(argument);
+
+    if (! printedType) {
+        return std::unexpected(printedType.error());
+    }
+
+    switch (*printedType) {
+        case ValueType::Int:    code.emit(ScriptOpcode::PrintInt);  return {};
+        case ValueType::Float:
+        case ValueType::Double: code.emit(ScriptOpcode::PrintReal); return {};
+        case ValueType::Bool:   code.emit(ScriptOpcode::PrintBool); return {};
+        case ValueType::Node:   code.emit(ScriptOpcode::PrintNode); return {};
+        default:                break;
+    }
+
+    return fail(diagnostics, "this gives no value to print", argument);
+}
+
+EmitStatus StatementEmitter::emitForTarget(const Statement& statement)
+{
+    if (statement.target == nullptr) {
+        code.emit(ScriptOpcode::PushContext, ScriptContextValue::Current);
+    }
+    else {
+        const Emitted<ValueType> targetType = expressions.emitExpression(*statement.target);
+
+        if (! targetType) {
+            return std::unexpected(targetType.error());
+        }
+
+        if (*targetType != ValueType::Node) {
+            return fail(diagnostics, "only a Node has children", *statement.target);
+        }
+    }
+
+    return {};
+}
+
+EmitStatus StatementEmitter::emitDeclaredValue(const Statement& statement, ValueType& type)
+{
+    const Emitted<ValueType> valueType = expressions.emitExpression(*statement.value);
+
+    if (! valueType) {
+        return std::unexpected(valueType.error());
+    }
+
+    if (*valueType == ValueType::Void) {
+        return fail(diagnostics, "this gives no value to store in '" + statement.name + "'", *statement.value);
+    }
+
+    if (type == ValueType::Inferred) {
+        type = *valueType;
+    }
+
+    if (! expressions.emitConversion(*valueType, type)) {
+        return fail(diagnostics, "'" + statement.name + "' holds " + ScriptTypes::typeName(type) + ", but this is " + ScriptTypes::typeName(*valueType), *statement.value);
+    }
 
     return {};
 }

@@ -22,7 +22,14 @@ enum class CommandDelivery { Deliver, Record };
 
     When a block has to leave notes out because its MIDI would not fit, or has more notes due than
     it may work through and plays the rest late, playback raises a flag here that the editor turns
-    into a warning.
+    into a warning, and a second copy of each flag that the rules window's Console reads.
+
+    Two more queues are open to every reader, since the rules window is their only one: what
+    scripts print, with the steps of each walk while the window asks to follow playback, and the
+    faults that stop a script. Following costs the audio thread one flag check while it is off.
+    Every print, step and fault carries the next number of one count kept on the audio thread, so
+    the window can show the two queues in the order things happened.
+    Prints are not sent during a silent catch-up.
 
     It is the only way the audio thread reaches the UI, and only the classes that send and read
     commands can use it.
@@ -39,10 +46,23 @@ public:
         || counts.hasPending();
     }
 
+    void pushTrace(BridgeCommands::ConsoleCommand command) noexcept [[clang::nonblocking]];
+
+    static constexpr int consoleCapacity = 1024;
+    static constexpr int faultCapacity   = 128;
+
     CommandDelivery delivery = CommandDelivery::Deliver;
 
-    std::atomic<bool> notesDropped   { false };
-    std::atomic<bool> eventsDeferred { false };
+    CommandFifo<BridgeCommands::ConsoleCommand, consoleCapacity>    console;
+    CommandFifo<BridgeCommands::RuntimeFaultCommand, faultCapacity> faults;
+
+    std::atomic<bool> notesDropped          { false };
+    std::atomic<bool> eventsDeferred        { false };
+    std::atomic<bool> consoleNotesDropped   { false };
+    std::atomic<bool> consoleEventsDeferred { false };
+    std::atomic<bool> runtimeTraceEnabled   { false };
+
+    std::uint64_t audioSequence = 0;
 
 private:
 

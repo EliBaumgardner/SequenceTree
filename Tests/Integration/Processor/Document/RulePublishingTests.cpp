@@ -1,0 +1,117 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "Processor/PluginProcessor.h"
+#include "Processor/Document/ValueTreeIdentifiers.h"
+#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
+
+#include <string>
+
+TEST_CASE("making another rule live publishes its script with no rules window open", "[graph][rules]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    const std::string sourceWithGlobal = std::string(defaultTraversalScriptSource()) + "\nint marker = 3;\n";
+
+    const int ruleId = processor.document.traversalRuleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    processor.document.traversalRuleState.setRuleSource(ruleId, sourceWithGlobal, nullptr);
+
+    REQUIRE(processor.snapshots.getPublished()->traversalScript != nullptr);
+
+    const std::uint64_t generationBefore = processor.snapshots.getPublished()->traversalScript->generation;
+
+    processor.document.traversalRuleState.activeRuleId.setValue(ruleId, nullptr);
+
+    const RTScript* const published = processor.snapshots.getPublished()->traversalScript.get();
+
+    REQUIRE(published != nullptr);
+
+    CHECK(published->generation != generationBefore);
+    CHECK(published->globalDefaults.size() == 1);
+}
+
+TEST_CASE("typing in the live rule publishes its script once the typing pauses", "[graph][rules]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    TraversalRuleState& ruleState = processor.document.traversalRuleState;
+
+    const std::string sourceWithGlobal = std::string(defaultTraversalScriptSource()) + "\nint marker = 3;\n";
+
+    const int liveRuleId       = ruleState.activeRuleId;
+    const int pollIntervalMs   = 50;
+    const int publishTimeoutMs = 5000;
+
+    const std::uint64_t generationBefore = processor.snapshots.getPublished()->traversalScript->generation;
+
+    ruleState.setRuleSource(liveRuleId, sourceWithGlobal, nullptr);
+
+    CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
+
+    const juce::uint32 publishDeadlineMs = juce::Time::getMillisecondCounter() + publishTimeoutMs;
+
+    while (processor.snapshots.getPublished()->traversalScript->generation == generationBefore && juce::Time::getMillisecondCounter() < publishDeadlineMs) {
+        juce::Thread::sleep(pollIntervalMs);
+
+        juce::Timer::callPendingTimersSynchronously();
+    }
+
+    const RTScript* const published = processor.snapshots.getPublished()->traversalScript.get();
+
+    REQUIRE(published != nullptr);
+
+    CHECK(published->generation != generationBefore);
+    CHECK(published->globalDefaults.size() == 1);
+}
+
+TEST_CASE("typing in a rule that is not live publishes nothing", "[graph][rules]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    TraversalRuleState& ruleState = processor.document.traversalRuleState;
+
+    const std::string sourceWithGlobal = std::string(defaultTraversalScriptSource()) + "\nint marker = 3;\n";
+
+    const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int pauseWaitMs = 600;
+
+    const std::uint64_t generationBefore = processor.snapshots.getPublished()->traversalScript->generation;
+
+    ruleState.setRuleSource(otherRuleId, sourceWithGlobal, nullptr);
+
+    juce::Thread::sleep(pauseWaitMs);
+
+    juce::Timer::callPendingTimersSynchronously();
+
+    CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
+}
+
+TEST_CASE("a rule change that leaves the live rule and its text alone publishes nothing", "[graph][rules]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    TraversalRuleState& ruleState = processor.document.traversalRuleState;
+
+    const int liveRuleId = ruleState.activeRuleId;
+
+    const std::uint64_t generationBefore = processor.snapshots.getPublished()->traversalScript->generation;
+
+    ruleState.setRuleName(liveRuleId, "renamed", nullptr);
+
+    CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
+
+    const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int folderId    = ruleState.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
+
+    CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
+
+    ruleState.moveRule(otherRuleId, folderId, -1, nullptr);
+    ruleState.moveRule(otherRuleId, 0, liveRuleId, nullptr);
+
+    CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
+
+    ruleState.removeRule(otherRuleId, nullptr);
+    ruleState.removeFolder(folderId, nullptr);
+
+    CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
+}

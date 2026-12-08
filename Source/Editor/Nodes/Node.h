@@ -28,6 +28,8 @@ public:
 
     explicit Node(juce::UndoManager& undoManager);
 
+    void configureEditors();
+
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
@@ -92,4 +94,8 @@ public:
     int displayCountLimit   = 1;
 
     int interiorLeftInset = 0;
+
+private:
+
+    void configureEditorBehaviour();
 };

@@ -1,64 +1,59 @@
 #include "Processor/PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Editor/Rules/TraversalRulesWindow.h"
+#include "Editor/Ornaments/OrnamentWindow.h"
+#include <ArsNovaUI/Menus/SettingsMenu.h>
+
+
 #include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
 SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTreeAudioProcessor& p)
-    : AudioProcessorEditor(p),
-      audioProcessor      (p),
-      graphDocument       (p.document.graphState, p.document.undoManager, p.document.canvasSettings),
-      notePreviewGestures (p.playback.traversalSession, p.document.graphState.traversals),
-      nodeLimitWarning    (p.document.graphState, workspace),
-      droppedNotesWarning (p.bridge, p.playback.isPlaying, workspace)
+    : AudioProcessorEditor  (p),
+      graphDocument         (p.document.graphState, p.document.undoManager, p.document.canvasSettings),
+      notePreviewGestures   (p.playback.traversalSession, p.document.graphState.traversals),
+      nodeCanvas            (graphDocument, p.bridge, p.document.ornamentLibraries, lookAndFeel),
+      nodeController        (nodeCanvas, graphDocument, notePreviewGestures, p.document.ornamentLibraries),
+      port                  (nodeCanvas),
+      traversalMenu         (notePreviewGestures, p.document.graphState, p.document.colourPresets, p.document.undoManager),
+      nodeMenu              (nodeCanvas, p.document.graphState, p.document.colourPresets, p.document.undoManager),
+      menuArea              (nodeCanvas, traversalMenu, nodeMenu),
+      titleBar              (p, nodeCanvas, nodeController, graphDocument, notePreviewGestures),
+      bottomBar             (nodeCanvas, graphDocument, p.document.colourPresets, p.document.ornamentLibraries),
+      canvasFrame           (nodeCanvas, menuArea, titleBar, bottomBar),
+      audioProcessor        (p),
+      nodeLimitWarning      (p.document.graphState, workspace),
+      droppedNotesWarning   (p.bridge, p.playback.isPlaying, workspace),
+      commandManager        (p, titleBar, nodeCanvas, port, nodeController.selectionGestures),
+      traversalRulesLauncher("Traversal Rules", [this]() { return makeRulesWindow(); }),
+      settingsLauncher      ("Settings", [this]() { return makeSettingsMenu(); }),
+      ornamentLauncher      ("Ornaments", [this]() { return makeOrnamentWindow(); })
 {
-    juce::PropertiesFile::Options interfaceSettingsOptions;
-
-    interfaceSettingsOptions.applicationName     = "Interface";
-    interfaceSettingsOptions.filenameSuffix      = ".settings";
-    interfaceSettingsOptions.folderName          = JucePlugin_Name;
-    interfaceSettingsOptions.osxLibrarySubFolder = "Application Support";
-
-    interfaceSettings = std::make_unique<juce::PropertiesFile>(interfaceSettingsOptions);
-
-    if (interfaceSettings->containsKey(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString())) {
-        const juce::String savedThemeColour = interfaceSettings->getValue(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString());
-
-        lookAndFeel.applyThemeColour(juce::Colour::fromString(savedThemeColour));
-    }
+    loadInterfaceSettings();
 
     setLookAndFeel(&lookAndFeel);
 
-
-    scaledView     = std::make_unique<ArsNovaUI::ScaledView>(workspace, *interfaceSettings);
-    nodeCanvas     = std::make_unique<NodeCanvas>(graphDocument, p.bridge, p.document.ornamentLibraries, lookAndFeel);
-    nodeController = std::make_unique<NodeController>(*nodeCanvas, graphDocument, notePreviewGestures, p.document.ornamentLibraries);
-    port           = std::make_unique<ArsNovaUI::DynamicPort>(*nodeCanvas);
-    traversalMenu  = std::make_unique<TraversalMenu>(notePreviewGestures, p.document.graphState, p.document.colourPresets, p.document.undoManager);
-    nodeMenu       = std::make_unique<NodeMenu>(*nodeCanvas, p.document.graphState, p.document.colourPresets, p.document.undoManager);
-    menuArea       = std::make_unique<MenuArea>(*nodeCanvas, *traversalMenu, *nodeMenu);
-    titleBar       = std::make_unique<Titlebar>(p, *nodeCanvas, *nodeController, graphDocument, notePreviewGestures);
-    bottomBar      = std::make_unique<BottomBar>(*nodeCanvas, graphDocument, p.document.colourPresets, p.document.ornamentLibraries);
-    canvasFrame    = std::make_unique<CanvasFrame>(*nodeCanvas, *menuArea, *titleBar, *bottomBar);
+    scaledView = std::make_unique<ArsNovaUI::ScaledView>(workspace, *interfaceSettings);
 
     wireCallbacks();
 
-    commandManager.registerAllCommandsForTarget(this);
-
     audioProcessor.applyRestoredState();
 
-    nodeCanvas->rebuildFromNodeMap(audioProcessor.document.graphState.nodeMap);
+    nodeCanvas.rebuildFromNodeMap(audioProcessor.document.graphState.nodeMap);
 
-    titleBar->applyPlaybackState(audioProcessor.playback.isPlaying.load());
+    titleBar.applyPlaybackState(audioProcessor.playback.isPlaying.load());
 
-    nodeCanvas->addMouseListener(nodeController.get(), true);
+    nodeCanvas.addMouseListener(&nodeController, true);
 
-    audioProcessor.document.graphState.nodeMap.addListener(&nodeCanvas->treeListener);
 
-    workspace.addAndMakeVisible(port.get());
-    workspace.addAndMakeVisible(canvasFrame.get());
-    workspace.addAndMakeVisible(menuArea.get());
-    workspace.addAndMakeVisible(titleBar.get());
-    workspace.addAndMakeVisible(bottomBar.get());
+    audioProcessor.document.graphState.nodeMap.addListener(&nodeCanvas.treeListener);
+
+    workspace.addAndMakeVisible(port);
+    workspace.addAndMakeVisible(canvasFrame);
+    workspace.addAndMakeVisible(menuArea);
+    workspace.addAndMakeVisible(titleBar);
+    workspace.addAndMakeVisible(bottomBar);
+    addAndMakeVisible(*scaledView);
 
     configureWindowSize();
 
@@ -66,11 +61,11 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
         lookAndFeel.frostedBackdropStale = true;
 
         if (audioProcessor.playback.playbackStateChanged.exchange(false)) {
-            titleBar->applyPlaybackState(audioProcessor.playback.isPlaying.load());
+            titleBar.applyPlaybackState(audioProcessor.playback.isPlaying.load());
         }
 
-        if (audioProcessor.bridge.hasPendingCommands() || !nodeCanvas->asyncUpdates.empty()) {
-            nodeCanvas->handleAsyncUpdate();
+        if (audioProcessor.bridge.hasPendingCommands() || !nodeCanvas.asyncUpdates.empty()) {
+            nodeCanvas.handleAsyncUpdate();
         }
     });
 }
@@ -81,26 +76,17 @@ SequenceTreeAudioProcessorEditor::~SequenceTreeAudioProcessorEditor()
         keyListenerTarget->removeKeyListener(commandManager.getKeyMappings());
     }
 
-    nodeCanvas->removeMouseListener(nodeController.get());
+    nodeCanvas.removeMouseListener(&nodeController);
 
-    audioProcessor.document.graphState.nodeMap.removeListener(&nodeCanvas->treeListener);
+    audioProcessor.document.graphState.nodeMap.removeListener(&nodeCanvas.treeListener);
 
     setLookAndFeel(nullptr);
-
-    audioCommandFrames = {};
-
-    canvasFrame.reset();
-    menuArea.reset();
-    nodeMenu.reset();
-    traversalMenu.reset();
-    port.reset();
-    bottomBar.reset();
-    nodeController.reset();
-    titleBar.reset();
-    nodeCanvas.reset();
 }
 
-void SequenceTreeAudioProcessorEditor::paint (juce::Graphics& g) { g.fillAll(lookAndFeel.windowColour); }
+void SequenceTreeAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    g.fillAll(lookAndFeel.windowColour);
+}
 
 void SequenceTreeAudioProcessorEditor::resized()
 {
@@ -125,15 +111,15 @@ void SequenceTreeAudioProcessorEditor::resized()
     auto titleArea        = bounds.removeFromTop(barRowHeight).withTrimmedBottom(barCanvasGap);
     auto bottomArea       = bounds.removeFromBottom(barRowHeight).withTrimmedTop(barCanvasGap);
 
-    canvasFrame->canvasArea = bounds;
+    canvasFrame.canvasArea = bounds;
 
-    menuArea   ->setBounds(menuAreaBounds);
-    titleBar   ->setBounds(titleArea);
-    bottomBar  ->setBounds(bottomArea);
-    port       ->setBounds(windowArea);
-    canvasFrame->setBounds(workspace.getLocalBounds());
+    menuArea   .setBounds(menuAreaBounds);
+    titleBar   .setBounds(titleArea);
+    bottomBar  .setBounds(bottomArea);
+    port       .setBounds(windowArea);
+    canvasFrame.setBounds(workspace.getLocalBounds());
 
-    lookAndFeel.unfrostedArea = nodeCanvas->getLocalArea(&workspace, bounds);
+    lookAndFeel.unfrostedArea = nodeCanvas.getLocalArea(&workspace, bounds);
 }
 
 void SequenceTreeAudioProcessorEditor::parentHierarchyChanged()
@@ -155,139 +141,6 @@ void SequenceTreeAudioProcessorEditor::parentHierarchyChanged()
     }
 }
 
-void SequenceTreeAudioProcessorEditor::getAllCommands(juce::Array<juce::CommandID>& commands)
-{
-    const juce::Array<juce::CommandID> editorCommands { togglePlaybackCommand, juce::StandardApplicationCommandIDs::del, juce::StandardApplicationCommandIDs::undo, juce::StandardApplicationCommandIDs::redo,
-                                                       juce::StandardApplicationCommandIDs::copy, juce::StandardApplicationCommandIDs::paste, juce::StandardApplicationCommandIDs::selectAll };
-
-    commands.addArray(editorCommands);
-}
-
-void SequenceTreeAudioProcessorEditor::getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& info)
-{
-    const juce::ModifierKeys noModifiers;
-    const juce::ModifierKeys command      = juce::ModifierKeys::commandModifier;
-    const juce::ModifierKeys commandShift = juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier;
-
-    switch (commandID) {
-        case togglePlaybackCommand: {
-            info.setInfo("Play / Pause", "Start or pause playback", "Transport", 0);
-            info.addDefaultKeypress(juce::KeyPress::spaceKey, noModifiers);
-
-            break;
-        }
-        case juce::StandardApplicationCommandIDs::del: {
-            info.setInfo("Delete", "Delete the selected nodes", "Editing", 0);
-            info.addDefaultKeypress(juce::KeyPress::deleteKey, noModifiers);
-            info.addDefaultKeypress(juce::KeyPress::backspaceKey, noModifiers);
-
-            break;
-        }
-        case juce::StandardApplicationCommandIDs::undo: {
-            info.setInfo("Undo", "Undo the last graph edit", "Editing", 0);
-            info.addDefaultKeypress('z', command);
-
-            break;
-        }
-        case juce::StandardApplicationCommandIDs::redo: {
-            info.setInfo("Redo", "Redo the last undone graph edit", "Editing", 0);
-            info.addDefaultKeypress('z', commandShift);
-            info.addDefaultKeypress('y', command);
-
-            break;
-        }
-        case juce::StandardApplicationCommandIDs::copy: {
-            info.setInfo("Copy", "Copy the selected nodes", "Editing", 0);
-            info.addDefaultKeypress('c', command);
-
-            break;
-        }
-        case juce::StandardApplicationCommandIDs::paste: {
-            info.setInfo("Paste", "Paste the copied nodes", "Editing", 0);
-            info.addDefaultKeypress('v', command);
-
-            break;
-        }
-        case juce::StandardApplicationCommandIDs::selectAll: {
-            info.setInfo("Select All", "Select every node on the canvas", "Editing", 0);
-            info.addDefaultKeypress('a', command);
-
-            break;
-        }
-        default: {
-            break;
-        }
-    }
-}
-
-bool SequenceTreeAudioProcessorEditor::perform(const InvocationInfo& info)
-{
-    SelectionGestures& selectionGestures = nodeController->selectionGestures;
-    juce::UndoManager& undoManager       = audioProcessor.document.undoManager;
-
-    switch (info.commandID) {
-        case togglePlaybackCommand: {
-            if (audioProcessor.wrapperType != juce::AudioProcessor::wrapperType_Standalone) {
-                return false;
-            }
-
-            titleBar->applyPlaybackState(!audioProcessor.playback.isPlaying.load());
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::del: {
-            selectionGestures.deleteSelection();
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::undo: {
-            undoManager.undo();
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::redo: {
-            undoManager.redo();
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::copy: {
-            selectionGestures.copySelection();
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::paste: {
-            const juce::Point<int> portCentre = port->getLocalBounds().getCentre();
-
-            const bool mouseOverPort = port->getLocalBounds().contains(port->getMouseXYRelative());
-
-            juce::Point<float> pastePoint = nodeCanvas->getLocalPoint(port.get(), portCentre).toFloat();
-
-            if (mouseOverPort) {
-                pastePoint = nodeCanvas->getMouseXYRelative().toFloat();
-            }
-
-            const juce::Point<int> pastePosition = pastePoint.transformedBy(nodeCanvas->modelTransform).roundToInt();
-
-            selectionGestures.pasteAt(pastePosition);
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::selectAll: {
-            nodeCanvas->nodeManager.selectAll();
-
-            return true;
-        }
-        default: {
-            return false;
-        }
-    }
-}
-
-juce::ApplicationCommandTarget* SequenceTreeAudioProcessorEditor::getNextCommandTarget()
-{
-    return nullptr;
-}
-
 void SequenceTreeAudioProcessorEditor::configureWindowSize()
 {
     scaledView->onZoomChanged = [this]() {
@@ -296,13 +149,13 @@ void SequenceTreeAudioProcessorEditor::configureWindowSize()
         juce::Component* const               window      = getTopLevelComponent();
         const juce::Displays::Display* const display     = juce::Desktop::getInstance().getDisplays().getDisplayForRect(window->getScreenBounds());
 
-        const float rescaledZoom = port->view.zoom * zoomRatio;
+        const float rescaledZoom = port.view.zoom * zoomRatio;
 
-        const juce::Point<float> zoomOrigin = -port->getPosition().toFloat();
+        const juce::Point<float> zoomOrigin = -port.getPosition().toFloat();
 
         menuWidth = juce::roundToInt(menuWidth * zoomRatio);
 
-        port->setZoom(rescaledZoom, zoomOrigin);
+        port.setZoom(rescaledZoom, zoomOrigin);
 
         updateResizeLimits();
 
@@ -313,15 +166,12 @@ void SequenceTreeAudioProcessorEditor::configureWindowSize()
         }
     };
 
-    addAndMakeVisible(*scaledView);
-
     setResizable(true, false);
     setSize(seedWidth, seedHeight);
 
-    const int barsWidth = juce::jmax(titleBar->narrowestWidth(), bottomBar->narrowestWidth());
-
+    const int barsWidth            = juce::jmax(titleBar.narrowestWidth(), bottomBar.narrowestWidth());
     const int minimumContentWidth  = ArsNovaUI::Theme::windowGutter * horizontalGutterCount + minimumMenuWidth + barsWidth;
-    const int minimumContentHeight = ArsNovaUI::Theme::windowGutter * verticalGutterCount + menuArea->narrowestHeight();
+    const int minimumContentHeight = ArsNovaUI::Theme::windowGutter * verticalGutterCount + menuArea.narrowestHeight();
 
     scaledView->minimumContentSize = { minimumContentWidth, minimumContentHeight };
 
@@ -335,7 +185,7 @@ void SequenceTreeAudioProcessorEditor::configureWindowSize()
 
 void SequenceTreeAudioProcessorEditor::updateResizeLimits()
 {
-    const int barsWidth        = juce::jmax(titleBar->narrowestWidth(), bottomBar->narrowestWidth());
+    const int barsWidth        = juce::jmax(titleBar.narrowestWidth(), bottomBar.narrowestWidth());
     const int menuColumnWidth  = juce::jmax(menuWidth, minimumMenuWidth);
 
     scaledView->minimumContentSize.x = ArsNovaUI::Theme::windowGutter * horizontalGutterCount + menuColumnWidth + barsWidth;
@@ -349,37 +199,32 @@ void SequenceTreeAudioProcessorEditor::updateResizeLimits()
     }
 }
 
-
 void SequenceTreeAudioProcessorEditor::wireCallbacks()
 {
     settingsLauncher.openingScale   = ArsNovaUI::SettingsMenu::openingScale;
     ornamentLauncher.openingScale   = OrnamentWindow::openingScale;
-    titleBar->onDisplayModeChanged  = [this](NodeInfo::DisplayMode mode) { bottomBar->applyDisplayMode(mode); };
-    menuArea->onSettingsClicked     = [this]() { settingsLauncher.show(*menuArea); };
-    menuArea->onRulesOpened         = [this]() { traversalRulesLauncher.show(*menuArea); };
-    traversalRulesLauncher.onClosed = [this]() { menuArea->setRulesSelected(false); };
+    titleBar.onDisplayModeChanged   = [this](NodeInfo::DisplayMode mode) { bottomBar.applyDisplayMode(mode); };
+    menuArea.onSettingsClicked      = [this]() { settingsLauncher.show(menuArea); };
+    menuArea.onRulesOpened          = [this]() { traversalRulesLauncher.show(menuArea); };
+    traversalRulesLauncher.onClosed = [this]() { menuArea.setRulesSelected(false); };
 
-    menuArea->onRulesClosed = [this]() {
+    menuArea.onRulesClosed = [this]() {
         if (traversalRulesLauncher.window != nullptr) {
             traversalRulesLauncher.window->setVisible(false);
         }
     };
 
-    bottomBar->ornamentPane.onWindowRequested = [this]() {
-        audioProcessor.document.ornamentLibraries.rescan(audioProcessor.document.ornamentUndoManager);
+    bottomBar.ornamentPane.onWindowRequested = [this]() { ornamentLauncher.show(bottomBar); };
 
-        ornamentLauncher.show(*bottomBar);
+    nodeCanvas.onActiveToolChanged = [this](NodeCanvas::CanvasTool tool) {
+        titleBar.quaverTool->setSelected(tool == NodeCanvas::CanvasTool::NotePreview);
+
+        bottomBar.applyActiveTool(tool);
     };
 
-    nodeCanvas->onActiveToolChanged = [this](NodeCanvas::CanvasTool tool) {
-        titleBar->quaverTool->setSelected(tool == NodeCanvas::CanvasTool::NotePreview);
+    port.onTransformChanged = [this](const juce::AffineTransform& viewTransform, float zoom) { nodeCanvas.applyViewTransform(viewTransform, zoom); };
 
-        bottomBar->applyActiveTool(tool);
-    };
-
-    port->onTransformChanged = [this](const juce::AffineTransform& viewTransform, float zoom) { nodeCanvas->applyViewTransform(viewTransform, zoom); };
-
-    menuArea->resizer.onWidthDragged = [this](int newWidth) {
+    menuArea.resizer.onWidthDragged = [this](int newWidth) {
         menuWidth = newWidth;
 
         resized();
@@ -390,12 +235,37 @@ void SequenceTreeAudioProcessorEditor::wireCallbacks()
     };
 }
 
-std::unique_ptr<ArsNovaUI::SettingsMenu> SequenceTreeAudioProcessorEditor::makeSettingsMenu()
+void SequenceTreeAudioProcessorEditor::loadInterfaceSettings()
 {
-    std::unique_ptr<ArsNovaUI::SettingsMenu> menu = std::make_unique<ArsNovaUI::SettingsMenu>(lookAndFeel, *scaledView, audioProcessor.document.colourPresets, graphDocument.undoManager);
+    juce::PropertiesFile::Options interfaceSettingsOptions;
 
-    auto graphGridFormat    = std::make_unique<ArsNovaUI::NumberFormat>(GridMultiplier::minimumMultiplier, GridMultiplier::maximumMultiplier, ArsNovaUI::ValueFormat::editableDecimalPlaces);
-    auto ornamentGridFormat = std::make_unique<ArsNovaUI::NumberFormat>(GridMultiplier::minimumMultiplier, GridMultiplier::maximumMultiplier, ArsNovaUI::ValueFormat::editableDecimalPlaces);
+    interfaceSettingsOptions.applicationName     = "Interface";
+    interfaceSettingsOptions.filenameSuffix      = ".settings";
+    interfaceSettingsOptions.folderName          = JucePlugin_Name;
+    interfaceSettingsOptions.osxLibrarySubFolder = "Application Support";
+    interfaceSettings = std::make_unique<juce::PropertiesFile>(interfaceSettingsOptions);
+
+    if (interfaceSettings->containsKey(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString())) {
+        const juce::String savedThemeColour = interfaceSettings->getValue(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString());
+
+        lookAndFeel.applyThemeColour(juce::Colour::fromString(savedThemeColour));
+    }
+}
+
+std::unique_ptr<juce::Component> SequenceTreeAudioProcessorEditor::makeRulesWindow()
+{
+    std::unique_ptr<TraversalRulesWindow> content = std::make_unique<TraversalRulesWindow>(lookAndFeel, audioProcessor.document, audioProcessor.snapshots, audioProcessor.bridge, audioProcessor.playback.isPlaying, audioProcessor.projectTerminal);
+
+    content->setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
+
+    return content;
+}
+
+std::unique_ptr<juce::Component> SequenceTreeAudioProcessorEditor::makeSettingsMenu()
+{
+    std::unique_ptr<ArsNovaUI::SettingsMenu> menu               = std::make_unique<ArsNovaUI::SettingsMenu>(lookAndFeel, *scaledView, audioProcessor.document.colourPresets, graphDocument.undoManager);
+    std::unique_ptr<ArsNovaUI::NumberFormat> graphGridFormat    = std::make_unique<ArsNovaUI::NumberFormat>(GridMultiplier::minimumMultiplier, GridMultiplier::maximumMultiplier, ArsNovaUI::ValueFormat::editableDecimalPlaces);
+    std::unique_ptr<ArsNovaUI::NumberFormat> ornamentGridFormat = std::make_unique<ArsNovaUI::NumberFormat>(GridMultiplier::minimumMultiplier, GridMultiplier::maximumMultiplier, ArsNovaUI::ValueFormat::editableDecimalPlaces);
 
     graphGridFormat->suffix    = "x";
     ornamentGridFormat->suffix = "x";
@@ -406,5 +276,21 @@ std::unique_ptr<ArsNovaUI::SettingsMenu> SequenceTreeAudioProcessorEditor::makeS
     graphGridEditor.bindEditor(graphDocument.canvasSettings, ValueTreeIdentifiers::GraphGridMultiplier);
     ornamentGridEditor.bindEditor(graphDocument.canvasSettings, ValueTreeIdentifiers::OrnamentGridMultiplier);
 
+    const juce::Point<int> size = menu->narrowestSize();
+
+    menu->setSize(size.x, size.y);
+
     return menu;
+}
+
+std::unique_ptr<juce::Component> SequenceTreeAudioProcessorEditor::makeOrnamentWindow()
+{
+    std::unique_ptr<OrnamentWindow> content = std::make_unique<OrnamentWindow>(lookAndFeel, audioProcessor.document.ornamentLibraries, audioProcessor.document.publishedLibraries,
+                                                                               audioProcessor.document.canvasSettings, audioProcessor.document.ornamentUndoManager, commandManager);
+
+    const juce::Point<int> size = content->narrowestSize();
+
+    content->setSize(size.x, size.y);
+
+    return content;
 }

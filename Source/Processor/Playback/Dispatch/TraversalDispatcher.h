@@ -21,7 +21,8 @@
     rather than running away. The parts that sound chords, follow cross root tree connections, fire
     flags, step the walk and draw on the canvas are its own, and it hands each note to them in turn.
 
-    Each EventManager owns one, on the audio thread.
+    Each EventManager owns one, on the audio thread. TraversalSession hands its stepper's reporter to
+    the walks it starts, so what their own scripts print reaches the rules window.
 */
 
 class TraversalDispatcher
@@ -37,6 +38,9 @@ public:
 
     FlagScheduler flagScheduler;
 
+    TraversalDisplay display;
+    TraversalStepper stepper;
+
 private:
 
     void stepTraversal(TraversalPool::Instance& instance, int runId, const DispatchContext& context, double expiryTime);
@@ -46,8 +50,6 @@ private:
 
     NoteScheduler&     scheduler;
     AudioUIBridge&     bridge;
-    TraversalDisplay   display;
-    TraversalStepper   stepper;
     ChordScheduler     chordScheduler;
     CrossRootScheduler crossRootScheduler;
 };

@@ -5,10 +5,11 @@
 #include "Core/Script/RTScript.h"
 
 /*
-    The writer of a compiled script's instructions. It appends each instruction to the script and
-    keeps count of how many values the audio thread's stack will hold at that point, and of the
-    most it ever holds, so the emitter can refuse a function that would not fit. A call takes its
-    arguments off the count and leaves one value. A jump is written before its destination is
+    The writer of a compiled script's instructions. It appends each instruction to the script,
+    noting the line of text it was written for, and keeps count of how many values the audio
+    thread's stack will hold at that point, and of the most it ever holds, so the emitter can
+    refuse a function that would not fit. A call takes its arguments off the count and leaves one
+    value. A jump is written before its destination is
     known and filled in once the emitter reaches it; a loop gathers its break and continue jumps
     until its exit and its next step are known.
 
@@ -45,7 +46,11 @@ public:
 
     std::vector<ScriptInstruction>& instructions;
 
+    std::vector<int> lines;
+
     StackCount stack;
+
+    int line = 1;
 
 private:
 
@@ -60,6 +65,7 @@ int CodeWriter::emit(ScriptOpcode opcode, Operand operand, int callArguments)
     const int stackChange    = stackDelta(opcode) - callArguments;
 
     instructions.push_back({ opcode, encodedOperand });
+    lines.push_back(line);
 
     stack.depth += stackChange;
 

@@ -44,6 +44,11 @@ std::vector<Token> Lexer::run()
             continue;
         }
 
+        if (current == '"') {
+            tokens.push_back(readString());
+            continue;
+        }
+
         const Token punctuation = readPunctuation();
 
         if (punctuation.kind == TokenKind::Invalid) {
@@ -186,6 +191,62 @@ Token Lexer::readIdentifier()
     token.text   = std::string_view(source).substr(start, position - start);
     token.length = static_cast<int>(token.text.size());
     token.kind   = keywordKind(token.text);
+
+    return token;
+}
+
+const EscapeEntry escapeTable[] = {
+    { 'n',  '\n' },
+    { 't',  '\t' },
+    { '"',  '"' },
+    { '\\', '\\' }
+};
+
+char escapedCharacter(char written)
+{
+    for (const EscapeEntry& entry : escapeTable) {
+        if (written == entry.written) {
+            return entry.meaning;
+        }
+    }
+
+    return written;
+}
+
+Token Lexer::readString()
+{
+    Token token = makeToken(TokenKind::StringLiteral, 0);
+
+    const std::size_t start = position;
+
+    bool closed = false;
+
+    advance();
+
+    while (position < source.size() && source[position] != '\n' && ! closed) {
+        const char current = source[position];
+
+        if (current == '"') {
+            closed = true;
+        }
+        else if (current == '\\' && position + 1 < source.size()) {
+            token.stringValue += escapedCharacter(peek(1));
+
+            advance();
+        }
+        else {
+            token.stringValue += current;
+        }
+
+        advance();
+    }
+
+    token.text   = std::string_view(source).substr(start, position - start);
+    token.length = static_cast<int>(token.text.size());
+
+    if (! closed) {
+        report("this text has no closing '\"'", token);
+    }
 
     return token;
 }

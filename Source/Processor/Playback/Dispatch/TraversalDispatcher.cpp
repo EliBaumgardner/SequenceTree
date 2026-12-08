@@ -5,10 +5,10 @@
 
 TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)
     : flagScheduler     (*this, b),
+      display           (b),
+      stepper           (display, b),
       scheduler         (s),
       bridge            (b),
-      display           (b),
-      stepper           (display),
       chordScheduler    (s, b),
       crossRootScheduler(*this, s, b)
 {
@@ -189,6 +189,8 @@ TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, int ro
 
     instance->logic.begin(context.nodes, startNodeId, graphLoopLimit);
 
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::LineEnd, 0, runId, traversal.key.typeId, startNodeId, 0, 0.0 });
+
     return instance;
 }
 
@@ -213,6 +215,8 @@ void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int r
 
         return;
     }
+
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::RunEnded, ScriptPrintKind::LineEnd, 0, runId, traversal.traversal.key.typeId, traversal.primary.target, 0, 0.0 });
 
     if (traversal.mod.isActive()) {
         display.hideModulator(traversal.mod.walker, runId, traversal.traversal.key.typeId);

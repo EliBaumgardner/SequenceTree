@@ -42,6 +42,8 @@ PointerAlignment: Left
 ReferenceAlignment: Left
 SortIncludes: Never
 SpaceAfterCStyleCast: false
+SpaceAfterLogicalNot: true
+SpaceBeforeCpp11BracedList: true
 SpacesBeforeTrailingComments: 1
 TabWidth: 4
 UseTab: Never

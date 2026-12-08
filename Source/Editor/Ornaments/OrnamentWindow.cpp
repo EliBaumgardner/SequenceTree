@@ -1,15 +1,17 @@
 #include "OrnamentWindow.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
-OrnamentWindow::OrnamentWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, juce::ValueTree canvasSettings, juce::UndoManager& undoManager,
-                               juce::ApplicationCommandManager& commandManager)
+OrnamentWindow::OrnamentWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
+                               juce::UndoManager& undoManager, juce::ApplicationCommandManager& commandManager)
     : undoManager   (undoManager),
       commandManager(commandManager),
-      buildPanel    (ornamentLibraries, canvasSettings, undoManager),
-      selectionPanel(ornamentLibraries, undoManager)
+      selectionPanel(ornamentLibraries, publishedLibraries, undoManager),
+      buildPanel    (ornamentLibraries, publishedLibraries, canvasSettings, undoManager, selectionPanel.toolBar)
 {
     setLookAndFeel(&lookAndFeel);
     setWantsKeyboardFocus(true);
+
+    selectionPanelWidth = selectionPanel.narrowestSize().x;
 
     selectionPanel.resizer.onWidthDragged = [this](int newWidth) {
         selectionPanelWidth = newWidth;
@@ -36,13 +38,14 @@ void OrnamentWindow::paint(juce::Graphics& graphics)
     graphics.fillRect(getLocalBounds());
 
     graphics.setColour(theme.borderColour);
-    graphics.drawRect(getLocalBounds(), 1);
+    graphics.drawRect(getLocalBounds(), borderWidth);
 }
 
 void OrnamentWindow::resized()
 {
-    auto      bounds        = getLocalBounds();
-    const int minPanelWidth = selectionPanel.narrowestSize().x;
+    auto bounds = getLocalBounds().reduced(borderWidth);
+
+    const int minPanelWidth = selectionPanel.retractedWidth();
     const int maxPanelWidth = juce::jmax(minPanelWidth, bounds.getWidth() - buildPanel.minimumWidth());
     const int panelWidth    = juce::jlimit(minPanelWidth, maxPanelWidth, selectionPanelWidth);
 
@@ -101,9 +104,10 @@ bool OrnamentWindow::perform(const InvocationInfo& info)
 juce::Point<int> OrnamentWindow::narrowestSize() const
 {
     const juce::Point<int> selectionSize = selectionPanel.narrowestSize();
-    const int              buildHeight   = OrnamentBuildPanel::titlebarHeight + OrnamentBuildPanel::nameInset * 2 + OrnamentBuildPanel::nameHeight;
 
-    return { buildPanel.minimumWidth() + selectionSize.x, juce::jmax(buildHeight, selectionSize.y) };
+    const int buildHeight = OrnamentBuildPanel::nameInset * 2 + OrnamentBuildPanel::nameHeight;
+
+    return { buildPanel.minimumWidth() + selectionSize.x + borderWidth * 2, juce::jmax(buildHeight, selectionSize.y) + borderWidth * 2 };
 }
 
 juce::ApplicationCommandTarget* OrnamentWindow::getNextCommandTarget()

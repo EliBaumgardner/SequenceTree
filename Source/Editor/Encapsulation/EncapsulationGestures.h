@@ -1,7 +1,7 @@
 #pragma once
 
 #include <juce_data_structures/juce_data_structures.h>
-#include "Editor/Canvas/CanvasToolHandler.h"
+#include "Editor/Canvas/Gestures/CanvasToolHandler.h"
 
 /*
     The grouping features of the canvas. With the span tool, clicking two nodes in one tree groups

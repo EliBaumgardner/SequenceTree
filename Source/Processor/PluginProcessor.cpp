@@ -198,62 +198,8 @@ void SequenceTreeAudioProcessor::setStateInformation (const void* data, int size
     if (data == nullptr || sizeInBytes == 0) {
         pendingRestoreState = juce::ValueTree(ValueTreeIdentifiers::NodeMap);
     }
-    else {
-        std::unique_ptr<juce::XmlElement> xmlState = StateJson::read(data, sizeInBytes);
-
-        if (xmlState == nullptr) {
-            xmlState = getXmlFromBinary(data, sizeInBytes);
-        }
-
-        if (xmlState == nullptr) {
-            loadError = "The saved state could not be read. It is not a SequenceTree patch, or it is damaged.";
-
-            return;
-        }
-
-        juce::ValueTree restoredTree = juce::ValueTree::fromXml (*xmlState);
-
-        if (!restoredTree.isValid()) {
-            loadError = "The saved state could not be read. It is not a SequenceTree patch, or it is damaged.";
-
-            return;
-        }
-
-        const int savedSchemaVersion = restoredTree.getProperty(ValueTreeIdentifiers::SchemaVersion, 0);
-
-        if (savedSchemaVersion > PluginDocument::schemaVersion) {
-            loadError = "The saved state was made by a newer version of SequenceTree.";
-
-            return;
-        }
-
-        juce::ValueTree restoredNodeMap = restoredTree;
-
-        if (restoredTree.getType() == ValueTreeIdentifiers::PluginState) {
-            restoredNodeMap = restoredTree.getChildWithName(ValueTreeIdentifiers::NodeMap);
-        }
-
-        if (restoredNodeMap.getType() != ValueTreeIdentifiers::NodeMap) {
-            loadError = "This file is not a SequenceTree patch.";
-
-            return;
-        }
-
-        const juce::String nodeMapProblem = GraphState::findNodeMapProblem(restoredNodeMap);
-
-        if (nodeMapProblem.isNotEmpty()) {
-            loadError = "The saved state is inconsistent. " + nodeMapProblem;
-
-            return;
-        }
-
-        const juce::ValueTree restoredParameters = restoredTree.getChildWithName(valueTreeState.state.getType());
-
-        if (restoredTree.getType() == ValueTreeIdentifiers::PluginState && restoredParameters.isValid()) {
-            valueTreeState.replaceState(restoredParameters);
-        }
-
-        pendingRestoreState = restoredTree;
+    else if (! readSavedState(data, sizeInBytes)) {
+        return;
     }
 
     if (juce::MessageManager::getInstance()->isThisTheMessageThread()) {
@@ -289,6 +235,7 @@ void SequenceTreeAudioProcessor::applyRestoredState()
     rtGraphBuilder.rebuildAllGraphs();
 
     document.undoManager.clearUndoHistory();
+    document.ornamentUndoManager.clearUndoHistory();
 
     snapshots.publishActiveTraversalRule();
 
@@ -301,7 +248,7 @@ void SequenceTreeAudioProcessor::applyRestoredState()
     }
 
     if (auto* editor = dynamic_cast<SequenceTreeAudioProcessorEditor*>(getActiveEditor())) {
-        editor->nodeCanvas->rebuildFromNodeMap(document.graphState.nodeMap);
+        editor->nodeCanvas.rebuildFromNodeMap(document.graphState.nodeMap);
     }
 
     document.unsavedChanges.setHasChanges(false);
@@ -327,6 +274,8 @@ bool SequenceTreeAudioProcessor::savePatchFile()
         document.unsavedChanges.setHasChanges(false);
 
         document.recentPatches.record(patchFile);
+
+        document.workspaceSync.relocate();
     }
 
     return written;
@@ -355,6 +304,76 @@ juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { hostSyncParameterId, parameterVersion }, "Sync To Host", true));
 
     return layout;
+}
+
+bool SequenceTreeAudioProcessor::acceptsRestoredTree(const juce::ValueTree& restoredTree)
+{
+    const int savedSchemaVersion = restoredTree.getProperty(ValueTreeIdentifiers::SchemaVersion, 0);
+
+    if (savedSchemaVersion > PluginDocument::schemaVersion) {
+        loadError = "The saved state was made by a newer version of SequenceTree.";
+
+        return false;
+    }
+
+    juce::ValueTree restoredNodeMap = restoredTree;
+
+    if (restoredTree.getType() == ValueTreeIdentifiers::PluginState) {
+        restoredNodeMap = restoredTree.getChildWithName(ValueTreeIdentifiers::NodeMap);
+    }
+
+    if (restoredNodeMap.getType() != ValueTreeIdentifiers::NodeMap) {
+        loadError = "This file is not a SequenceTree patch.";
+
+        return false;
+    }
+
+    const juce::String nodeMapProblem = GraphState::findNodeMapProblem(restoredNodeMap);
+
+    if (nodeMapProblem.isNotEmpty()) {
+        loadError = "The saved state is inconsistent. " + nodeMapProblem;
+
+        return false;
+    }
+
+    return true;
+}
+
+bool SequenceTreeAudioProcessor::readSavedState(const void* data, int sizeInBytes)
+{
+    std::unique_ptr<juce::XmlElement> xmlState = StateJson::read(data, sizeInBytes);
+
+    if (xmlState == nullptr) {
+        xmlState = getXmlFromBinary(data, sizeInBytes);
+    }
+
+    if (xmlState == nullptr) {
+        loadError = "The saved state could not be read. It is not a SequenceTree patch, or it is damaged.";
+
+        return false;
+    }
+
+    juce::ValueTree restoredTree = juce::ValueTree::fromXml(*xmlState);
+
+    if (! restoredTree.isValid()) {
+        loadError = "The saved state could not be read. It is not a SequenceTree patch, or it is damaged.";
+
+        return false;
+    }
+
+    if (! acceptsRestoredTree(restoredTree)) {
+        return false;
+    }
+
+    const juce::ValueTree restoredParameters = restoredTree.getChildWithName(valueTreeState.state.getType());
+
+    if (restoredTree.getType() == ValueTreeIdentifiers::PluginState && restoredParameters.isValid()) {
+        valueTreeState.replaceState(restoredParameters);
+    }
+
+    pendingRestoreState = restoredTree;
+
+    return true;
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

@@ -6,8 +6,7 @@
 #include "FigureDocument.h"
 #include "OrnamentFigureController.h"
 #include "OrnamentSymbolEditor.h"
-#include <ArsNovaUI/Bars/Bar.h>
-#include <ArsNovaUI/Buttons/ButtonPane.h>
+#include "Editor/Ornaments/OrnamentToolBar.h"
 #include <ArsNovaUI/Canvas/DynamicPort.h>
 #include <ArsNovaUI/Editors/ValueEditor.h>
 
@@ -15,20 +14,24 @@
     The editing side of the ornament window, for the ornament chosen in the library. It shows either
     the figure - the canvas where the ornament's notes are built, with tools to place notes and to
     pick the host note, which stands for the note the ornament is played on - or the editor for its
-    symbol. Its title bar has buttons to undo, redo, switch views and publish, which is enabled once
-    the figure is complete and has unpublished changes. It follows the chosen ornament and reloads
-    both views when that changes.
+    symbol. Its tools - undo, redo, switching views, publish, and the host and node tools - are
+    buttons in the tool bar beside the list panel, which it is given and wires; publish writes the
+    ornament into its library on disk and is enabled once the figure is complete and differs from
+    the copy last published or taken from disk. It follows the chosen ornament and reloads both
+    views when that changes or its figure is replaced.
 
     OrnamentWindow owns it.
 */
 
 class OrnamentLibraries;
+class PublishedLibraries;
 
 class OrnamentBuildPanel : public juce::Component, private juce::ValueTree::Listener
 {
 public:
 
-    OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, juce::ValueTree canvasSettings, juce::UndoManager& undoManager);
+    OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
+                       juce::UndoManager& undoManager, OrnamentToolBar& toolBar);
     ~OrnamentBuildPanel() override;
 
     void paint  (juce::Graphics& graphics) override;
@@ -36,36 +39,13 @@ public:
 
     int minimumWidth() const;
 
-    class BuildTitlebar : public ArsNovaUI::Bar
-    {
-    public:
-
-        BuildTitlebar();
-
-        ArsNovaUI::ButtonPane nodePane;
-        ArsNovaUI::ButtonPane undoRedoPane;
-        ArsNovaUI::ButtonPane symbolPane;
-        ArsNovaUI::ButtonPane publishPane;
-
-        ArsNovaUI::IconButton* hostButton    = nullptr;
-        ArsNovaUI::IconButton* nodeButton    = nullptr;
-        ArsNovaUI::IconButton* symbolButton  = nullptr;
-        ArsNovaUI::IconButton* publishButton = nullptr;
-
-    private:
-
-        void resized() override;
-    };
-
     enum class BuildView { Figure, Symbol };
 
-    static constexpr int titlebarHeight  = 28;
-    static constexpr int titlebarGaps = 3;
-    static constexpr int nameHeight      = 20;
-    static constexpr int nameInset       = 6;
+    static constexpr int nameHeight       = 20;
+    static constexpr int nameInset        = 6;
+    static constexpr int minimumNameWidth = 48;
 
-    static constexpr float titlebarInsetRatio = 0.143f;
-    static constexpr float nameWidthRatio     = 0.22f;
+    static constexpr float nameWidthRatio = 0.22f;
 
     FigureDocument           document;
     OrnamentCanvas           canvas;
@@ -80,14 +60,21 @@ private:
     void applyView         ();
     void showActiveOrnament();
     void refreshFigure     ();
+    void publishOrnament   ();
 
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property) override;
     void valueTreeChildAdded     (juce::ValueTree& parent, juce::ValueTree& child) override;
     void valueTreeChildRemoved   (juce::ValueTree& parent, juce::ValueTree& child, int index) override;
+    void configureNameAndPort();
+    void wireToolBar(OrnamentToolBar& toolBar, juce::UndoManager& undoManager);
+    void wireViewToggle(OrnamentToolBar& toolBar);
+    void wireClickModeMirror();
+    void wireToolSelection(OrnamentToolBar& toolBar);
 
-    OrnamentLibraries& ornamentLibraries;
+    OrnamentLibraries&  ornamentLibraries;
+    PublishedLibraries& publishedLibraries;
+    OrnamentToolBar&    toolBar;
 
-    BuildTitlebar          titlebar;
     OrnamentSymbolEditor   symbolEditor;
     ArsNovaUI::ValueEditor nameEditor;
 };

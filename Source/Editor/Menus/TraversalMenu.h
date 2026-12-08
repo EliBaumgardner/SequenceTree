@@ -41,7 +41,8 @@ public:
     ArsNovaUI::LabeledEditor transposeField;
     ArsNovaUI::LabeledEditor velocityField;
 
-    ArsNovaUI::CaptionLabel   colourLabel;
+    ArsNovaUI::CaptionLabel colourLabel;
+
     ArsNovaUI::ColourSelector colourSelector;
 
 
@@ -49,6 +50,10 @@ private:
 
     void valueTreeChildAdded  (juce::ValueTree& parent, juce::ValueTree& child) override;
     void valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int childIndex) override;
+
+    void populateTraversalItems(const juce::ValueTree& traversalMap);
+    void wireControls();
+    void configureFields();
 
     NotePreviewGestures& notePreviewGestures;
     GraphState&          graphState;

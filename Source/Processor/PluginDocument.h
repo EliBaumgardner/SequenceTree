@@ -5,19 +5,24 @@
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/TraversalRuleState.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
+#include "Processor/Document/Ornaments/PublishedLibraries.h"
+#include "Processor/Document/ProjectWorkspaceSync.h"
 #include "Processor/Document/RecentPatches.h"
 #include "Processor/Document/UnsavedChanges.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
 /*
     The saved document of the plugin: the graph, its traversals, the traversal rules, colour
-    presets, canvas settings and the patch's name and file, which a save writes as one tree,
-    together with the ornament libraries (kept in files of their own), the undo histories for the
-    graph and for ornaments, and the record of unsaved changes. It sets up a new document with a
-    fresh "Untitled" patch, a default rule and the canvas defaults, builds the tree a save writes,
-    and restores the document from a loaded one, which may be a full saved state or an older bare
-    graph. It also knows the folders that patches and ornament libraries are kept in, under the
-    user's Music folder.
+    presets, canvas settings, the patch's own ornament libraries and the patch's name and file,
+    which a save writes as one tree, together with the ornament libraries on disk that the patch
+    adds from and publishes to, the undo histories for the graph and for ornaments, and the record
+    of unsaved changes. It sets up a new document with a fresh "Untitled" patch, no ornaments, a
+    default rule and the canvas defaults, builds the tree a save writes, and restores the document
+    from a loaded one, which may be a full saved state or an older bare graph. A state saved before
+    patches kept their ornaments gets each ornament its nodes use from the libraries on disk. It
+    also knows the folders that patches and ornament libraries are kept in, under the user's Music
+    folder. It owns the folder on disk that mirrors the rules for a terminal in the rules window,
+    which stays unwritten until that terminal first starts.
 
     The processor owns it, and it is used on the message thread.
 */
@@ -42,8 +47,10 @@ public:
     GraphState         graphState;
     TraversalRuleState traversalRuleState;
 
-    OrnamentLibraries ornamentLibraries;
-    RecentPatches     recentPatches;
+    OrnamentLibraries  ornamentLibraries;
+    PublishedLibraries publishedLibraries;
+
+    RecentPatches recentPatches;
 
     juce::ValueTree colourPresets  { ArsNovaUI::InterfaceIdentifiers::ColourPresets };
     juce::ValueTree canvasSettings { ValueTreeIdentifiers::CanvasSettings };
@@ -51,6 +58,13 @@ public:
 
     UnsavedChanges unsavedChanges;
 
-    juce::File userFolder;
-    juce::File patchFolder;
+    juce::File userFolder  { juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile(JucePlugin_Name) };
+    juce::File patchFolder { userFolder.getChildFile("Patches") };
+
+    ProjectWorkspaceSync workspaceSync { traversalRuleState, undoManager, patch, userFolder };
+
+private:
+
+    void startUntitledPatch    ();
+    void watchForUnsavedChanges();
 };

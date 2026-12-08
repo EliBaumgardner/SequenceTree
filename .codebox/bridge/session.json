@@ -1,0 +1,7 @@
+{
+  "url": "http://127.0.0.1:7878",
+  "next_turn_url": "http://127.0.0.1:7878/turn/next",
+  "request_file": "/Users/elibaumgardner/Documents/GitHub/SequenceTree/.codebox/bridge/request.json",
+  "response_file": "/Users/elibaumgardner/Documents/GitHub/SequenceTree/.codebox/bridge/response.json",
+  "model": "gemini-4-neon"
+}

@@ -17,7 +17,9 @@
     every value, and last the functions that give the variables their starting values. Each error
     is recorded against the text it concerns and writing goes on, so one compile reports several
     errors. It also measures the deepest stack and most variables each function needs, and rejects
-    a script that would exceed what the audio thread allows.
+    a script that would exceed what the audio thread allows. Last it gives the script its debug
+    table: the printed text, the line each instruction came from and each function's name and
+    first instruction.
 
     It owns the Symbols that keep the names in scope and the CodeWriter that writes the
     instructions and counts the stack, and both halves share them. Each compile makes one and
@@ -42,11 +44,16 @@ private:
     void declareMembers  (std::span<const MemberDeclaration> declarations, std::vector<LocalBinding>& bindings, std::vector<double>& defaults, Storage storage);
     void declareFunctions(const ClassDeclaration& declaration);
 
-    void emitFunction(const FunctionDeclaration& declaration, const FunctionSignature& signature);
+    void emitFunction     (const FunctionDeclaration& declaration, const FunctionSignature& signature);
+    void emitInitialValues(std::span<const MemberDeclaration> declarations, std::span<const LocalBinding> bindings, ScriptOpcode storeOpcode);
 
     [[nodiscard]] int emitInitializer(std::span<const MemberDeclaration> declarations, std::span<const LocalBinding> bindings, ScriptOpcode storeOpcode);
 
     [[nodiscard]] EmitStatus emitInitialValue(const MemberDeclaration& variable, int slot, ScriptOpcode storeOpcode);
+
+    [[nodiscard]] std::shared_ptr<const RTScript::DebugInfo> makeDebugInfo() const;
+
+    static constexpr const char* initializerName = "starting values";
 
     RTScript&                      script;
     std::vector<ScriptDiagnostic>& diagnostics;

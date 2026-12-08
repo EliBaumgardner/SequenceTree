@@ -1,18 +1,24 @@
 #include "TraversalStepper.h"
 #include "NotePlan.h"
 
-TraversalStepper::TraversalStepper(TraversalDisplay& d)
-    : display(d)
+TraversalStepper::TraversalStepper(TraversalDisplay& d, AudioUIBridge& b)
+    : ScriptReporter(b),
+      reports       (b),
+      display       (d)
 {
 }
 
-ScriptNote TraversalStepper::step(TraversalPool::Instance& instance, int runId, const DispatchContext& context) noexcept [[clang::nonblocking]]
+ScriptNote TraversalStepper::step(TraversalPool::Instance& instance, int stepRunId, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     TraversalLogic& traversal = instance.logic;
 
     const bool scriptHasMain = traversal.script != nullptr && traversal.script->mainFunction != -1;
 
-    mainRun = { &instance, &context, runId, {} };
+    mainRun             = { &instance, &context, {} };
+    runId               = stepRunId;
+    traversalId         = traversal.traversal.key.typeId;
+    reports.runId       = runId;
+    reports.traversalId = traversalId;
 
     if (scriptHasMain) {
         ScriptRun run(traversal.makeScriptContext(context.nodes, Walk::Primary, ScriptWrites::Commit, this));
@@ -29,7 +35,15 @@ ScriptNote TraversalStepper::step(TraversalPool::Instance& instance, int runId, 
 
     const ScriptNote steppedNote = mainRun.note;
 
-    mainRun = {};
+    if (steppedNote.kind == ScriptNote::Kind::Played) {
+        bridge.pushTrace({ BridgeCommands::ConsoleKind::NotePlayed, ScriptPrintKind::LineEnd, 0, runId, traversalId, steppedNote.nodeId, steppedNote.pitch, 0.0 });
+    }
+
+    mainRun             = {};
+    runId               = -1;
+    traversalId         = -1;
+    reports.runId       = -1;
+    reports.traversalId = -1;
 
     return steppedNote;
 }
@@ -51,9 +65,11 @@ int TraversalStepper::advance(int steps) noexcept [[clang::nonblocking]]
 
     const TraversalLogic::StepResult step = traversal.handleNodeEvent(context.nodes, steps);
 
-    display.showStep(step, context.nodes, mainRun.runId, traversal.traversal.key.typeId);
+    display.showStep(step, context.nodes, runId, traversal.traversal.key.typeId);
 
     applyTreeJump(step, traversal, runtime, context);
+
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::StepAdvanced, ScriptPrintKind::LineEnd, 0, runId, traversalId, traversal.primary.target, steps, 0.0 });
 
     if (!traversal.shouldTraverse()) {
         return -1;
@@ -104,6 +120,8 @@ void TraversalStepper::playNote(const ScriptNote& note) noexcept [[clang::nonblo
     mainRun.note = note;
 }
 
+
+
 void TraversalStepper::applyTreeJump(const TraversalLogic::StepResult& step, TraversalLogic& traversal, TraversalRuntime& runtime, const DispatchContext& context)
 {
     const GraphSnapshot::Node* const rootNode = context.nodes.find(traversal.rootId);
@@ -111,6 +129,8 @@ void TraversalStepper::applyTreeJump(const TraversalLogic::StepResult& step, Tra
     if (step.kind != TraversalLogic::StepResult::Kind::JumpedToTree) {
         return;
     }
+
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::TreeJumped, ScriptPrintKind::LineEnd, 0, runId, traversalId, traversal.rootId, step.jumpedFromRootId, 0.0 });
 
     if (runtime.originRootId == -1) {
         runtime.originRootId = step.jumpedFromRootId;

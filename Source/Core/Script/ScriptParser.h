@@ -9,6 +9,7 @@
 #include "ScriptLexer.h"
 #include "ScriptSyntaxTree.h"
 
+
 /*
     The compiler's second phase: it checks that the tokens follow the language's grammar and builds
     the syntax tree they describe - the imports, the global variables, the class with its variables
@@ -47,6 +48,9 @@ private:
     [[nodiscard]] ParseStatus parseClassHeader(ClassDeclaration& declaration);
     [[nodiscard]] ParseStatus parseClassMember(ClassDeclaration& declaration);
     [[nodiscard]] ParseStatus parseFunction   (ClassDeclaration& declaration, ValueType returnType, const Token& nameToken);
+    [[nodiscard]] ParseStatus parseParameters (FunctionDeclaration& function);
+    [[nodiscard]] ParseStatus parseParameter  (FunctionDeclaration& function);
+    [[nodiscard]] ParseStatus parseArguments  (ExpressionPtr expression);
     [[nodiscard]] ParseStatus endStatement    ();
 
     void parseGlobals  (ClassDeclaration& declaration);
@@ -81,17 +85,22 @@ private:
 
     StatementPtr makeStatement(StatementKind kind, const Token& token);
 
-    [[nodiscard]] Parsed<ExpressionPtr> parseExpression();
-    [[nodiscard]] Parsed<ExpressionPtr> parseBinary    (int minimumPrecedence);
-    [[nodiscard]] Parsed<ExpressionPtr> parseUnary     ();
-    [[nodiscard]] Parsed<ExpressionPtr> parsePostfix   ();
-    [[nodiscard]] Parsed<ExpressionPtr> parsePrimary   ();
+    [[nodiscard]] Parsed<ExpressionPtr> parseExpression       ();
+    [[nodiscard]] Parsed<ExpressionPtr> parseBinary           (int minimumPrecedence);
+    [[nodiscard]] Parsed<ExpressionPtr> parseUnary            ();
+    [[nodiscard]] Parsed<ExpressionPtr> parsePostfix          ();
+    [[nodiscard]] Parsed<ExpressionPtr> parsePrimary          ();
+    [[nodiscard]] Parsed<ExpressionPtr> parseIdentifier       (const Token& token);
+    [[nodiscard]] Parsed<ExpressionPtr> parseGroupedExpression();
+    [[nodiscard]] Parsed<ExpressionPtr> parseCall             (const Token& token, const Token* nameToken, const std::string& scope);
 
     ExpressionPtr makeExpression(ExpressionKind kind, const Token& token);
 
     static int precedenceOf(TokenKind kind);
+    Parsed<StatementPtr> parseCallStatement(ExpressionPtr& target, StatementPtr& statement);
 
-    std::span<const Token>         tokens;
+    std::span<const Token> tokens;
+
     std::vector<ScriptDiagnostic>& diagnostics;
 
     SyntaxArena* arena = nullptr;

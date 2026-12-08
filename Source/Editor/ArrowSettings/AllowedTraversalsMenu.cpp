@@ -16,6 +16,12 @@ AllowedTraversalsMenu::AllowedTraversalsMenu(ArsNovaUI::CustomLookAndFeel& lookA
 
     setLookAndFeel(&lookAndFeel);
 
+    collectTraversalKeys(graphState, traversalMap, keys);
+    displayTraversals(keys);
+}
+
+void AllowedTraversalsMenu::collectTraversalKeys(GraphState &graphState, const juce::ValueTree traversalMap, std::vector<TraversalInfo::Key> keys)
+{
     for (int traversalIndex = 0; traversalIndex < traversalMap.getNumChildren(); ++traversalIndex) {
         const juce::ValueTree traversalData = traversalMap.getChild(traversalIndex);
 
@@ -31,7 +37,10 @@ AllowedTraversalsMenu::AllowedTraversalsMenu(ArsNovaUI::CustomLookAndFeel& lookA
     graphState.traversals.collectKeys(keys);
 
     std::ranges::sort(keys);
+}
 
+void AllowedTraversalsMenu::displayTraversals(std::vector<TraversalInfo::Key> keys)
+{
     for (const TraversalInfo::Key& key : keys) {
         TraversalRow row;
 

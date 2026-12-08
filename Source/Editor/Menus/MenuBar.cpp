@@ -4,22 +4,26 @@
 #include "Editor/Canvas/NodeCanvas.h"
 #include "MenuArea.h"
 
-MenuBar::MenuBar(NodeCanvas& nodeCanvas)
-    : ArsNovaUI::Bar(nodeCanvas, Orientation::Vertical, iconInsetRatio)
-{
+void MenuBar::configureIcons() {
     treeIcon.icon      = &ArsNovaUI::IconLibrary::get().fork;
     settingsIcon.icon  = &ArsNovaUI::IconLibrary::get().settings;
     nodeIcon.icon      = &ArsNovaUI::IconLibrary::get().ringDot;
     traversalIcon.icon = &ArsNovaUI::IconLibrary::get().route;
     terminalIcon.icon  = &ArsNovaUI::IconLibrary::get().terminal;
 
-    treeIcon.setTooltip("Tree");
-    settingsIcon.setTooltip("Settings");
-    nodeIcon.setTooltip("Node settings");
+    treeIcon     .setTooltip("Tree");
+    settingsIcon .setTooltip("Settings");
+    nodeIcon     .setTooltip("Node settings");
     traversalIcon.setTooltip("Traversal settings");
-    terminalIcon.setTooltip("Traversal rules");
+    terminalIcon .setTooltip("Traversal rules");
 
     treeIcon.setEnabled(false);
+}
+
+MenuBar::MenuBar(NodeCanvas& nodeCanvas)
+    : ArsNovaUI::Bar(nodeCanvas, Orientation::Vertical, iconInsetRatio)
+{
+    configureIcons();
 
     addChildComponent(treeIcon);
 

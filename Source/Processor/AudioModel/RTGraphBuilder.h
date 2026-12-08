@@ -40,6 +40,10 @@ public:
 
     void valueTreeChildAdded     (juce::ValueTree& parent, juce::ValueTree& child) override;
     void valueTreeChildRemoved   (juce::ValueTree& parent, juce::ValueTree& child, int childIndex) override;
+
+    void applyValueTreePropertyChange(juce::ValueTree &tree, const juce::Identifier &propertyIdentifier,
+                                      juce::ValueTree &graphOwner, juce::ValueTree &reshapedNode);
+
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& propertyIdentifier) override;
 
     void updateDurationMaps(std::span<const int> nodeIds);

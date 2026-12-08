@@ -13,7 +13,7 @@
     only while the patch has unsaved changes. Renaming the patch renames its file, adding a number
     if the name is taken. The menu lists recent patches and offers to open another, save as, or
     start a new one; leaving a patch with unsaved changes first asks whether to save, not save, or
-    save as.
+    save as, and closing that prompt stays on the patch.
 
     Titlebar owns it. Loading and saving go through the processor, on the message thread.
 */
@@ -23,6 +23,7 @@ class SequenceTreeAudioProcessor;
 class PatchControls : public juce::Component, private juce::ChangeListener
 {
 public:
+    void configureComponents();
 
     PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueTree patch, const juce::File& patchFolder);
     ~PatchControls() override;

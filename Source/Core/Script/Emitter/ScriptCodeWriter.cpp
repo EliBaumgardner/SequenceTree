@@ -41,6 +41,8 @@ int CodeWriter::stackDelta(ScriptOpcode opcode)
         case ScriptOpcode::Convert:
         case ScriptOpcode::LogicalNot:
         case ScriptOpcode::Jump:
+        case ScriptOpcode::PrintString:
+        case ScriptOpcode::PrintFlush:
             return 0;
 
         case ScriptOpcode::StoreNodeField:

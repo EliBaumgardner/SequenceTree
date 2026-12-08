@@ -8,6 +8,7 @@
 #include "ScriptCodeWriter.h"
 #include "ScriptSymbols.h"
 
+
 /*
     The part of the compiler that writes a value: a number, a name, a node's property, a call, or an
     arithmetic, comparison or logic operation, as instructions that leave the value on the audio
@@ -122,6 +123,7 @@ private:
     [[nodiscard]] Emitted<ValueType> emitLogical(const Expression& expression);
 
     [[nodiscard]] Emitted<ScriptOpcode> binaryOpcode(const Expression& expression);
+    EmitStatus                          emitArguments(const std::vector<ValueType>& parameterTypes, const Expression& expression);
 
     CodeWriter&                    code;
     std::vector<ScriptDiagnostic>& diagnostics;

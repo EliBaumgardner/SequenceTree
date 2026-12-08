@@ -14,27 +14,7 @@ RuleTreeView::RuleTreeView(TraversalRuleState& traversalRuleState, juce::UndoMan
       renameEditor      (undoManager),
       reorderGestures   (traversalRuleState, undoManager)
 {
-    auto nameFormat = std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters);
-
-    nameFormat->rejectsEmptyText = true;
-    renameEditor.fontStyle       = ArsNovaUI::Theme::FontStyle::Regular;
-    renameEditor.fontHeight      = rowFontHeight;
-    renameEditor.setFormat(std::move(nameFormat));
-    renameEditor.setJustification(juce::Justification::centredLeft);
-
-    renameEditor.onEditFinished = [this] {
-        renaming.id = -1;
-
-        renameEditor.setVisible(false);
-
-        rebuild();
-    };
-
-    renameEditor.textEditor->onEscapeKey = [this] {
-        renameEditor.textEditor->setText(renameEditor.boundValue.toString(), false);
-
-        renameEditor.commitValue();
-    };
+    configureRenameEditor();
 
     addChildComponent(renameEditor);
 }
@@ -51,11 +31,15 @@ void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
     int lineX = rowInset;
 
     switch (placement) {
-        case RuleReorderGestures::DropPlacement::Before: lineY = dropItem * rowHeight;                        break;
-        case RuleReorderGestures::DropPlacement::After:  lineY = (dropItem + 1) * rowHeight;                  break;
-        case RuleReorderGestures::DropPlacement::End:    lineY = static_cast<int>(items.size()) * rowHeight;  break;
+        case RuleReorderGestures::DropPlacement::Before: lineY = dropItem * rowHeight;
+            break;
+        case RuleReorderGestures::DropPlacement::After:  lineY = (dropItem + 1) * rowHeight;
+            break;
+        case RuleReorderGestures::DropPlacement::End:    lineY = static_cast<int>(items.size()) * rowHeight;
+            break;
         case RuleReorderGestures::DropPlacement::Inside:
-        case RuleReorderGestures::DropPlacement::None:                                                        break;
+        case RuleReorderGestures::DropPlacement::None:
+            break;
     }
 
     if (placement == RuleReorderGestures::DropPlacement::Before || placement == RuleReorderGestures::DropPlacement::After) {
@@ -353,6 +337,31 @@ int RuleTreeView::folderForNewItem() const
     return 0;
 }
 
+void RuleTreeView::configureRenameEditor()
+{
+    auto nameFormat = std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters);
+
+    nameFormat->rejectsEmptyText = true;
+    renameEditor.fontStyle       = ArsNovaUI::Theme::FontStyle::Regular;
+    renameEditor.fontHeight      = rowFontHeight;
+    renameEditor.setFormat(std::move(nameFormat));
+    renameEditor.setJustification(juce::Justification::centredLeft);
+
+    renameEditor.onEditFinished = [this] {
+        renaming.id = -1;
+
+        renameEditor.setVisible(false);
+
+        rebuild();
+    };
+
+    renameEditor.textEditor->onEscapeKey = [this] {
+        renameEditor.textEditor->setText(renameEditor.boundValue.toString(), false);
+
+        renameEditor.commitValue();
+    };
+}
+
 void RuleTreeView::addItems(int parentId, int depth)
 {
     const juce::ValueTree& folders = traversalRuleState.folders;
@@ -364,73 +373,8 @@ void RuleTreeView::addItems(int parentId, int depth)
         return;
     }
 
-    for (int i = 0; i < folders.getNumChildren(); ++i) {
-        const FolderProperties folder(folders.getChild(i));
-
-        const int id = folder.folderId;
-
-        RuleTreeItem item;
-
-        Row row;
-
-        if (traversalRuleState.parentOfFolder(id) != parentId || (filtering && ! folderHasMatch(id))) {
-            continue;
-        }
-
-        item.kind     = RuleItemKind::Folder;
-        item.id       = id;
-        item.parentId = parentId;
-        item.depth    = depth;
-        item.expanded = filtering || collapsedFolders.count(id) == 0;
-        row.depth     = depth;
-        row.icon      = &ArsNovaUI::IconLibrary::get().chevronRight;
-
-        if (item.expanded) {
-            row.icon = &ArsNovaUI::IconLibrary::get().chevronDown;
-        }
-
-        if (renaming != ItemRef { RuleItemKind::Folder, id }) {
-            row.text = folder.folderName;
-        }
-
-        items.push_back(item);
-        rows.push_back(row);
-
-        if (item.expanded) {
-            const int childDepth = depth + 1;
-
-            addItems(id, childDepth);
-        }
-    }
-
-    for (int i = 0; i < rules.getNumChildren(); ++i) {
-        const juce::ValueTree rule = rules.getChild(i);
-
-        const RuleProperties properties(rule);
-
-        const int id = rule.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-        RuleTreeItem item;
-
-        Row row;
-
-        if (traversalRuleState.folderOfRule(id) != parentId || (filtering && ! properties.ruleName.get().containsIgnoreCase(filterText))) {
-            continue;
-        }
-
-        item.id       = id;
-        item.parentId = parentId;
-        item.depth    = depth;
-        row.depth     = depth;
-        row.marked    = id == liveRuleId;
-
-        if (renaming != ItemRef { RuleItemKind::Rule, id }) {
-            row.text = properties.ruleName;
-        }
-
-        items.push_back(item);
-        rows.push_back(row);
-    }
+    addFolderItems(folders, parentId, filtering, depth);
+    addRuleItems  (rules,   parentId, filtering, depth);
 }
 
 void RuleTreeView::styleRows()
@@ -588,4 +532,78 @@ bool RuleTreeView::folderHasMatch(int folderId) const
     }
 
     return false;
+}
+
+void RuleTreeView::addRuleItems(const juce::ValueTree& rules, int parentId, const bool filtering, int depth)
+{
+    for (int i = 0; i < rules.getNumChildren(); ++i) {
+        const juce::ValueTree rule = rules.getChild(i);
+
+        const RuleProperties properties(rule);
+
+        const int id = rule.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+        RuleTreeItem item;
+
+        Row row;
+
+        if (traversalRuleState.folderOfRule(id) != parentId || (filtering && ! properties.ruleName.get().containsIgnoreCase(filterText))) {
+            continue;
+        }
+
+        item.id       = id;
+        item.parentId = parentId;
+        item.depth    = depth;
+        row.depth     = depth;
+        row.marked    = id == liveRuleId;
+
+        if (renaming != ItemRef { RuleItemKind::Rule, id }) {
+            row.text = properties.ruleName;
+        }
+
+        items.push_back(item);
+        rows.push_back(row);
+    }
+}
+
+void RuleTreeView::addFolderItems(const juce::ValueTree& folders, int parentId, const bool filtering, int depth)
+{
+    for (int i = 0; i < folders.getNumChildren(); ++i) {
+        const FolderProperties folder(folders.getChild(i));
+
+        const int id = folder.folderId;
+
+        RuleTreeItem item;
+
+        Row row;
+
+        if (traversalRuleState.parentOfFolder(id) != parentId || (filtering && ! folderHasMatch(id))) {
+            continue;
+        }
+
+        item.kind     = RuleItemKind::Folder;
+        item.id       = id;
+        item.parentId = parentId;
+        item.depth    = depth;
+        item.expanded = filtering || collapsedFolders.count(id) == 0;
+        row.depth     = depth;
+        row.icon      = &ArsNovaUI::IconLibrary::get().chevronRight;
+
+        if (item.expanded) {
+            row.icon = &ArsNovaUI::IconLibrary::get().chevronDown;
+        }
+
+        if (renaming != ItemRef { RuleItemKind::Folder, id }) {
+            row.text = folder.folderName;
+        }
+
+        items.push_back(item);
+        rows.push_back(row);
+
+        if (item.expanded) {
+            const int childDepth = depth + 1;
+
+            addItems(id, childDepth);
+        }
+    }
 }

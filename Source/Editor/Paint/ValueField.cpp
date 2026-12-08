@@ -7,13 +7,16 @@
 
 ValueField::ValueField(NodeCanvas& nodeCanvas) : nodeCanvas(nodeCanvas)
 {
+    setFallOff();
+    mouseTargets = { .nodes = false, .nodeParts = false };
+}
+
+void ValueField::setFallOff() {
     for (size_t step = 0; step < falloffTable.size(); ++step) {
         const float stepRatio = static_cast<float>(step) / static_cast<float>(falloffSteps);
 
         falloffTable[step] = std::pow(1.0f - stepRatio, falloffExponent);
     }
-
-    mouseTargets = { .nodes = false, .nodeParts = false };
 }
 
 ValueField::~ValueField()
@@ -265,6 +268,20 @@ void ValueField::renderArea(juce::Rectangle<int> area)
     }
 }
 
+void ValueField::getWeightedSum(juce::Rectangle<int> area, const size_t fieldWidth, const size_t areaWidth) {
+    for (int row = area.getY(); row < area.getBottom(); ++row) {
+        const size_t areaStart = static_cast<size_t>(row) * fieldWidth + static_cast<size_t>(area.getX());
+
+        float* const weightedSumStart  = fieldWeightedSum.data()  + areaStart;
+        float* const totalWeightStart  = fieldTotalWeight.data()  + areaStart;
+        float* const coverageProdStart = fieldCoverageProd.data() + areaStart;
+
+        std::fill_n(weightedSumStart,  areaWidth, 0.0f);
+        std::fill_n(totalWeightStart,  areaWidth, 0.0f);
+        std::fill_n(coverageProdStart, areaWidth, 1.0f);
+    }
+}
+
 void ValueField::accumulateNodeGlow(juce::Rectangle<int> area)
 {
     const juce::Identifier valueId = paintLayerValueId();
@@ -279,17 +296,7 @@ void ValueField::accumulateNodeGlow(juce::Rectangle<int> area)
     const size_t fieldWidth = static_cast<size_t>(image.getWidth());
     const size_t areaWidth  = static_cast<size_t>(area.getWidth());
 
-    for (int row = area.getY(); row < area.getBottom(); ++row) {
-        const size_t areaStart = static_cast<size_t>(row) * fieldWidth + static_cast<size_t>(area.getX());
-
-        float* const weightedSumStart  = fieldWeightedSum.data()  + areaStart;
-        float* const totalWeightStart  = fieldTotalWeight.data()  + areaStart;
-        float* const coverageProdStart = fieldCoverageProd.data() + areaStart;
-
-        std::fill_n(weightedSumStart,  areaWidth, 0.0f);
-        std::fill_n(totalWeightStart,  areaWidth, 0.0f);
-        std::fill_n(coverageProdStart, areaWidth, 1.0f);
-    }
+    getWeightedSum(area, fieldWidth, areaWidth);
 
     for (auto& [nodeId, node] : nodeCanvas.nodeManager.all()) {
         if (node == nullptr) {

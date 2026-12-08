@@ -16,25 +16,12 @@ TraversalFlagNode::TraversalFlagNode(juce::UndoManager& undoManager, GraphState&
 
     setTooltip("Traversal flag");
 
-    traversalNumEditor.setFormat(std::make_unique<TraversalFlagFormat>());
-    traversalNumEditor.setInterceptsMouseClicks(false, true);
-    traversalNumEditor.setTooltip("Type +N to spawn traversal N, -N to remove it; +Na targets instance a");
+    configureNumberEditor();
 
-    traversalNumEditor.boundValue.setValue(0);
-
-    traversalNumEditor.onValueChange = [this]() {
-        const int typedId = traversalNumEditor.boundValue.getValue();
-        const int typeId  = std::abs(typedId);
-
-        if (typeId > 0) {
-            this->graphState.traversals.addTraversalData(typeId, nullptr);
-        }
-    };
-
-    countEditor       .setVisible(true);
-    switchCountEditor .setVisible(true);
+    countEditor.setVisible(true);
+    switchCountEditor.setVisible(true);
     subLoopLimitEditor.setVisible(false);
-    nodeValueEditor   .setVisible(false);
+    nodeValueEditor.setVisible(false);
 
     addAndMakeVisible(traversalNumEditor);
 }
@@ -154,6 +141,24 @@ juce::Rectangle<int> TraversalFlagNode::getBoundsAt(juce::Point<int> position) c
     const int flagSide = radius * 4;
 
     return juce::Rectangle<int>(flagSide, flagSide).withCentre(position);
+}
+
+void TraversalFlagNode::configureNumberEditor()
+{
+    traversalNumEditor.setFormat(std::make_unique<TraversalFlagFormat>());
+    traversalNumEditor.setInterceptsMouseClicks(false, true);
+    traversalNumEditor.setTooltip("Type +N to spawn traversal N, -N to remove it; +Na targets instance a");
+
+    traversalNumEditor.boundValue.setValue(0);
+
+    traversalNumEditor.onValueChange = [this]() {
+        const int typedId = traversalNumEditor.boundValue.getValue();
+        const int typeId  = std::abs(typedId);
+
+        if (typeId > 0) {
+            this->graphState.traversals.addTraversalData(typeId, nullptr);
+        }
+    };
 }
 
 juce::Path TraversalFlagNode::buildTrianglePath() const

@@ -2,87 +2,36 @@
 #include "Processor/Document/StateJson.h"
 #include "Processor/Document/TypedProperties.h"
 
-static void applySettingDefaults(const juce::ValueTree& canvasSettings)
-{
-    CanvasSettingsProperties settings(canvasSettings);
-
-    if (settings.arrowXBinding.isUsingDefault()) {
-        settings.arrowXBinding.setValue(settings.arrowXBinding.getDefault(), nullptr);
-    }
-
-    if (settings.arrowYBinding.isUsingDefault()) {
-        settings.arrowYBinding.setValue(settings.arrowYBinding.getDefault(), nullptr);
-    }
-
-    if (settings.arrowXMultiplier.isUsingDefault()) {
-        settings.arrowXMultiplier.setValue(settings.arrowXMultiplier.getDefault(), nullptr);
-    }
-
-    if (settings.arrowYMultiplier.isUsingDefault()) {
-        settings.arrowYMultiplier.setValue(settings.arrowYMultiplier.getDefault(), nullptr);
-    }
-
-    if (settings.arrowXTarget.isUsingDefault()) {
-        settings.arrowXTarget.setValue(settings.arrowXTarget.getDefault(), nullptr);
-    }
-
-    if (settings.arrowYTarget.isUsingDefault()) {
-        settings.arrowYTarget.setValue(settings.arrowYTarget.getDefault(), nullptr);
-    }
-}
-
 PluginDocument::PluginDocument()
 {
     const juce::File applicationSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support");
-    const juce::File musicFolder        = juce::File::getSpecialLocation(juce::File::userMusicDirectory);
 
-    userFolder             = musicFolder.getChildFile(JucePlugin_Name);
-    patchFolder            = userFolder.getChildFile("Patches");
     recentPatches.listFile = applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Recent Patches.txt");
 
-    const juce::File untitledPatch = claimUntitledPatch();
+    startUntitledPatch();
 
-    const juce::String untitledName = untitledPatch.getFileNameWithoutExtension();
-    const juce::String untitledPath = untitledPatch.getFullPathName();
+    publishedLibraries.load(userFolder.getChildFile("Ornament Libraries"));
+    publishedLibraries.importLegacyLibraries(applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Ornament Libraries"));
 
-    PatchProperties patchProperties(patch);
-
-    CanvasSettingsProperties settings(canvasSettings);
-
-    traversalRuleState.ensureDefaultRule();
-
-    patchFolder.createDirectory();
-
-    patchProperties.patchName.setValue(untitledName, nullptr);
-    patchProperties.patchFile.setValue(untitledPath, nullptr);
-    settings.graphGridMultiplier   .setValue(CanvasSettingsProperties::defaultGraphGridMultiplier,    nullptr);
-    settings.ornamentGridMultiplier.setValue(CanvasSettingsProperties::defaultOrnamentGridMultiplier, nullptr);
-
-    applySettingDefaults(canvasSettings);
-
-    ornamentLibraries.load(userFolder.getChildFile("Ornament Libraries"));
-    ornamentLibraries.importLegacyLibraries(applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Ornament Libraries"));
-
-    unsavedChanges.watch(graphState.nodeMap);
-    unsavedChanges.watch(graphState.traversals.map);
-    unsavedChanges.watch(traversalRuleState.rules);
-    unsavedChanges.watch(traversalRuleState.folders);
-    unsavedChanges.watch(colourPresets);
-    unsavedChanges.watch(canvasSettings);
+    watchForUnsavedChanges();
 }
 
 juce::ValueTree PluginDocument::createState(const juce::ValueTree& parameters) const
 {
     juce::ValueTree state(ValueTreeIdentifiers::PluginState);
 
-    state.addChild(graphState.nodeMap.createCopy(),         -1, nullptr);
-    state.addChild(graphState.traversals.map.createCopy(),  -1, nullptr);
-    state.addChild(traversalRuleState.rules.createCopy(),   -1, nullptr);
-    state.addChild(traversalRuleState.folders.createCopy(), -1, nullptr);
-    state.addChild(colourPresets.createCopy(),              -1, nullptr);
-    state.addChild(canvasSettings.createCopy(),             -1, nullptr);
-    state.addChild(parameters,                              -1, nullptr);
-    state.addChild(patch.createCopy(),                      -1, nullptr);
+    state.addChild(graphState.nodeMap.createCopy(),          -1, nullptr);
+    state.addChild(graphState.traversals.map.createCopy(),   -1, nullptr);
+
+    state.addChild(traversalRuleState.rules.createCopy(),    -1, nullptr);
+    state.addChild(traversalRuleState.folders.createCopy(),  -1, nullptr);
+
+    state.addChild(colourPresets.createCopy(),               -1, nullptr);
+    state.addChild(canvasSettings.createCopy(),              -1, nullptr);
+
+    state.addChild(ornamentLibraries.libraries.createCopy(), -1, nullptr);
+    state.addChild(parameters,                               -1, nullptr);
+    state.addChild(patch.createCopy(),                       -1, nullptr);
 
     state.setProperty(ValueTreeIdentifiers::SchemaVersion, schemaVersion, nullptr);
 
@@ -116,6 +65,35 @@ juce::File PluginDocument::claimUntitledPatch() const
     return untitledPatch;
 }
 
+static void applySettingDefaults(const juce::ValueTree& canvasSettings)
+{
+    CanvasSettingsProperties settings(canvasSettings);
+
+    if (settings.arrowXBinding.isUsingDefault()) {
+        settings.arrowXBinding.setValue(settings.arrowXBinding.getDefault(), nullptr);
+    }
+
+    if (settings.arrowYBinding.isUsingDefault()) {
+        settings.arrowYBinding.setValue(settings.arrowYBinding.getDefault(), nullptr);
+    }
+
+    if (settings.arrowXMultiplier.isUsingDefault()) {
+        settings.arrowXMultiplier.setValue(settings.arrowXMultiplier.getDefault(), nullptr);
+    }
+
+    if (settings.arrowYMultiplier.isUsingDefault()) {
+        settings.arrowYMultiplier.setValue(settings.arrowYMultiplier.getDefault(), nullptr);
+    }
+
+    if (settings.arrowXTarget.isUsingDefault()) {
+        settings.arrowXTarget.setValue(settings.arrowXTarget.getDefault(), nullptr);
+    }
+
+    if (settings.arrowYTarget.isUsingDefault()) {
+        settings.arrowYTarget.setValue(settings.arrowYTarget.getDefault(), nullptr);
+    }
+}
+
 void PluginDocument::restore(const juce::ValueTree& restoredTree)
 {
     juce::ValueTree restoredNodeMap = restoredTree;
@@ -125,6 +103,7 @@ void PluginDocument::restore(const juce::ValueTree& restoredTree)
     juce::ValueTree restoredPresets;
     juce::ValueTree restoredCanvasSettings;
     juce::ValueTree restoredPatch;
+    juce::ValueTree restoredLibraries;
 
     if (restoredTree.getType() == ValueTreeIdentifiers::PluginState) {
         restoredNodeMap        = restoredTree.getChildWithName(ValueTreeIdentifiers::NodeMap);
@@ -134,10 +113,12 @@ void PluginDocument::restore(const juce::ValueTree& restoredTree)
         restoredPresets        = restoredTree.getChildWithName(ArsNovaUI::InterfaceIdentifiers::ColourPresets);
         restoredCanvasSettings = restoredTree.getChildWithName(ValueTreeIdentifiers::CanvasSettings);
         restoredPatch          = restoredTree.getChildWithName(ValueTreeIdentifiers::Patch);
+        restoredLibraries      = restoredTree.getChildWithName(ValueTreeIdentifiers::OrnamentLibraries);
     }
 
     graphState.replaceState(restoredNodeMap, restoredTraversalMap);
     traversalRuleState.replaceState(restoredRules, restoredFolders);
+    ornamentLibraries.replaceState(restoredLibraries);
 
     traversalRuleState.ensureDefaultRule();
 
@@ -152,4 +133,56 @@ void PluginDocument::restore(const juce::ValueTree& restoredTree)
     if (restoredPatch.isValid()) {
         patch.copyPropertiesFrom(restoredPatch, nullptr);
     }
+
+    if (restoredLibraries.isValid()) {
+        return;
+    }
+
+    publishedLibraries.rescan();
+
+    for (const juce::ValueTree& library : publishedLibraries.libraries) {
+        for (const juce::ValueTree& ornament : library) {
+            const OrnamentProperties published(ornament);
+
+            const juce::String ornamentUid = published.ornamentUid;
+
+            if (graphState.nodeMap.getChildWithProperty(ValueTreeIdentifiers::OrnamentUid, ornamentUid).isValid()) {
+                ornamentLibraries.addPublished(library, ornament, nullptr);
+            }
+        }
+    }
+}
+
+void PluginDocument::startUntitledPatch()
+{
+    const juce::File untitledPatch = claimUntitledPatch();
+
+    const juce::String untitledName = untitledPatch.getFileNameWithoutExtension();
+    const juce::String untitledPath = untitledPatch.getFullPathName();
+
+    PatchProperties patchProperties(patch);
+
+    CanvasSettingsProperties settings(canvasSettings);
+
+    traversalRuleState.ensureDefaultRule();
+
+    patchFolder.createDirectory();
+
+    patchProperties.patchName.setValue(untitledName, nullptr);
+    patchProperties.patchFile.setValue(untitledPath, nullptr);
+    settings.graphGridMultiplier.setValue(CanvasSettingsProperties::defaultGraphGridMultiplier, nullptr);
+    settings.ornamentGridMultiplier.setValue(CanvasSettingsProperties::defaultOrnamentGridMultiplier, nullptr);
+
+    applySettingDefaults(canvasSettings);
+}
+
+void PluginDocument::watchForUnsavedChanges()
+{
+    unsavedChanges.watch(graphState.nodeMap);
+    unsavedChanges.watch(graphState.traversals.map);
+    unsavedChanges.watch(traversalRuleState.rules);
+    unsavedChanges.watch(traversalRuleState.folders);
+    unsavedChanges.watch(colourPresets);
+    unsavedChanges.watch(canvasSettings);
+    unsavedChanges.watch(ornamentLibraries.libraries);
 }

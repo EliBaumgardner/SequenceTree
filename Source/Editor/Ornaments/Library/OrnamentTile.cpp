@@ -79,7 +79,7 @@ void OrnamentTile::paint(juce::Graphics& graphics)
 void OrnamentTile::mouseDown(const juce::MouseEvent& event)
 {
     if (event.mods.isPopupMenu()) {
-        showMenu();
+        confirmRemove();
 
         return;
     }
@@ -89,7 +89,7 @@ void OrnamentTile::mouseDown(const juce::MouseEvent& event)
     ornamentLibraries.activeOrnamentUid.setValue(properties.ornamentUid, nullptr);
 }
 
-void OrnamentTile::showMenu()
+void OrnamentTile::confirmRemove()
 {
     const OrnamentProperties properties(ornament);
 
@@ -103,7 +103,7 @@ void OrnamentTile::showMenu()
         ornamentLibraries.duplicateOrnament(uid, &undoManager);
     });
 
-    menu.addItem("delete...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { confirmDelete(); });
+    menu.addItem("remove...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { confirmDelete(); });
 
     menu.show(*this);
 }
@@ -117,10 +117,10 @@ void OrnamentTile::confirmDelete()
 
     ArsNovaUI::Dialog dialog;
 
-    dialog.title   = "Delete ornament";
-    dialog.message = "Delete \"" + name + "\"?";
+    dialog.title   = "Remove ornament";
+    dialog.message = "Remove \"" + name + "\" from this patch? A copy published to its library stays on disk.";
 
-    dialog.addButton("Delete", [&libraries = ornamentLibraries, &undoManager = undoManager, uid]() {
+    dialog.addButton("Remove", [&libraries = ornamentLibraries, &undoManager = undoManager, uid]() {
         undoManager.beginNewTransaction();
 
         libraries.removeOrnament(uid, &undoManager);

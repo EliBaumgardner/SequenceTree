@@ -1,5 +1,18 @@
 #include "AudioUIBridge.h"
 
+void AudioUIBridge::pushTrace(BridgeCommands::ConsoleCommand command) noexcept [[clang::nonblocking]]
+{
+    const bool following = runtimeTraceEnabled.load(std::memory_order_relaxed);
+
+    if (! following || delivery == CommandDelivery::Record) {
+        return;
+    }
+
+    command.sequence = audioSequence++;
+
+    console.push(command);
+}
+
 void AudioUIBridge::beginRecording() noexcept [[clang::nonblocking]]
 {
     delivery                 = CommandDelivery::Record;

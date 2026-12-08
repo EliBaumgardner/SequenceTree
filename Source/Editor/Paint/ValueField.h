@@ -1,7 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include "Editor/Canvas/CanvasToolHandler.h"
+#include "Editor/Canvas/Gestures/CanvasToolHandler.h"
 #include <array>
 #include <optional>
 #include <vector>
@@ -28,6 +28,8 @@ public:
 
     enum class PaintLayer;
 
+    void setFallOff();
+
     explicit ValueField(NodeCanvas& nodeCanvas);
     ~ValueField() override;
 
@@ -45,9 +47,8 @@ public:
     void reseedStroke ();
     void endStroke ();
 
-    enum class PaintLayer { Pitch, Duration, Velocity };
-
-    enum class BrushStroke { Idle, Painting, Erasing };
+    enum class PaintLayer  { Pitch, Duration, Velocity };
+    enum class BrushStroke { Idle,  Painting, Erasing };
 
     static constexpr int paintLayerCount  = 3;
     static constexpr int dwellTimerHz     = 30;
@@ -81,6 +82,9 @@ private:
 
     void render ();
     void renderArea        (juce::Rectangle<int> area);
+
+    void getWeightedSum(juce::Rectangle<int> area, size_t fieldWidth, size_t areaWidth);
+
     void accumulateNodeGlow(juce::Rectangle<int> area);
 
     void accumulateStroke          (juce::Point<float> from, juce::Point<float> to, bool rearm = false);

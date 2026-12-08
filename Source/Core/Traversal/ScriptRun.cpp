@@ -39,13 +39,11 @@ ScriptRun::~ScriptRun() noexcept [[clang::nonblocking]]
 
 int ScriptRun::call(int functionIndex, std::span<const int> arguments) noexcept [[clang::nonblocking]]
 {
-    const int instructionCount = static_cast<int>(context.script.instructions.size());
+    const int argumentCount = static_cast<int>(arguments.size());
 
     int programCounter = 0;
-    int stepsRemaining = context.script.stepBudget;
-    int result         = -1;
 
-    if (memory == nullptr || static_cast<int>(arguments.size()) > RTScript::maxStack) {
+    if (memory == nullptr || argumentCount > RTScript::maxStack) {
         return -1;
     }
 
@@ -57,27 +55,7 @@ int ScriptRun::call(int functionIndex, std::span<const int> arguments) noexcept 
         return -1;
     }
 
-    while (programCounter >= 0 && programCounter < instructionCount) {
-        if (--stepsRemaining < 0) {
-            return -1;
-        }
-
-        const ScriptInstruction instruction = context.script.instructions[static_cast<std::size_t>(programCounter)];
-
-        ++programCounter;
-
-        const Progress progress = execute(instruction, programCounter, result);
-
-        if (progress == Progress::Returned) {
-            return result;
-        }
-
-        if (progress == Progress::Faulted || memory->trial.overflowed) {
-            return -1;
-        }
-    }
-
-    return -1;
+    return runUntilReturn(programCounter);
 }
 
 bool ScriptRun::enterFunction(int functionIndex, int returnAddress, int& programCounter)
@@ -85,13 +63,23 @@ bool ScriptRun::enterFunction(int functionIndex, int returnAddress, int& program
     const int functionCount = static_cast<int>(context.script.functions.size());
     const int localBase     = frameCount * RTScript::maxLocals;
 
-    if (functionIndex < 0 || functionIndex >= functionCount || frameCount >= RTScript::maxCallDepth) {
+    if (functionIndex < 0 || functionIndex >= functionCount) {
+        faultKind = ScriptFaultKind::InvalidFunction;
+
+        return false;
+    }
+
+    if (frameCount >= RTScript::maxCallDepth) {
+        faultKind = ScriptFaultKind::CallDepthExceeded;
+
         return false;
     }
 
     const ScriptFunction& function = context.script.functions[static_cast<std::size_t>(functionIndex)];
 
     if (stackTop < function.parameterCount || function.parameterCount > RTScript::maxLocals) {
+        faultKind = ScriptFaultKind::StackUnderflow;
+
         return false;
     }
 
@@ -112,6 +100,64 @@ bool ScriptRun::enterFunction(int functionIndex, int returnAddress, int& program
     programCounter = function.entry;
 
     return true;
+}
+
+int ScriptRun::runUntilReturn(int& programCounter) noexcept
+{
+    const int instructionCount = static_cast<int>(context.script.instructions.size());
+
+    int stepsRemaining = context.script.stepBudget;
+    int result         = -1;
+
+    while (programCounter >= 0 && programCounter < instructionCount) {
+        const int instructionIndex = programCounter;
+
+        const ScriptInstruction instruction = context.script.instructions[static_cast<std::size_t>(instructionIndex)];
+
+        if (--stepsRemaining < 0) {
+            faultKind = ScriptFaultKind::StepBudgetExceeded;
+
+            reportFault(instructionIndex);
+
+            return -1;
+        }
+
+        ++programCounter;
+
+        const Progress progress = execute(instruction, programCounter, result);
+
+        if (progress == Progress::Returned) {
+            return result;
+        }
+
+        if (progress == Progress::Faulted || memory->trial.overflowed) {
+            reportFault(instructionIndex);
+
+            return -1;
+        }
+    }
+
+    return -1;
+}
+
+void ScriptRun::reportFault(int programCounter)
+{
+    ScriptFault fault { faultKind, context.script.generation, {}, 1, context.currentNodeId };
+
+    if (context.writes == ScriptWrites::Trial || context.host == nullptr || faultKind == ScriptFaultKind::None) {
+        return;
+    }
+
+    fault.callStack[0] = programCounter;
+
+    for (int frame = frameCount - 1; frame > 0 && fault.callDepth < RTScript::maxCallDepth; --frame) {
+        const int returnAddress = memory->frames[static_cast<std::size_t>(frame)].returnAddress;
+        const int callerIndex   = returnAddress - 1;
+
+        fault.callStack[static_cast<std::size_t>(fault.callDepth++)] = callerIndex;
+    }
+
+    context.host->reportFault(fault);
 }
 
 ScriptRun::Progress ScriptRun::execute(const ScriptInstruction& instruction, int& programCounter, int& result)
@@ -141,6 +187,14 @@ ScriptRun::Progress ScriptRun::execute(const ScriptInstruction& instruction, int
         case ScriptOpcode::PlayNote:
             return executeNodeOpcode(instruction);
 
+        case ScriptOpcode::PrintString:
+        case ScriptOpcode::PrintInt:
+        case ScriptOpcode::PrintReal:
+        case ScriptOpcode::PrintBool:
+        case ScriptOpcode::PrintNode:
+        case ScriptOpcode::PrintFlush:
+            return executePrint(instruction);
+
         case ScriptOpcode::CoreRandom:
             return drawRandom();
 
@@ -157,110 +211,92 @@ ScriptRun::Progress ScriptRun::execute(const ScriptInstruction& instruction, int
             return Progress::Running;
         }
 
-        case ScriptOpcode::Negate:
-        case ScriptOpcode::LogicalNot: {
-            if (stackTop < 1) {
-                return Progress::Faulted;
-            }
+        case ScriptOpcode::Halt: {
+            faultKind = ScriptFaultKind::InvalidInstruction;
 
-            double& value = memory->stack[static_cast<std::size_t>(stackTop - 1)];
-
-            value = calculate(instruction, 0.0, value);
-            return Progress::Running;
-        }
-
-        case ScriptOpcode::Convert: {
-            if (stackTop < 1) {
-                return Progress::Faulted;
-            }
-
-            double& value = memory->stack[static_cast<std::size_t>(stackTop - 1)];
-
-            const ScriptNumber targetNumber = static_cast<ScriptNumber>(instruction.operand);
-
-            value = convert(targetNumber, value);
-            return Progress::Running;
-        }
-
-        case ScriptOpcode::Halt:
             return Progress::Faulted;
+        }
 
         default:
             break;
     }
 
-    if (stackTop < 2) {
-        return Progress::Faulted;
-    }
-
-    const double right = memory->stack[static_cast<std::size_t>(--stackTop)];
-
-    double& left = memory->stack[static_cast<std::size_t>(stackTop - 1)];
-
-    left = calculate(instruction, left, right);
-
-    return Progress::Running;
+    return executeArithmetic(instruction);
 }
 
 ScriptRun::Progress ScriptRun::popValue(const ScriptInstruction& instruction, int& programCounter, int& result)
 {
+    const ScriptOpcode opcode = instruction.opcode;
+
     const int operand   = instruction.operand;
     const int localBase = memory->frames[static_cast<std::size_t>(frameCount - 1)].localBase;
 
+    const bool storesSlot = opcode == ScriptOpcode::StoreLocal || opcode == ScriptOpcode::StoreMember || opcode == ScriptOpcode::StoreGlobal;
+
+    int slotLimit = RTScript::maxMembers;
+
     if (stackTop < 1) {
+        faultKind = ScriptFaultKind::StackUnderflow;
+
+        return Progress::Faulted;
+    }
+
+    if (opcode == ScriptOpcode::StoreLocal) {
+        slotLimit = RTScript::maxLocals;
+    }
+
+    if (storesSlot && (operand < 0 || operand >= slotLimit)) {
+        faultKind = ScriptFaultKind::InvalidIndex;
+
         return Progress::Faulted;
     }
 
     const double value = memory->stack[static_cast<std::size_t>(--stackTop)];
 
-    if (instruction.opcode == ScriptOpcode::StoreLocal) {
-        if (operand < 0 || operand >= RTScript::maxLocals) {
-            return Progress::Faulted;
-        }
-
+    if (opcode == ScriptOpcode::StoreLocal) {
         memory->locals[static_cast<std::size_t>(localBase + operand)] = value;
     }
 
-    if (instruction.opcode == ScriptOpcode::StoreMember) {
-        if (operand < 0 || operand >= RTScript::maxMembers) {
-            return Progress::Faulted;
-        }
-
+    if (opcode == ScriptOpcode::StoreMember) {
         (*memberValues)[static_cast<std::size_t>(operand)] = value;
     }
 
-    if (instruction.opcode == ScriptOpcode::StoreGlobal) {
-        if (operand < 0 || operand >= RTScript::maxMembers) {
-            return Progress::Faulted;
-        }
-
+    if (opcode == ScriptOpcode::StoreGlobal) {
         (*globalValues)[static_cast<std::size_t>(operand)] = value;
     }
 
-    if ((instruction.opcode == ScriptOpcode::JumpIfFalse && value == 0)
-        || (instruction.opcode == ScriptOpcode::JumpIfTrue && value != 0)) {
+    if ((opcode == ScriptOpcode::JumpIfFalse && value == 0) || (opcode == ScriptOpcode::JumpIfTrue && value != 0)) {
         programCounter = operand;
     }
 
-    if (instruction.opcode == ScriptOpcode::Return) {
-        const Frame frame = memory->frames[static_cast<std::size_t>(--frameCount)];
-
-        stackTop = frame.stackBase;
-
-        if (frameCount == 0) {
-            result = static_cast<int>(convert(ScriptNumber::Int, value));
-
-            return Progress::Returned;
-        }
-
-        programCounter = frame.returnAddress;
-
-        if (stackTop >= stackCapacity) {
-            return Progress::Faulted;
-        }
-
-        memory->stack[static_cast<std::size_t>(stackTop++)] = value;
+    if (opcode != ScriptOpcode::Return) {
+        return Progress::Running;
     }
+
+    return returnFromFrame(result, value, programCounter);
+}
+
+ScriptRun::Progress ScriptRun::returnFromFrame(int& result, const double value, int& programCounter)
+{
+    const Frame frame = memory->frames[static_cast<std::size_t>(--frameCount)];
+
+    stackTop = frame.stackBase;
+
+    if (frameCount == 0) {
+        result = static_cast<int>(convert(ScriptNumber::Int, value));
+
+        return Progress::Returned;
+    }
+
+    programCounter = frame.returnAddress;
+
+    if (stackTop >= stackCapacity) {
+        faultKind = ScriptFaultKind::StackOverflow;
+
+        return Progress::Faulted;
+    }
+
+    memory->stack[static_cast<std::size_t>(stackTop++)] = value;
 
     return Progress::Running;
 }
@@ -273,11 +309,15 @@ ScriptRun::Progress ScriptRun::pushValue(const ScriptInstruction& instruction)
     double value = operand;
 
     if (stackTop >= stackCapacity) {
+        faultKind = ScriptFaultKind::StackOverflow;
+
         return Progress::Faulted;
     }
 
     if (instruction.opcode == ScriptOpcode::PushReal) {
         if (operand < 0 || operand >= static_cast<int>(context.script.constants.size())) {
+            faultKind = ScriptFaultKind::InvalidIndex;
+
             return Progress::Faulted;
         }
 
@@ -286,6 +326,8 @@ ScriptRun::Progress ScriptRun::pushValue(const ScriptInstruction& instruction)
 
     if (instruction.opcode == ScriptOpcode::PushLocal) {
         if (operand < 0 || operand >= RTScript::maxLocals) {
+            faultKind = ScriptFaultKind::InvalidIndex;
+
             return Progress::Faulted;
         }
 
@@ -294,6 +336,8 @@ ScriptRun::Progress ScriptRun::pushValue(const ScriptInstruction& instruction)
 
     if (instruction.opcode == ScriptOpcode::PushMember) {
         if (operand < 0 || operand >= RTScript::maxMembers) {
+            faultKind = ScriptFaultKind::InvalidIndex;
+
             return Progress::Faulted;
         }
 
@@ -302,6 +346,8 @@ ScriptRun::Progress ScriptRun::pushValue(const ScriptInstruction& instruction)
 
     if (instruction.opcode == ScriptOpcode::PushGlobal) {
         if (operand < 0 || operand >= RTScript::maxMembers) {
+            faultKind = ScriptFaultKind::InvalidIndex;
+
             return Progress::Faulted;
         }
 
@@ -323,12 +369,16 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
 {
     const ScriptField field = static_cast<ScriptField>(instruction.operand);
 
+    const int needed = operandsNeeded(instruction.opcode);
+
+    if (stackTop < needed) {
+        faultKind = ScriptFaultKind::StackUnderflow;
+
+        return Progress::Faulted;
+    }
+
     switch (instruction.opcode) {
         case ScriptOpcode::PushNodeField: {
-            if (stackTop < 1) {
-                return Progress::Faulted;
-            }
-
             double& top = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
             const int nodeId = static_cast<int>(top);
@@ -338,10 +388,6 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
         }
 
         case ScriptOpcode::StoreNodeField: {
-            if (stackTop < 2) {
-                return Progress::Faulted;
-            }
-
             const int value  = static_cast<int>(memory->stack[static_cast<std::size_t>(--stackTop)]);
             const int nodeId = static_cast<int>(memory->stack[static_cast<std::size_t>(--stackTop)]);
 
@@ -350,10 +396,6 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
         }
 
         case ScriptOpcode::ChildAt: {
-            if (stackTop < 2) {
-                return Progress::Faulted;
-            }
-
             const int childIndex = static_cast<int>(memory->stack[static_cast<std::size_t>(--stackTop)]);
 
             double& top = memory->stack[static_cast<std::size_t>(stackTop - 1)];
@@ -365,10 +407,6 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
         }
 
         case ScriptOpcode::Advance: {
-            if (stackTop < 1) {
-                return Progress::Faulted;
-            }
-
             double& top = memory->stack[static_cast<std::size_t>(stackTop - 1)];
 
             if (context.host == nullptr) {
@@ -385,10 +423,6 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
         }
 
         case ScriptOpcode::PlayNote: {
-            if (stackTop < playNoteArgumentCount) {
-                return Progress::Faulted;
-            }
-
             stackTop -= playNoteArgumentCount;
 
             const std::size_t argumentStart = static_cast<std::size_t>(stackTop);
@@ -406,9 +440,94 @@ ScriptRun::Progress ScriptRun::executeNodeOpcode(const ScriptInstruction& instru
             return Progress::Running;
         }
 
-        default:
+        default: {
+            faultKind = ScriptFaultKind::InvalidInstruction;
+
             return Progress::Faulted;
+        }
     }
+}
+
+ScriptRun::Progress ScriptRun::executePrint(const ScriptInstruction& instruction)
+{
+    const bool printsValue = instruction.opcode != ScriptOpcode::PrintString && instruction.opcode != ScriptOpcode::PrintFlush;
+
+    ScriptConsoleEvent event { ScriptPrintKind::LineEnd, context.script.generation, instruction.operand, context.currentNodeId };
+
+    if (printsValue && stackTop < 1) {
+        faultKind = ScriptFaultKind::StackUnderflow;
+
+        return Progress::Faulted;
+    }
+
+    if (printsValue) {
+        event.realValue = memory->stack[static_cast<std::size_t>(--stackTop)];
+        event.intValue  = static_cast<int>(convert(ScriptNumber::Int, event.realValue));
+    }
+
+    if (context.writes == ScriptWrites::Trial || context.host == nullptr || printCount > RTScript::maxPrintsPerCall) {
+        return Progress::Running;
+    }
+
+    switch (instruction.opcode) {
+        case ScriptOpcode::PrintString: event.kind = ScriptPrintKind::Text; break;
+        case ScriptOpcode::PrintInt:    event.kind = ScriptPrintKind::Int;  break;
+        case ScriptOpcode::PrintReal:   event.kind = ScriptPrintKind::Real; break;
+        case ScriptOpcode::PrintBool:   event.kind = ScriptPrintKind::Bool; break;
+        case ScriptOpcode::PrintNode:   event.kind = ScriptPrintKind::Node; break;
+        default:                                                            break;
+    }
+
+    if (printCount == RTScript::maxPrintsPerCall) {
+        event.kind = ScriptPrintKind::Throttled;
+    }
+
+    if (event.kind == ScriptPrintKind::LineEnd || event.kind == ScriptPrintKind::Throttled) {
+        ++printCount;
+    }
+
+    context.host->logConsole(event);
+
+    return Progress::Running;
+}
+
+ScriptRun::Progress ScriptRun::executeArithmetic(const ScriptInstruction& instruction)
+{
+    const bool unary = instruction.opcode == ScriptOpcode::Negate || instruction.opcode == ScriptOpcode::LogicalNot;
+
+    const int needed = operandsNeeded(instruction.opcode);
+
+    if (stackTop < needed) {
+        faultKind = ScriptFaultKind::StackUnderflow;
+
+        return Progress::Faulted;
+    }
+
+    double& top = memory->stack[static_cast<std::size_t>(stackTop - 1)];
+
+    if (instruction.opcode == ScriptOpcode::Convert) {
+        const ScriptNumber targetNumber = static_cast<ScriptNumber>(instruction.operand);
+
+        top = convert(targetNumber, top);
+
+        return Progress::Running;
+    }
+
+    if (unary) {
+        top = calculate(instruction, 0.0, top);
+
+        return Progress::Running;
+    }
+
+    const double right = top;
+
+    --stackTop;
+
+    double& left = memory->stack[static_cast<std::size_t>(stackTop - 1)];
+
+    left = calculate(instruction, left, right);
+
+    return Progress::Running;
 }
 
 ScriptRun::Progress ScriptRun::drawRandom()
@@ -416,6 +535,8 @@ ScriptRun::Progress ScriptRun::drawRandom()
     constexpr double unitScale = 1.0 / 16777216.0;
 
     if (stackTop < 2) {
+        faultKind = ScriptFaultKind::StackUnderflow;
+
         return Progress::Faulted;
     }
 
@@ -729,4 +850,24 @@ int ScriptRun::arithmetic(ScriptOpcode opcode, int left, int right)
         default:
             return 0;
     }
+}
+
+int ScriptRun::operandsNeeded(ScriptOpcode opcode)
+{
+    switch (opcode) {
+        case ScriptOpcode::Negate:
+        case ScriptOpcode::LogicalNot:
+        case ScriptOpcode::Convert:
+        case ScriptOpcode::PushNodeField:
+        case ScriptOpcode::Advance:
+            return 1;
+
+        case ScriptOpcode::PlayNote:
+            return playNoteArgumentCount;
+
+        default:
+            break;
+    }
+
+    return 2;
 }

@@ -6,26 +6,7 @@
 RuleTreePanel::RuleTreePanel(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : treeView(traversalRuleState, undoManager)
 {
-    addButton.icon     = &ArsNovaUI::IconLibrary::get().add;
-    moreButton.icon    = &ArsNovaUI::IconLibrary::get().more;
-    addButton.onClick  = [this] { treeView.onRuleAdded(treeView.folderForNewItem()); };
-    moreButton.onClick = [this] { showMoreMenu(); };
-
-    addButton.setTooltip("New rule");
-    moreButton.setTooltip("More actions");
-
-    filterEditor.onTextChange = [this] {
-        treeView.filterText = filterEditor.getText().trim();
-
-        treeView.rebuild();
-    };
-
-    filterEditor.setColour(juce::TextEditor::backgroundColourId,     juce::Colours::transparentBlack);
-    filterEditor.setColour(juce::TextEditor::outlineColourId,        juce::Colours::transparentBlack);
-    filterEditor.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
-    filterEditor.setJustification(juce::Justification::centredLeft);
-    filterEditor.setIndents(0, 0);
-    filterEditor.setEscapeAndReturnKeysConsumed(false);
+    configureHeaderControls();
 
     viewport.setViewedComponent(&treeView, false);
     viewport.setScrollBarsShown(true, false);
@@ -64,7 +45,7 @@ void RuleTreePanel::resized()
     bounds.removeFromBottom(separatorHeight);
 
     filterEditor.setBounds(filterRow.withTrimmedLeft(filterIndent).withTrimmedRight(ArsNovaUI::RowList::rowInset));
-    viewport.setBounds(bounds);
+    viewport    .setBounds(bounds);
 
     treeView.minimumHeight = viewport.getMaximumVisibleHeight();
 
@@ -83,6 +64,30 @@ void RuleTreePanel::lookAndFeelChanged()
     filterEditor.applyColourToAllText(theme.softTextColour);
     filterEditor.applyFontToAllText(theme.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::RowList::rowFontHeight));
     filterEditor.setTextToShowWhenEmpty("Filter", theme.mutedTextColour);
+}
+
+void RuleTreePanel::configureHeaderControls()
+{
+    addButton.icon     = &ArsNovaUI::IconLibrary::get().add;
+    moreButton.icon    = &ArsNovaUI::IconLibrary::get().more;
+    addButton.onClick  = [this] { treeView.onRuleAdded(treeView.folderForNewItem()); };
+    moreButton.onClick = [this] { showMoreMenu(); };
+
+    addButton.setTooltip("New rule");
+    moreButton.setTooltip("More actions");
+
+    filterEditor.onTextChange = [this] {
+        treeView.filterText = filterEditor.getText().trim();
+
+        treeView.rebuild();
+    };
+
+    filterEditor.setColour(juce::TextEditor::backgroundColourId,     juce::Colours::transparentBlack);
+    filterEditor.setColour(juce::TextEditor::outlineColourId,        juce::Colours::transparentBlack);
+    filterEditor.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
+    filterEditor.setJustification(juce::Justification::centredLeft);
+    filterEditor.setIndents(0, 0);
+    filterEditor.setEscapeAndReturnKeysConsumed(false);
 }
 
 void RuleTreePanel::showMoreMenu()

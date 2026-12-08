@@ -1,11 +1,20 @@
 #pragma once
 
+#include "Core/Script/RTScript.h"
+
+#include <cstdint>
+
 /*
     The messages the audio thread sends to the canvas, as plain structs: light or clear a node, move
     a traversal along an arrow or erase its trail, and show a node's count. Each traversal draws one
     trail for its notes and one for its modulators, and a trail is marked as coming from playback or
     from note preview so the arrow can draw the two differently. They have a header of their own so
     Arrow can use them without the whole bridge.
+
+    Two more go to the rules window: a piece of what a script printed, or a step of the walk when
+    the window asks to follow playback, and a script fault with the instructions that were running.
+    They carry numbers only; the window turns them back into text and lines from the script's debug
+    table.
 */
 
 namespace BridgeCommands
@@ -22,9 +31,10 @@ constexpr int modulatorTrail(int runId)
 
 constexpr int allTrails = -1;
 
-enum class HighlightKind { Show, Hide, ClearEveryNode       };
-enum class ArrowKind     { Progress, Connection, TrailReset };
-enum class TrailSource   { Live, Preview                    };
+enum class HighlightKind { Show, Hide, ClearEveryNode                  };
+enum class ArrowKind     { Progress, Connection, TrailReset            };
+enum class TrailSource   { Live, Preview                               };
+enum class ConsoleKind   { Print, RunStarted, StepAdvanced, NotePlayed, TreeJumped, RunEnded };
 
 struct HighlightCommand
 {
@@ -54,5 +64,32 @@ struct CountCommand
     int nodeId       = 0;
     int currentCount = 0;
     int countLimit   = 1;
+};
+
+struct ConsoleCommand
+{
+    ConsoleKind     kind      = ConsoleKind::Print;
+    ScriptPrintKind printKind = ScriptPrintKind::LineEnd;
+
+    std::uint64_t scriptGeneration = 0;
+
+    int runId       = -1;
+    int traversalId = -1;
+    int nodeId      = -1;
+    int intValue    = 0;
+
+    double realValue = 0.0;
+
+    std::uint64_t sequence = 0;
+};
+
+struct RuntimeFaultCommand
+{
+    ScriptFault fault;
+
+    int runId       = -1;
+    int traversalId = -1;
+
+    std::uint64_t sequence = 0;
 };
 }

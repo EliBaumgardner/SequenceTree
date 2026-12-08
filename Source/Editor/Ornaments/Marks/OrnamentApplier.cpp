@@ -21,8 +21,7 @@ bool OrnamentApplier::respondToToolMouse(const juce::MouseEvent& event, MouseAct
 
     const juce::String activeUid = ornamentLibraries.activeOrnamentUid;
 
-    const OrnamentStatus status = OrnamentFigure::statusOf(ornamentLibraries.findOrnament(activeUid));
-
+    const bool activeIsComplete = OrnamentFigure::isComplete(ornamentLibraries.findOrnament(activeUid));
     const bool isMarkClick      = dynamic_cast<OrnamentMarkView*>(event.eventComponent) != nullptr;
     const bool isPlainLeftClick = event.mods.isLeftButtonDown() && ! event.mods.isAnyModifierKeyDown();
 
@@ -38,7 +37,7 @@ bool OrnamentApplier::respondToToolMouse(const juce::MouseEvent& event, MouseAct
 
     const bool playsNotes = NodeInfo::kindTraits[static_cast<int>(clickedNode->nodeType)].playsNotes;
 
-    if (! playsNotes || status == OrnamentStatus::Draft) {
+    if (! playsNotes || ! activeIsComplete) {
         return true;
     }
 

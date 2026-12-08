@@ -104,6 +104,7 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/Document/Graph/TraversalState.cpp
         Source/Processor/Document/Ornaments/OrnamentFigure.cpp
         Source/Processor/Document/Ornaments/OrnamentLibraries.cpp
+        Source/Processor/Document/Ornaments/PublishedLibraries.cpp
         Source/Processor/Document/Ornaments/OrnamentSymbol.cpp
         Source/Processor/AudioModel/AudioSnapshotPublisher.cpp
         Source/Processor/AudioModel/RTGraphBuilder.cpp
@@ -114,6 +115,7 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/Playback/Dispatch/NotePlan.cpp
         Source/Processor/Playback/Dispatch/TraversalDispatcher.cpp
         Source/Processor/Playback/Dispatch/TraversalDisplay.cpp
+        Source/Processor/Playback/Dispatch/ScriptReporter.cpp
         Source/Processor/Playback/Dispatch/TraversalStepper.cpp
         Source/Processor/Playback/NoteScheduler.cpp
         Source/Processor/Playback/PlaybackEngine.cpp
@@ -137,11 +139,11 @@ set(SEQUENCETREE_SOURCES
         Source/Editor/Canvas/GridMultiplier.cpp
         Source/Editor/Canvas/NodeArrowCanvas.cpp
         Source/Editor/Canvas/NodeCanvas.cpp
-        Source/Editor/Canvas/NodeController.cpp
         Source/Editor/Canvas/NodeLimitWarning.cpp
         Source/Editor/Canvas/DroppedNotesWarning.cpp
-        Source/Editor/Canvas/NotePreviewGestures.cpp
-        Source/Editor/Canvas/SelectionGestures.cpp
+        Source/Editor/Canvas/Gestures/NodeController.cpp
+        Source/Editor/Canvas/Gestures/NotePreviewGestures.cpp
+        Source/Editor/Canvas/Gestures/SelectionGestures.cpp
         Source/Editor/Encapsulation/EncapsulationGestures.cpp
         Source/Editor/Encapsulation/EncapsulationView.cpp
         Source/Editor/Encapsulation/Encapsulator.cpp
@@ -157,6 +159,7 @@ set(SEQUENCETREE_SOURCES
         Source/Editor/Nodes/TraversalFlagFormat.cpp
         Source/Editor/Nodes/TraversalFlagNode.cpp
         Source/Editor/Ornaments/OrnamentWindow.cpp
+        Source/Editor/Ornaments/OrnamentToolBar.cpp
         Source/Editor/Ornaments/Builder/FigureDocument.cpp
         Source/Editor/Ornaments/Builder/OrnamentBuildPanel.cpp
         Source/Editor/Ornaments/Builder/OrnamentCanvas.cpp
@@ -178,6 +181,12 @@ set(SEQUENCETREE_SOURCES
         Source/Editor/Rules/RuleTreePanel.cpp
         Source/Editor/Rules/RuleTreeView.cpp
         Source/Editor/Rules/TraversalRulesWindow.cpp
+        Source/Editor/Rules/BottomPanel/ErrorLogPane.cpp
+        Source/Editor/Rules/BottomPanel/RulesBottomPanel.cpp
+        Source/Editor/Rules/BottomPanel/RulesDebugSession.cpp
+        Source/Editor/Rules/BottomPanel/ScriptConsolePane.cpp
+        Source/Editor/Rules/BottomPanel/ProjectTerminalPane.cpp
+        Source/Processor/Document/ProjectWorkspaceSync.cpp
 )
 
 target_sources(SequenceTree PRIVATE ${SEQUENCETREE_SOURCES})
@@ -193,6 +202,13 @@ target_compile_features(SequenceTree_Standalone PRIVATE cxx_std_23)
 
 target_compile_definitions(SequenceTree_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 
+juce_add_binary_data(SequenceTreeDocs
+        HEADER_NAME SequenceTreeDocs.h
+        NAMESPACE SequenceTreeDocs
+        SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/documentation/ScriptingLanguage.md
+)
+
 target_link_libraries(SequenceTree PRIVATE
         juce::juce_core
         juce::juce_data_structures
@@ -205,6 +221,7 @@ target_link_libraries(SequenceTree PRIVATE
         juce::juce_audio_utils
         ArsNovaUI
         SequenceTreeCore
+        SequenceTreeDocs
         PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -216,8 +233,23 @@ include(Catch)
 enable_testing()
 
 add_executable(SequenceTree_Tests
-        Tests/Unit/TraversalTests.cpp
-        Tests/Unit/ScriptCompilerTests.cpp
+        Tests/Support/TraversalShapes.cpp
+        Tests/Support/TraversalWalks.cpp
+        Tests/Support/ScriptFixture.cpp
+        Tests/Unit/Model/NodeKindTests.cpp
+        Tests/Unit/Traversal/WalkTests.cpp
+        Tests/Unit/Traversal/PeekTests.cpp
+        Tests/Unit/Traversal/TreeConnectionTests.cpp
+        Tests/Unit/Traversal/ModulatorWalkTests.cpp
+        Tests/Unit/Traversal/ProbabilityTests.cpp
+        Tests/Unit/Traversal/ScriptedWalkTests.cpp
+        Tests/Unit/Traversal/PreviewWalkTests.cpp
+        Tests/Unit/Traversal/NodeStateTableTests.cpp
+        Tests/Unit/Script/ScriptCompileTests.cpp
+        Tests/Unit/Script/ScriptLanguageTests.cpp
+        Tests/Unit/Script/ScriptRunTests.cpp
+        Tests/Unit/Script/ScriptLimitTests.cpp
+        Tests/Unit/Script/ScriptConsoleTests.cpp
 )
 
 target_compile_features(SequenceTree_Tests PRIVATE cxx_std_23)
@@ -226,16 +258,61 @@ if(MSVC)
 else()
     target_compile_options(SequenceTree_Tests PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
+target_include_directories(SequenceTree_Tests PRIVATE Tests)
+
 target_link_libraries(SequenceTree_Tests PRIVATE SequenceTreeCore Catch2::Catch2WithMain)
 
 catch_discover_tests(SequenceTree_Tests)
 
 add_executable(SequenceTree_GraphTests
-        Tests/Integration/GraphTests.cpp
-        Tests/Integration/OrnamentTests.cpp
-        Tests/Integration/CanvasTests.cpp
-        Tests/Integration/GestureTests.cpp
-        Tests/Integration/EditorTests.cpp
+        Tests/Support/JuceTestMain.cpp
+        Tests/Support/ProcessorHarness.cpp
+        Tests/Support/GraphBuilders.cpp
+        Tests/Support/TemporaryFolder.cpp
+        Tests/Support/OrnamentFigures.cpp
+        Tests/Support/EditorHarness.cpp
+        Tests/Support/GestureCanvas.cpp
+        Tests/Integration/Processor/Document/Graph/NodeGeometryTests.cpp
+        Tests/Integration/Processor/Document/Graph/NodeColourTests.cpp
+        Tests/Integration/Processor/Document/Graph/ClipboardTests.cpp
+        Tests/Integration/Processor/Document/Graph/GraphUndoTests.cpp
+        Tests/Integration/Processor/Document/Graph/EncapsulatorTests.cpp
+        Tests/Integration/Processor/Document/Graph/CanvasSettingsTests.cpp
+        Tests/Integration/Processor/Document/Ornaments/OrnamentFigureTests.cpp
+        Tests/Integration/Processor/Document/Ornaments/OrnamentLibraryTests.cpp
+        Tests/Integration/Processor/Document/Ornaments/OrnamentSymbolTests.cpp
+        Tests/Integration/Processor/Document/SavedStateTests.cpp
+        Tests/Integration/Processor/Document/PatchFileTests.cpp
+        Tests/Integration/Processor/Document/RuleFolderTests.cpp
+        Tests/Integration/Processor/Document/RulePublishingTests.cpp
+        Tests/Integration/Processor/AudioModel/PublishedGraphTests.cpp
+        Tests/Integration/Processor/Playback/PlaybackTests.cpp
+        Tests/Integration/Processor/Playback/PreviewPlaybackTests.cpp
+        Tests/Integration/Processor/Playback/ScriptPlaybackTests.cpp
+        Tests/Integration/Processor/Playback/OrnamentPlaybackTests.cpp
+        Tests/Integration/Processor/Playback/NoteBudgetTests.cpp
+        Tests/Integration/Editor/EditorOpeningTests.cpp
+
+        Tests/Integration/Editor/Bars/PatchDialogTests.cpp
+        Tests/Integration/Editor/Canvas/CanvasTests.cpp
+        Tests/Integration/Editor/Canvas/Gestures/NotePreviewGestureTests.cpp
+        Tests/Integration/Editor/Canvas/Gestures/SelectionGestureTests.cpp
+        Tests/Integration/Editor/Canvas/Gestures/NodeDragBenchmarks.cpp
+        Tests/Integration/Editor/Encapsulation/EncapsulationGestureTests.cpp
+        Tests/Integration/Editor/Menus/MenuLayoutTests.cpp
+        Tests/Integration/Editor/Menus/MenuEditTests.cpp
+        Tests/Integration/Editor/Nodes/RootTraversalTests.cpp
+        Tests/Integration/Editor/Ornaments/FigureCanvasTests.cpp
+        Tests/Integration/Editor/Ornaments/OrnamentWindowTests.cpp
+        Tests/Integration/Editor/Paint/PaintToolTests.cpp
+        Tests/Integration/Editor/Rules/RulesWindowTests.cpp
+        Tests/Integration/Editor/Rules/BottomPanel/BottomDrawerTests.cpp
+        Tests/Integration/Editor/Rules/BottomPanel/LogConsoleViewTests.cpp
+        Tests/Integration/Editor/Rules/BottomPanel/ErrorLogPaneTests.cpp
+        Tests/Integration/Editor/Rules/BottomPanel/RulesBottomPanelTests.cpp
+        Tests/Integration/Editor/Rules/BottomPanel/TerminalEmulatorTests.cpp
+        Tests/Integration/Editor/Rules/BottomPanel/PtySessionTests.cpp
+        Tests/Integration/Processor/Document/ProjectWorkspaceSyncTests.cpp
 )
 
 target_compile_features(SequenceTree_GraphTests PRIVATE cxx_std_23)
@@ -245,9 +322,11 @@ else()
     target_compile_options(SequenceTree_GraphTests PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
-target_include_directories(SequenceTree_GraphTests PRIVATE Source JUCE/modules ${ARSNOVAUI_PATH})
+target_include_directories(SequenceTree_GraphTests PRIVATE Source Tests JUCE/modules ${ARSNOVAUI_PATH})
 
-target_link_libraries(SequenceTree_GraphTests PRIVATE SequenceTree Catch2::Catch2)
+target_compile_definitions(SequenceTree_GraphTests PRIVATE SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
+
+target_link_libraries(SequenceTree_GraphTests PRIVATE SequenceTree ArsNovaUIVterm Catch2::Catch2)
 
 catch_discover_tests(SequenceTree_GraphTests DISCOVERY_MODE PRE_TEST)
 
@@ -256,13 +335,16 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
     target_compile_options(SequenceTreeCore PRIVATE -Werror=function-effects)
 
     add_executable(SequenceTree_RealtimeTests
-            Tests/Integration/RealtimeTests.cpp
+            Tests/Support/JuceTestMain.cpp
+            Tests/Support/ProcessorHarness.cpp
+            Tests/Support/GraphBuilders.cpp
+            Tests/Realtime/ProcessBlockRealtimeTests.cpp
     )
 
     target_compile_features(SequenceTree_RealtimeTests PRIVATE cxx_std_23)
     target_compile_options(SequenceTree_RealtimeTests PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
-    target_include_directories(SequenceTree_RealtimeTests PRIVATE Source JUCE/modules ${ARSNOVAUI_PATH})
+    target_include_directories(SequenceTree_RealtimeTests PRIVATE Source Tests JUCE/modules ${ARSNOVAUI_PATH})
 
     target_link_libraries(SequenceTree_RealtimeTests PRIVATE SequenceTree Catch2::Catch2)
 

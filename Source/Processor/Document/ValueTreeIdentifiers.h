@@ -113,6 +113,7 @@ public:
     static const juce::Identifier OrnamentData;
     static const juce::Identifier OrnamentFigure;
     static const juce::Identifier PublishedFigure;
+    static const juce::Identifier PublishedOrnament;
     static const juce::Identifier OrnamentNoteData;
 
     static const juce::Identifier OrnamentUid;

@@ -341,7 +341,11 @@ ArsNovaUI::ArrowVisual Arrow::getArrowVisual() const
 ArsNovaUI::ArrowVisual::ShaftStyle Arrow::shaftStyle() const
 {
     if (dragging) {
-        return ArsNovaUI::ArrowVisual::ShaftStyle::Ruler;
+        const juce::Point<int> span = getTip() - startNode->getNodeCentre();
+
+        if (span != dragStartSpan) {
+            return ArsNovaUI::ArrowVisual::ShaftStyle::Ruler;
+        }
     }
 
     if (isGhost) {

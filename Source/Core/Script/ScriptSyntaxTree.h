@@ -12,7 +12,8 @@
     class holding its imports, its global and class variables and its functions; functions hold
     statements and statements hold expressions, each remembering where in the text it came from so
     the emitter can point at errors the grammar could not see. A variable is a number, a boolean or
-    a node, or takes the type of the value it is given.
+    a node, or takes the type of the value it is given. Quoted text is a value only print takes,
+    and a call to print is a statement of its own.
 
     Every element of a tree is stored in one block that the class owns, so the whole tree is freed
     in one step. It is a header of its own so the emitter does not need the parser.
@@ -33,6 +34,7 @@ enum class ExpressionKind
 {
     Literal,
     Decimal,
+    Text,
     Boolean,
     None,
     Name,
@@ -72,6 +74,7 @@ enum class StatementKind
     Declare,
     Assign,
     Call,
+    Print,
     If,
     For,
     While,

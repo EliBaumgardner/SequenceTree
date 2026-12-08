@@ -64,12 +64,16 @@ public:
 
 private:
 
+    void configureRenameEditor();
+
     void addItems      (int parentId, int depth);
     void styleRows ();
     void showRowMenu   (int itemIndex);
     void confirmRemoval(const RuleTreeItem& item);
 
     bool folderHasMatch(int folderId) const;
+    void addRuleItems(const juce::ValueTree& rules, int parentId, const bool filtering, int depth);
+    void addFolderItems(const juce::ValueTree& folders, int parentId, const bool filtering, int depth);
 
     struct ItemRef
     {

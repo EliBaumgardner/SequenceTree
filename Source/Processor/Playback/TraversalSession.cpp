@@ -11,6 +11,8 @@ TraversalSession::TraversalSession(EventManager& eventManager, EventManager& pre
       eventManager       (eventManager),
       previewEventManager(previewEventManager)
 {
+    traversals.reportHost          = &eventManager.dispatcher.stepper.reports;
+    previewTraversals.reportHost   = &previewEventManager.dispatcher.stepper.reports;
     previewTraversals.mode         = TraversalMode::Preview;
     previewTraversals.runIdCounter = previewRunIdBase;
 
@@ -294,6 +296,10 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
 
     eventManager.bridge.deliverRecording();
 
+    for (const auto& [runId, instance] : traversals.entries()) {
+        eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::LineEnd, 0, runId, instance.logic.traversal.key.typeId, instance.logic.primary.target, 0, 0.0 });
+    }
+
     if (playing) {
         TRUSTED_NONBLOCKING(context.midiMessages.addEvents(replayMidi, 0, -1, 0));
     }
@@ -471,6 +477,8 @@ void TraversalSession::startTraversal(const GraphSnapshot::Node& rootNode, const
     }
 
     acquired->logic.begin(context.nodes, rootId, rootNode.graphLoopLimit);
+
+    eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::LineEnd, 0, runId, traversal.key.typeId, rootId, 0, 0.0 });
 
     eventManager.bridge.highlightNode(rootNode, BridgeCommands::HighlightKind::Show, runId, traversal.key.typeId);
 

@@ -1,0 +1,43 @@
+#include "ScriptReporter.h"
+
+ScriptReporter::ScriptReporter(AudioUIBridge& audioBridge)
+    : bridge(audioBridge)
+{
+}
+
+int ScriptReporter::advance(int) noexcept [[clang::nonblocking]]
+{
+    return -1;
+}
+
+int ScriptReporter::noteDuration(int) noexcept [[clang::nonblocking]]
+{
+    return 0;
+}
+
+void ScriptReporter::playNote(const ScriptNote&) noexcept [[clang::nonblocking]]
+{
+}
+
+void ScriptReporter::logConsole(const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]]
+{
+    BridgeCommands::ConsoleCommand command { BridgeCommands::ConsoleKind::Print, event.kind, event.scriptGeneration, runId,
+                                             traversalId, event.nodeId, event.intValue, event.realValue };
+
+    if (bridge.delivery == CommandDelivery::Record) {
+        return;
+    }
+
+    command.sequence = bridge.audioSequence++;
+
+    bridge.console.push(command);
+}
+
+void ScriptReporter::reportFault(const ScriptFault& fault) noexcept [[clang::nonblocking]]
+{
+    const std::uint64_t sequence = bridge.audioSequence++;
+
+    const BridgeCommands::RuntimeFaultCommand command { fault, runId, traversalId, sequence };
+
+    bridge.faults.push(command);
+}

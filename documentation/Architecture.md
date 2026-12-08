@@ -25,7 +25,7 @@ References run from the editor into the processor and almost never back. The edi
 
 | Layer | Members | Folder | Thread |
 |---|---|---|---|
-| 1. Document | `valueTreeState`, and `document` (a `PluginDocument`) holding `graphState`, `traversalRuleState`, `ornamentLibraries`, `undoManager`, `ornamentUndoManager`, `patch`, `colourPresets`, `canvasSettings` | `Source/Processor/`, `Source/Processor/Document/` | message |
+| 1. Document | `valueTreeState`, and `document` (a `PluginDocument`) holding `graphState`, `traversalRuleState`, `ornamentLibraries`, `publishedLibraries`, `undoManager`, `ornamentUndoManager`, `patch`, `colourPresets`, `canvasSettings` | `Source/Processor/`, `Source/Processor/Document/` | message |
 | 2. Audio model | `rtGraphBuilder`, `snapshots` (`AudioSnapshotPublisher`) | `Source/Processor/AudioModel/`, with the structs in `Source/Core/Model/` | built on message, read on audio |
 | 3. Playback | `playback` (`PlaybackEngine`), holding `traversalSession`, `eventManager`, `previewEventManager` and the transport atomics | `Source/Processor/Playback/`, with the walk in `Source/Core/Traversal/` | audio |
 | 4. Output channels | `bridge` (`AudioUIBridge`), `virtualMidiOutput` | `Source/Processor/Channels/` | written on audio, read elsewhere |
@@ -41,7 +41,8 @@ The document is the state that is saved. All of it is `juce::ValueTree` data, ed
 
   `GraphState` also listens to its own `nodeMap` to keep an id index (`getNode`, `getNodeParent`, `parentIdsOf`), so undo, redo and paste keep the index current without any extra code.
 - **`TraversalRuleState`** holds the traversal-rule scripts, the folders they are sorted into, and which script is active. It is a separate document from the graph and shares only the save file.
-- **`OrnamentLibraries`** holds the ornament figures.
+- **`OrnamentLibraries`** holds the patch's own ornaments, grouped into libraries, and is saved with the patch. A new patch has none. Playback plays each ornament as it is edited, once its figure is complete. Each ornament taken from disk keeps a `PublishedOrnament` copy of the disk version, and `OrnamentFigure::statusOf` compares against it (draft, published, changes pending). Adding a library again (`addPublished`) takes the disk version of every ornament the patch has not edited and keeps the ones it edited.
+- **`PublishedLibraries`** holds the ornament libraries saved on disk, one folder per library and one file per ornament, which every instance reads. Only publishing an ornament or importing a library writes to disk, and a publish writes that one ornament's file. A patch saved before patches kept their ornaments gets the ornaments its nodes use from here when it loads.
 - **`valueTreeState`** (`AudioProcessorValueTreeState`) holds the host-automatable parameters: tempo multiplier, velocity, transpose and host sync.
 
 Two classes outside the processor write the document. `NodeFactory` is a set of static functions that build new nodes and arrows out of `GraphState` calls and apply the creation defaults. `Clipboard`, owned by `SelectionGestures`, copies and pastes nodes. Neither renders anything. The canvas only reacts to the trees they write.
@@ -87,11 +88,11 @@ One block, in order:
 | Member | Folder | Job |
 |---|---|---|
 | `nodeCanvas` (`NodeCanvas`) | `Source/Editor/Canvas/` | draws the graph and applies changes to it |
-| `nodeController` (`NodeController`) | `Source/Editor/Canvas/` | receives every mouse event on the canvas and routes it |
+| `nodeController` (`NodeController`) | `Source/Editor/Canvas/Gestures/` | receives every mouse event on the canvas and routes it |
 | `titleBar` (`Titlebar`) | `Source/Editor/Bars/` | transport, tempo, display mode, undo / redo, patches |
 | `bottomBar` (`BottomBar`) | `Source/Editor/Bars/` | canvas tools, arrow bindings, note preview, ornament window |
 | `menuArea` (`MenuArea`) | `Source/Editor/Menus/` | the `MenuBar` plus the `TraversalMenu` and `NodeMenu` panels |
-| `notePreviewGestures` (`NotePreviewGestures`) | `Source/Editor/Canvas/` | note preview settings and requests, shared by `NodeController`, `BottomBar` and `TraversalMenu` |
+| `notePreviewGestures` (`NotePreviewGestures`) | `Source/Editor/Canvas/Gestures/` | note preview settings and requests, shared by `NodeController`, `BottomBar` and `TraversalMenu` |
 | `traversalRulesLauncher`, `settingsLauncher`, `ornamentLauncher` | ArsNovaUI | the pop-up windows |
 | `port`, `canvasFrame`, `scaledView`, `lookAndFeel`, `tooltipWindow`, `audioCommandFrames` | ArsNovaUI, JUCE, `Source/Editor/Canvas/` | zoom and pan, framing, interface scale, theme, tooltips, the per-frame poll |
 
@@ -133,7 +134,7 @@ A new graph feature becomes one more class here and one more branch in the routi
 `Titlebar`, `BottomBar`, `MenuBar` and the menu panels derive from ArsNovaUI's `Bar` and are built from its generic components (`ButtonPane`, `IconButton`, `ItemSelector`, `ValueSlider`, `LabeledEditor`). Two windows open as pop-ups and exist only while shown:
 
 - `TraversalRulesWindow`, the script editor, opened by the editor from `TraversalMenu`'s or `NodeMenu`'s button. It is laid out like a code editor from the parts beside it in `Source/Editor/Rules/`: a side panel holding `RuleTreePanel` (the rules in their folders) with a `PanelResizer` on its inner edge, a `RuleTabBar` of open rules, a `PathBar`, and a `FilePage` for the open rule. Those parts are assembled from `ArsNovaUI` components rather than drawn by hand: the tab bar is a `Bar` holding `ButtonPane`s, the tabs are a `TabBar`, the side-panel list is a `RowList` (`RuleTreeView` extends it with folders, renaming and its menu, and hands dragging to `RuleReorderGestures`), menus are a `ContextMenu` and a name is edited in a `ValueEditor`. `ArsNovaUI` is where a generic, reusable component lives, whether or not this app uses it at the moment; `Source/Editor/` holds only what is specific to SequenceTree.
-- `OrnamentWindow`, opened by the editor from `BottomBar`'s ornament button. Its figure editor is built from the same parts as the graph canvas: `OrnamentCanvas` is a `NodeArrowCanvas` and `OrnamentFigureController` an `ArsNovaUI::CanvasController`, both over a `FigureDocument` that calls `OrnamentLibraries`.
+- `OrnamentWindow`, opened by the editor from `BottomBar`'s ornament button. Its figure editor is built from the same parts as the graph canvas: `OrnamentCanvas` is a `NodeArrowCanvas` and `OrnamentFigureController` an `ArsNovaUI::CanvasController`, both over a `FigureDocument` that calls `OrnamentLibraries`. Its library list adds whole libraries or single ornaments from `PublishedLibraries` to the patch, and its publish button writes the chosen ornament back to disk.
 
 ### 3.4 ArsNovaUI
 
@@ -169,18 +170,18 @@ The top level follows the two roots, plus the code that uses no JUCE, which both
 | `Source/Processor/AudioModel/` | `RTGraphBuilder`, `AudioSnapshotPublisher` | `Core`, `Processor` |
 | `Source/Processor/Playback/` | the session, the event managers, `NoteScheduler`, `PlaybackEngine`; `Dispatch/` holds the dispatcher and the parts it owns | `Core`, `Processor` |
 | `Source/Processor/Channels/` | `AudioUIBridge`, `CommandFifo`, `VirtualMidiOutput` | `Core`, `Processor` |
-| `Source/Editor/` | `PluginEditor`, `EditorCommandManager` and the components, one folder per feature: `Canvas/` (the graph canvas, `NodeController` and the gesture features of one class), `Nodes/`, `Encapsulation/`, `ArrowSettings/`, `Paint/`, `Ornaments/` (`OrnamentWindow` with `Builder/` and `Library/`, and `Marks/` for ornaments on the graph), `Rules/`, `Bars/` (the title and bottom bars), `Menus/` (the side panel) | everything |
+| `Source/Editor/` | `PluginEditor`, `EditorCommandManager` and the components, one folder per feature: `Canvas/` (the graph canvas, with `Gestures/` holding `NodeController`, `CanvasToolHandler` and the gesture features of one class), `Nodes/`, `Encapsulation/`, `ArrowSettings/`, `Paint/`, `Ornaments/` (`OrnamentWindow` with `Builder/` and `Library/`, and `Marks/` for ornaments on the graph), `Rules/`, `Bars/` (the title and bottom bars), `Menus/` (the side panel) | everything |
 
 Each folder reads only the rows above it, and the editor reads the processor, never the reverse, apart from `PluginProcessor.cpp`. `Source/Core/` uses no JUCE and no `ArsNovaUI`; CMake builds it as the `SequenceTreeCore` library, which the plugin and `SequenceTree_Tests` both link. `Source/Processor/Document/` takes `ArsNovaUI`'s canvas identifiers. Includes are written from `Source/` (`"Processor/Document/Graph/GraphState.h"`), or by file name within one folder, so an include line names the layer it reaches.
 
 ## 6. Tests
 
-Unit tests, which check the traversal core and the script compiler on their own, are in `Tests/Unit/`. Integration tests, which build graphs through the plugin's shared code or play them through `processBlock`, are in `Tests/Integration/`.
+Unit tests, which check the traversal core and the script compiler on their own, are in `Tests/Unit/`. Integration tests, which build graphs through the plugin's shared code, play them through `processBlock` or open the editor, are in `Tests/Integration/`. Each holds one file per feature, in folders that mirror `Source/`; setup more than one file uses is in `Tests/Support/`.
 
 | Target | Files | What it covers |
 |---|---|---|
-| `SequenceTree_Tests` | `TraversalTests`, `ScriptCompilerTests` | `Source/Core/`, linked as `SequenceTreeCore` and built without JUCE. Includes walk parity (a node tree and the same shape built as modulators unfold the same sequence), compiler diagnostics, the step budget, and the default script matching the native rule. |
-| `SequenceTree_GraphTests` | `GraphTests`, `OrnamentTests` | Graphs built through `NodeFactory` and `GraphState`, read back from what `RTGraphBuilder` published: arrow length → duration, chords, pitch bindings, creation defaults, ornaments. |
-| `SequenceTree_RealtimeTests` | `RealtimeTests` | Plays a graph through a fake host while editing, relocating and stopping, with `-fsanitize=realtime`, so any allocation, lock or blocking call in `processBlock` aborts. Built only with `SEQUENCETREE_REALTIME_SANITIZER`. |
+| `SequenceTree_Tests` | `Tests/Unit/Model/`, `Traversal/`, `Script/` | `Source/Core/`, linked as `SequenceTreeCore` and built without JUCE. Includes walk parity (a node tree and the same shape built as modulators unfold the same sequence), compiler diagnostics, the step budget, and the default script matching the native rule. |
+| `SequenceTree_GraphTests` | `Tests/Integration/Processor/`, `Editor/` | Graphs built through `NodeFactory` and `GraphState`, read back from what `RTGraphBuilder` published: arrow length → duration, chords, pitch bindings, creation defaults, ornaments; saved state, playback, and the editor's windows, menus and gestures. |
+| `SequenceTree_RealtimeTests` | `Tests/Realtime/ProcessBlockRealtimeTests` | Plays a graph through a fake host while editing, relocating and stopping, with `-fsanitize=realtime`, so any allocation, lock or blocking call in `processBlock` aborts. Built only with `SEQUENCETREE_REALTIME_SANITIZER`. |
 
 Build and run commands are in the [development guide](Development.md#tests). MIDI timing against a real host, the UI, and plugin-format behaviour are checked by hand in a DAW.

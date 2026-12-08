@@ -6,17 +6,7 @@
 
 VirtualMidiOutput::VirtualMidiOutput()
 {
-    const juce::Array<juce::MidiDeviceInfo> existingPorts = juce::MidiInput::getAvailableDevices();
-
-    juce::String portName = JucePlugin_Name;
-
-    int portNumber = 2;
-
-    while (std::any_of(existingPorts.begin(), existingPorts.end(), [&portName](const juce::MidiDeviceInfo& existing) { return existing.name == portName; })) {
-        portName = juce::String(JucePlugin_Name) + " " + juce::String(portNumber++);
-    }
-
-    port = juce::MidiOutput::createNewDevice(portName);
+    port = juce::MidiOutput::createNewDevice(availablePortName());
 
     if (port == nullptr) {
         return;
@@ -64,6 +54,21 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
 
         messages.push(message);
     }
+}
+
+juce::String VirtualMidiOutput::availablePortName()
+{
+    const juce::Array<juce::MidiDeviceInfo> existingPorts = juce::MidiInput::getAvailableDevices();
+
+    juce::String portName = JucePlugin_Name;
+
+    int portNumber = 2;
+
+    while (std::any_of(existingPorts.begin(), existingPorts.end(), [&portName](const juce::MidiDeviceInfo& existing) { return existing.name == portName; })) {
+        portName = juce::String(JucePlugin_Name) + " " + juce::String(portNumber++);
+    }
+
+    return portName;
 }
 
 void VirtualMidiOutput::hiResTimerCallback()

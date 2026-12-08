@@ -296,7 +296,7 @@ ScriptRunContext TraversalLogic::makeScriptContext(const GraphSnapshot::NodeMap&
     ScriptRunContext initialContext = context;
 
     initialContext.writes = ScriptWrites::Commit;
-    initialContext.host   = nullptr;
+    initialContext.host   = reportHost;
 
     if (sharedGlobals != nullptr && sharedGlobals->generation != script->generation) {
         sharedGlobals->values.fill(0);
@@ -401,7 +401,7 @@ const GraphSnapshot::Node* TraversalLogic::decideNextModulator(const GraphSnapsh
     std::optional<int> scriptChoice;
 
     if (needsDecision && scriptAdvances) {
-        ScriptRun run(makeScriptContext(nodes, Walk::Modulator, ScriptWrites::Commit, nullptr));
+        ScriptRun run(makeScriptContext(nodes, Walk::Modulator, ScriptWrites::Commit, reportHost));
 
         const int scriptArguments[] = { 1 };
 
@@ -568,7 +568,7 @@ void TraversalLogic::advanceByScript(const GraphSnapshot::NodeMap& nodes, const 
 {
     const int scriptArguments[] = { std::min(steps, maxAdvanceSteps) };
 
-    ScriptRun run(makeScriptContext(nodes, Walk::Primary, ScriptWrites::Commit, nullptr));
+    ScriptRun run(makeScriptContext(nodes, Walk::Primary, ScriptWrites::Commit, reportHost));
 
     const int chosenId = run.call(script->advanceFunction, scriptArguments);
 

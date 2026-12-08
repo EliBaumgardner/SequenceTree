@@ -30,6 +30,8 @@ public:
 
 private:
 
+    void configureHeaderControls();
+
     void showMoreMenu();
 
     ArsNovaUI::IconButton addButton;

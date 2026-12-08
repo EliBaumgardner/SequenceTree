@@ -14,6 +14,7 @@ class NodeCanvas;
 class MenuBar : public ArsNovaUI::Bar
 {
 public:
+    void configureIcons();
 
     explicit MenuBar(NodeCanvas& nodeCanvas);
 

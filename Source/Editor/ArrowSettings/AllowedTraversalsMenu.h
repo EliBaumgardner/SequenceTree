@@ -25,6 +25,10 @@ class GraphState;
 class AllowedTraversalsMenu : public juce::Component
 {
 public:
+    void collectTraversalKeys(GraphState &graphState, juce::ValueTree traversalMap,
+                              std::vector<TraversalInfo::Key> keys);
+
+    void displayTraversals(std::vector<TraversalInfo::Key> keys);
 
     AllowedTraversalsMenu(ArsNovaUI::CustomLookAndFeel& lookAndFeel, GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree connection);
 

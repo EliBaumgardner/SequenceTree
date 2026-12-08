@@ -92,26 +92,6 @@ ParseStatus Parser::parseGlobal(ClassDeclaration& declaration)
     return {};
 }
 
-void Parser::parseGlobals(ClassDeclaration& declaration)
-{
-    while (true) {
-        switch (current().kind) {
-            case TokenKind::KeywordInt:
-            case TokenKind::KeywordFloat:
-            case TokenKind::KeywordDouble:
-            case TokenKind::KeywordBool:
-            case TokenKind::KeywordNode: break;
-            default:                     return;
-        }
-
-        if (! parseGlobal(declaration)) {
-            recover();
-        }
-
-        skipTerminators();
-    }
-}
-
 ParseStatus Parser::parseClassHeader(ClassDeclaration& declaration)
 {
     if (current().kind != TokenKind::KeywordClass) {
@@ -150,33 +130,6 @@ ParseStatus Parser::parseClassHeader(ClassDeclaration& declaration)
     }
 
     return {};
-}
-
-void Parser::parseClassBody(ClassDeclaration& declaration)
-{
-    skipTerminators();
-
-    while (current().kind != TokenKind::RightBrace) {
-        if (current().kind == TokenKind::End) {
-            diagnostics.push_back({ "expected '}' to close the class",
-                                    current().line, current().column, current().length });
-            return;
-        }
-
-        const ParseStatus member = parseClassMember(declaration);
-
-        if (! member) {
-            recover();
-
-            if (member.error().unclosedBlock) {
-                return;
-            }
-        }
-
-        skipTerminators();
-    }
-
-    ++position;
 }
 
 ParseStatus Parser::parseClassMember(ClassDeclaration& declaration)
@@ -244,43 +197,10 @@ ParseStatus Parser::parseFunction(ClassDeclaration& declaration, ValueType retur
     function.column     = nameToken.column;
     function.length     = nameToken.length;
 
-    const Parsed<const Token*> openParen = expect(TokenKind::LeftParen, "'('");
+    const ParseStatus parameters = parseParameters(function);
 
-    if (! openParen) {
-        return std::unexpected(openParen.error());
-    }
-
-    if (current().kind != TokenKind::RightParen) {
-        do {
-            Parameter parameter;
-
-            parameter.line   = current().line;
-            parameter.column = current().column;
-
-            const Parsed<ValueType> parameterType = parseType();
-
-            if (! parameterType) {
-                return std::unexpected(parameterType.error());
-            }
-
-            const Parsed<const Token*> parameterName = expect(TokenKind::Identifier, "a parameter name");
-
-            if (! parameterName) {
-                return std::unexpected(parameterName.error());
-            }
-
-            parameter.type   = *parameterType;
-            parameter.name   = std::string((*parameterName)->text);
-            parameter.length = tokens[position - 1].column + tokens[position - 1].length - parameter.column;
-
-            function.parameters.push_back(parameter);
-        } while (match(TokenKind::Comma));
-    }
-
-    const Parsed<const Token*> closeParen = expect(TokenKind::RightParen, "')' after the parameters");
-
-    if (! closeParen) {
-        return std::unexpected(closeParen.error());
+    if (! parameters) {
+        return parameters;
     }
 
     Parsed<std::vector<StatementPtr>> body = parseBlock();
@@ -296,11 +216,76 @@ ParseStatus Parser::parseFunction(ClassDeclaration& declaration, ValueType retur
     return {};
 }
 
-void Parser::skipTerminators()
+ParseStatus Parser::parseParameters(FunctionDeclaration& function)
 {
-    while (current().kind == TokenKind::Terminator) {
-        ++position;
+    const Parsed<const Token*> openParen = expect(TokenKind::LeftParen, "'('");
+
+    if (! openParen) {
+        return std::unexpected(openParen.error());
     }
+
+    if (current().kind != TokenKind::RightParen) {
+        do {
+            const ParseStatus parameter = parseParameter(function);
+
+            if (! parameter) {
+                return parameter;
+            }
+        } while (match(TokenKind::Comma));
+    }
+
+    const Parsed<const Token*> closeParen = expect(TokenKind::RightParen, "')' after the parameters");
+
+    if (! closeParen) {
+        return std::unexpected(closeParen.error());
+    }
+
+    return {};
+}
+
+ParseStatus Parser::parseParameter(FunctionDeclaration& function)
+{
+    Parameter parameter;
+
+    parameter.line   = current().line;
+    parameter.column = current().column;
+
+    const Parsed<ValueType> parameterType = parseType();
+
+    if (! parameterType) {
+        return std::unexpected(parameterType.error());
+    }
+
+    const Parsed<const Token*> parameterName = expect(TokenKind::Identifier, "a parameter name");
+
+    if (! parameterName) {
+        return std::unexpected(parameterName.error());
+    }
+
+    parameter.type   = *parameterType;
+    parameter.name   = std::string((*parameterName)->text);
+    parameter.length = tokens[position - 1].column + tokens[position - 1].length - parameter.column;
+
+    function.parameters.push_back(parameter);
+
+    return {};
+}
+
+ParseStatus Parser::parseArguments(ExpressionPtr expression)
+{
+    if (current().kind != TokenKind::RightParen) {
+        do {
+            Parsed<ExpressionPtr> argument = parseExpression();
+
+            if (! argument) {
+                return std::unexpected(argument.error());
+            }
+
+            expression->arguments.push_back(std::move(*argument));
+        } while (match(TokenKind::Comma));
+    }
+
+    return {};
 }
 
 ParseStatus Parser::endStatement()
@@ -312,6 +297,60 @@ ParseStatus Parser::endStatement()
     }
 
     return {};
+}
+
+void Parser::parseGlobals(ClassDeclaration& declaration)
+{
+    while (true) {
+        switch (current().kind) {
+            case TokenKind::KeywordInt:
+            case TokenKind::KeywordFloat:
+            case TokenKind::KeywordDouble:
+            case TokenKind::KeywordBool:
+            case TokenKind::KeywordNode: break;
+            default:                     return;
+        }
+
+        if (! parseGlobal(declaration)) {
+            recover();
+        }
+
+        skipTerminators();
+    }
+}
+
+void Parser::parseClassBody(ClassDeclaration& declaration)
+{
+    skipTerminators();
+
+    while (current().kind != TokenKind::RightBrace) {
+        if (current().kind == TokenKind::End) {
+            diagnostics.push_back({ "expected '}' to close the class",
+                                    current().line, current().column, current().length });
+            return;
+        }
+
+        const ParseStatus member = parseClassMember(declaration);
+
+        if (! member) {
+            recover();
+
+            if (member.error().unclosedBlock) {
+                return;
+            }
+        }
+
+        skipTerminators();
+    }
+
+    ++position;
+}
+
+void Parser::skipTerminators()
+{
+    while (current().kind == TokenKind::Terminator) {
+        ++position;
+    }
 }
 
 void Parser::recover()
@@ -543,26 +582,14 @@ Parsed<StatementPtr> Parser::parseAssignOrCall()
         return std::unexpected(parsedTarget.error());
     }
 
-    ExpressionPtr   target     = std::move(*parsedTarget);
+    ExpressionPtr target = std::move(*parsedTarget);
+
     const TokenKind assignKind = current().kind;
 
     if (assignKind != TokenKind::Assign
         && assignKind != TokenKind::PlusAssign
         && assignKind != TokenKind::MinusAssign) {
-        if (target->kind != ExpressionKind::Call) {
-            return fail("expected '=', '+=' or '-='");
-        }
-
-        statement->kind  = StatementKind::Call;
-        statement->value = std::move(target);
-
-        const ParseStatus ended = endStatement();
-
-        if (! ended) {
-            return std::unexpected(ended.error());
-        }
-
-        return statement;
+        return parseCallStatement(target, statement);
     }
 
     if (target->kind != ExpressionKind::Name && target->kind != ExpressionKind::Field) {
@@ -887,6 +914,16 @@ Parsed<ExpressionPtr> Parser::parsePrimary()
         return expression;
     }
 
+    if (token.kind == TokenKind::StringLiteral) {
+        ExpressionPtr expression = makeExpression(ExpressionKind::Text, token);
+
+        expression->name = token.stringValue;
+
+        ++position;
+
+        return expression;
+    }
+
     if (token.kind == TokenKind::KeywordTrue || token.kind == TokenKind::KeywordFalse) {
         ExpressionPtr expression = makeExpression(ExpressionKind::Boolean, token);
 
@@ -898,21 +935,7 @@ Parsed<ExpressionPtr> Parser::parsePrimary()
     }
 
     if (token.kind == TokenKind::LeftParen) {
-        ++position;
-
-        Parsed<ExpressionPtr> expression = parseExpression();
-
-        if (! expression) {
-            return expression;
-        }
-
-        const Parsed<const Token*> closeParen = expect(TokenKind::RightParen, "')'");
-
-        if (! closeParen) {
-            return std::unexpected(closeParen.error());
-        }
-
-        return expression;
+        return parseGroupedExpression();
     }
 
     if (token.kind == TokenKind::KeywordNone) {
@@ -921,64 +944,88 @@ Parsed<ExpressionPtr> Parser::parsePrimary()
     }
 
     if (token.kind == TokenKind::Identifier) {
-        const Token* nameToken = &token;
-        std::string  scope;
-
-        ++position;
-
-        if (match(TokenKind::Scope)) {
-            scope = std::string(token.text);
-
-            const Parsed<const Token*> scopedName = expect(TokenKind::Identifier, "a function name after '::'");
-
-            if (! scopedName) {
-                return std::unexpected(scopedName.error());
-            }
-
-            nameToken = *scopedName;
-
-            if (current().kind != TokenKind::LeftParen) {
-                return fail("'" + scope + "::" + std::string(nameToken->text) + "' is a function; call it with '( )'");
-            }
-        }
-
-        if (match(TokenKind::LeftParen)) {
-            ExpressionPtr expression = makeExpression(ExpressionKind::Call, token);
-            expression->name  = std::string(nameToken->text);
-            expression->scope = scope;
-
-            if (current().kind != TokenKind::RightParen) {
-                do {
-                    Parsed<ExpressionPtr> argument = parseExpression();
-
-                    if (! argument) {
-                        return argument;
-                    }
-
-                    expression->arguments.push_back(std::move(*argument));
-                } while (match(TokenKind::Comma));
-            }
-
-            const Parsed<const Token*> closing = expect(TokenKind::RightParen, "')' after the arguments");
-
-            if (! closing) {
-                return std::unexpected(closing.error());
-            }
-
-            if ((*closing)->line == token.line) {
-                expression->length = (*closing)->column + (*closing)->length - token.column;
-            }
-
-            return expression;
-        }
-
-        ExpressionPtr expression = makeExpression(ExpressionKind::Name, token);
-        expression->name = std::string(token.text);
-
-        return expression;
+        return parseIdentifier(token);
     }
 
     return fail("expected a value");
+}
+
+Parsed<ExpressionPtr> Parser::parseIdentifier(const Token& token)
+{
+    const Token* nameToken = &token;
+
+    std::string scope;
+
+    ++position;
+
+    if (match(TokenKind::Scope)) {
+        scope = std::string(token.text);
+
+        const Parsed<const Token*> scopedName = expect(TokenKind::Identifier, "a function name after '::'");
+
+        if (! scopedName) {
+            return std::unexpected(scopedName.error());
+        }
+
+        nameToken = *scopedName;
+
+        if (current().kind != TokenKind::LeftParen) {
+            return fail("'" + scope + "::" + std::string(nameToken->text) + "' is a function; call it with '( )'");
+        }
+    }
+
+    if (match(TokenKind::LeftParen)) {
+        return parseCall(token, nameToken, scope);
+    }
+
+    ExpressionPtr expression = makeExpression(ExpressionKind::Name, token);
+    expression->name         = std::string(token.text);
+
+    return expression;
+}
+
+Parsed<ExpressionPtr> Parser::parseGroupedExpression()
+{
+    ++position;
+
+    Parsed<ExpressionPtr> expression = parseExpression();
+
+    if (! expression) {
+        return expression;
+    }
+
+    const Parsed<const Token*> closeParen = expect(TokenKind::RightParen, "')'");
+
+    if (! closeParen) {
+        return std::unexpected(closeParen.error());
+    }
+
+    return expression;
+}
+
+Parsed<ExpressionPtr> Parser::parseCall(const Token& token, const Token* nameToken, const std::string& scope)
+{
+    ExpressionPtr expression = makeExpression(ExpressionKind::Call, token);
+    expression->name         = std::string(nameToken->text);
+    expression->scope        = scope;
+
+    const ParseStatus arguments = parseArguments(expression);
+
+    if (! arguments) {
+        return std::unexpected(arguments.error());
+    }
+
+    const Parsed<const Token*> closing = expect(TokenKind::RightParen, "')' after the arguments");
+
+    if (! closing) {
+        return std::unexpected(closing.error());
+    }
+
+    if ((*closing)->line == token.line) {
+        expression->length = (*closing)->column + (*closing)->length - token.column;
+    }
+
+    return expression;
 }
 
 ExpressionPtr Parser::makeExpression(ExpressionKind kind, const Token& token)
@@ -1011,4 +1058,26 @@ int Parser::precedenceOf(TokenKind kind)
         case TokenKind::Percent:        return 6;
         default:                        return 0;
     }
+}
+
+Parsed<StatementPtr> Parser::parseCallStatement(ExpressionPtr& target, StatementPtr& statement)
+{
+    if (target->kind != ExpressionKind::Call) {
+        return fail("expected '=', '+=' or '-='");
+    }
+
+    statement->kind  = StatementKind::Call;
+    statement->value = std::move(target);
+
+    if (statement->value->name == "print" && statement->value->scope.empty()) {
+        statement->kind = StatementKind::Print;
+    }
+
+    const ParseStatus ended = endStatement();
+
+    if (! ended) {
+        return std::unexpected(ended.error());
+    }
+
+    return statement;
 }

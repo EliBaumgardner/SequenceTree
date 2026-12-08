@@ -36,6 +36,8 @@ public:
 
 private:
 
+    void configureMenuControls();
+
     void nodeSelectionChanged(ArsNovaUI::CanvasNode* canvasNode, bool selected) override;
     void bindToNode          (const Node* node);
 

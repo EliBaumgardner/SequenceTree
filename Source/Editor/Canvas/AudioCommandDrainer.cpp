@@ -14,7 +14,7 @@ AudioCommandDrainer::AudioCommandDrainer(NodeCanvas& nodeCanvas, AudioUIBridge& 
       graphState(graphState)
 {
     bridge.highlights.drain([](const BridgeCommands::HighlightCommand&) {});
-    bridge.arrows.drain([](const BridgeCommands::ArrowCommand&) {});
+    bridge.arrows    .drain([](const BridgeCommands::ArrowCommand&)     {});
 
     bridge.highlights.overflowed.store(false);
     bridge.arrows.overflowed.store(false);
@@ -23,13 +23,14 @@ AudioCommandDrainer::AudioCommandDrainer(NodeCanvas& nodeCanvas, AudioUIBridge& 
 void AudioCommandDrainer::drainAll()
 {
     const bool droppedHighlights = bridge.highlights.overflowed.exchange(false);
-    const bool droppedArrows     = bridge.arrows.overflowed.exchange(false);
-    const bool droppedCounts     = bridge.counts.overflowed.exchange(false);
+    const bool droppedArrows     = bridge.arrows.overflowed    .exchange(false);
+    const bool droppedCounts     = bridge.counts.overflowed    .exchange(false);
+
     const bool streamBroken      = droppedHighlights || droppedArrows;
 
     if (streamBroken) {
         bridge.highlights.drain([](const BridgeCommands::HighlightCommand&) {});
-        bridge.arrows.drain([](const BridgeCommands::ArrowCommand&) {});
+        bridge.arrows    .drain([](const BridgeCommands::ArrowCommand&)     {});
 
         nodeCanvas.clearHighlights();
         nodeCanvas.resetAllProgress();

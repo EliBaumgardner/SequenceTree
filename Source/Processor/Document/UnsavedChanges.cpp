@@ -1,4 +1,5 @@
 #include "UnsavedChanges.h"
+#include "ValueTreeIdentifiers.h"
 
 UnsavedChanges::~UnsavedChanges()
 {
@@ -23,8 +24,12 @@ void UnsavedChanges::setHasChanges(bool changed)
     }
 }
 
-void UnsavedChanges::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&)
+void UnsavedChanges::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& property)
 {
+    if (property == ValueTreeIdentifiers::ActiveOrnamentUid) {
+        return;
+    }
+
     setHasChanges(true);
 }
 

@@ -11,7 +11,21 @@ Node::Node(juce::UndoManager& undoManager)
       switchCountEditor    (undoManager),
       subLoopLimitEditor   (undoManager)
 {
-    nodeValueEditor.autoFitText       = true;
+    configureEditorBehaviour();
+
+    setTooltip("Node");
+    configureEditors();
+
+    addAndMakeVisible(nodeValueEditor);
+    addAndMakeVisible(switchCountEditor);
+    addAndMakeVisible(countEditor);
+    addAndMakeVisible(subLoopLimitEditor);
+
+    addMouseListener(this, true);
+}
+
+void Node::configureEditors()
+{
     nodeValueEditor.autoFitInsetRatio = nodeValueTextInsetRatio;
     nodeValueEditor.fontStyle         = ArsNovaUI::Theme::FontStyle::SemiBold;
 
@@ -24,26 +38,7 @@ Node::Node(juce::UndoManager& undoManager)
     subLoopLimitEditor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumSubLoopLimit, NodeInfo::maximumSubLoopLimit));
     switchCountEditor .setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit));
 
-    nodeValueEditor.editable = false;
-
     nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiPitch);
-
-    setTooltip("Node");
-    countEditor       .setTooltip("Count Limit");
-    subLoopLimitEditor.setTooltip("Sub Loop Count Limit");
-    switchCountEditor .setTooltip("Switch Count Limit");
-
-    nodeValueEditor   .setInterceptsMouseClicks(false, true);
-    countEditor       .setInterceptsMouseClicks(false, true);
-    switchCountEditor. setInterceptsMouseClicks(false, true);
-    subLoopLimitEditor.setInterceptsMouseClicks(false, true);
-
-    addAndMakeVisible(nodeValueEditor);
-    addAndMakeVisible(switchCountEditor);
-    addAndMakeVisible(countEditor);
-    addAndMakeVisible(subLoopLimitEditor);
-
-    addMouseListener(this, true);
 }
 
 void Node::paint(juce::Graphics& graphics)
@@ -78,9 +73,9 @@ void Node::resized()
     incrementUpBounds   = editorArea.removeFromTop(buttonHeight);
     incrementDownBounds = editorArea.removeFromBottom(buttonHeight);
 
-    nodeValueEditor.setBounds(editorArea);
-    countEditor.setBounds(rightEditorX, nodeSquare.getY(), editorWidth, editorHeight);
-    switchCountEditor.setBounds(rightEditorX, lowerEditorY, editorWidth, editorHeight);
+    nodeValueEditor   .setBounds(editorArea);
+    countEditor       .setBounds(rightEditorX, nodeSquare.getY(), editorWidth, editorHeight);
+    switchCountEditor .setBounds(rightEditorX,      lowerEditorY, editorWidth, editorHeight);
     subLoopLimitEditor.setBounds(nodeSquare.getX(), lowerEditorY, editorWidth, editorHeight);
 }
 
@@ -170,7 +165,9 @@ void Node::advancePulse(double frameSec)
     lastPulseFrameSec  = frameSec;
     pulsePhase        += static_cast<float>(elapsedSec) * pulseRatePerSecond;
 
-    repaint();
+    if (nodeType == NodeInfo::Kind::TraversalFlag) {
+        repaint();
+    }
 
     if (pulsePhase >= 1.0f) {
         pulsePhase        = 1.0f;
@@ -183,6 +180,8 @@ void Node::advancePulse(double frameSec)
         pendingHighlightOffIds.clear();
 
         isHighlighted = ! activeHighlights.empty();
+
+        repaint();
 
         pulseFrames.stop();
     }
@@ -346,6 +345,25 @@ juce::String Node::getTooltip()
 
 ArsNovaUI::NodeVisual Node::getNodeVisual(juce::Rectangle<float> bounds) const
 {
+    const juce::AffineTransform toTopLevel = ArsNovaUI::CustomLookAndFeel::transformToTopLevel(*this);
+
     return { bounds, nodeColour, activeHighlights, isHovered, isSelected, isOutlined,
-             isEncapsulationRinged, hasInnerRim, encapsulationRingColour };
+             isEncapsulationRinged, hasInnerRim, encapsulationRingColour, toTopLevel };
+}
+
+void Node::configureEditorBehaviour()
+{
+    nodeValueEditor.setInterceptsMouseClicks(false, true);
+
+    nodeValueEditor.autoFitText = true;
+    nodeValueEditor.editable    = false;
+
+    countEditor.setInterceptsMouseClicks(false, true);
+    countEditor.setTooltip("Count Limit");
+
+    switchCountEditor.setInterceptsMouseClicks(false, true);
+    switchCountEditor.setTooltip("Switch Count Limit");
+
+    subLoopLimitEditor.setInterceptsMouseClicks(false, true);
+    subLoopLimitEditor.setTooltip("Sub Loop Count Limit");
 }

@@ -9,8 +9,9 @@
 /*
     The marks on the canvas for the nodes that carry an ornament: one for each such node, on its top
     edge, following it as it moves, resizes, hides or is deleted. A mark shows the ornament's
-    symbol, or a missing marker when the ornament does not exist or is a draft never published. The
-    marks are refreshed when the ornament libraries change.
+    symbol, or a missing marker when the patch does not hold the ornament or its figure is not
+    complete, so that it plays nothing. The marks are refreshed whenever the patch's ornaments
+    change.
 
     NodeCanvas owns it.
 */

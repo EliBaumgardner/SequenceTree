@@ -41,6 +41,7 @@ class OrnamentLibraries;
 class BottomBar : public ArsNovaUI::Bar
 {
 public:
+    void configureComponents();
 
     BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce::ValueTree colourPresets, OrnamentLibraries& ornamentLibraries);
 

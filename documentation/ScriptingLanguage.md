@@ -136,6 +136,7 @@ Conditions need no parentheses. A condition must be a number, where 0 is false a
 | `traversal.instance` | Which running copy of that traversal this is. |
 | `traversal.random` | A large non-negative whole number, new on every step. Use `%` to bring it into range, as in `traversal.random % 4`. |
 | `core::random(value, spread)` | A decimal spread evenly around `value`: `core::random(50, 0.5)` is anywhere from 25 to 75. Needs `import core;` at the top of the script. |
+| `print(value, ...)` | Writes one line to the Console in the rules window, its values separated by spaces. A value may be quoted text (`"pitch"`, with `\n`, `\t`, `\"` and `\\` as escapes), an int, a decimal, a bool or a node. Quoted text can only be printed. One run of `main` or `advance` prints at most 16 lines; the Console notes when more were left out. |
 
 `current` and `traversal` cannot be the name of a member or of a variable outside the class. A local variable with either name is allowed and hides the built-in for the rest of its block.
 
@@ -177,6 +178,8 @@ Scripts run while audio plays, so they have fixed limits. Each run of `main` or 
 | Members per class | 32 |
 | Local variables per function | 32 |
 | Nested function calls | 8 |
+
+A run that goes over its budget, or calls functions more than 8 deep, is reported in the Errors pane of the rules window with the function it stopped in, the line, and the calls that led there.
 
 Compile errors are reported with the line and column they occur on, and every error inside the class is reported at once. An unknown `import` or a malformed class header stops the check at that point, so fix it first. A script with errors is never played: the last version that compiled keeps running until the errors are fixed.
 

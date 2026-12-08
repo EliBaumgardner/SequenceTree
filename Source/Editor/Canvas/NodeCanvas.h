@@ -6,7 +6,7 @@
 
 #include "Core/Model/NodeInfo.h"
 #include "NodeArrowCanvas.h"
-#include "CanvasToolHandler.h"
+#include "Editor/Canvas/Gestures/CanvasToolHandler.h"
 #include "Editor/Paint/ValueField.h"
 #include "AudioCommandDrainer.h"
 #include "Editor/Encapsulation/EncapsulationView.h"

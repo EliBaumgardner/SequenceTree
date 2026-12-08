@@ -29,6 +29,8 @@ public:
 
 private:
 
+    juce::String availablePortName();
+
     void hiResTimerCallback () override;
     void silenceAllChannels ();
 

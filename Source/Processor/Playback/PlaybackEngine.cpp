@@ -81,10 +81,12 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
 
     if (noteBudget.notesDropped) {
         eventManager.bridge.notesDropped.store(true);
+        eventManager.bridge.consoleNotesDropped.store(true);
     }
 
     if (noteBudget.eventsDeferred) {
         eventManager.bridge.eventsDeferred.store(true);
+        eventManager.bridge.consoleEventsDeferred.store(true);
     }
 }
 

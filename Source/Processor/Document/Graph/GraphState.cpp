@@ -437,53 +437,7 @@ int GraphState::allocateNodeId()
 
 std::vector<int> GraphState::nodeIdsBetween(int startNodeId, int endNodeId) const
 {
-    std::unordered_map<int, int> previousNodeId;
-    std::vector<int>             frontier;
-    std::vector<int>             neighbourIds;
-
-    previousNodeId[startNodeId] = startNodeId;
-    frontier.push_back(startNodeId);
-
-    while (! frontier.empty() && previousNodeId.count(endNodeId) == 0) {
-        std::vector<int> nextFrontier;
-
-        for (const int nodeId : frontier) {
-            neighbourIds.clear();
-
-            const juce::ValueTree childIds = getNode(nodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-
-            for (int i = 0; i < childIds.getNumChildren(); ++i) {
-                neighbourIds.push_back(childIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id));
-            }
-
-            const auto parents = parentIdsOf.find(nodeId);
-
-            if (parents != parentIdsOf.end()) {
-                neighbourIds.insert(neighbourIds.end(), parents->second.begin(), parents->second.end());
-            }
-
-            for (const int neighbourId : neighbourIds) {
-                const juce::ValueTree neighbour = getNode(neighbourId);
-
-                const NodeInfo::Kind neighbourKind = kindOf(neighbour);
-
-                const NodeProperties neighbourProperties(neighbour);
-
-                const bool isSequenceNode = NodeInfo::kindTraits[static_cast<int>(neighbourKind)].playsNotes;
-
-                if (! isSequenceNode
-                    || ! neighbourProperties.encapsulatorId.isUsingDefault()
-                    || previousNodeId.count(neighbourId) > 0) {
-                    continue;
-                }
-
-                previousNodeId[neighbourId] = nodeId;
-                nextFrontier.push_back(neighbourId);
-            }
-        }
-
-        frontier = std::move(nextFrontier);
-    }
+    std::unordered_map<int, int> previousNodeId = searchParentLinks(startNodeId, endNodeId);
 
     std::vector<int> spanNodeIds;
 
@@ -499,37 +453,7 @@ std::vector<int> GraphState::nodeIdsBetween(int startNodeId, int endNodeId) cons
 
     std::ranges::reverse(spanNodeIds);
 
-    std::unordered_set<int> spannedIds(spanNodeIds.begin(), spanNodeIds.end());
-
-    std::vector<int> descendantFrontier(spanNodeIds.begin(), spanNodeIds.end() - 1);
-
-    while (! descendantFrontier.empty()) {
-        const int nodeId = descendantFrontier.back();
-        descendantFrontier.pop_back();
-
-        const juce::ValueTree childIds = getNode(nodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-
-        for (int i = 0; i < childIds.getNumChildren(); ++i) {
-            const int childId = childIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-            const juce::ValueTree child = getNode(childId);
-
-            const NodeInfo::Kind childKind = kindOf(child);
-
-            const NodeProperties childProperties(child);
-
-            const bool isSequenceNode = NodeInfo::kindTraits[static_cast<int>(childKind)].playsNotes;
-
-            if (! isSequenceNode
-                || ! childProperties.encapsulatorId.isUsingDefault()
-                || ! spannedIds.insert(childId).second) {
-                continue;
-            }
-
-            spanNodeIds.push_back(childId);
-            descendantFrontier.push_back(childId);
-        }
-    }
+    collectDescendants(spanNodeIds);
 
     return spanNodeIds;
 }
@@ -730,4 +654,87 @@ juce::ValueTree GraphState::addModulatorNode(juce::ValueTree parentNode, NodeInf
     connectNodes(parentNode.getProperty(ArsNovaUI::CanvasIdentifiers::Id), newNodeId, undoManager);
 
     return modulatorNode;
+}
+
+void GraphState::collectDescendants(std::vector<int>& spanNodeIds) const
+{
+    std::unordered_set<int> spannedIds(spanNodeIds.begin(), spanNodeIds.end());
+
+    std::vector<int> descendantFrontier(spanNodeIds.begin(), spanNodeIds.end() - 1);
+
+    while (! descendantFrontier.empty()) {
+        const int nodeId = descendantFrontier.back();
+        descendantFrontier.pop_back();
+
+        const juce::ValueTree childIds = getNode(nodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+
+        for (int i = 0; i < childIds.getNumChildren(); ++i) {
+            const int childId = childIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+            const juce::ValueTree child = getNode(childId);
+
+            const NodeInfo::Kind childKind = kindOf(child);
+
+            const NodeProperties childProperties(child);
+
+            const bool isSequenceNode = NodeInfo::kindTraits[static_cast<int>(childKind)].playsNotes;
+
+            if (! isSequenceNode || ! childProperties.encapsulatorId.isUsingDefault() || ! spannedIds.insert(childId).second) {
+                continue;
+            }
+
+            spanNodeIds.push_back(childId);
+            descendantFrontier.push_back(childId);
+        }
+    }
+}
+
+std::unordered_map<int, int> GraphState::searchParentLinks(int startNodeId, int endNodeId) const
+{
+    std::unordered_map<int, int> previousNodeId;
+    std::vector<int>             frontier;
+    std::vector<int>             neighbourIds;
+
+    previousNodeId[startNodeId] = startNodeId;
+    frontier.push_back(startNodeId);
+
+    while (! frontier.empty() && previousNodeId.count(endNodeId) == 0) {
+        std::vector<int> nextFrontier;
+
+        for (const int nodeId : frontier) {
+            neighbourIds.clear();
+
+            const juce::ValueTree childIds = getNode(nodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+
+            for (int i = 0; i < childIds.getNumChildren(); ++i) {
+                neighbourIds.push_back(childIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+            }
+
+            const auto parents = parentIdsOf.find(nodeId);
+
+            if (parents != parentIdsOf.end()) {
+                neighbourIds.insert(neighbourIds.end(), parents->second.begin(), parents->second.end());
+            }
+
+            for (const int neighbourId : neighbourIds) {
+                const juce::ValueTree neighbour = getNode(neighbourId);
+
+                const NodeInfo::Kind neighbourKind = kindOf(neighbour);
+
+                const NodeProperties neighbourProperties(neighbour);
+
+                const bool isSequenceNode = NodeInfo::kindTraits[static_cast<int>(neighbourKind)].playsNotes;
+
+                if (! isSequenceNode || ! neighbourProperties.encapsulatorId.isUsingDefault() || previousNodeId.count(neighbourId) > 0) {
+                    continue;
+                }
+
+                previousNodeId[neighbourId] = nodeId;
+                nextFrontier.push_back(neighbourId);
+            }
+        }
+
+        frontier = std::move(nextFrontier);
+    }
+    return previousNodeId;
 }

@@ -1,81 +1,27 @@
 #include "OrnamentBuildPanel.h"
 #include <ArsNovaUI/Theme/IconLibrary.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <ArsNovaUI/Menus/Dialog.h>
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
+#include "Processor/Document/Ornaments/PublishedLibraries.h"
 #include "Core/Model/ArrowInfo.h"
 
-OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, juce::ValueTree canvasSettings, juce::UndoManager& undoManager)
-    : document         (ornamentLibraries, undoManager),
-      canvas           (document, canvasSettings),
-      port             (canvas),
-      controller       (canvas, document, ornamentLibraries),
-      ornamentLibraries(ornamentLibraries),
-      symbolEditor     (ornamentLibraries, undoManager),
-      nameEditor       (undoManager)
+OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
+                                       juce::UndoManager& undoManager, OrnamentToolBar& toolBar)
+    : document          (ornamentLibraries, undoManager),
+      canvas            (document, canvasSettings),
+      port              (canvas),
+      controller        (canvas, document, ornamentLibraries),
+      ornamentLibraries (ornamentLibraries),
+      publishedLibraries(publishedLibraries),
+      toolBar           (toolBar),
+      symbolEditor      (ornamentLibraries, undoManager),
+      nameEditor        (undoManager)
 {
-    titlebar.nodePane.onSelectionChanged = [this](const ArsNovaUI::IconButton* selected) {
-        if (selected == titlebar.hostButton) {
-            controller.switchClickMode(OrnamentFigureController::ClickMode::PickHost);
-        }
-        else if (selected == titlebar.nodeButton) {
-            controller.setArrowMode(false);
-            controller.switchClickMode(OrnamentFigureController::ClickMode::Build);
-        }
-        else {
-            controller.setArrowMode(true);
-        }
-    };
+    wireToolBar(toolBar, undoManager);
 
-    controller.onClickModeChanged = [this]() {
-        if (controller.clickMode == OrnamentFigureController::ClickMode::PickHost) {
-            titlebar.nodePane.setSelectedButton(titlebar.hostButton);
-        }
-        else if (controller.arrowGestures.arrowMode) {
-            titlebar.nodePane.setSelectedButton(nullptr);
-        }
-        else {
-            titlebar.nodePane.setSelectedButton(titlebar.nodeButton);
-        }
-    };
-
-    titlebar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().undo, "Undo", [&undoManager]() { undoManager.undo(); });
-    titlebar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().redo, "Redo", [&undoManager]() { undoManager.redo(); });
-
-    titlebar.publishButton->onClick = [this, &undoManager]() {
-        undoManager.beginNewTransaction();
-
-        OrnamentFigure::publish(ornament, &undoManager);
-    };
-
-    titlebar.symbolButton->onClick = [this]() {
-        if (view == BuildView::Figure) {
-            view = BuildView::Symbol;
-        }
-        else {
-            view = BuildView::Figure;
-        }
-
-        applyView();
-    };
-
-    nameEditor.autoFitText        = true;
-    nameEditor.fontStyle          = ArsNovaUI::Theme::FontStyle::SemiBold;
-    controller.onArrowModeChanged = controller.onClickModeChanged;
-    port.initialViewCentre        = { OrnamentCanvas::initialViewColumns * ArrowInfo::pixelsPerGridSpace, 0.0f };
-
-    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
-    nameEditor.setJustification(juce::Justification::centredLeft);
-    nameEditor.setTooltip("Ornament name");
-
-    port.onTransformChanged = [this](const juce::AffineTransform& viewTransform, float) {
-        canvas.viewTransform  = viewTransform;
-        canvas.modelTransform = viewTransform.inverted();
-    };
-
-    canvas.addMouseListener(&controller, true);
-
-    addAndMakeVisible(titlebar);
+    configureNameAndPort();
 
     addChildComponent(port);
     addChildComponent(symbolEditor);
@@ -99,7 +45,7 @@ void OrnamentBuildPanel::paint(juce::Graphics& graphics)
 {
     const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    const auto body = getLocalBounds().withTrimmedTop(titlebarHeight);
+    const auto body = getLocalBounds();
 
     graphics.setColour(theme.canvasColour);
     graphics.fillRect(body);
@@ -115,14 +61,12 @@ void OrnamentBuildPanel::paint(juce::Graphics& graphics)
 
 void OrnamentBuildPanel::resized()
 {
-    auto bounds = getLocalBounds();
+    const auto bounds = getLocalBounds();
 
-    const int nameWidth = juce::roundToInt(bounds.getWidth() * nameWidthRatio);
-
-    titlebar.setBounds(bounds.removeFromTop(titlebarHeight));
-
-    const int nameX = bounds.getX() + nameInset;
-    const int nameY = bounds.getBottom() - nameInset - nameHeight;
+    const int ratioWidth = juce::roundToInt(bounds.getWidth() * nameWidthRatio);
+    const int nameWidth  = juce::jmax(minimumNameWidth, ratioWidth);
+    const int nameX    = bounds.getX() + nameInset;
+    const int nameY     = bounds.getBottom() - nameInset - nameHeight;
 
     port.setBounds(bounds);
     symbolEditor.setBounds(bounds);
@@ -131,28 +75,22 @@ void OrnamentBuildPanel::resized()
 
 int OrnamentBuildPanel::minimumWidth() const
 {
-    const float spacingShare = 1.0f - ArsNovaUI::Theme::contentSpacingRatio * titlebarGaps;
-
-    const int barInset           = juce::roundToInt(titlebarHeight * titlebarInsetRatio);
-    const int contentHeight      = titlebarHeight - barInset * 2;
-    const int paneWidths         = titlebar.undoRedoPane.idealWidth(contentHeight) + titlebar.nodePane.idealWidth(contentHeight);
-    const int buttonsWidth       = paneWidths + titlebar.symbolPane.idealWidth(contentHeight) + titlebar.publishPane.idealWidth(contentHeight);
-    const int spacedButtonsWidth = static_cast<int>(std::ceil(buttonsWidth / spacingShare));
-
-    return barInset * 2 + spacedButtonsWidth;
+    return minimumNameWidth + nameInset * 2;
 }
 
 void OrnamentBuildPanel::applyView()
 {
-    titlebar.nodePane.setVisible(ornament.isValid() && view == BuildView::Figure);
+    toolBar.nodePane.setVisible(ornament.isValid() && view == BuildView::Figure);
     port.setVisible(ornament.isValid() && view == BuildView::Figure);
     nameEditor.setVisible(ornament.isValid() && view == BuildView::Figure);
     symbolEditor.setVisible(ornament.isValid() && view == BuildView::Symbol);
 
-    titlebar.symbolButton->setSelected(view == BuildView::Symbol);
+    toolBar.symbolButton->setSelected(view == BuildView::Symbol);
 
     controller.switchClickMode(OrnamentFigureController::ClickMode::Build);
     controller.setArrowMode(false);
+
+    toolBar.resized();
 }
 
 void OrnamentBuildPanel::showActiveOrnament()
@@ -170,8 +108,8 @@ void OrnamentBuildPanel::showActiveOrnament()
 
     canvas.rebuildRequested = true;
 
-    titlebar.symbolPane.setVisible(ornament.isValid());
-    titlebar.publishPane.setVisible(ornament.isValid());
+    toolBar.symbolPane.setVisible(ornament.isValid());
+    toolBar.publishPane.setVisible(ornament.isValid());
 
     applyView();
 
@@ -186,11 +124,25 @@ void OrnamentBuildPanel::showActiveOrnament()
 
 void OrnamentBuildPanel::refreshFigure()
 {
-    const bool canPublish = OrnamentFigure::isPublishable(ornament) && OrnamentFigure::statusOf(ornament) != OrnamentStatus::Published;
+    const bool canPublish = OrnamentFigure::isComplete(ornament) && OrnamentFigure::statusOf(ornament) != OrnamentStatus::Published;
 
-    titlebar.publishButton->setEnabled(ornament.isValid() && canPublish);
+    toolBar.publishButton->setEnabled(ornament.isValid() && canPublish);
 
     canvas.refreshHost();
+}
+
+void OrnamentBuildPanel::publishOrnament()
+{
+    ArsNovaUI::Dialog dialog;
+
+    dialog.title   = "Not published";
+    dialog.message = "The ornament could not be written to its library's folder on disk.";
+
+    dialog.addButton("OK", nullptr);
+
+    if (! publishedLibraries.publish(ornament)) {
+        dialog.show(*this);
+    }
 }
 
 void OrnamentBuildPanel::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
@@ -203,18 +155,18 @@ void OrnamentBuildPanel::valueTreePropertyChanged(juce::ValueTree& tree, const j
 
     if (tree == ornament && property == ValueTreeIdentifiers::OrnamentSymbol) {
         symbolEditor.repaint();
-
-        return;
     }
 
-    if (tree.isAChildOf(ornament)) {
+    if (tree == ornament || tree.isAChildOf(ornament)) {
         refreshFigure();
     }
 }
 
 void OrnamentBuildPanel::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child)
 {
-    if (child.getType() == ValueTreeIdentifiers::OrnamentLibrary) {
+    const bool figureReplaced = parent == ornament && child.getType() == ValueTreeIdentifiers::OrnamentFigure;
+
+    if (child.getType() == ValueTreeIdentifiers::OrnamentLibrary || figureReplaced) {
         showActiveOrnament();
 
         return;
@@ -227,7 +179,9 @@ void OrnamentBuildPanel::valueTreeChildAdded(juce::ValueTree& parent, juce::Valu
 
 void OrnamentBuildPanel::valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int index)
 {
-    if (child.getType() == ValueTreeIdentifiers::OrnamentLibrary) {
+    const bool figureReplaced = parent == ornament && child.getType() == ValueTreeIdentifiers::OrnamentFigure;
+
+    if (child.getType() == ValueTreeIdentifiers::OrnamentLibrary || figureReplaced) {
         showActiveOrnament();
 
         return;
@@ -238,43 +192,80 @@ void OrnamentBuildPanel::valueTreeChildRemoved(juce::ValueTree& parent, juce::Va
     }
 }
 
-OrnamentBuildPanel::BuildTitlebar::BuildTitlebar()
-    : ArsNovaUI::Bar(Orientation::Horizontal, titlebarInsetRatio)
+void OrnamentBuildPanel::configureNameAndPort()
 {
-    nodePane.selection     = ArsNovaUI::ButtonPane::Selection::ExclusiveOrNone;
-    hostButton             = &nodePane.addButton(ArsNovaUI::IconLibrary::get().hostNode, "Host node");
-    nodeButton             = &nodePane.addButton(ArsNovaUI::IconLibrary::get().circle, "Node (deselect for arrows)");
-    hostButton->state.look = ArsNovaUI::ButtonState::Look::Raised;
-    nodeButton->state.look = ArsNovaUI::ButtonState::Look::Raised;
-    symbolButton           = &symbolPane.addButton(ArsNovaUI::IconLibrary::get().pencil, "Draw symbol");
-    publishButton          = &publishPane.addButton(ArsNovaUI::IconLibrary::get().upload, "Publish");
+    nameEditor.autoFitText        = true;
+    nameEditor.fontStyle          = ArsNovaUI::Theme::FontStyle::SemiBold;
+    controller.onArrowModeChanged = controller.onClickModeChanged;
+    port.initialViewCentre        = { OrnamentCanvas::initialViewColumns * ArrowInfo::pixelsPerGridSpace, 0.0f };
 
-    addAndMakeVisible(undoRedoPane);
+    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
+    nameEditor.setJustification(juce::Justification::centredLeft);
+    nameEditor.setTooltip("Ornament name");
 
-    addChildComponent(nodePane);
-    addChildComponent(symbolPane);
-    addChildComponent(publishPane);
+    port.onTransformChanged = [this](const juce::AffineTransform& viewTransform, float) {
+        canvas.viewTransform  = viewTransform;
+        canvas.modelTransform = viewTransform.inverted();
+    };
+
+    canvas.addMouseListener(&controller, true);
 }
 
-void OrnamentBuildPanel::BuildTitlebar::resized()
+void OrnamentBuildPanel::wireToolBar(OrnamentToolBar& toolBar, juce::UndoManager& undoManager)
 {
-    auto bounds = getContentBounds();
+    wireToolSelection(toolBar);
 
-    const int spacing          = juce::roundToInt(bounds.getWidth() * ArsNovaUI::Theme::contentSpacingRatio);
-    const int paneHeight       = bounds.getHeight();
-    const int nodePaneWidth    = nodePane.idealWidth(paneHeight);
-    const int undoRedoWidth    = undoRedoPane.idealWidth(paneHeight);
-    const int publishPaneWidth = publishPane.idealWidth(paneHeight);
-    const int symbolPaneWidth  = symbolPane.idealWidth(paneHeight);
+    wireClickModeMirror();
 
-    nodePane.setBounds(bounds.removeFromLeft(nodePaneWidth));
-    undoRedoPane.setBounds(bounds.removeFromRight(undoRedoWidth));
+    toolBar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().undo, "Undo", [&undoManager]() { undoManager.undo(); });
+    toolBar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().redo, "Redo", [&undoManager]() { undoManager.redo(); });
 
-    bounds.removeFromRight(spacing);
+    toolBar.publishButton->onClick = [this]() { publishOrnament(); };
 
-    publishPane.setBounds(bounds.removeFromRight(publishPaneWidth));
+    wireViewToggle(toolBar);
+}
 
-    bounds.removeFromRight(spacing);
+void OrnamentBuildPanel::wireViewToggle(OrnamentToolBar& toolBar)
+{
+    toolBar.symbolButton->onClick = [this]() {
+        if (view == BuildView::Figure) {
+            view = BuildView::Symbol;
+        }
+        else {
+            view = BuildView::Figure;
+        }
 
-    symbolPane.setBounds(bounds.removeFromRight(symbolPaneWidth));
+        applyView();
+    };
+}
+
+void OrnamentBuildPanel::wireClickModeMirror()
+{
+    controller.onClickModeChanged = [this]() {
+        if (controller.clickMode == OrnamentFigureController::ClickMode::PickHost) {
+            this->toolBar.nodePane.setSelectedButton(this->toolBar.hostButton);
+        }
+        else if (controller.arrowGestures.arrowMode) {
+            this->toolBar.nodePane.setSelectedButton(nullptr);
+        }
+        else {
+            this->toolBar.nodePane.setSelectedButton(this->toolBar.nodeButton);
+        }
+    };
+}
+
+void OrnamentBuildPanel::wireToolSelection(OrnamentToolBar& toolBar)
+{
+    toolBar.nodePane.onSelectionChanged = [this](const ArsNovaUI::IconButton* selected) {
+        if (selected == this->toolBar.hostButton) {
+            controller.switchClickMode(OrnamentFigureController::ClickMode::PickHost);
+        }
+        else if (selected == this->toolBar.nodeButton) {
+            controller.setArrowMode(false);
+            controller.switchClickMode(OrnamentFigureController::ClickMode::Build);
+        }
+        else {
+            controller.setArrowMode(true);
+        }
+    };
 }

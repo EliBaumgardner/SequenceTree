@@ -16,6 +16,10 @@
     keep separate counts. It can also say where it would go next without moving, and it runs note
     preview as well as playback.
 
+    The scripts it runs on its own - the script's advance, its modulator's choice and its global
+    setup - report what they print and the faults that stop them to the host it is given for that,
+    which may not move the walk or play.
+
     It only decides the path: TraversalDispatcher turns each step into MIDI and canvas updates. It
     uses no JUCE, so the tests run it on its own, and it never allocates on the audio thread.
     TraversalPool holds them, and TraversalSession starts and stops them.
@@ -114,6 +118,7 @@ public:
 
     ScriptGlobals*  sharedGlobals = nullptr;
     ScriptRunStack* scriptRuns    = nullptr;
+    ScriptHost*     reportHost    = nullptr;
 
 private:
 

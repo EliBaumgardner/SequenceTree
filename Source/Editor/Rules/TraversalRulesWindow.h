@@ -11,14 +11,18 @@
 #include <ArsNovaUI/Bars/PathBar.h>
 #include "RuleTabBar.h"
 #include "RuleTreePanel.h"
+#include "BottomPanel/RulesBottomPanel.h"
 #include "Core/Script/ScriptCompiler.h"
 
 /*
     The window for writing traversal rule scripts, laid out like a code editor: the rules in their
-    folders down the side, open rules as tabs, a path bar showing where the caret is, and the editor
-    with a status bar. Adding, renaming, moving and deleting rules and folders are undo steps on the
-    document, while each page keeps its own undo history for typing. Shortly after typing stops, the
-    text is compiled to mark errors and show the instruction count.
+    folders down the side, open rules as tabs, a path bar showing where the caret is, the editor, and
+    along the bottom a drawer whose bar shows the compile status and the caret's line and column,
+    with a Console of what the playing script prints and an Errors pane listing every compile error
+    and runtime fault, each taking the editor to its place when clicked.
+    Adding, renaming, moving and deleting rules and folders are undo steps on the document, while
+    each page keeps its own undo history for typing. Shortly after typing stops, the text is
+    compiled to mark errors and show the instruction count.
 
     The window never sends a rule to playback; AudioSnapshotPublisher does that on its own, so
     playback follows the rules whether or not the window is open. The window follows changes made
@@ -27,6 +31,7 @@
 */
 
 class TraversalRuleState;
+class PluginDocument;
 
 class TraversalRulesWindow : public juce::Component,
                              private juce::Timer,
@@ -35,7 +40,7 @@ class TraversalRulesWindow : public juce::Component,
 {
 public:
 
-    TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager);
+    TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, PluginDocument& document, AudioSnapshotPublisher& snapshots, AudioUIBridge& bridge, const std::atomic<bool>& isPlaying, ArsNovaUI::TerminalSession& terminalSession);
 
     ~TraversalRulesWindow() override;
 
@@ -48,7 +53,6 @@ public:
     static constexpr int defaultWidth      = 600;
     static constexpr int defaultHeight     = 360;
     static constexpr int minContentWidth   = 200;
-    static constexpr int statusBarHeight   = 18;
     static constexpr int minPanelWidth     = 96;
     static constexpr int defaultPanelWidth = 190;
     static constexpr int compileDelayMs    = 250;
@@ -57,21 +61,26 @@ public:
 
 private:
 
+    void configureWindowComponents(ArsNovaUI::CustomLookAndFeel& lookAndFeel);
+
     void addRule     (int folderId);
     void removeRule  (int ruleId);
     void removeFolder(int folderId);
     void makeRuleLive(int ruleId);
-    void syncWithRuleState ();
-    void refreshTabs ();
+
+    void syncWithRuleState();
+    void refreshTabs      ();
+    void syncRulePages    (TraversalRuleState& state);
 
     void viewRule(int ruleId);
     void closeTab(int ruleId);
 
-    void createPage   (int ruleId, const juce::String& source);
-    void compileViewedPage ();
-    void showCaretPosition ();
-    void setStatus    (const juce::String& text, bool isError);
-    void setPanelWidth(int newWidth);
+    void createPage       (int ruleId, const juce::String& source);
+    void compileViewedPage();
+    void showCompileStatus(const ScriptCompileResult& result);
+    void showCaretPosition();
+    void setPanelWidth    (int newWidth);
+    void goToLocation     (ErrorLogPane::Location location);
 
     void timerCallback    () override;
     void handleAsyncUpdate() override;
@@ -83,6 +92,8 @@ private:
 
     int clampPanelWidth(int newWidth) const;
     int outlineEntryAt (int line) const;
+
+    bool removeStalePages(TraversalRuleState& state);
 
     struct ViewedRule
     {
@@ -98,7 +109,8 @@ private:
 
     ArsNovaUI::CaptionLabel panelTitle;
 
-    RuleTreePanel treePanel;
+    RuleTreePanel    treePanel;
+    RulesBottomPanel bottomPanel;
 
     RuleTabBar  tabBar;
     ArsNovaUI::PathBar pathBar;
@@ -112,10 +124,5 @@ private:
 
     juce::Rectangle<int> editorArea;
 
-    juce::String statusText;
-    juce::String caretText;
-
     int panelWidth = defaultPanelWidth;
-
-    bool statusIsError = false;
 };

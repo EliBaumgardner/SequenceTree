@@ -43,6 +43,9 @@ Emitted<ValueType> ExpressionEmitter::emitExpression(const Expression& expressio
             return ValueType::Node;
         }
 
+        case ExpressionKind::Text:
+            return fail(diagnostics, "quoted text can only be printed, as in print(\"" + expression.name + "\")", expression);
+
         case ExpressionKind::Name:   return emitName(expression);
         case ExpressionKind::Field:  return emitField(expression);
         case ExpressionKind::Call:   return emitCall(expression);
@@ -254,18 +257,10 @@ Emitted<ValueType> ExpressionEmitter::emitCall(const Expression& expression)
         return fail(diagnostics, "'" + expression.name + "' takes " + std::to_string(parameterTypes.size()) + " values", expression);
     }
 
-    for (std::size_t index = 0; index < parameterTypes.size(); ++index) {
-        const Expression& argument = *expression.arguments[index];
+    const EmitStatus arguments = emitArguments(parameterTypes, expression);
 
-        const Emitted<ValueType> argumentType = emitExpression(argument);
-
-        if (! argumentType) {
-            return std::unexpected(argumentType.error());
-        }
-
-        if (!emitConversion(*argumentType, parameterTypes[index])) {
-            return fail(diagnostics, "this should be " + std::string(ScriptTypes::typeName(parameterTypes[index])), argument);
-        }
+    if (! arguments) {
+        return std::unexpected(arguments.error());
     }
 
     if (isBuiltin) {
@@ -425,4 +420,23 @@ Emitted<ScriptOpcode> ExpressionEmitter::binaryOpcode(const Expression& expressi
     }
 
     return fail(diagnostics, "this operator cannot be used between two values", expression);
+}
+
+EmitStatus ExpressionEmitter::emitArguments(const std::vector<ValueType>& parameterTypes, const Expression& expression)
+{
+    for (std::size_t index = 0; index < parameterTypes.size(); ++index) {
+        const Expression& argument = *expression.arguments[index];
+
+        const Emitted<ValueType> argumentType = emitExpression(argument);
+
+        if (! argumentType) {
+            return std::unexpected(argumentType.error());
+        }
+
+        if (! emitConversion(*argumentType, parameterTypes[index])) {
+            return fail(diagnostics, "this should be " + std::string(ScriptTypes::typeName(parameterTypes[index])), argument);
+        }
+    }
+
+    return {};
 }

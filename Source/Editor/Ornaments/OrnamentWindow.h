@@ -7,23 +7,26 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The window for editing ornaments: the build panel for the chosen ornament on the left, and the
-    list of libraries on the right, whose width is set by dragging its edge. Undo and redo inside it
-    act on the ornaments' own history, kept apart from the graph's; every other key command goes on
-    to the editor, and Escape leaves the build panel's modes.
+    The window for editing the patch's ornaments: the build panel for the chosen ornament on the
+    left with no bar of its own, and the list of the patch's libraries on the right, whose width
+    is set by dragging its edge and which can be dragged shut until only the bar of tools beside
+    its resizer shows. It opens with the list at its narrowest width. Undo and redo inside it act
+    on the ornaments' own history, kept apart from the graph's; every other key command goes on to
+    the editor, and Escape leaves the build panel's modes.
 
     It opens in a pop-up when the bottom bar's ornament button asks, and, having no parent, sets its
     own look-and-feel.
 */
 
 class OrnamentLibraries;
+class PublishedLibraries;
 
 class OrnamentWindow : public juce::Component, public juce::ApplicationCommandTarget
 {
 public:
 
-    OrnamentWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, juce::ValueTree canvasSettings, juce::UndoManager& undoManager,
-                   juce::ApplicationCommandManager& commandManager);
+    OrnamentWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
+                   juce::UndoManager& undoManager, juce::ApplicationCommandManager& commandManager);
     ~OrnamentWindow() override;
 
     void paint  (juce::Graphics& graphics) override;
@@ -41,6 +44,8 @@ public:
 
     static constexpr juce::Point<float> openingScale { 1.0f, 2.0f };
 
+    static constexpr int borderWidth = 1;
+
 private:
 
     juce::UndoManager&               undoManager;
@@ -48,6 +53,6 @@ private:
 
     int selectionPanelWidth = 0;
 
-    OrnamentBuildPanel     buildPanel;
     OrnamentSelectionPanel selectionPanel;
+    OrnamentBuildPanel     buildPanel;
 };

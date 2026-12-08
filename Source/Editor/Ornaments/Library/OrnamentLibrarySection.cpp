@@ -5,44 +5,18 @@
 #include <ArsNovaUI/Menus/Dialog.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
+#include "Processor/Document/Ornaments/PublishedLibraries.h"
 
 #include <algorithm>
 
-OrnamentLibrarySection::OrnamentLibrarySection(OrnamentLibraries& ornamentLibraries, juce::ValueTree library, juce::UndoManager& undoManager)
-    : library          (library),
-      ornamentLibraries(ornamentLibraries),
-      undoManager      (undoManager),
-      nameEditor       (undoManager)
+OrnamentLibrarySection::OrnamentLibrarySection(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree library, juce::UndoManager& undoManager)
+    : library           (library),
+      ornamentLibraries (ornamentLibraries),
+      publishedLibraries(publishedLibraries),
+      undoManager       (undoManager),
+      nameEditor        (undoManager)
 {
-    nameEditor.autoFitText = true;
-    nameEditor.fontStyle   = ArsNovaUI::Theme::FontStyle::SemiBold;
-
-    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
-    nameEditor.setJustification(juce::Justification::centredLeft);
-    nameEditor.bindEditor(library, ValueTreeIdentifiers::LibraryName);
-    nameEditor.setTooltip("Library name");
-
-    foldButton.icon    = &ArsNovaUI::IconLibrary::get().chevronUp;
-    foldButton.onClick = [this]() { toggleFold(); };
-    foldButton.setTooltip("Fold library");
-
-    addCard.onClick = [this]() { addOrnament(); };
-
-    addCard.painter = [this](juce::Graphics& graphics, juce::Rectangle<float> bounds, const ArsNovaUI::ButtonState& state) {
-        ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
-
-        const auto card = bounds.reduced(ArsNovaUI::Theme::borderThickness);
-
-        lookAndFeel.drawButtonTile(graphics, card, state);
-
-        graphics.setColour(lookAndFeel.borderColour);
-        graphics.drawRoundedRectangle(card, ArsNovaUI::Theme::paneCornerRadius, ArsNovaUI::Theme::borderThickness);
-
-        lookAndFeel.drawIcon(graphics, card.withSizeKeepingCentre(addGlyphSide, addGlyphSide), ArsNovaUI::IconLibrary::get().add, state);
-    };
-
-    addCard.setTooltip("Add ornament");
-    addCard.setSize(OrnamentTile::tileWidth, OrnamentTile::tileHeight);
+    configureLibraryControls();
 
     addAndMakeVisible(nameEditor);
     addAndMakeVisible(foldButton);
@@ -136,6 +110,37 @@ int OrnamentLibrarySection::heightForWidth(int width) const
     return headerHeight + tileGap + rows * (OrnamentTile::tileHeight + tileGap);
 }
 
+void OrnamentLibrarySection::configureLibraryControls()
+{
+    nameEditor.autoFitText = true;
+    nameEditor.fontStyle   = ArsNovaUI::Theme::FontStyle::SemiBold;
+    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
+    nameEditor.setJustification(juce::Justification::centredLeft);
+    nameEditor.bindEditor(library, ValueTreeIdentifiers::LibraryName);
+    nameEditor.setTooltip("Library name");
+
+    foldButton.icon    = &ArsNovaUI::IconLibrary::get().chevronUp;
+    foldButton.onClick = [this]() { toggleFold(); };
+    foldButton.setTooltip("Fold library");
+
+    addCard.onClick = [this]() { addOrnament(); };
+    addCard.setTooltip("Add ornament");
+    addCard.setSize(OrnamentTile::tileWidth, OrnamentTile::tileHeight);
+
+    addCard.painter = [this](juce::Graphics& graphics, juce::Rectangle<float> bounds, const ArsNovaUI::ButtonState& state) {
+        ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+
+        const auto card = bounds.reduced(ArsNovaUI::Theme::borderThickness);
+
+        lookAndFeel.drawButtonTile(graphics, card, state);
+
+        graphics.setColour(lookAndFeel.borderColour);
+        graphics.drawRoundedRectangle(card, ArsNovaUI::Theme::paneCornerRadius, ArsNovaUI::Theme::borderThickness);
+
+        lookAndFeel.drawIcon(graphics, card.withSizeKeepingCentre(addGlyphSide, addGlyphSide), ArsNovaUI::IconLibrary::get().add, state);
+    };
+}
+
 void OrnamentLibrarySection::toggleFold()
 {
     if (fold == Fold::Open) {
@@ -175,13 +180,13 @@ void OrnamentLibrarySection::showMenu()
 
     const juce::String libraryUid = properties.libraryUid;
 
-    const auto libraryFolder = ornamentLibraries.libraryFolders.find(libraryUid);
+    const auto libraryFolder = publishedLibraries.libraryFolders.find(libraryUid);
 
-    juce::File revealed = ornamentLibraries.folder;
+    juce::File revealed = publishedLibraries.folder;
 
     ArsNovaUI::ContextMenu menu;
 
-    if (libraryFolder != ornamentLibraries.libraryFolders.end()) {
+    if (libraryFolder != publishedLibraries.libraryFolders.end()) {
         revealed = libraryFolder->second.folder;
     }
 
@@ -201,10 +206,12 @@ void OrnamentLibrarySection::confirmRemove()
     ArsNovaUI::Dialog dialog;
 
     dialog.title   = "Remove library";
-    dialog.message = "Remove \"" + name + "\"? Its folder moves to the Trash.";
+    dialog.message = "Remove \"" + name + "\" from this patch? Its folder on disk stays.";
 
     dialog.addButton("Remove", [&libraries = ornamentLibraries, &undoManager = undoManager, uid]() {
-        libraries.removeLibrary(uid, undoManager);
+        undoManager.beginNewTransaction();
+
+        libraries.removeLibrary(uid, &undoManager);
     });
 
     dialog.addButton("Cancel", nullptr);

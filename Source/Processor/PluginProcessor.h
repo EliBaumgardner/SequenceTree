@@ -12,12 +12,15 @@
 #include "Processor/AudioModel/AudioSnapshotPublisher.h"
 #include "PluginDocument.h"
 
+#include <ArsNovaUI/Terminal/TerminalSession.h>
+
 /*
     The plugin as the host sees it, and the owner of everything the sound depends on: the saved
     document (graph, rules, ornaments, undo history, patch and canvas settings, beside the host
     parameters), the copy of it the audio thread plays, playback itself, and the outputs to the
-    canvas and to a virtual MIDI port. The editor window is separate and optional, so closing it
-    loses nothing.
+    canvas and to a virtual MIDI port. It also owns the shell that runs in the rules window's
+    terminal, so the shell and its screen outlive the window. The editor window is separate and
+    optional, so closing it loses nothing.
 
     Each audio block it outputs only MIDI: it reads the current snapshot, the parameters and the
     host's transport, follows the host's play state, tempo and position (catching up silently after
@@ -116,10 +119,14 @@ public:
 
     VirtualMidiOutput virtualMidiOutput;
 
+    ArsNovaUI::TerminalSession projectTerminal;
+
     JUCE_DECLARE_WEAK_REFERENCEABLE (SequenceTreeAudioProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SequenceTreeAudioProcessor)
 
 private:
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    bool                                                       acceptsRestoredTree(const juce::ValueTree& restoredTree);
+    bool                                                       readSavedState(const void* data, int sizeInBytes);
 };

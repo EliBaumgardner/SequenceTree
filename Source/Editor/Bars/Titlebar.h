@@ -7,7 +7,7 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "PatchControls.h"
 #include "MenuFieldRow.h"
-#include "Editor/Canvas/NodeController.h"
+#include "Editor/Canvas/Gestures/NodeController.h"
 
 /*
     The bar along the top of the editor, for playback, editing and what new nodes are: play and

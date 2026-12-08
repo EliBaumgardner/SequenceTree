@@ -1,9 +1,10 @@
 #include "TraversalPool.h"
 
 #include <cassert>
+
 TraversalPool::TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule)
     : nodeStateRows(rowCapacity),
-      slots(static_cast<std::size_t>(capacity))
+      slots        (static_cast<std::size_t>(capacity))
 {
     assert(capacity > 0);
 
@@ -16,9 +17,38 @@ TraversalPool::TraversalPool(int capacity, int rowCapacity, const TraversalRule&
     }
 }
 
-bool TraversalRuntime::isSpawned() const noexcept [[clang::nonblocking]]
+void TraversalPool::erase(int runId) noexcept [[clang::nonblocking]]
 {
-    return asFlag || asCrossTree;
+    const int index = findSlotIndex(runId);
+
+    if (index == -1) {
+        return;
+    }
+
+    Slot& slot = slots[static_cast<std::size_t>(index)];
+
+    slot.entry.second.logic.childSelector.nodeState.clear();
+
+    slot.active = false;
+    --activeCount;
+    ++epoch;
+}
+
+void TraversalPool::clear() noexcept [[clang::nonblocking]]
+{
+    nodeStateRows.resetAll();
+
+    for (int owner = 0; owner < slotCount(); ++owner) {
+        Slot& slot = slots[static_cast<std::size_t>(owner)];
+
+        slot.active = false;
+
+        slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
+    }
+
+    activeCount        = 0;
+    globals.generation = 0;
+    ++epoch;
 }
 
 TraversalPool::Instance* TraversalPool::find(int runId) noexcept [[clang::nonblocking]]
@@ -62,7 +92,7 @@ TraversalPool::Instance* TraversalPool::acquire(int runId, int rootId, const Tra
         slot.entry.second.logic.script            = script;
         slot.entry.second.logic.sharedGlobals     = &globals;
         slot.entry.second.logic.scriptRuns        = &scriptRuns;
-
+        slot.entry.second.logic.reportHost        = reportHost;
         ++activeCount;
         ++epoch;
 
@@ -70,40 +100,6 @@ TraversalPool::Instance* TraversalPool::acquire(int runId, int rootId, const Tra
     }
 
     return nullptr;
-}
-
-void TraversalPool::erase(int runId) noexcept [[clang::nonblocking]]
-{
-    const int index = findSlotIndex(runId);
-
-    if (index == -1) {
-        return;
-    }
-
-    Slot& slot = slots[static_cast<std::size_t>(index)];
-
-    slot.entry.second.logic.childSelector.nodeState.clear();
-
-    slot.active = false;
-    --activeCount;
-    ++epoch;
-}
-
-void TraversalPool::clear() noexcept [[clang::nonblocking]]
-{
-    nodeStateRows.resetAll();
-
-    for (int owner = 0; owner < slotCount(); ++owner) {
-        Slot& slot = slots[static_cast<std::size_t>(owner)];
-
-        slot.active = false;
-
-        slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
-    }
-
-    activeCount        = 0;
-    globals.generation = 0;
-    ++epoch;
 }
 
 bool TraversalPool::empty() const noexcept [[clang::nonblocking]]
@@ -160,4 +156,9 @@ int TraversalPool::findSlotIndex(int runId) const noexcept [[clang::nonblocking]
     }
 
     return -1;
+}
+
+bool TraversalRuntime::isSpawned() const noexcept [[clang::nonblocking]]
+{
+    return asFlag || asCrossTree;
 }

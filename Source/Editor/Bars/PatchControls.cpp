@@ -14,29 +14,34 @@ PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueT
       patchFolder(patchFolder),
       nameEditor (nameUndoManager)
 {
-    nameEditor.fontStyle      = ArsNovaUI::Theme::FontStyle::Regular;
-    nameEditor.onEditFinished = [this]() { renamePatch(); };
-    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
-    nameEditor.setJustification(juce::Justification::centred);
-    nameEditor.bindEditor(patch, ValueTreeIdentifiers::PatchName);
-    nameEditor.setTooltip("Rename the patch");
-
-    saveButton.icon    = &ArsNovaUI::IconLibrary::get().save;
-    saveButton.onClick = [this]() { savePatch(nullptr); };
-    saveButton.setTooltip("Save the patch");
-
-    openButton.icon    = &ArsNovaUI::IconLibrary::get().chevronDown;
-    openButton.onClick = [this]() { showPatchMenu(); };
-    openButton.setTooltip("Open a saved patch");
-
+    configureComponents();
 
     addAndMakeVisible(nameEditor);
     addAndMakeVisible(saveButton);
     addAndMakeVisible(openButton);
 
+    nameEditor.bindEditor(patch, ValueTreeIdentifiers::PatchName);
     saveButton.setEnabled(processor.document.unsavedChanges.hasChanges.load());
 
     processor.document.unsavedChanges.addChangeListener(this);
+}
+
+void PatchControls::configureComponents()
+{
+    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
+    nameEditor.setJustification(juce::Justification::centred);
+
+    nameEditor.fontStyle = ArsNovaUI::Theme::FontStyle::Regular;
+    openButton.icon      = &ArsNovaUI::IconLibrary::get().chevronDown;
+    saveButton.icon      = &ArsNovaUI::IconLibrary::get().save;
+
+    nameEditor.onEditFinished = [this]() { renamePatch(); };
+    saveButton.onClick        = [this]() { savePatch(nullptr); };
+    openButton.onClick        = [this]() { showPatchMenu(); };
+
+    nameEditor.setTooltip("Rename the patch");
+    saveButton.setTooltip("Save the patch");
+    openButton.setTooltip("Open a saved patch");
 }
 
 PatchControls::~PatchControls()
@@ -79,8 +84,7 @@ int PatchControls::idealWidth(int height) const
     const int buttonWidth = juce::roundToInt((height - inset * 2) * ArsNovaUI::Theme::buttonAspectRatio);
 
     const juce::String sampleName = "Untitled" + juce::String::repeatedString("0", nameExtraCharacterCount);
-
-    const juce::Font nameFont = ArsNovaUI::CustomLookAndFeel::get(*this).font(nameEditor.fontStyle, nameEditor.fontHeight);
+    const juce::Font   nameFont   = ArsNovaUI::CustomLookAndFeel::get(*this).font(nameEditor.fontStyle, nameEditor.fontHeight);
 
     const int nameWidth = juce::roundToInt(std::ceil(nameFont.getStringWidthFloat(sampleName)));
 
@@ -126,7 +130,6 @@ void PatchControls::leavePatch(std::function<void()> proceed)
         }
     });
 
-    dialog.addButton("Cancel", nullptr);
     dialog.show(*this);
 }
 

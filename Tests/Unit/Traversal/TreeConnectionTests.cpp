@@ -1,0 +1,130 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "Core/Traversal/TraversalLogic.h"
+#include "Support/TraversalShapes.h"
+#include "Support/TraversalWalks.h"
+
+#include <vector>
+
+TEST_CASE("a stepped into tree loops as many times as its loop limit, then returns home", "[traversal]")
+{
+    SECTION("loop limit 1 passes through once") {
+        const std::vector<int> expected { 1, 2, 5, 6, 1, 2, 5, 6, 1 };
+
+        CHECK(walkPrimary(stepIntoTreeShape(1), 1, 8, NativeTraversalRule::instance()) == expected);
+    }
+
+    SECTION("loop limit 2 loops twice") {
+        const std::vector<int> expected { 1, 2, 5, 6, 5, 6, 1, 2, 5, 6, 5, 6, 1 };
+
+        CHECK(walkPrimary(stepIntoTreeShape(2), 1, 12, NativeTraversalRule::instance()) == expected);
+    }
+
+    SECTION("loop limit 0 never returns home") {
+        const std::vector<int> expected { 1, 2, 5, 6, 5, 6, 5, 6, 5, 6, 5 };
+
+        CHECK(walkPrimary(stepIntoTreeShape(0), 1, 10, NativeTraversalRule::instance()) == expected);
+    }
+}
+
+TEST_CASE("a traversal arrow relocates the walker onto the other tree for good", "[traversal]")
+{
+    GraphSnapshot::Node leaving = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 5 });
+
+    leaving.connections[0].isTreeJump = true;
+
+    const GraphSnapshot::NodeMap nodes = makeMap({
+        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        leaving,
+        makeNode(5, 0, NodeInfo::Kind::Root, 2, { 6 }),
+        makeNode(6, 5, NodeInfo::Kind::Node,     1, {})
+    });
+
+    const std::vector<int> expected { 1, 2, 1, 2, 5, 6, 5, 6, 5 };
+
+    CHECK(walkPrimary(nodes, 1, 8, NativeTraversalRule::instance()) == expected);
+
+    NodeRowSlab rows(ownRowCapacity);
+
+    TraversalLogic logic;
+
+    TraversalLogic::StepResult jump;
+
+    logic.childSelector.nodeState.bind(rows, 0);
+
+    logic.reset(1, TraversalInfo::Settings {});
+    logic.begin(nodes, 1, 0);
+
+    for (int step = 0; step < 4; ++step) {
+        jump = logic.handleNodeEvent(nodes);
+    }
+
+    CHECK(jump.kind == TraversalLogic::StepResult::Kind::JumpedToTree);
+    CHECK(jump.jumpedFromRootId == 1);
+    CHECK(jump.enteredId == 5);
+    CHECK(logic.rootId == 5);
+}
+
+TEST_CASE("a traversal arrow on the voiced alternative relocates the walker", "[traversal]")
+{
+    const std::vector<int> expected { 1, 2, 1, 2, 10, 5, 6, 5, 6, 5, 6, 5 };
+
+    CHECK(walkPrimary(alternativeShapeWithTreeJump(10, 1), 1, 10, NativeTraversalRule::instance()) == expected);
+}
+
+TEST_CASE("a host's traversal arrow waits while one of its alternatives is voiced", "[traversal]")
+{
+    const std::vector<int> expected { 1, 2, 1, 2, 10, 1, 2, 11, 1, 2, 5, 6, 5 };
+
+    CHECK(walkPrimary(alternativeShapeWithTreeJump(2, 2), 1, 10, NativeTraversalRule::instance()) == expected);
+}
+
+TEST_CASE("a cross root tree connection fires on its count limit and holds for its switch count", "[traversal]")
+{
+    GraphSnapshot::Node host        = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 5, 7 });
+    GraphSnapshot::Node foreignRoot = makeNode(5, 0, NodeInfo::Kind::Root, 2, {});
+
+    host.connections[0].isCrossRoot = true;
+    host.connections[1].isCrossRoot = true;
+    foreignRoot.switchCountLimit    = 3;
+
+    host.connections[1].disabledTraversals.push_back(TraversalInfo::Key {});
+
+    const GraphSnapshot::NodeMap nodes = makeMap({
+        host,
+        foreignRoot,
+        makeNode(7, 0, NodeInfo::Kind::Root, 1, {})
+    });
+
+    const std::vector<int> expected     { 0, 1, 1, 1, 0, 1, 1, 1 };
+    const std::vector<int> neverEntered { 1, 1, 1, 1 };
+
+    NodeRowSlab rows(ownRowCapacity);
+
+    TraversalLogic logic;
+
+    std::vector<int> spawned;
+    std::vector<int> spawnedPerVisit;
+
+    logic.childSelector.nodeState.bind(rows, 0);
+
+    logic.reset(1, TraversalInfo::Settings {});
+    logic.begin(nodes, 1, 0);
+
+    spawned.reserve(TraversalLogic::maxCrossTreeTargets);
+
+    for (int visit = 0; visit < 8; ++visit) {
+        logic.advanceCrossTreeCounts(nodes, spawned);
+
+        const int spawnedThisVisit = static_cast<int>(spawned.size());
+
+        spawnedPerVisit.push_back(spawnedThisVisit);
+
+        if (!spawned.empty()) {
+            CHECK(spawned.front() == 5);
+        }
+    }
+
+    CHECK(spawnedPerVisit == expected);
+    CHECK(walkPrimary(nodes, 1, 3, NativeTraversalRule::instance()) == neverEntered);
+}

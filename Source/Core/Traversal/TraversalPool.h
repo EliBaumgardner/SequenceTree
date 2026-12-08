@@ -14,7 +14,8 @@
     a run id, beside a record of whether a traversal flag or a jump from another tree started it,
     where it came from, and whether it is waiting to be removed. A counter that changes whenever a
     traversal starts or stops lets the session skip its work when nothing changed, and the pool
-    keeps the script variables its traversals share. Its traversals also share one block of memory,
+    keeps the script variables its traversals share and the host their own scripts report what they
+    print to. Its traversals also share one block of memory,
     sized when it is made, for what each remembers about the nodes it passes: a traversal's part is
     given back when it is removed or the pool is cleared, while one that has ended keeps it, since
     it can resume with its counts.
@@ -90,6 +91,8 @@ public:
     int previewVisitCount = 1;
 
     const RTScript* script = nullptr;
+
+    ScriptHost* reportHost = nullptr;
 
     ScriptGlobals  globals;
     ScriptRunStack scriptRuns;

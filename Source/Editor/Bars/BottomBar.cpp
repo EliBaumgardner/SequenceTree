@@ -18,29 +18,40 @@ BottomBar::BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce:
       paintPanel    (nodeCanvas, colourPresets, graphDocument.undoManager),
       bindPane      (graphDocument.canvasSettings, graphDocument.undoManager)
 {
-    paintTool = &paintPane.addButton(ArsNovaUI::IconLibrary::get().brush, "Brush",
-        [this]() {
-            if (this->nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
-                this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+    configureComponents();
 
-                return;
-            }
+    addAndMakeVisible(paintPane);
+    addAndMakeVisible(toolPane);
 
-            this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+    addAndMakeVisible(bindPane);
+    addAndMakeVisible(ornamentPane);
+}
 
-            paintPanel.setPaintMode(paintPanel.paintLayer);
-        });
+void BottomBar::configureComponents() {
+    paintTool = &paintPane.addButton(ArsNovaUI::IconLibrary::get().brush, "Brush", [this]()
+            {
+                 if (this->nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
+                     this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+
+                     return;
+                 }
+
+                 this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+
+                 paintPanel.setPaintMode(paintPanel.paintLayer);
+            });
 
 
-    spanTool = &toolPane.addButton(ArsNovaUI::IconLibrary::get().dashedBox, "Node Span",
-        [this]() {
-            if (this->nodeCanvas.activeTool == NodeCanvas::CanvasTool::Span) {
-                this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
-                return;
-            }
+    spanTool = &toolPane.addButton(ArsNovaUI::IconLibrary::get().dashedBox, "Node Span", [this]()
+            {
+               if (this->nodeCanvas.activeTool == NodeCanvas::CanvasTool::Span) {
+                   this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
 
-            this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Span);
-        });
+                   return;
+               }
+
+               this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+            });
 
 
     paintTool->state.look = ArsNovaUI::ButtonState::Look::Raised;
@@ -54,12 +65,6 @@ BottomBar::BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce:
     toolPane.look     = ArsNovaUI::ButtonPane::Look::Flat;
     bindPane.look     = ArsNovaUI::ButtonPane::Look::Flat;
     ornamentPane.look = ArsNovaUI::ButtonPane::Look::Flat;
-
-    addAndMakeVisible(paintPane);
-    addAndMakeVisible(toolPane);
-
-    addAndMakeVisible(bindPane);
-    addAndMakeVisible(ornamentPane);
 }
 
 void BottomBar::resized()
