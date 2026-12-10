@@ -177,15 +177,7 @@ void Titlebar::configureQuaverPane()
     auto countFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit);
 
     quaverTool = &quaverPane.addButton(ArsNovaUI::IconLibrary::get().quaver, "Note",
-        [this]() {
-            if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::NotePreview) {
-                nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
-
-                return;
-            }
-
-            nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
-        });
+        [this]() { nodeCanvas.toggleTool(NodeCanvas::CanvasTool::NotePreview); });
 
     quaverTool->state.look   = ArsNovaUI::ButtonState::Look::Raised;
     quaverTool->onRightClick = [this]() { showQuaverMenu(); };
@@ -202,7 +194,7 @@ void Titlebar::configureQuaverPane()
 
 void Titlebar::configureDisplaySelector()
 {
-    auto addDisplayMode = [this](int itemId, juce::String label, NodeInfo::DisplayMode mode) {
+    auto addDisplayMode = [this](int itemId, juce::String label, Node::DisplayMode mode) {
         displaySelector.addItem(itemId, std::move(label), [this, mode]() {
             nodeCanvas.setDisplayMode(mode);
 
@@ -215,12 +207,12 @@ void Titlebar::configureDisplaySelector()
     displaySelector.labelEditor.autoFitText = false;
     displaySelector.leadingIcon             = &ArsNovaUI::IconLibrary::get().eye;
 
-    addDisplayMode(1, "pitch",       NodeInfo::DisplayMode::Pitch);
-    addDisplayMode(2, "velocity",    NodeInfo::DisplayMode::Velocity);
-    addDisplayMode(3, "countLimit",  NodeInfo::DisplayMode::CountLimit);
-    addDisplayMode(4, "channel",     NodeInfo::DisplayMode::Channel);
-    addDisplayMode(5, "repeatValue", NodeInfo::DisplayMode::RepeatValue);
-    addDisplayMode(6, "probability", NodeInfo::DisplayMode::Probability);
+    addDisplayMode(1, "pitch",       Node::DisplayMode::Pitch);
+    addDisplayMode(2, "velocity",    Node::DisplayMode::Velocity);
+    addDisplayMode(3, "countLimit",  Node::DisplayMode::CountLimit);
+    addDisplayMode(4, "channel",     Node::DisplayMode::Channel);
+    addDisplayMode(5, "repeatValue", Node::DisplayMode::RepeatValue);
+    addDisplayMode(6, "probability", Node::DisplayMode::Probability);
 
     displaySelector.setSelectedItem(1);
 }

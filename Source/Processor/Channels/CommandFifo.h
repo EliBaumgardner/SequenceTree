@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Model/TrustedNonblocking.h"
+#include "Core/TrustedNonblocking.h"
 #include <juce_core/juce_core.h>
 #include <array>
 #include <atomic>

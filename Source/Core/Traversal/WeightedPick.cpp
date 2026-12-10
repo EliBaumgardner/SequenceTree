@@ -24,8 +24,8 @@ bool WeightedPick::draw(int randomValue) noexcept [[clang::nonblocking]]
         return false;
     }
 
-    if (selectionSpan < GraphSnapshot::Node::probabilityScale) {
-        selectionSpan = GraphSnapshot::Node::probabilityScale;
+    if (selectionSpan < NodeInfo::maximumProbability) {
+        selectionSpan = NodeInfo::maximumProbability;
     }
 
     pick = randomValue % selectionSpan;

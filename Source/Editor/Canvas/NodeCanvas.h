@@ -4,7 +4,7 @@
 #include <map>
 #include <unordered_set>
 
-#include "Core/Model/NodeInfo.h"
+#include "Editor/Nodes/Node.h"
 #include "NodeArrowCanvas.h"
 #include "Editor/Canvas/Gestures/CanvasToolHandler.h"
 #include "Editor/Paint/ValueField.h"
@@ -56,20 +56,22 @@ public:
     void updateApplied    (const AsyncUpdate& update) override;
 
     void setActiveTool(CanvasTool tool);
+    void toggleTool   (CanvasTool tool);
 
     void applyViewTransform(const juce::AffineTransform& newViewTransform, float zoom);
     void setPlaybackActive (bool shouldPlay);
 
-    void setDisplayMode     (NodeInfo::DisplayMode mode);
+    void setDisplayMode     (Node::DisplayMode mode);
     void setInterceptsClicks(bool shouldIntercept, bool shouldChildrenIntercept);
     void resetTrail         (int trailId);
     void fadeFlagArrows     (juce::Point<float> cursor);
-    void clearHighlights ();
-    void clearOutlines ();
+    void clearHighlights    ();
+    void clearOutlines      ();
 
     void resetAllProgress ();
     void pauseAllProgress ();
     void resumeAllProgress ();
+    void hideLiveTrails    (bool hidden);
 
     juce::Point<int> drawnPosition(const juce::ValueTree& nodeTree) const override;
 
@@ -87,9 +89,10 @@ public:
 
     CanvasToolHandler::MouseTargets mouseTargets;
 
-    bool playbackActive = false;
+    bool playbackActive   = false;
+    bool liveTrailsHidden = false;
 
-    NodeInfo::DisplayMode displayMode = NodeInfo::DisplayMode::Pitch;
+    Node::DisplayMode displayMode = Node::DisplayMode::Pitch;
 
     std::function<void(CanvasTool)> onActiveToolChanged;
 

@@ -8,6 +8,7 @@
 #include "PatchControls.h"
 #include "MenuFieldRow.h"
 #include "Editor/Canvas/Gestures/NodeController.h"
+#include "Editor/Nodes/Node.h"
 
 /*
     The bar along the top of the editor, for playback, editing and what new nodes are: play and
@@ -39,7 +40,7 @@ public:
 
     int narrowestWidth();
 
-    std::function<void(NodeInfo::DisplayMode)> onDisplayModeChanged;
+    std::function<void(Node::DisplayMode)> onDisplayModeChanged;
 
     PatchControls patchControls;
 

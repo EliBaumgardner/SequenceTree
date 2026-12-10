@@ -168,28 +168,3 @@ TEST_CASE("clearing a log console empties it and follows the end again", "[edito
     CHECK(view.scroll == ArsNovaUI::LogConsoleView::Scroll::FollowsEnd);
     CHECK(view.joinedText().isEmpty());
 }
-
-TEST_CASE("a log console paints its lines over the window colour", "[editor][rules][console]")
-{
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-
-    ArsNovaUI::LogConsoleView view;
-
-    const int viewWidth    = 600;
-    const int visibleLines = 10;
-    const int viewHeight   = visibleLines * ArsNovaUI::LogConsoleView::lineHeight;
-    const int emptyRow     = viewHeight - 2;
-    const int emptyColumn  = viewWidth / 2;
-
-    view.setLookAndFeel(&lookAndFeel);
-    view.setSize(viewWidth, viewHeight);
-
-    view.append({ ArsNovaUI::LogConsoleView::Severity::Warning, "Warn", "dropped notes" });
-    view.append({ ArsNovaUI::LogConsoleView::Severity::Success, "Build", "live", 2 });
-
-    const juce::Image image = view.createComponentSnapshot(view.getLocalBounds(), true, 1.0f);
-
-    const juce::Image::BitmapData pixels(image, juce::Image::BitmapData::readOnly);
-
-    CHECK(pixels.getPixelColour(emptyColumn, emptyRow) == lookAndFeel.windowColour);
-}

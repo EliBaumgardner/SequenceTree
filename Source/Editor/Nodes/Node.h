@@ -26,6 +26,8 @@ class Node : public ArsNovaUI::CanvasNode, public juce::SettableTooltipClient
 {
 public:
 
+    enum class DisplayMode { Pitch, Velocity, Duration, CountLimit, Channel, RepeatValue, Probability };
+
     explicit Node(juce::UndoManager& undoManager);
 
     void configureEditors();
@@ -34,7 +36,7 @@ public:
     void resized() override;
 
     void incrementNodeValue(int incrementValue);
-    void setDisplayMode    (NodeInfo::DisplayMode mode);
+    void setDisplayMode    (Node::DisplayMode mode);
 
     void setHoverVisual    (bool isHovered) override;
     void setHighlightVisual(int runId, bool isHighlighted, juce::Colour colour);
@@ -63,7 +65,7 @@ public:
 
     juce::ValueTree midiNoteData;
 
-    NodeInfo::DisplayMode mode = NodeInfo::DisplayMode::Pitch;
+    Node::DisplayMode mode = Node::DisplayMode::Pitch;
 
     ArsNovaUI::ValueEditor countEditor;
     ArsNovaUI::ValueEditor switchCountEditor;

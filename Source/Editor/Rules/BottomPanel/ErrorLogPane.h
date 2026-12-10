@@ -2,7 +2,6 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <ArsNovaUI/Buttons/ButtonPane.h>
 #include <ArsNovaUI/RowList.h>
 
 #include "Core/Script/ScriptCompiler.h"
@@ -21,9 +20,8 @@
     faults that stopped the playing script: why it stopped, then the function and line it was in
     and each caller out to main. The same fault again only raises its count, and faults of a script
     that has since been replaced are cleared. Clicking any row asks the owner to take the editor to
-    that place. A button above the rows asks for every problem to be typed into the terminal, and
-    it words the problems two ways, by the workspace file each is in: a summary for a person or a
-    command-line tool to read, and a structured report for the workspace's diagnostics file.
+    that place. It also words every problem, by the workspace file each is in, as a structured
+    report for the workspace's diagnostics file.
 
     RulesBottomPanel owns it and hands it compile results and faults, with the debug session that
     turns a fault's instructions into functions and lines.
@@ -45,8 +43,6 @@ public:
     void rebuildRows     ();
 
     int addFault(const BridgeCommands::RuntimeFaultCommand& command, const RulesDebugSession& session, const juce::String& ruleName);
-
-    juce::String problemSummary(const ProjectWorkspaceSync& workspace) const;
 
     juce::var problemReport(const ProjectWorkspaceSync& workspace) const;
 
@@ -73,14 +69,9 @@ public:
         int repeatCount = 1;
     };
 
-    static constexpr int maxFaults     = 32;
-    static constexpr int toolbarHeight = 22;
-    static constexpr int toolbarWidth  = 140;
+    static constexpr int maxFaults = 32;
 
     std::function<void(Location)> onNavigateToLocation;
-    std::function<void()>         onSendToTerminal;
-
-    ArsNovaUI::ButtonPane toolbar;
 
     juce::Viewport viewport;
 

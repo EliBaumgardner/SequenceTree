@@ -46,6 +46,24 @@ void NodeController::mouseDown(const juce::MouseEvent& e)
     graphGesture      = GraphGesture::None;
     draggingValueNode = nullptr;
 
+    if (e.mods.isAltDown() && e.mods.isLeftButtonDown()) {
+        graphGesture = GraphGesture::ToolToggle;
+
+        if (dynamic_cast<Node*>(e.eventComponent) == nullptr) {
+            nodeCanvas.toggleTool(NodeCanvas::CanvasTool::NotePreview);
+
+            return;
+        }
+
+        if (nodeCanvas.activeTool != NodeCanvas::CanvasTool::NotePreview) {
+            nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+        }
+
+        notePreviewGestures.respondToToolMouse(e, CanvasToolHandler::MouseAction::Down);
+
+        return;
+    }
+
     if (toolHandler != nullptr && toolHandler->respondToToolMouse(e, CanvasToolHandler::MouseAction::Down)) {
         return;
     }
@@ -103,11 +121,17 @@ void NodeController::mouseUp(const juce::MouseEvent& e)
         return;
     }
 
+    if (graphGesture == GraphGesture::ToolToggle) {
+        graphGesture = GraphGesture::None;
+
+        return;
+    }
+
     if (toolHandler != nullptr && toolHandler->respondToToolMouse(e, CanvasToolHandler::MouseAction::Up)) {
         return;
     }
 
-    if (toolHandler != nullptr && gesture == Gesture::Idle) {
+    if (toolHandler != nullptr && ! toolHandler->keepsStandardEditing && gesture == Gesture::Idle) {
         draggingValueNode = nullptr;
 
         nodeGestures.finishDrag();
@@ -150,6 +174,10 @@ void NodeController::mouseMove(const juce::MouseEvent& e)
 void NodeController::mouseDrag(const juce::MouseEvent& e)
 {
     CanvasToolHandler* const toolHandler = nodeCanvas.activeToolHandler;
+
+    if (graphGesture == GraphGesture::ToolToggle) {
+        return;
+    }
 
     if (toolHandler != nullptr && toolHandler->respondToToolMouse(e, CanvasToolHandler::MouseAction::Drag)) {
         return;

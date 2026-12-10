@@ -283,7 +283,7 @@ void TraversalMenu::wireControls()
 
 void TraversalMenu::configureFields()
 {
-    auto transposeFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumTraversalTranspose, NodeInfo::maximumTraversalTranspose);
+    auto transposeFormat = std::make_unique<ArsNovaUI::NumberFormat>(TraversalInfo::Settings::minimumTranspose, TraversalInfo::Settings::maximumTranspose);
 
     displayMenu.labelEditor.autoFitText = false;
     displayMenu.look                    = ArsNovaUI::ItemSelector::Look::Header;
@@ -300,7 +300,7 @@ void TraversalMenu::configureFields()
     transposeField.editor.backdrop  = ArsNovaUI::ValueEditor::Backdrop::None;
     velocityField.editor.backdrop   = ArsNovaUI::ValueEditor::Backdrop::None;
 
-    multiplierField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumTraversalMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
+    multiplierField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(TraversalInfo::Settings::minimumEditableTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
                                                                                ArsNovaUI::ValueFormat::editableDecimalPlaces));
     channelField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
     transposeField.editor.setFormat(std::move(transposeFormat));

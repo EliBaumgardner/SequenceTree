@@ -91,7 +91,7 @@ void Node::incrementNodeValue(int incrementValue)
     refreshValueDisplay();
 }
 
-void Node::setDisplayMode(NodeInfo::DisplayMode newMode)
+void Node::setDisplayMode(Node::DisplayMode newMode)
 {
     mode = newMode;
 
@@ -252,31 +252,31 @@ void Node::bindValueEditorForMode()
     nodeValueEditor.editable = true;
 
     switch (mode) {
-        case NodeInfo::DisplayMode::Pitch:
+        case Node::DisplayMode::Pitch:
             nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::PitchFormat>());
             nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiPitch);
             nodeValueEditor.setTooltip("Pitch");
             break;
 
-        case NodeInfo::DisplayMode::Velocity:
+        case Node::DisplayMode::Velocity:
             nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiVelocity, NodeInfo::maximumMidiVelocity));
             nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiVelocity);
             nodeValueEditor.setTooltip("Velocity");
             break;
 
-        case NodeInfo::DisplayMode::CountLimit:
+        case Node::DisplayMode::CountLimit:
             nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::DualIntFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit, ValueTreeIdentifiers::TriggerLimit));
             nodeValueEditor.bindEditor(nodeValueTree, ValueTreeIdentifiers::CountLimit);
             nodeValueEditor.setTooltip("Count Limit");
             break;
 
-        case NodeInfo::DisplayMode::Channel:
+        case Node::DisplayMode::Channel:
             nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
             nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiChannel);
             nodeValueEditor.setTooltip("MIDI Channel");
             break;
 
-        case NodeInfo::DisplayMode::RepeatValue: {
+        case Node::DisplayMode::RepeatValue: {
             auto repeatFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumRepeatValue, NodeInfo::maximumRepeatValue);
 
             repeatFormat->prefix = "x";
@@ -287,7 +287,7 @@ void Node::bindValueEditorForMode()
             break;
         }
 
-        case NodeInfo::DisplayMode::Probability: {
+        case Node::DisplayMode::Probability: {
             auto probabilityFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumProbability, NodeInfo::maximumProbability);
 
             probabilityFormat->suffix = "%";
@@ -298,8 +298,8 @@ void Node::bindValueEditorForMode()
             break;
         }
 
-        case NodeInfo::DisplayMode::Duration:
-            nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, ArrowInfo::maximumDurationMs));
+        case Node::DisplayMode::Duration:
+            nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, NodeInfo::maximumDurationMs));
             nodeValueEditor.setTooltip("Duration");
             nodeValueEditor.editable = false;
             break;

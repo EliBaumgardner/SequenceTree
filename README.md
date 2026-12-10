@@ -189,7 +189,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-Don't add `--recursive`: ArsNovaUI's own JUCE submodule is only used by its gallery app.
+Don't add `--recursive`: ArsNovaUI's own JUCE submodule is only used when the library is built on its own.
 
 The first build compiles all of JUCE and takes several minutes; later builds only recompile what changed.
 

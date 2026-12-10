@@ -1,5 +1,5 @@
 #include "TraversalLogic.h"
-#include "Core/Model/TrustedNonblocking.h"
+#include "Core/TrustedNonblocking.h"
 
 #include <algorithm>
 #include <optional>

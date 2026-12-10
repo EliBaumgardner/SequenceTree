@@ -1,6 +1,7 @@
 #include "PluginDocument.h"
 #include "Processor/Document/StateJson.h"
 #include "Processor/Document/TypedProperties.h"
+#include "Core/Model/ArrowInfo.h"
 
 PluginDocument::PluginDocument()
 {
@@ -77,12 +78,11 @@ static void applySettingDefaults(const juce::ValueTree& canvasSettings)
         settings.arrowYBinding.setValue(settings.arrowYBinding.getDefault(), nullptr);
     }
 
-    if (settings.arrowXMultiplier.isUsingDefault()) {
-        settings.arrowXMultiplier.setValue(settings.arrowXMultiplier.getDefault(), nullptr);
-    }
-
-    if (settings.arrowYMultiplier.isUsingDefault()) {
-        settings.arrowYMultiplier.setValue(settings.arrowYMultiplier.getDefault(), nullptr);
+    for (juce::CachedValue<int>* spaceValue : { &settings.arrowXMillisecondsPerSpace, &settings.arrowYMillisecondsPerSpace,
+                                                &settings.arrowXSemitonesPerSpace,    &settings.arrowYSemitonesPerSpace }) {
+        if (spaceValue->isUsingDefault()) {
+            spaceValue->setValue(spaceValue->getDefault(), nullptr);
+        }
     }
 
     if (settings.arrowXTarget.isUsingDefault()) {
@@ -94,8 +94,92 @@ static void applySettingDefaults(const juce::ValueTree& canvasSettings)
     }
 }
 
-void PluginDocument::restore(const juce::ValueTree& restoredTree)
+static void applyNewPatchSettings(juce::ValueTree canvasSettings)
 {
+    CanvasSettingsProperties settings(canvasSettings);
+
+    canvasSettings.removeAllProperties(nullptr);
+
+    settings.graphGridMultiplier.setValue(CanvasSettingsProperties::defaultGraphGridMultiplier, nullptr);
+    settings.ornamentGridMultiplier.setValue(CanvasSettingsProperties::defaultOrnamentGridMultiplier, nullptr);
+
+    applySettingDefaults(canvasSettings);
+}
+
+/*
+    Before schema version 2 a grid space was 50 px worth 250 ms and 1 semitone, scaled per axis by a
+    multiplier, and the graph grid's 1x was that 50 px. A grid space is now the 100 px cell of the
+    graph grid at 1x and holds its own milliseconds and semitones, so every arrow takes the values
+    that give the same duration and pitch, and the graph grid multiplier is halved so the grid looks
+    as it did. The canvas settings only drop their multipliers: new arrows start from the current
+    defaults of 250 ms and 1 semitone per grid square.
+*/
+static void convertLegacySpaces(juce::ValueTree tree)
+{
+    constexpr double legacyMillisecondsPerSpace = 250.0;
+    constexpr double legacySemitonesPerSpace    = 1.0;
+    constexpr double legacySpacesPerSpace       = 2.0;
+    constexpr double legacyDefaultMultiplier    = 1.0;
+    constexpr double smallestGridMultiplier     = 1.0;
+
+    struct Axis
+    {
+        const juce::Identifier& binding;
+        const juce::Identifier& multiplier;
+        const juce::Identifier& milliseconds;
+        const juce::Identifier& semitones;
+    };
+
+    const Axis axes[] {
+        { ValueTreeIdentifiers::ArrowXBinding, ValueTreeIdentifiers::LegacyArrowXMultiplier, ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, ValueTreeIdentifiers::ArrowXSemitonesPerSpace },
+        { ValueTreeIdentifiers::ArrowYBinding, ValueTreeIdentifiers::LegacyArrowYMultiplier, ValueTreeIdentifiers::ArrowYMillisecondsPerSpace, ValueTreeIdentifiers::ArrowYSemitonesPerSpace }
+    };
+
+    const bool isCanvasSettings = tree.hasType(ValueTreeIdentifiers::CanvasSettings);
+
+    for (const Axis& axis : axes) {
+        if (isCanvasSettings) {
+            tree.removeProperty(axis.multiplier, nullptr);
+
+            continue;
+        }
+
+        if (! tree.hasProperty(axis.binding) && ! tree.hasProperty(axis.multiplier)) {
+            continue;
+        }
+
+        const double multiplier   = tree.getProperty(axis.multiplier, legacyDefaultMultiplier);
+        const int    milliseconds = juce::roundToInt(multiplier * legacyMillisecondsPerSpace * legacySpacesPerSpace);
+        const int    semitones    = juce::roundToInt(multiplier * legacySemitonesPerSpace * legacySpacesPerSpace);
+
+        tree.setProperty(axis.milliseconds, juce::jlimit(ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace, milliseconds), nullptr);
+        tree.setProperty(axis.semitones,    juce::jlimit(ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace,    semitones),    nullptr);
+        tree.removeProperty(axis.multiplier, nullptr);
+    }
+
+    if (tree.hasProperty(ValueTreeIdentifiers::GraphGridMultiplier)) {
+        const double legacyGridMultiplier = tree.getProperty(ValueTreeIdentifiers::GraphGridMultiplier);
+
+        tree.setProperty(ValueTreeIdentifiers::GraphGridMultiplier, juce::jmax(smallestGridMultiplier, legacyGridMultiplier / legacySpacesPerSpace), nullptr);
+    }
+
+    for (juce::ValueTree child : tree) {
+        convertLegacySpaces(child);
+    }
+}
+
+void PluginDocument::restore(const juce::ValueTree& savedTree)
+{
+    const int savedSchemaVersion = savedTree.getProperty(ValueTreeIdentifiers::SchemaVersion, 0);
+
+    juce::ValueTree restoredTree = savedTree;
+
+    if (savedSchemaVersion < firstSchemaWithSpaceValues) {
+        restoredTree = savedTree.createCopy();
+
+        convertLegacySpaces(restoredTree);
+    }
+
     juce::ValueTree restoredNodeMap = restoredTree;
     juce::ValueTree restoredTraversalMap;
     juce::ValueTree restoredRules;
@@ -128,6 +212,9 @@ void PluginDocument::restore(const juce::ValueTree& restoredTree)
         canvasSettings.copyPropertiesFrom(restoredCanvasSettings, nullptr);
 
         applySettingDefaults(canvasSettings);
+    }
+    else {
+        applyNewPatchSettings(canvasSettings);
     }
 
     if (restoredPatch.isValid()) {
@@ -162,18 +249,14 @@ void PluginDocument::startUntitledPatch()
 
     PatchProperties patchProperties(patch);
 
-    CanvasSettingsProperties settings(canvasSettings);
-
     traversalRuleState.ensureDefaultRule();
 
     patchFolder.createDirectory();
 
     patchProperties.patchName.setValue(untitledName, nullptr);
     patchProperties.patchFile.setValue(untitledPath, nullptr);
-    settings.graphGridMultiplier.setValue(CanvasSettingsProperties::defaultGraphGridMultiplier, nullptr);
-    settings.ornamentGridMultiplier.setValue(CanvasSettingsProperties::defaultOrnamentGridMultiplier, nullptr);
 
-    applySettingDefaults(canvasSettings);
+    applyNewPatchSettings(canvasSettings);
 }
 
 void PluginDocument::watchForUnsavedChanges()

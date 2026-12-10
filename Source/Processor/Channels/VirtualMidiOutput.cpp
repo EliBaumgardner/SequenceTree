@@ -1,7 +1,6 @@
 #include "VirtualMidiOutput.h"
 #include "Core/Model/NodeInfo.h"
-#include "Core/Model/ArrowInfo.h"
-#include "Core/Model/TrustedNonblocking.h"
+#include "Core/TrustedNonblocking.h"
 #include <algorithm>
 
 VirtualMidiOutput::VirtualMidiOutput()
@@ -11,8 +10,6 @@ VirtualMidiOutput::VirtualMidiOutput()
     if (port == nullptr) {
         return;
     }
-
-    port->startBackgroundThread();
 
     startTimer(drainIntervalMs);
 }
@@ -25,18 +22,29 @@ VirtualMidiOutput::~VirtualMidiOutput()
         return;
     }
 
-    port->stopBackgroundThread();
-
     silenceAllChannels();
 }
 
-void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const double sampleRate) noexcept [[clang::nonblocking]]
+void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const int sampleCount, const double sampleRate) noexcept [[clang::nonblocking]]
 {
-    const double blockStartMs = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
+    const double clockMs         = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
+    const double blockDurationMs = sampleCount * NodeInfo::millisecondsPerSecond / sampleRate;
+    const double leadMs          = previousBlock.endMs - clockMs;
+
+    const bool continuesPreviousBlock = clockMs < previousBlock.halfwayMs && leadMs <= maximumLeadMs;
+
+    double blockStartMs = clockMs;
 
     if (port == nullptr) {
         return;
     }
+
+    if (continuesPreviousBlock) {
+        blockStartMs = previousBlock.endMs;
+    }
+
+    previousBlock.halfwayMs = clockMs + blockDurationMs / 2;
+    previousBlock.endMs     = blockStartMs + blockDurationMs;
 
     for (juce::MidiBufferIterator iterator = midiMessages.cbegin(); iterator != midiMessages.cend(); TRUSTED_NONBLOCKING(++iterator)) {
         const juce::MidiMessageMetadata metadata = TRUSTED_NONBLOCKING(*iterator);
@@ -50,7 +58,7 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
         std::copy_n(metadata.data, metadata.numBytes, message.bytes.begin());
 
         message.size   = metadata.numBytes;
-        message.timeMs = blockStartMs + metadata.samplePosition * ArrowInfo::millisecondsPerSecond / sampleRate;
+        message.timeMs = blockStartMs + metadata.samplePosition * NodeInfo::millisecondsPerSecond / sampleRate;
 
         messages.push(message);
     }
@@ -73,23 +81,52 @@ juce::String VirtualMidiOutput::availablePortName()
 
 void VirtualMidiOutput::hiResTimerCallback()
 {
-    const bool droppedMessages = messages.overflowed.exchange(false);
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
 
-    messages.drain([this](const TimedMessage& message) {
-        outgoing.clear();
-        outgoing.addEvent(message.bytes.data(), message.size, 0);
+    bool droppedMessages = messages.overflowed.exchange(false);
 
-        port->sendBlockOfMessages(outgoing, message.timeMs, ArrowInfo::millisecondsPerSecond);
+    messages.drain([this, &droppedMessages](const TimedMessage& message) {
+        if (waitingCount == waitingMessages.size()) {
+            droppedMessages = true;
+
+            return;
+        }
+
+        waitingMessages[waitingCount] = message;
+        ++waitingCount;
     });
+
+    sendDueMessages(nowMs);
 
     if (droppedMessages) {
         silenceAllChannels();
     }
 }
 
+void VirtualMidiOutput::sendDueMessages(const double nowMs)
+{
+    std::size_t keptCount = 0;
+
+    for (std::size_t index = 0; index < waitingCount; ++index) {
+        const TimedMessage& message = waitingMessages[index];
+
+        if (message.timeMs <= nowMs) {
+            const juce::MidiMessage dueMessage(message.bytes.data(), message.size);
+
+            port->sendMessageNow(dueMessage);
+        }
+        else {
+            waitingMessages[keptCount] = message;
+            ++keptCount;
+        }
+    }
+
+    waitingCount = keptCount;
+}
+
 void VirtualMidiOutput::silenceAllChannels()
 {
-    port->clearAllPendingMessages();
+    waitingCount = 0;
 
     for (int channel = NodeInfo::minimumMidiChannel; channel <= NodeInfo::maximumMidiChannel; ++channel) {
         port->sendMessageNow(juce::MidiMessage::allNotesOff(channel));

@@ -1,10 +1,10 @@
 #include "GridMultiplier.h"
-#include "Core/Model/ArrowInfo.h"
 
-GridMultiplier::GridMultiplier(ArsNovaUI::EditCanvas& canvas, juce::ValueTree canvasSettings, const juce::Identifier& multiplierProperty)
+GridMultiplier::GridMultiplier(ArsNovaUI::EditCanvas& canvas, juce::ValueTree canvasSettings, const juce::Identifier& multiplierProperty, float baseSpacing)
     : canvas            (canvas),
       canvasSettings    (canvasSettings),
-      multiplierProperty(multiplierProperty)
+      multiplierProperty(multiplierProperty),
+      baseSpacing       (baseSpacing)
 {
     this->canvasSettings.addListener(this);
 
@@ -24,7 +24,7 @@ void GridMultiplier::valueTreePropertyChanged(juce::ValueTree&, const juce::Iden
         return;
     }
 
-    canvas.gridSpacing = ArrowInfo::pixelsPerGridSpace * static_cast<float>(multiplier);
+    canvas.gridSpacing = baseSpacing * static_cast<float>(multiplier);
 
     canvas.repaint();
 }

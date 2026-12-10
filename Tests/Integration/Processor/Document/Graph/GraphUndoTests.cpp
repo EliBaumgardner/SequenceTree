@@ -104,5 +104,5 @@ TEST_CASE("undoing a move restores the arrow's duration and keeps the move redoa
 
     CHECK(graph.getNodePosition(childId).xPosition == 200);
     CHECK(static_cast<int>(connection.getProperty(ValueTreeIdentifiers::ArrowDuration)) == ArrowInfo::noDurationOverride);
-    CHECK(processor.snapshots.getPublished()->globalNodes->find(rootId)->findConnection(childId)->duration == 1000);
+    CHECK(processor.snapshots.getPublished()->globalNodes->find(rootId)->findConnection(childId)->duration == 500);
 }

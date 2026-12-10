@@ -22,9 +22,9 @@
     host refuses to start it, when it has ended, or when saving or loading a patch moved the folder
     while it ran. Its button starts the shell again in the current folder.
 
-    RulesBottomPanel owns it, starts it when its tab is shown and types the Errors pane's summary
-    into it; it hears whether a shell is running so the tab can show activity. It listens to the
-    shell's status while it exists and stops listening when it goes.
+    RulesBottomPanel owns it and starts it when its tab is shown, and hears whether a shell is
+    running so the tab can show activity. It listens to the shell's status while it exists and
+    stops listening when it goes.
 */
 
 class ProjectTerminalPane : public juce::Component

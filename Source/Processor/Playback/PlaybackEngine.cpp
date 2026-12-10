@@ -1,6 +1,6 @@
 #include "PlaybackEngine.h"
 #include "Core/Model/NodeInfo.h"
-#include "Core/Model/TrustedNonblocking.h"
+#include "Core/TrustedNonblocking.h"
 
 #include <cmath>
 

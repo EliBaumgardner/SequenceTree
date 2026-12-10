@@ -48,8 +48,12 @@ public:
 
     static const juce::Identifier ArrowXBinding;
     static const juce::Identifier ArrowYBinding;
-    static const juce::Identifier ArrowXMultiplier;
-    static const juce::Identifier ArrowYMultiplier;
+    static const juce::Identifier ArrowXMillisecondsPerSpace;
+    static const juce::Identifier ArrowYMillisecondsPerSpace;
+    static const juce::Identifier ArrowXSemitonesPerSpace;
+    static const juce::Identifier ArrowYSemitonesPerSpace;
+    static const juce::Identifier LegacyArrowXMultiplier;
+    static const juce::Identifier LegacyArrowYMultiplier;
     static const juce::Identifier ArrowPitchOffset;
     static const juce::Identifier ArrowXTarget;
     static const juce::Identifier ArrowYTarget;

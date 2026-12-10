@@ -1,5 +1,5 @@
 #include "ChordScheduler.h"
-#include "Core/Model/TrustedNonblocking.h"
+#include "Core/TrustedNonblocking.h"
 #include "NotePlan.h"
 
 ChordScheduler::ChordScheduler(NoteScheduler& s, AudioUIBridge& b)

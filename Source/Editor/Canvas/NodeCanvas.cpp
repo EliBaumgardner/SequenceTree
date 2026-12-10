@@ -25,7 +25,7 @@ NodeCanvas::NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, Orna
       drainer          (*this, bridge, graphState),
       encapsulationView(*this, graphState),
       ornamentMarks    (*this, ornamentLibraries),
-      gridMultiplier   (*this, graphDocument.canvasSettings, ValueTreeIdentifiers::GraphGridMultiplier)
+      gridMultiplier   (*this, graphDocument.canvasSettings, ValueTreeIdentifiers::GraphGridMultiplier, ArrowInfo::pixelsPerGridSpace)
 {
     setWantsKeyboardFocus(true);
 
@@ -177,6 +177,7 @@ void NodeCanvas::nodeRemoving(ArsNovaUI::CanvasNode& node)
 void NodeCanvas::prepareArrow(ArsNovaUI::CanvasArrow& arrow)
 {
     static_cast<Arrow&>(arrow).valueEditor->bindEditor(arrow.arrowTree, ValueTreeIdentifiers::CountLimit);
+    static_cast<Arrow&>(arrow).hideLiveTrails(liveTrailsHidden);
 }
 
 void NodeCanvas::connectionCreated(ArsNovaUI::CanvasArrow& arrow)
@@ -259,6 +260,17 @@ void NodeCanvas::setActiveTool(CanvasTool tool)
     repaint();
 }
 
+void NodeCanvas::toggleTool(CanvasTool tool)
+{
+    if (activeTool == tool) {
+        setActiveTool(CanvasTool::None);
+
+        return;
+    }
+
+    setActiveTool(tool);
+}
+
 void NodeCanvas::applyViewTransform(const juce::AffineTransform& newViewTransform, float zoom)
 {
     const bool zoomChanged = !juce::exactlyEqual(zoom, valueField.viewZoom);
@@ -288,7 +300,7 @@ void NodeCanvas::setPlaybackActive(bool shouldPlay)
     }
 }
 
-void NodeCanvas::setDisplayMode(NodeInfo::DisplayMode mode)
+void NodeCanvas::setDisplayMode(Node::DisplayMode mode)
 {
     displayMode = mode;
 
@@ -362,7 +374,6 @@ void NodeCanvas::clearOutlines()
     }
 }
 
-
 void NodeCanvas::resetAllProgress()
 {
     for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
@@ -393,6 +404,17 @@ void NodeCanvas::resumeAllProgress()
     for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
         if (arrow != nullptr) {
             static_cast<Arrow*>(arrow)->resumeProgress();
+        }
+    }
+}
+
+void NodeCanvas::hideLiveTrails(bool hidden)
+{
+    liveTrailsHidden = hidden;
+
+    for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
+        if (arrow != nullptr) {
+            static_cast<Arrow*>(arrow)->hideLiveTrails(hidden);
         }
     }
 }

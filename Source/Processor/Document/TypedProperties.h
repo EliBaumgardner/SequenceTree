@@ -78,8 +78,10 @@ struct ArrowProperties
     juce::CachedValue<int>    arrowType;
     juce::CachedValue<int>    xBinding;
     juce::CachedValue<int>    yBinding;
-    juce::CachedValue<double> xMultiplier;
-    juce::CachedValue<double> yMultiplier;
+    juce::CachedValue<int>    xMillisecondsPerSpace;
+    juce::CachedValue<int>    yMillisecondsPerSpace;
+    juce::CachedValue<int>    xSemitonesPerSpace;
+    juce::CachedValue<int>    ySemitonesPerSpace;
     juce::CachedValue<bool>   isSynced;
     juce::CachedValue<int>    durationOverride;
     juce::CachedValue<int>    pitchOffset;
@@ -172,11 +174,13 @@ struct CanvasSettingsProperties
     juce::CachedValue<double> ornamentGridMultiplier;
     juce::CachedValue<int>    arrowXBinding;
     juce::CachedValue<int>    arrowYBinding;
-    juce::CachedValue<double> arrowXMultiplier;
-    juce::CachedValue<double> arrowYMultiplier;
+    juce::CachedValue<int>    arrowXMillisecondsPerSpace;
+    juce::CachedValue<int>    arrowYMillisecondsPerSpace;
+    juce::CachedValue<int>    arrowXSemitonesPerSpace;
+    juce::CachedValue<int>    arrowYSemitonesPerSpace;
     juce::CachedValue<int>    arrowXTarget;
     juce::CachedValue<int>    arrowYTarget;
 
-    static constexpr double defaultGraphGridMultiplier    = 2.0;
+    static constexpr double defaultGraphGridMultiplier    = 1.0;
     static constexpr double defaultOrnamentGridMultiplier = 1.0;
 };

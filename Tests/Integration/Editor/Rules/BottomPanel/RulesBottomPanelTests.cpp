@@ -230,7 +230,7 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
     CHECK(panel.drawer.tabs[RulesBottomPanel::errorsTab].badgeCount == 0);
 }
 
-TEST_CASE("Send to Terminal opens the Terminal, starts the shell in the workspace with the problems typed in, and the shell outlives the drawer", "[editor][rules][bottompanel][terminal]")
+TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the shell outlives the drawer", "[editor][rules][bottompanel][terminal]")
 {
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
 
@@ -257,27 +257,17 @@ TEST_CASE("Send to Terminal opens the Terminal, starts the shell in the workspac
     const int panelWidth  = 600;
     const int panelHeight = 300;
 
-    const std::vector<ScriptDiagnostic> oneError { { "unknown name 'missingName'", 6, 9, 1 } };
-
     ruleState.ensureDefaultRule();
 
     panel->setLookAndFeel(&lookAndFeel);
     panel->setSize(panelWidth, panelHeight);
-    panel->showCompileResult(ruleState.activeRuleId, "Default", oneError);
+    panel->drawer.showTab(RulesBottomPanel::terminalTab);
 
-    REQUIRE(panel->errorLogPane.onSendToTerminal != nullptr);
-
-    panel->errorLogPane.onSendToTerminal();
-
-    const int          childId  = terminalSession.pty.childId;
-    const juce::String rulePath = workspace.relativePathOf(ruleState.activeRuleId);
-    const juce::String summary  = panel->errorLogPane.problemSummary(workspace);
+    const int childId = terminalSession.pty.childId;
 
     CHECK(panel->drawer.activeTab == RulesBottomPanel::terminalTab);
     CHECK(terminalSession.status == ArsNovaUI::TerminalSession::Status::Running);
     CHECK(workspace.opened);
-    CHECK(rulePath.isNotEmpty());
-    CHECK(summary.contains(rulePath + ":6:9 unknown name 'missingName'"));
 
     panel->setLookAndFeel(nullptr);
     panel.reset();

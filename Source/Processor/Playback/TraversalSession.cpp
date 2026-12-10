@@ -1,6 +1,6 @@
 #include "TraversalSession.h"
-#include "Core/Model/ArrowInfo.h"
-#include "Core/Model/TrustedNonblocking.h"
+#include "Core/Model/NodeInfo.h"
+#include "Core/TrustedNonblocking.h"
 #include "EventManager.h"
 
 #include <algorithm>
@@ -269,7 +269,7 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
 
     syncWithGraph(replayContext, graphGeneration);
 
-    const double budgetMs  = ArrowInfo::millisecondsPerSecond * replayShareOfBlock * numSamples / context.sampleRate;
+    const double budgetMs  = NodeInfo::millisecondsPerSecond * replayShareOfBlock * numSamples / context.sampleRate;
     const double startedMs = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
 
     while (replayRemainingSamples >= 1.0
@@ -283,7 +283,7 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
         eventManager.scheduler.budget.blockBytes = heardBlockBytes;
 
         replayRemainingSamples -= chunkSamples;
-        eventManager.bridge.recordClockMs += ArrowInfo::millisecondsPerSecond * chunkSamples / context.sampleRate;
+        eventManager.bridge.recordClockMs += NodeInfo::millisecondsPerSecond * chunkSamples / context.sampleRate;
     }
 
     if (replayRemainingSamples >= 1.0) {

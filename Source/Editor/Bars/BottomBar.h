@@ -16,7 +16,7 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 #include "Core/Model/ArrowInfo.h"
-#include "Core/Model/NodeInfo.h"
+#include "Editor/Nodes/Node.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 
 #include <array>
@@ -49,7 +49,7 @@ public:
 
     void parentHierarchyChanged() override;
 
-    void applyDisplayMode(NodeInfo::DisplayMode mode);
+    void applyDisplayMode(Node::DisplayMode mode);
     void applyActiveTool (NodeCanvas::CanvasTool tool);
 
     int narrowestWidth();

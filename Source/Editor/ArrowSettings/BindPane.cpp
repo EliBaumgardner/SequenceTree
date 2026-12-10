@@ -4,8 +4,10 @@
 
 BindPane::BindPane(juce::ValueTree canvasSettings, juce::UndoManager& undoManager)
     : canvasSettings(canvasSettings),
-      xAxis         { nullptr, MenuFieldRow(undoManager), ValueTreeIdentifiers::ArrowXBinding, ValueTreeIdentifiers::ArrowXMultiplier, ValueTreeIdentifiers::ArrowXTarget },
-      yAxis         { nullptr, MenuFieldRow(undoManager), ValueTreeIdentifiers::ArrowYBinding, ValueTreeIdentifiers::ArrowYMultiplier, ValueTreeIdentifiers::ArrowYTarget }
+      xAxis         { nullptr, SpaceRow(undoManager), ValueTreeIdentifiers::ArrowXBinding,
+                      ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, ValueTreeIdentifiers::ArrowXSemitonesPerSpace, ValueTreeIdentifiers::ArrowXTarget },
+      yAxis         { nullptr, SpaceRow(undoManager), ValueTreeIdentifiers::ArrowYBinding,
+                      ValueTreeIdentifiers::ArrowYMillisecondsPerSpace, ValueTreeIdentifiers::ArrowYSemitonesPerSpace, ValueTreeIdentifiers::ArrowYTarget }
 {
     configureAxis(xAxis, "X");
     configureAxis(yAxis, "Y");
@@ -25,27 +27,24 @@ void BindPane::configureAxis(BindAxis& axis, const juce::String& text)
     axis.button->state.look   = ArsNovaUI::ButtonState::Look::Raised;
     axis.button->setText(text);
 
-    auto multiplierFormat = std::make_unique<ArsNovaUI::NumberFormat>(minimumBindMultiplier, maximumBindMultiplier, ArsNovaUI::ValueFormat::editableDecimalPlaces);
-
-    multiplierFormat->suffix             = "x";
-    multiplierFormat->keepsTrailingZeros = true;
-
-    axis.multiplierField.label.setText("multiplier", juce::dontSendNotification);
-
-    axis.multiplierField.editor.setFormat(std::move(multiplierFormat));
-
-    axis.multiplierField.editor.boundValue.referTo(canvasSettings.getPropertyAsValue(axis.multiplierProperty, nullptr));
-
-    axis.multiplierField.editor.onValueChange = [&axis]() {
-        const double entered = axis.multiplierField.editor.boundValue.getValue();
-        const double snapped = std::round(entered / bindMultiplierInterval) * bindMultiplierInterval;
-
-        if (! juce::approximatelyEqual(entered, snapped)) {
-            axis.multiplierField.editor.boundValue.setValue(snapped);
-        }
-    };
+    configureField(axis.spaceRow.millisecondsField, axis.millisecondsProperty, "ms / grid", "Milliseconds of duration one grid square adds",
+                   ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace);
+    configureField(axis.spaceRow.semitonesField,    axis.semitonesProperty,    "semitones / grid", "Semitones of pitch one grid square adds",
+                   ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
 
     valueTreePropertyChanged(canvasSettings, axis.bindingProperty);
+    valueTreePropertyChanged(canvasSettings, axis.targetProperty);
+}
+
+void BindPane::configureField(MenuFieldRow& field, const juce::Identifier& property, const juce::String& label,
+                              const juce::String& tooltip, int lowest, int highest)
+{
+    field.label.setText(label, juce::dontSendNotification);
+    field.editor.setTooltip(tooltip);
+
+    field.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(lowest, highest));
+
+    field.editor.boundValue.referTo(canvasSettings.getPropertyAsValue(property, nullptr));
 }
 
 void BindPane::toggleAxis(BindAxis& axis)
@@ -65,24 +64,26 @@ void BindPane::toggleAxis(BindAxis& axis)
 
 void BindPane::showAxisMenu(BindAxis& axis)
 {
-    const int storedBinding = canvasSettings.getProperty(axis.bindingProperty);
-
     ArsNovaUI::ContextMenu menu;
 
     for (const BindTarget& target : bindTargets) {
         const int targetBinding = static_cast<int>(target.binding);
 
-        const bool isChecked = storedBinding == targetBinding;
-
-        menu.addItem(target.label, ArsNovaUI::ContextMenu::ItemKind::Toggle, [this, &axis, targetBinding]() {
+        auto chooseTarget = [this, &axis, targetBinding]() {
             canvasSettings.setProperty(axis.targetProperty,  targetBinding, nullptr);
             canvasSettings.setProperty(axis.bindingProperty, targetBinding, nullptr);
-        }, true, isChecked);
+        };
+
+        auto isChosen = [this, &axis, targetBinding]() {
+            return static_cast<int>(canvasSettings.getProperty(axis.bindingProperty)) == targetBinding;
+        };
+
+        menu.addLiveToggle(target.label, chooseTarget, isChosen);
     }
 
     menu.addSeparator();
 
-    menu.addComponent(axis.multiplierField, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
+    menu.addComponent(axis.spaceRow, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
 
     menu.show(*axis.button);
 }
@@ -94,6 +95,12 @@ void BindPane::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Ident
     }
 
     for (BindAxis* axis : { &xAxis, &yAxis }) {
+        if (property == axis->targetProperty) {
+            const int storedTarget = canvasSettings.getProperty(property);
+
+            axis->spaceRow.showTarget(static_cast<ArrowInfo::Binding>(storedTarget));
+        }
+
         if (property == axis->bindingProperty) {
             const int storedBinding = canvasSettings.getProperty(property);
 
@@ -102,4 +109,26 @@ void BindPane::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Ident
             axis->button->setSelected(isBound);
         }
     }
+}
+
+BindPane::SpaceRow::SpaceRow(juce::UndoManager& undoManager)
+    : millisecondsField(undoManager),
+      semitonesField   (undoManager)
+{
+    addChildComponent(millisecondsField);
+    addChildComponent(semitonesField);
+}
+
+void BindPane::SpaceRow::resized()
+{
+    millisecondsField.setBounds(getLocalBounds());
+    semitonesField.setBounds(getLocalBounds());
+}
+
+void BindPane::SpaceRow::showTarget(ArrowInfo::Binding target)
+{
+    const bool targetsPitch = target == ArrowInfo::Binding::PitchBind;
+
+    semitonesField.setVisible(targetsPitch);
+    millisecondsField.setVisible(! targetsPitch);
 }

@@ -6,7 +6,7 @@
 #include "Processor/Document/ValueTreeIdentifiers.h"
 #include "Core/Model/ArrowInfo.h"
 #include "Core/Model/NodeInfo.h"
-#include "Core/Model/TrustedNonblocking.h"
+#include "Core/TrustedNonblocking.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -30,6 +30,9 @@ SequenceTreeAudioProcessor::SequenceTreeAudioProcessor()
 void SequenceTreeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     playback.prepare(sampleRate);
+
+    hostReadings.sampleRate.store(sampleRate);
+    hostReadings.preparedBlockSize.store(samplesPerBlock);
 }
 
 void SequenceTreeAudioProcessor::releaseResources()
@@ -89,7 +92,12 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 
     playback.processBlock(snap, midiMessages, block);
 
-    virtualMidiOutput.mirrorBlock(midiMessages, playback.tempoInfo.currentSampleRate);
+    hostReadings.lastBlockSize.store(numSamples);
+    hostReadings.hostBpm.store(playback.tempoInfo.hostBpm);
+
+    hostReadings.blocksProcessed.fetch_add(1);
+
+    virtualMidiOutput.mirrorBlock(midiMessages, numSamples, playback.tempoInfo.currentSampleRate);
 }
 
 juce::AudioProcessorEditor* SequenceTreeAudioProcessor::createEditor()
@@ -299,7 +307,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::
                                                          "Velocity", NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, NodeInfo::maximumMidiVelocity));
 
     layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { transposeParameterId, parameterVersion },
-                                                         "Transpose", NodeInfo::minimumGlobalTranspose, NodeInfo::maximumGlobalTranspose, 0));
+                                                         "Transpose", minimumGlobalTranspose, maximumGlobalTranspose, 0));
 
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { hostSyncParameterId, parameterVersion }, "Sync To Host", true));
 

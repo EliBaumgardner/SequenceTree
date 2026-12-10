@@ -1,5 +1,5 @@
 #include "NotePlan.h"
-#include "Core/Model/ArrowInfo.h"
+#include "Core/Model/NodeInfo.h"
 
 NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& context, TraversalLogic& traversalLogic, const ScriptNote& scriptNote) noexcept [[clang::nonblocking]]
 {
@@ -54,7 +54,7 @@ NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& conte
     if (scriptKind == ScriptNote::Kind::Played) {
         const double scriptDuration = scriptNote.duration;
 
-        duration = static_cast<int>(juce::jlimit(1.0, ArrowInfo::maximumDurationMs, scriptDuration));
+        duration = static_cast<int>(juce::jlimit(1.0, NodeInfo::maximumDurationMs, scriptDuration));
     }
 
     if (modulatorNode != nullptr && mod.walker.target != -1) {
@@ -186,10 +186,10 @@ void NotePlan::scaleByModulator(TraversalLogic& traversalLogic, const GraphSnaps
 
     const int modulatorDuration = resolveDuration(*modulatorValueNode, nextModulatorTarget, traversalLogic.mod.walker.last, nodes, modulatorDanglingIndex);
 
-    const double modulatorScale = modulatorDuration / ArrowInfo::millisecondsPerSecond;
+    const double modulatorScale = modulatorDuration / NodeInfo::millisecondsPerSecond;
     const double scaledDuration = duration * modulatorScale;
 
-    duration   = static_cast<int>(juce::jlimit(0.0, ArrowInfo::maximumDurationMs, scaledDuration));
+    duration   = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, scaledDuration));
     transpose += modulatorValueNode->modulatorPitchOffset;
 }
 

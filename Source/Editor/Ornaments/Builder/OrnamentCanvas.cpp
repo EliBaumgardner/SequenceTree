@@ -8,7 +8,7 @@
 
 OrnamentCanvas::OrnamentCanvas(FigureDocument& document, juce::ValueTree canvasSettings)
     : NodeArrowCanvas(document),
-      gridMultiplier (*this, canvasSettings, ValueTreeIdentifiers::OrnamentGridMultiplier)
+      gridMultiplier (*this, canvasSettings, ValueTreeIdentifiers::OrnamentGridMultiplier, OrnamentInfo::pixelsPerRow)
 {
     gridDisplay = GridDisplay::Always;
 
@@ -75,7 +75,7 @@ void OrnamentCanvas::nodeCreated(ArsNovaUI::CanvasNode& canvasNode)
     node.hasInnerRim = node.nodeId == hostId;
 
     node.bindToTree();
-    node.setDisplayMode(NodeInfo::DisplayMode::Pitch);
+    node.setDisplayMode(Node::DisplayMode::Pitch);
 }
 
 void OrnamentCanvas::prepareArrow(ArsNovaUI::CanvasArrow& arrow)

@@ -64,8 +64,8 @@ TEST_CASE("the arrow binding multipliers survive saving and restoring the plugin
     const int pitchBinding    = static_cast<int>(ArrowInfo::Binding::PitchBind);
 
     original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
-    original.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowXMultiplier, 2.5, nullptr);
-    original.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowYMultiplier, 0.75, nullptr);
+    original.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, 125, nullptr);
+    original.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace, 7, nullptr);
     original.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowXBinding,    durationBinding, nullptr);
     original.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowYBinding,    pitchBinding, nullptr);
     original.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowXTarget,     durationBinding, nullptr);
@@ -77,15 +77,15 @@ TEST_CASE("the arrow binding multipliers survive saving and restoring the plugin
 
     restored.setStateInformation(savedState.getData(), savedStateSize);
 
-    CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowXMultiplier)) == 2.5);
-    CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowYMultiplier)) == 0.75);
+    CHECK(static_cast<int>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace)) == 125);
+    CHECK(static_cast<int>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace)) == 7);
     CHECK(static_cast<int>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowXBinding)) == durationBinding);
     CHECK(static_cast<int>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowYBinding)) == pitchBinding);
     CHECK(static_cast<int>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowXTarget)) == durationBinding);
     CHECK(static_cast<int>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowYTarget)) == pitchBinding);
 }
 
-TEST_CASE("a new arrow takes the arrow multiplier the canvas settings hold when it is made", "[graph][canvas]")
+TEST_CASE("a new arrow takes the milliseconds and semitones per grid space the canvas settings hold when it is made", "[graph][canvas]")
 {
     SequenceTreeAudioProcessor processor;
 
@@ -95,7 +95,8 @@ TEST_CASE("a new arrow takes the arrow multiplier the canvas settings hold when 
 
     const juce::ModifierKeys noModifiers;
 
-    processor.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowXMultiplier, 2.5, nullptr);
+    processor.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, 125, nullptr);
+    processor.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace, 7, nullptr);
 
     const int rootId = createRoot(processor.document.graphState, 0, 0);
 
@@ -110,7 +111,8 @@ TEST_CASE("a new arrow takes the arrow multiplier the canvas settings hold when 
 
     REQUIRE(arrow.isValid());
 
-    CHECK(static_cast<double>(arrow.getProperty(ValueTreeIdentifiers::ArrowXMultiplier)) == 2.5);
+    CHECK(static_cast<int>(arrow.getProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace)) == 125);
+    CHECK(static_cast<int>(arrow.getProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace)) == 7);
 }
 
 TEST_CASE("a new arrow takes the bindings the canvas settings hold, even from a parent whose other arrow was made under different bindings", "[graph][canvas]")

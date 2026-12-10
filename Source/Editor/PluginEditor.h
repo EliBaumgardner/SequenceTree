@@ -25,7 +25,8 @@
 /*
     The plugin's window, which exists only while it is open. It builds every part of the interface -
     the canvas and its mouse routing, the bars, the side menus and the frame - gives each the parts
-    of the processor it uses, and owns the rules, settings and ornament windows. Once per display
+    of the processor it uses, and owns the rules, settings and ornament windows, which it opens
+    through OwnedWindows so they stay in front of the window it sits in. Once per display
     frame it shows playback on the canvas and follows play and stop. Its keyboard shortcuts belong to
     EditorCommandManager, whose key mappings it attaches to whichever window it sits in.
 
@@ -94,10 +95,12 @@ private:
 
     const int minimumMenuWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * (MenuArea::menuBarWidthRatio + MenuArea::resizerWidthRatio));
 
-    static constexpr int seedWidth             = 682;
-    static constexpr int seedHeight            = 500;
-    static constexpr int maximumWindowSide     = 8192;
-    static constexpr int barCanvasGap          = ArsNovaUI::Theme::windowGutter;
+    static constexpr int seedWidth  = 682;
+    static constexpr int seedHeight = 500;
+
+    static constexpr int maximumWindowSide = 8192;
+    static constexpr int barCanvasGap      = ArsNovaUI::Theme::windowGutter;
+
     static constexpr int horizontalGutterCount = 3;
     static constexpr int verticalGutterCount   = 2;
 

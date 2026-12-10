@@ -55,14 +55,13 @@ void Arrow::beginLabelEdit()
 
     const bool percentDuration = NodeInfo::kindTraits[static_cast<int>(startKind)].isModulator;
 
-    auto durationFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, ArrowInfo::maximumDurationMs);
+    auto durationFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, NodeInfo::maximumDurationMs);
 
     if (percentDuration) {
-        const double maximumPercentDuration = ArrowInfo::maximumDurationPercent * ArrowInfo::millisecondsPerDurationPercent;
+        const double maximumPercentDuration = maximumDurationPercent * millisecondsPerDurationPercent;
 
         durationFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, maximumPercentDuration);
-
-        durationFormat->displayDivisor = ArrowInfo::millisecondsPerDurationPercent;
+        durationFormat->displayDivisor = millisecondsPerDurationPercent;
         durationFormat->suffix         = "%";
     }
 
@@ -174,6 +173,17 @@ void Arrow::resumeProgress()
     }
 }
 
+void Arrow::hideLiveTrails(bool hidden)
+{
+    if (liveTrailsHidden == hidden) {
+        return;
+    }
+
+    liveTrailsHidden = hidden;
+
+    repaint();
+}
+
 bool Arrow::advanceExtraAnimation()
 {
     const double nowMs = juce::Time::getMillisecondCounterHiRes();
@@ -277,7 +287,7 @@ juce::String Arrow::getLabelText() const
     const NodeInfo::Kind startKind = static_cast<const Node*>(startNode)->nodeType;
 
     if (NodeInfo::kindTraits[static_cast<int>(startKind)].isModulator) {
-        const int durationPercent = duration / ArrowInfo::millisecondsPerDurationPercent;
+        const int durationPercent = duration / millisecondsPerDurationPercent;
 
         return juce::String(durationPercent) + "%";
     }
@@ -325,6 +335,10 @@ ArsNovaUI::ArrowVisual Arrow::getArrowVisual() const
 
     for (const auto& entry : trails) {
         const Trail& trail = entry.second;
+
+        if (liveTrailsHidden && trail.source == BridgeCommands::TrailSource::Live) {
+            continue;
+        }
 
         ArsNovaUI::ArrowTrail drawnTrail { trail.colour, trail.progress };
 

@@ -1,5 +1,5 @@
 #include "TraversalDispatcher.h"
-#include "Core/Model/ArrowInfo.h"
+#include "Core/Model/NodeInfo.h"
 #include "NoteDispatch.h"
 #include "NotePlan.h"
 
@@ -53,7 +53,7 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, c
 
     const double wallClockDuration = plan.duration / plan.tempoMultiplier;
 
-    const int wallClockMs    = static_cast<int>(juce::jlimit(0.0, ArrowInfo::maximumDurationMs, wallClockDuration));
+    const int wallClockMs    = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration));
     const int chordTranspose = plan.transpose + plan.scriptTranspose;
 
     const NoteDispatch dispatch {

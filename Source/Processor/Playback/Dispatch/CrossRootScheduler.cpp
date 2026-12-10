@@ -1,5 +1,5 @@
 #include "CrossRootScheduler.h"
-#include "Core/Model/ArrowInfo.h"
+#include "Core/Model/NodeInfo.h"
 #include "NotePlan.h"
 #include "TraversalDispatcher.h"
 
@@ -73,7 +73,7 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
 
         const double wallClockDuration = connectionDuration / dispatch.tempoMultiplier;
 
-        const int wallClockMs = static_cast<int>(juce::jlimit(0.0, ArrowInfo::maximumDurationMs, wallClockDuration));
+        const int wallClockMs = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration));
 
         bridge.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::Connection, .parentNodeId = progressSourceId,
                                                    .childNodeId = crossTreeRootId, .durationMs = wallClockMs,

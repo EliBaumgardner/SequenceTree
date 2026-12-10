@@ -5,18 +5,6 @@
 
 ErrorLogPane::ErrorLogPane()
 {
-    ArsNovaUI::IconButton& sendButton = toolbar.addButton("Type every problem into the terminal, ready to send");
-
-    toolbar.look = ArsNovaUI::ButtonPane::Look::Flat;
-
-    sendButton.setText("Send to Terminal");
-
-    sendButton.onClick = [this] {
-        if (onSendToTerminal != nullptr) {
-            onSendToTerminal();
-        }
-    };
-
     rowList.emptyText = "No problems in this rule";
 
     rowList.onRowClicked = [this](int row) {
@@ -32,20 +20,16 @@ ErrorLogPane::ErrorLogPane()
     viewport.setViewedComponent(&rowList, false);
     viewport.setScrollBarsShown(true, false);
 
-    addAndMakeVisible(toolbar);
     addAndMakeVisible(viewport);
 }
 
 void ErrorLogPane::resized()
 {
-    juce::Rectangle<int> bounds = getLocalBounds();
-
     int minimumHeight = 0;
     int listWidth     = 0;
     int listHeight    = 0;
 
-    toolbar.setBounds(bounds.removeFromTop(toolbarHeight).withWidth(toolbarWidth));
-    viewport.setBounds(bounds);
+    viewport.setBounds(getLocalBounds());
 
     minimumHeight         = viewport.getMaximumVisibleHeight();
     listWidth             = viewport.getMaximumVisibleWidth();
@@ -142,33 +126,6 @@ int ErrorLogPane::addFault(const BridgeCommands::RuntimeFaultCommand& command, c
     faults.push_back(added);
 
     return static_cast<int>(faults.size()) - 1;
-}
-
-juce::String ErrorLogPane::problemSummary(const ProjectWorkspaceSync& workspace) const
-{
-    const std::size_t compileCount = compileRows.size();
-
-    juce::String summary = "Please look at these problems in the SequenceTree traversal rules; .sequencetree/diagnostics.json has the details.";
-
-    for (std::size_t index = 0; index < compileCount; ++index) {
-        const Location& location = compileLocations[index];
-
-        const juce::String rulePath = workspace.relativePathOf(location.ruleId);
-
-        summary << "\n- " << rulePath << ":" << location.line << ":" << location.column << " " << compileRows[index].text;
-    }
-
-    for (const Fault& fault : faults) {
-        summary << "\n- " << faultReason(fault.command.fault.kind) << ":";
-
-        for (const RulesDebugSession::Frame& frame : fault.frames) {
-            const juce::String rulePath = workspace.relativePathOf(frame.ruleId);
-
-            summary << " " << frame.functionName << "() at " << rulePath << ":" << frame.line;
-        }
-    }
-
-    return summary;
 }
 
 juce::var ErrorLogPane::problemReport(const ProjectWorkspaceSync& workspace) const

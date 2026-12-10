@@ -85,17 +85,17 @@ void BottomBar::parentHierarchyChanged()
     }
 }
 
-void BottomBar::applyDisplayMode(NodeInfo::DisplayMode mode)
+void BottomBar::applyDisplayMode(Node::DisplayMode mode)
 {
     switch (mode) {
-        case NodeInfo::DisplayMode::Pitch:    paintPanel.setPaintMode(ValueField::PaintLayer::Pitch);    break;
-        case NodeInfo::DisplayMode::Velocity: paintPanel.setPaintMode(ValueField::PaintLayer::Velocity); break;
+        case Node::DisplayMode::Pitch:    paintPanel.setPaintMode(ValueField::PaintLayer::Pitch);    break;
+        case Node::DisplayMode::Velocity: paintPanel.setPaintMode(ValueField::PaintLayer::Velocity); break;
 
-        case NodeInfo::DisplayMode::Duration:
-        case NodeInfo::DisplayMode::CountLimit:
-        case NodeInfo::DisplayMode::Channel:
-        case NodeInfo::DisplayMode::RepeatValue:
-        case NodeInfo::DisplayMode::Probability:
+        case Node::DisplayMode::Duration:
+        case Node::DisplayMode::CountLimit:
+        case Node::DisplayMode::Channel:
+        case Node::DisplayMode::RepeatValue:
+        case Node::DisplayMode::Probability:
             break;
     }
 }

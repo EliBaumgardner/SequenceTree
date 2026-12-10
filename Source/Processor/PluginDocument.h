@@ -39,7 +39,9 @@ public:
 
     void restore(const juce::ValueTree& restoredTree);
 
-    static constexpr int schemaVersion = 1;
+    static constexpr int schemaVersion = 2;
+
+    static constexpr int firstSchemaWithSpaceValues = 2;
 
     juce::UndoManager undoManager;
     juce::UndoManager ornamentUndoManager;

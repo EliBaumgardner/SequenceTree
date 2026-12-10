@@ -1,5 +1,6 @@
 #include "Processor/PluginProcessor.h"
 #include "PluginEditor.h"
+#include "OwnedWindows.h"
 #include "Editor/Rules/TraversalRulesWindow.h"
 #include "Editor/Ornaments/OrnamentWindow.h"
 #include <ArsNovaUI/Menus/SettingsMenu.h>
@@ -72,6 +73,10 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
 
 SequenceTreeAudioProcessorEditor::~SequenceTreeAudioProcessorEditor()
 {
+    OwnedWindows::release(traversalRulesLauncher);
+    OwnedWindows::release(settingsLauncher);
+    OwnedWindows::release(ornamentLauncher);
+
     if (keyListenerTarget != nullptr) {
         keyListenerTarget->removeKeyListener(commandManager.getKeyMappings());
     }
@@ -203,18 +208,20 @@ void SequenceTreeAudioProcessorEditor::wireCallbacks()
 {
     settingsLauncher.openingScale   = ArsNovaUI::SettingsMenu::openingScale;
     ornamentLauncher.openingScale   = OrnamentWindow::openingScale;
-    titleBar.onDisplayModeChanged   = [this](NodeInfo::DisplayMode mode) { bottomBar.applyDisplayMode(mode); };
-    menuArea.onSettingsClicked      = [this]() { settingsLauncher.show(menuArea); };
-    menuArea.onRulesOpened          = [this]() { traversalRulesLauncher.show(menuArea); };
+    titleBar.onDisplayModeChanged   = [this](Node::DisplayMode mode) { bottomBar.applyDisplayMode(mode); };
+    menuArea.onSettingsClicked      = [this]() { OwnedWindows::show(settingsLauncher, menuArea); };
+    menuArea.onRulesOpened          = [this]() { OwnedWindows::show(traversalRulesLauncher, menuArea); };
     traversalRulesLauncher.onClosed = [this]() { menuArea.setRulesSelected(false); };
 
     menuArea.onRulesClosed = [this]() {
         if (traversalRulesLauncher.window != nullptr) {
+            OwnedWindows::release(traversalRulesLauncher);
+
             traversalRulesLauncher.window->setVisible(false);
         }
     };
 
-    bottomBar.ornamentPane.onWindowRequested = [this]() { ornamentLauncher.show(bottomBar); };
+    bottomBar.ornamentPane.onWindowRequested = [this]() { OwnedWindows::show(ornamentLauncher, bottomBar); };
 
     nodeCanvas.onActiveToolChanged = [this](NodeCanvas::CanvasTool tool) {
         titleBar.quaverTool->setSelected(tool == NodeCanvas::CanvasTool::NotePreview);

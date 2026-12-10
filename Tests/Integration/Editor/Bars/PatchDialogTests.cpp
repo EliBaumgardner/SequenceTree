@@ -7,7 +7,7 @@
 
 #include <memory>
 
-static ArsNovaUI::IconButton* findDialogButton(const juce::String& label)
+static ArsNovaUI::IconButton* findDialogCloseButton()
 {
     juce::Component* const panel = juce::ModalComponentManager::getInstance()->getModalComponent(0);
 
@@ -16,7 +16,7 @@ static ArsNovaUI::IconButton* findDialogButton(const juce::String& label)
     for (juce::Component* child : panel->getChildren()) {
         auto* const button = dynamic_cast<ArsNovaUI::IconButton*>(child);
 
-        if (button != nullptr && button->state.text == label) {
+        if (button != nullptr && button->getTooltip() == "Close") {
             return button;
         }
     }
@@ -24,7 +24,7 @@ static ArsNovaUI::IconButton* findDialogButton(const juce::String& label)
     return nullptr;
 }
 
-TEST_CASE("leaving a patch with unsaved changes asks first, and the dialog offers cancel, which closes it without leaving", "[editor][patch]")
+TEST_CASE("leaving a patch with unsaved changes asks first, and closing the dialog leaves nothing behind and does not leave", "[editor][patch]")
 {
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
     const std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
@@ -41,11 +41,11 @@ TEST_CASE("leaving a patch with unsaved changes asks first, and the dialog offer
 
     CHECK(leaveCount == 0);
 
-    ArsNovaUI::IconButton* const cancelButton = findDialogButton("Cancel");
+    ArsNovaUI::IconButton* const closeButton = findDialogCloseButton();
 
-    REQUIRE(cancelButton != nullptr);
+    REQUIRE(closeButton != nullptr);
 
-    cancelButton->onClick();
+    closeButton->onClick();
 
     CHECK(leaveCount == 0);
     CHECK(juce::ModalComponentManager::getInstance()->getNumModalComponents() == 0);

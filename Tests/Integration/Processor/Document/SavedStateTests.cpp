@@ -3,6 +3,8 @@
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 #include "Processor/Document/StateJson.h"
+#include "Processor/Document/Graph/GraphState.h"
+#include "Support/ProcessorHarness.h"
 #include "Support/GraphBuilders.h"
 
 #include <memory>
@@ -117,7 +119,7 @@ TEST_CASE("a session saved before the schema version existed still restores and 
     REQUIRE(processor.document.graphState.nodeMap.getNumChildren() == 1);
 
     CHECK(processor.document.graphState.getNode(1).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff993300");
-    CHECK(static_cast<double>(processor.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier)) == 3.5);
+    CHECK(static_cast<double>(processor.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier)) == 1.75);
 
     processor.getStateInformation(resavedState);
 
@@ -329,4 +331,78 @@ TEST_CASE("a saved patch cut off partway is refused and leaves the open patch as
     CHECK(processor.loadError.isNotEmpty());
     CHECK(processor.document.graphState.nodeMap.getNumChildren() == 1);
     CHECK(processor.document.graphState.getNode(rootId).isValid());
+}
+
+TEST_CASE("a patch saved with arrow multipliers keeps each arrow's duration and pitch per grid square, its new arrows start from 250 ms and 1 semitone, and its grid looks as it did", "[graph][state]")
+{
+    SequenceTreeAudioProcessor original;
+    SequenceTreeAudioProcessor restored;
+
+    GraphState& graph = original.document.graphState;
+
+    const int rootId  = createRoot(graph, 0, 0);
+    const int childId = createChild(graph, rootId, 100, 0);
+
+    juce::ValueTree arrow = graph.getConnection(rootId, childId);
+
+    for (juce::ValueTree holder : { arrow, original.document.canvasSettings }) {
+        holder.removeProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, nullptr);
+        holder.removeProperty(ValueTreeIdentifiers::ArrowYMillisecondsPerSpace, nullptr);
+        holder.removeProperty(ValueTreeIdentifiers::ArrowXSemitonesPerSpace,    nullptr);
+        holder.removeProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace,    nullptr);
+        holder.setProperty(ValueTreeIdentifiers::LegacyArrowXMultiplier, 2.0,  nullptr);
+        holder.setProperty(ValueTreeIdentifiers::LegacyArrowYMultiplier, 1.5,  nullptr);
+    }
+
+    original.document.canvasSettings.setProperty(ValueTreeIdentifiers::GraphGridMultiplier, 2.0, nullptr);
+
+    juce::ValueTree oldState = original.document.createState(original.valueTreeState.copyState());
+
+    oldState.setProperty(ValueTreeIdentifiers::SchemaVersion, 1, nullptr);
+
+    const std::unique_ptr<juce::XmlElement> oldXml = oldState.createXml();
+
+    const juce::String oldText = juce::JSON::toString(StateJson::toVar(*oldXml));
+
+    restored.setStateInformation(oldText.toRawUTF8(), static_cast<int>(oldText.getNumBytesAsUTF8()));
+
+    REQUIRE(restored.loadError.isEmpty());
+
+    const juce::ValueTree restoredArrow = restored.document.graphState.getConnection(rootId, childId);
+
+    const juce::ValueTree& settings = restored.document.canvasSettings;
+
+    CHECK(static_cast<int>(restoredArrow.getProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace)) == 1000);
+    CHECK(static_cast<int>(restoredArrow.getProperty(ValueTreeIdentifiers::ArrowYMillisecondsPerSpace)) == 750);
+    CHECK(static_cast<int>(restoredArrow.getProperty(ValueTreeIdentifiers::ArrowXSemitonesPerSpace))    == 4);
+    CHECK(static_cast<int>(restoredArrow.getProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace))    == 3);
+    CHECK_FALSE(restoredArrow.hasProperty(ValueTreeIdentifiers::LegacyArrowXMultiplier));
+
+    CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace)) == ArrowInfo::defaultMillisecondsPerSpace);
+    CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowYMillisecondsPerSpace)) == ArrowInfo::defaultMillisecondsPerSpace);
+    CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowXSemitonesPerSpace))    == ArrowInfo::defaultSemitonesPerSpace);
+    CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace))    == ArrowInfo::defaultSemitonesPerSpace);
+    CHECK_FALSE(settings.hasProperty(ValueTreeIdentifiers::LegacyArrowXMultiplier));
+
+    CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier)) == 1.0);
+    CHECK(rebuildAndPublish(restored).find(rootId)->findConnection(childId)->duration == 1000);
+}
+
+TEST_CASE("a new patch starts its arrows at 250 ms and 1 semitone per grid square and its grid at 1x, whatever the last patch used", "[graph][state]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    juce::ValueTree settings = processor.document.canvasSettings;
+
+    settings.setProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, 500, nullptr);
+    settings.setProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace,    3,   nullptr);
+    settings.setProperty(ValueTreeIdentifiers::GraphGridMultiplier,        3.0, nullptr);
+
+    processor.setStateInformation(nullptr, 0);
+
+    CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowXMillisecondsPerSpace)) == 250);
+    CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowYMillisecondsPerSpace)) == 250);
+    CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowXSemitonesPerSpace))    == 1);
+    CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace))    == 1);
+    CHECK(static_cast<double>(settings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier))     == 1.0);
 }

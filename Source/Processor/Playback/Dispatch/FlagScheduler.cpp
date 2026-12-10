@@ -1,5 +1,5 @@
 #include "FlagScheduler.h"
-#include "Core/Model/ArrowInfo.h"
+#include "Core/Model/NodeInfo.h"
 #include "TraversalDispatcher.h"
 #include "Processor/Channels/AudioUIBridge.h"
 
@@ -140,7 +140,7 @@ void FlagScheduler::queueStart(const GraphSnapshot::Node& flagNode, const Traver
                                int delayMs, double sample, double tempoMultiplier,
                                const DispatchContext& context)
 {
-    const double delaySamples = (delayMs / ArrowInfo::millisecondsPerSecond) * context.sampleRate / tempoMultiplier;
+    const double delaySamples = (delayMs / NodeInfo::millisecondsPerSecond) * context.sampleRate / tempoMultiplier;
 
     PendingStart* slot = nullptr;
 

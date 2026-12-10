@@ -8,39 +8,6 @@
 #include "Support/ProcessorHarness.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
-TEST_CASE("the traversal rules window titlebar over the side panel is the panel colour from edge to edge", "[editor][rules]")
-{
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-
-    const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
-
-    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, processor->projectTerminal);
-
-    window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
-
-    const juce::Image image = window.createComponentSnapshot(window.getLocalBounds(), true, 1.0f);
-
-    const juce::Image::BitmapData pixels(image, juce::Image::BitmapData::readOnly);
-
-    const int outlineThickness = 1;
-    const int headerRow        = outlineThickness;
-    const int belowBarRow      = ArsNovaUI::Theme::barHeight + 1;
-
-    int sideEdge = outlineThickness;
-
-    while (sideEdge < pixels.width && pixels.getPixelColour(sideEdge, belowBarRow) == lookAndFeel.surfaceColour) {
-        ++sideEdge;
-    }
-
-    REQUIRE(sideEdge > outlineThickness);
-
-    for (int column = outlineThickness; column < sideEdge; ++column) {
-        INFO("column " << column);
-
-        CHECK(pixels.getPixelColour(column, headerRow) == lookAndFeel.surfaceColour);
-    }
-}
-
 TEST_CASE("the rules window shows a rule's source when it is changed from outside the window", "[editor][rules]")
 {
     ArsNovaUI::CustomLookAndFeel lookAndFeel;

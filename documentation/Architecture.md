@@ -180,7 +180,7 @@ Unit tests, which check the traversal core and the script compiler on their own,
 
 | Target | Files | What it covers |
 |---|---|---|
-| `SequenceTree_Tests` | `Tests/Unit/Model/`, `Traversal/`, `Script/` | `Source/Core/`, linked as `SequenceTreeCore` and built without JUCE. Includes walk parity (a node tree and the same shape built as modulators unfold the same sequence), compiler diagnostics, the step budget, and the default script matching the native rule. |
+| `SequenceTree_Tests` | `Tests/Unit/Traversal/`, `Script/` | `Source/Core/`, linked as `SequenceTreeCore` and built without JUCE. Includes walk parity (a node tree and the same shape built as modulators unfold the same sequence), compiler diagnostics, the step budget, and the default script matching the native rule. |
 | `SequenceTree_GraphTests` | `Tests/Integration/Processor/`, `Editor/` | Graphs built through `NodeFactory` and `GraphState`, read back from what `RTGraphBuilder` published: arrow length → duration, chords, pitch bindings, creation defaults, ornaments; saved state, playback, and the editor's windows, menus and gestures. |
 | `SequenceTree_RealtimeTests` | `Tests/Realtime/ProcessBlockRealtimeTests` | Plays a graph through a fake host while editing, relocating and stopping, with `-fsanitize=realtime`, so any allocation, lock or blocking call in `processBlock` aborts. Built only with `SEQUENCETREE_REALTIME_SANITIZER`. |
 

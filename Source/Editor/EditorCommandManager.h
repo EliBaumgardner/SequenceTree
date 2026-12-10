@@ -6,8 +6,8 @@
 
 /*
     The editor's keyboard commands: which window-wide shortcuts exist, their default keys, and what
-    each one does. Space plays and pauses in the standalone app; delete, undo, redo, copy, paste and
-    select all act on the graph, and a paste lands under the mouse when it is over the canvas and in
+    each one does. Space plays and pauses in the standalone app; Q turns the note preview tool on and
+    off; delete, undo, redo, copy, paste and select all act on the graph, and a paste lands under the mouse when it is over the canvas and in
     the middle of the view otherwise.
 
     It also decides where a key press goes. A command goes to the focused window or component when
@@ -47,5 +47,6 @@ private:
     ArsNovaUI::DynamicPort&     port;
     SelectionGestures&          selectionGestures;
 
-    static constexpr juce::CommandID togglePlaybackCommand = 1;
+    static constexpr juce::CommandID togglePlaybackCommand    = 1;
+    static constexpr juce::CommandID toggleNotePreviewCommand = 2;
 };

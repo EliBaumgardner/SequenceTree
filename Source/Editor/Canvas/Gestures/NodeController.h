@@ -10,8 +10,9 @@
 
 /*
     The router for every mouse event on the graph canvas. It decides which feature an event belongs
-    to - the active tool first, then an ornament mark, then a right-click menu, then a box selection
-    - and hands it to that feature's class; the gestures every canvas shares come from the canvas
+    to - an option-click first, which on a node turns the note preview tool on and starts a preview
+    from that node, and on the empty canvas turns the tool on or off, then the active tool, then an ornament mark, then a right-click menu, then a box selection - and
+    hands it to that feature's class; the gestures every canvas shares come from the canvas
     library. A new graph feature is a class of its own that this owns, plus one more branch in its
     routing, so the router stays a router.
 
@@ -54,7 +55,7 @@ public:
 
 private:
 
-    enum class GraphGesture { None, BoxSelecting };
+    enum class GraphGesture { None, BoxSelecting, ToolToggle };
 
     NodeCanvas& nodeCanvas;
 

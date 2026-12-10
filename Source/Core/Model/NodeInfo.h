@@ -2,8 +2,8 @@
 
 /*
     The plain values that describe a node, shared by the document, playback and the editor: where it
-    sits on the canvas, a MIDI note it plays, the kinds of node there are, which of its settings a
-    node shows as its value, and the lowest and highest value each editable setting may take.
+    sits on the canvas, a MIDI note it plays and how long notes may last, the kinds of node there
+    are, and the lowest and highest value each editable setting may take.
 
     The graph store reads and writes positions and notes through these types, and the editors and
     menus keep what the user types inside the limits.
@@ -38,6 +38,9 @@ inline constexpr int maximumMidiVelocity = 127;
 
 inline constexpr int defaultNoteDurationMs = 1000;
 
+inline constexpr double maximumDurationMs     = 3600000.0;
+inline constexpr double millisecondsPerSecond = 1000.0;
+
 inline constexpr int minimumMidiChannel = 1;
 inline constexpr int maximumMidiChannel = 16;
 
@@ -53,26 +56,22 @@ inline constexpr int maximumSubLoopLimit = 9999;
 inline constexpr int minimumRepeatValue = 1;
 inline constexpr int maximumRepeatValue = 9999;
 
-inline constexpr double minimumTraversalMultiplier = 0.1;
-
-inline constexpr int minimumTraversalTranspose = -24;
-inline constexpr int maximumTraversalTranspose =  24;
-
-inline constexpr int minimumGlobalTranspose = -48;
-inline constexpr int maximumGlobalTranspose =  48;
 
 enum class Kind        { Root, Node, Alternative, TraversalFlag, Modulator, ModulatorRoot, AlternativeModulator, Encapsulator };
-enum class DisplayMode {Pitch, Velocity, Duration, CountLimit, Channel, RepeatValue, Probability};
+
 
 struct KindTraits
 {
-    bool playsNotes       = false;
+    bool playsNotes = false;
+
     bool isModulator      = false;
-    bool isAlternative    = false;
-    bool isAdvanceable    = false;
     bool isModulatorChild = false;
-    bool isAudibleChild   = false;
-    bool isAudible        = false;
+
+    bool isAlternative = false;
+    bool isAdvanceable = false;
+
+    bool isAudible      = false;
+    bool isAudibleChild = false;
 };
 
 inline constexpr int kindCount = static_cast<int>(Kind::Encapsulator) + 1;

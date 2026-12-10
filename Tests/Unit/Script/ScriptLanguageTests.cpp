@@ -70,6 +70,14 @@ TEST_CASE("and and or give 1 or 0 whatever non-zero numbers they join", "[script
     CHECK(runFirstFunction("int value() { return 0 or 7; }") == 1);
 }
 
+TEST_CASE("less-than, less-or-equal and not compare values known only when the script runs", "[script]")
+{
+    CHECK(runFirstFunction("int value() { double low = 3.5; double high = 4.5; return (low < low) + (low < high) * 10 + (high < low) * 100; }") == 10);
+    CHECK(runFirstFunction("int value() { double low = 3.5; double high = 4.5; return (low <= low) + (low <= high) * 10 + (high <= low) * 100; }") == 11);
+    CHECK(runFirstFunction("int value() { double zero = 0.0; double half = 0.5; return (not zero) + (not half) * 10; }") == 1);
+    CHECK(runFirstFunction("int value() { int low = 3; int high = 4; return (low <= low) + (low <= high) * 10 + (high <= low) * 100; }") == 11);
+}
+
 TEST_CASE("arithmetic follows precedence and a zero divisor reads 0", "[script]")
 {
     CHECK(runFirstFunction("int value() { return 2 + 3 * 4 - -1; }") == 15);

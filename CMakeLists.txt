@@ -123,6 +123,7 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/Playback/TraversalSession.cpp
         Source/Processor/Channels/AudioUIBridge.cpp
         Source/Processor/Channels/VirtualMidiOutput.cpp
+        Source/Processor/Channels/HostTestPort.cpp
         Source/Editor/PluginEditor.cpp
         Source/Editor/EditorCommandManager.cpp
         Source/Editor/ArrowSettings/AllowedTraversalsMenu.cpp
@@ -189,6 +190,14 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/Document/ProjectWorkspaceSync.cpp
 )
 
+list(APPEND SEQUENCETREE_SOURCES Source/Editor/OwnedWindows.cpp)
+
+if (APPLE)
+    list(APPEND SEQUENCETREE_SOURCES Source/Editor/OwnedWindows.mm)
+else ()
+    list(APPEND SEQUENCETREE_SOURCES Source/Editor/OwnedWindowsOther.cpp)
+endif ()
+
 target_sources(SequenceTree PRIVATE ${SEQUENCETREE_SOURCES})
 
 target_include_directories(SequenceTree PRIVATE Source)
@@ -236,7 +245,6 @@ add_executable(SequenceTree_Tests
         Tests/Support/TraversalShapes.cpp
         Tests/Support/TraversalWalks.cpp
         Tests/Support/ScriptFixture.cpp
-        Tests/Unit/Model/NodeKindTests.cpp
         Tests/Unit/Traversal/WalkTests.cpp
         Tests/Unit/Traversal/PeekTests.cpp
         Tests/Unit/Traversal/TreeConnectionTests.cpp
@@ -282,6 +290,7 @@ add_executable(SequenceTree_GraphTests
         Tests/Integration/Processor/Document/Ornaments/OrnamentLibraryTests.cpp
         Tests/Integration/Processor/Document/Ornaments/OrnamentSymbolTests.cpp
         Tests/Integration/Processor/Document/SavedStateTests.cpp
+        Tests/Integration/Processor/Channels/HostTestPortTests.cpp
         Tests/Integration/Processor/Document/PatchFileTests.cpp
         Tests/Integration/Processor/Document/RuleFolderTests.cpp
         Tests/Integration/Processor/Document/RulePublishingTests.cpp
@@ -346,7 +355,7 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
 
     target_include_directories(SequenceTree_RealtimeTests PRIVATE Source Tests JUCE/modules ${ARSNOVAUI_PATH})
 
-    target_link_libraries(SequenceTree_RealtimeTests PRIVATE SequenceTree Catch2::Catch2)
+    target_link_libraries(SequenceTree_RealtimeTests PRIVATE SequenceTree ArsNovaUIVterm Catch2::Catch2)
 
     catch_discover_tests(SequenceTree_RealtimeTests DISCOVERY_MODE PRE_TEST)
 endif()

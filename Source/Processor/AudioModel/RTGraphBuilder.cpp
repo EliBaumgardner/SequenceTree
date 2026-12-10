@@ -155,8 +155,10 @@ void RTGraphBuilder::applyValueTreePropertyChange(juce::ValueTree &tree, const j
              || propertyIdentifier == ValueTreeIdentifiers::ArrowSync
              || propertyIdentifier == ValueTreeIdentifiers::ArrowXBinding
              || propertyIdentifier == ValueTreeIdentifiers::ArrowYBinding
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowXMultiplier
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowYMultiplier) {
+             || propertyIdentifier == ValueTreeIdentifiers::ArrowXMillisecondsPerSpace
+             || propertyIdentifier == ValueTreeIdentifiers::ArrowYMillisecondsPerSpace
+             || propertyIdentifier == ValueTreeIdentifiers::ArrowXSemitonesPerSpace
+             || propertyIdentifier == ValueTreeIdentifiers::ArrowYSemitonesPerSpace) {
         graphOwner = tree.getParent().getParent();
     }
 }

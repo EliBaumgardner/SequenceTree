@@ -8,24 +8,22 @@ NotePreviewGestures::NotePreviewGestures(TraversalSession& traversalSession, Tra
     : traversalSession(traversalSession),
       traversalState  (traversalState)
 {
+    keepsStandardEditing = true;
 }
 
 bool NotePreviewGestures::respondToToolMouse(const juce::MouseEvent& event, MouseAction action)
 {
     const Node* const clickedNode = dynamic_cast<const Node*>(event.eventComponent);
 
-    const bool startsPreview = action == MouseAction::Down && clickedNode != nullptr;
+    const bool isOptionClick = event.mods.isAltDown() && event.mods.isLeftButtonDown();
+    const bool startsPreview = action == MouseAction::Down && isOptionClick && clickedNode != nullptr;
 
     const int previewCount = count.getValue();
 
     const TraversalInfo::Settings settings = traversalState.settingsFor({ traversalId, 0 });
 
-    if (action == MouseAction::Up) {
-        return false;
-    }
-
     if (! startsPreview) {
-        return true;
+        return false;
     }
 
     traversalSession.previewRequests.push({ EditorCommands::Preview::Kind::Start, clickedNode->nodeId, previewCount, settings, repeat });
@@ -43,6 +41,7 @@ void NotePreviewGestures::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
         canvas.setMouseCursor(previewCursor());
 
         canvas.pauseAllProgress();
+        canvas.hideLiveTrails(true);
 
         return;
     }
@@ -50,6 +49,8 @@ void NotePreviewGestures::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
     traversalSession.previewRequests.push({ EditorCommands::Preview::Kind::Stop });
 
     canvas.setMouseCursor(juce::MouseCursor::NormalCursor);
+
+    canvas.hideLiveTrails(false);
 
     if (canvas.playbackActive) {
         canvas.resumeAllProgress();

@@ -124,8 +124,10 @@ void ArrowBindingOps::setArrowInfo(juce::ValueTree arrowTree, const ArrowInfo::S
     properties.arrowType       .setValue(typeValue,                  undoManager);
     properties.xBinding        .setValue(xBindingValue,              undoManager);
     properties.yBinding        .setValue(yBindingValue,              undoManager);
-    properties.xMultiplier     .setValue(arrowInfo.xMultiplier,      undoManager);
-    properties.yMultiplier     .setValue(arrowInfo.yMultiplier,      undoManager);
+    properties.xMillisecondsPerSpace.setValue(arrowInfo.xMillisecondsPerSpace, undoManager);
+    properties.yMillisecondsPerSpace.setValue(arrowInfo.yMillisecondsPerSpace, undoManager);
+    properties.xSemitonesPerSpace   .setValue(arrowInfo.xSemitonesPerSpace,    undoManager);
+    properties.ySemitonesPerSpace   .setValue(arrowInfo.ySemitonesPerSpace,    undoManager);
     properties.isSynced        .setValue(arrowInfo.isSynced,         undoManager);
     properties.durationOverride.setValue(arrowInfo.durationOverride, undoManager);
 }
@@ -166,8 +168,10 @@ ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTr
         arrowInfo.yBinding = static_cast<ArrowInfo::Binding>(storedYBinding);
     }
 
-    arrowInfo.xMultiplier      = properties.xMultiplier;
-    arrowInfo.yMultiplier      = properties.yMultiplier;
+    arrowInfo.xMillisecondsPerSpace = std::clamp<int>(properties.xMillisecondsPerSpace, ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace);
+    arrowInfo.yMillisecondsPerSpace = std::clamp<int>(properties.yMillisecondsPerSpace, ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace);
+    arrowInfo.xSemitonesPerSpace    = std::clamp<int>(properties.xSemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
+    arrowInfo.ySemitonesPerSpace    = std::clamp<int>(properties.ySemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
     arrowInfo.isSynced         = properties.isSynced;
     arrowInfo.durationOverride = properties.durationOverride;
 

@@ -28,7 +28,7 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes 
 
     REQUIRE(built.find(rootId)->findConnection(childId) != nullptr);
 
-    CHECK(built.find(rootId)->findConnection(childId)->duration == 500);
+    CHECK(built.find(rootId)->findConnection(childId)->duration == 250);
 
     graph.setNodePosition(graph.getNode(childId), NodeInfo::Position { 200, 0, 25 }, nullptr);
 
@@ -36,7 +36,7 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes 
 
     const GraphSnapshot::NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
 
-    CHECK(moved.find(rootId)->findConnection(childId)->duration == 1000);
+    CHECK(moved.find(rootId)->findConnection(childId)->duration == 500);
 }
 
 TEST_CASE("a node the build reaches through its second parent first still takes its first parent as its parent", "[graph]")
@@ -78,7 +78,6 @@ TEST_CASE("moving a node retimes the arrow to its alternative", "[graph]")
 
     alternativeArrow.xBinding    = ArrowInfo::Binding::NoBind;
     alternativeArrow.yBinding    = ArrowInfo::Binding::DurationBind;
-    alternativeArrow.yMultiplier = 1.0;
 
     ArrowBindingOps::setArrowInfo(graph.getConnection(hostId, alternativeId), alternativeArrow, nullptr);
 
@@ -115,8 +114,8 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
 
     REQUIRE(built.find(secondParentId)->findConnection(sharedChildId) != nullptr);
 
-    CHECK(built.find(firstParentId) ->findConnection(sharedChildId)->duration == 500);
-    CHECK(built.find(secondParentId)->findConnection(sharedChildId)->duration == 500);
+    CHECK(built.find(firstParentId) ->findConnection(sharedChildId)->duration == 250);
+    CHECK(built.find(secondParentId)->findConnection(sharedChildId)->duration == 250);
 
     graph.setNodePosition(graph.getNode(sharedChildId), NodeInfo::Position { 300, 0, 25 }, nullptr);
 
@@ -124,8 +123,8 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
 
     const GraphSnapshot::NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
 
-    CHECK(moved.find(firstParentId) ->findConnection(sharedChildId)->duration == 1000);
-    CHECK(moved.find(secondParentId)->findConnection(sharedChildId)->duration == 1000);
+    CHECK(moved.find(firstParentId) ->findConnection(sharedChildId)->duration == 500);
+    CHECK(moved.find(secondParentId)->findConnection(sharedChildId)->duration == 500);
 }
 
 TEST_CASE("a child directly below its parent is a chord link and is never stepped into", "[graph]")
@@ -259,19 +258,19 @@ TEST_CASE("moving a pitch-bound node transposes around the pitch last typed", "[
 
     graph.setNodePosition(graph.getNode(childId), NodeInfo::Position { 100, -100, 25 }, nullptr);
 
-    CHECK(static_cast<int>(childNote.getProperty(ValueTreeIdentifiers::MidiPitch)) == startPitch + 2);
+    CHECK(static_cast<int>(childNote.getProperty(ValueTreeIdentifiers::MidiPitch)) == startPitch + 1);
 
     childNote.setProperty(ValueTreeIdentifiers::MidiPitch, 70, nullptr);
 
     graph.setNodePosition(graph.getNode(childId), NodeInfo::Position { 100, 0, 25 }, nullptr);
 
-    CHECK(static_cast<int>(childNote.getProperty(ValueTreeIdentifiers::MidiPitch)) == 68);
+    CHECK(static_cast<int>(childNote.getProperty(ValueTreeIdentifiers::MidiPitch)) == 69);
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
     REQUIRE_FALSE(nodes.find(childId)->notes.empty());
 
-    CHECK(nodes.find(childId)->notes.front().pitch == 68);
+    CHECK(nodes.find(childId)->notes.front().pitch == 69);
 }
 
 TEST_CASE("a node's parent is found through a chain of traversal flags", "[graph]")

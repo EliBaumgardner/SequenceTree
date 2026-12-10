@@ -9,6 +9,7 @@
 #include "Processor/AudioModel/RTGraphBuilder.h"
 #include "Processor/Playback/PlaybackEngine.h"
 #include "Processor/Channels/VirtualMidiOutput.h"
+#include "Processor/Channels/HostTestPort.h"
 #include "Processor/AudioModel/AudioSnapshotPublisher.h"
 #include "PluginDocument.h"
 
@@ -19,7 +20,8 @@
     document (graph, rules, ornaments, undo history, patch and canvas settings, beside the host
     parameters), the copy of it the audio thread plays, playback itself, and the outputs to the
     canvas and to a virtual MIDI port. It also owns the shell that runs in the rules window's
-    terminal, so the shell and its screen outlive the window. The editor window is separate and
+    terminal, so the shell and its screen outlive the window, and, in a debug build inside a DAW,
+    a test port that tells a test script how the host is running it. The editor window is separate and
     optional, so closing it loses nothing.
 
     Each audio block it outputs only MIDI: it reads the current snapshot, the parameters and the
@@ -100,6 +102,9 @@ public:
 
     static constexpr int parameterVersion = 1;
 
+    static constexpr int minimumGlobalTranspose = -48;
+    static constexpr int maximumGlobalTranspose =  48;
+
     juce::AudioProcessorValueTreeState valueTreeState;
 
     std::atomic<float>& tempoParameter     = *valueTreeState.getRawParameterValue(tempoParameterId);
@@ -120,6 +125,10 @@ public:
     VirtualMidiOutput virtualMidiOutput;
 
     ArsNovaUI::TerminalSession projectTerminal;
+
+    HostTestPort::Readings hostReadings;
+
+    HostTestPort hostTestPort { *this, hostReadings, playback.isPlaying };
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (SequenceTreeAudioProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SequenceTreeAudioProcessor)

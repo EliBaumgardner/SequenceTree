@@ -16,7 +16,8 @@
 
     It also draws playback: each traversal walking along it leaves a trail that runs from start to
     end over the note's length, from playing audio or from note preview, and the trails stand still
-    while playback is paused. Arrows leaving a traversal flag fade in only when the flag or the
+    while playback is paused. Trails from playing audio are not drawn while they are hidden, which
+    the canvas asks for while the note preview tool is in use. Arrows leaving a traversal flag fade in only when the flag or the
     cursor is near.
 
     The canvas creates every arrow, and AudioCommandDrainer starts its trails.
@@ -41,6 +42,7 @@ public:
     void resetProgress(int trailId);
     void resetProgress ();
     void resumeProgress ();
+    void hideLiveTrails (bool hidden);
 
     bool advanceExtraAnimation() override;
     bool hasLabel             () const override;
@@ -54,6 +56,9 @@ public:
     ArsNovaUI::ArrowVisual getArrowVisual() const;
 
     ArsNovaUI::ArrowVisual::ShaftStyle shaftStyle() const;
+
+    static constexpr int millisecondsPerDurationPercent = 10;
+    static constexpr int maximumDurationPercent         = 100;
 
     struct Trail
     {
@@ -82,4 +87,5 @@ public:
     bool sourceHovered    = false;
     bool proximityHovered = false;
     bool trailsPaused     = false;
+    bool liveTrailsHidden = false;
 };

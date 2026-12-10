@@ -68,8 +68,10 @@ ArrowProperties::ArrowProperties(juce::ValueTree arrow)
     arrowType       .referTo(arrow, ValueTreeIdentifiers::ArrowType,        nullptr, defaultType);
     xBinding        .referTo(arrow, ValueTreeIdentifiers::ArrowXBinding,    nullptr, defaultXBinding);
     yBinding        .referTo(arrow, ValueTreeIdentifiers::ArrowYBinding,    nullptr, defaultYBinding);
-    xMultiplier     .referTo(arrow, ValueTreeIdentifiers::ArrowXMultiplier, nullptr, defaults.xMultiplier);
-    yMultiplier     .referTo(arrow, ValueTreeIdentifiers::ArrowYMultiplier, nullptr, defaults.yMultiplier);
+    xMillisecondsPerSpace.referTo(arrow, ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, nullptr, defaults.xMillisecondsPerSpace);
+    yMillisecondsPerSpace.referTo(arrow, ValueTreeIdentifiers::ArrowYMillisecondsPerSpace, nullptr, defaults.yMillisecondsPerSpace);
+    xSemitonesPerSpace   .referTo(arrow, ValueTreeIdentifiers::ArrowXSemitonesPerSpace,    nullptr, defaults.xSemitonesPerSpace);
+    ySemitonesPerSpace   .referTo(arrow, ValueTreeIdentifiers::ArrowYSemitonesPerSpace,    nullptr, defaults.ySemitonesPerSpace);
     isSynced        .referTo(arrow, ValueTreeIdentifiers::ArrowSync,        nullptr, defaults.isSynced);
     durationOverride.referTo(arrow, ValueTreeIdentifiers::ArrowDuration,    nullptr, defaults.durationOverride);
     pitchOffset     .referTo(arrow, ValueTreeIdentifiers::ArrowPitchOffset, nullptr);
@@ -144,8 +146,10 @@ CanvasSettingsProperties::CanvasSettingsProperties(juce::ValueTree canvasSetting
     ornamentGridMultiplier.referTo(canvasSettings, ValueTreeIdentifiers::OrnamentGridMultiplier, nullptr);
     arrowXBinding         .referTo(canvasSettings, ValueTreeIdentifiers::ArrowXBinding,          nullptr, defaultXBinding);
     arrowYBinding         .referTo(canvasSettings, ValueTreeIdentifiers::ArrowYBinding,          nullptr, defaultYBinding);
-    arrowXMultiplier      .referTo(canvasSettings, ValueTreeIdentifiers::ArrowXMultiplier,       nullptr, defaults.xMultiplier);
-    arrowYMultiplier      .referTo(canvasSettings, ValueTreeIdentifiers::ArrowYMultiplier,       nullptr, defaults.yMultiplier);
+    arrowXMillisecondsPerSpace.referTo(canvasSettings, ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, nullptr, defaults.xMillisecondsPerSpace);
+    arrowYMillisecondsPerSpace.referTo(canvasSettings, ValueTreeIdentifiers::ArrowYMillisecondsPerSpace, nullptr, defaults.yMillisecondsPerSpace);
+    arrowXSemitonesPerSpace   .referTo(canvasSettings, ValueTreeIdentifiers::ArrowXSemitonesPerSpace,    nullptr, defaults.xSemitonesPerSpace);
+    arrowYSemitonesPerSpace   .referTo(canvasSettings, ValueTreeIdentifiers::ArrowYSemitonesPerSpace,    nullptr, defaults.ySemitonesPerSpace);
     arrowXTarget          .referTo(canvasSettings, ValueTreeIdentifiers::ArrowXTarget,           nullptr, defaultXBinding);
     arrowYTarget          .referTo(canvasSettings, ValueTreeIdentifiers::ArrowYTarget,           nullptr, defaultYBinding);
 }

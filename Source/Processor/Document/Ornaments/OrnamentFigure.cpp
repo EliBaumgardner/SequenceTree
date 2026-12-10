@@ -20,9 +20,9 @@ void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce:
     const int oldX          = node.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
     const int oldY          = node.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
 
-    const int oldRow        = juce::roundToInt(oldY / ArrowInfo::pixelsPerGridSpace);
-    const int newRow        = juce::roundToInt(position.y / ArrowInfo::pixelsPerGridSpace);
-    const int rowShift      = juce::roundToInt((oldRow - newRow) * ArrowInfo::semitonesPerGridSpace);
+    const int oldRow        = juce::roundToInt(oldY / OrnamentInfo::pixelsPerRow);
+    const int newRow        = juce::roundToInt(position.y / OrnamentInfo::pixelsPerRow);
+    const int rowShift      = oldRow - newRow;
 
     const int oldOffset     = properties.offset;
     const int shiftedOffset = oldOffset + rowShift;

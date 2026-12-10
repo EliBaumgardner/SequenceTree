@@ -253,7 +253,8 @@ void NodeFactory::swapBindingsForAlternative(ArrowInfo::Settings& arrowInfo, con
 
     if (targetTraits.isAlternative) {
         std::swap(arrowInfo.xBinding,    arrowInfo.yBinding);
-        std::swap(arrowInfo.xMultiplier, arrowInfo.yMultiplier);
+        std::swap(arrowInfo.xMillisecondsPerSpace, arrowInfo.yMillisecondsPerSpace);
+        std::swap(arrowInfo.xSemitonesPerSpace,    arrowInfo.ySemitonesPerSpace);
 
         if (arrowInfo.xBinding == ArrowInfo::Binding::PitchBind) {
             arrowInfo.xBinding = ArrowInfo::Binding::NoBind;

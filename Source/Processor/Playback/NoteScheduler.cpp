@@ -1,6 +1,6 @@
 #include "NoteScheduler.h"
-#include "Core/Model/ArrowInfo.h"
-#include "Core/Model/TrustedNonblocking.h"
+#include "Core/Model/NodeInfo.h"
+#include "Core/TrustedNonblocking.h"
 #include <algorithm>
 #include <functional>
 
@@ -15,7 +15,7 @@ bool NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role,
     const bool isConnectionTrigger = trigger == NoteTrigger::Connection;
     const bool isHeard             = context.output == NoteOutput::Heard;
 
-    const double durationSamples = timing.duration / ArrowInfo::millisecondsPerSecond * context.sampleRate / timing.tempoMultiplier;
+    const double durationSamples = timing.duration / NodeInfo::millisecondsPerSecond * context.sampleRate / timing.tempoMultiplier;
     const double lengthInSamples = juce::jmax(1.0, durationSamples);
 
     const int noteOnSample = static_cast<int>(timing.sample);

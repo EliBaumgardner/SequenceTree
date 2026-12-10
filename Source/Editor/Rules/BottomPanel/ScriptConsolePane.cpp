@@ -1,8 +1,14 @@
 #include "ScriptConsolePane.h"
 
+#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <ArsNovaUI/Theme/IconLibrary.h>
+
+#include <array>
+
 ScriptConsolePane::ScriptConsolePane()
 {
-    configureToolbar();
+    configureToggles();
+    configureControls();
 
     log.onActionClicked = [this](int actionId) {
         if (onOpenErrorLogRequested != nullptr) {
@@ -10,16 +16,36 @@ ScriptConsolePane::ScriptConsolePane()
         }
     };
 
-    addAndMakeVisible(toolbar);
+    addAndMakeVisible(userToggle);
+    addAndMakeVisible(runtimeToggle);
+    addAndMakeVisible(lifecycleToggle);
+    addAndMakeVisible(controls);
     addAndMakeVisible(log);
 }
 
 void ScriptConsolePane::resized()
 {
-    auto bounds = getLocalBounds();
+    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    toolbar.setBounds(bounds.removeFromTop(toolbarHeight).withWidth(toolbarWidth));
+    const std::array<ArsNovaUI::IconButton*, 3> toggles { &userToggle, &runtimeToggle, &lifecycleToggle };
+
+    const int controlsWidth = controls.idealWidth(toolbarHeight);
+
+    juce::Rectangle<int> bounds  = getLocalBounds();
+    juce::Rectangle<int> toolbar = bounds.removeFromTop(toolbarHeight);
+
+    controls.setBounds(toolbar.removeFromRight(controlsWidth));
     log.setBounds(bounds);
+
+    toolbar.removeFromLeft(toggleInset);
+
+    for (ArsNovaUI::IconButton* const toggle : toggles) {
+        const int toggleWidth = lookAndFeel.dotToggleWidth(toggle->state.text);
+
+        toggle->setBounds(toolbar.removeFromLeft(toggleWidth));
+
+        toolbar.removeFromLeft(toggleSpacing);
+    }
 }
 
 void ScriptConsolePane::addCommand(const BridgeCommands::ConsoleCommand& command, const RulesDebugSession& session)
@@ -48,45 +74,52 @@ void ScriptConsolePane::addReport(const ArsNovaUI::LogConsoleView::Entry& entry)
     log.append(entry);
 }
 
-void ScriptConsolePane::configureToolbar()
+void ScriptConsolePane::configureToggles()
 {
-    ArsNovaUI::IconButton& userChip      = toolbar.addButton("Show what scripts print");
-    ArsNovaUI::IconButton& runtimeChip   = toolbar.addButton("Follow each walk's steps while the console is open");
-    ArsNovaUI::IconButton& lifecycleChip = toolbar.addButton("Show builds, faults and other reports");
-    ArsNovaUI::IconButton& pauseButton   = toolbar.addButton("Stop adding lines until pressed again");
-    ArsNovaUI::IconButton& clearButton   = toolbar.addButton("Clear the console");
+    userToggle.state.look      = ArsNovaUI::ButtonState::Look::Dot;
+    runtimeToggle.state.look   = ArsNovaUI::ButtonState::Look::Dot;
+    lifecycleToggle.state.look = ArsNovaUI::ButtonState::Look::Dot;
 
-    toolbar.look = ArsNovaUI::ButtonPane::Look::Flat;
+    userToggle.setText("User");
+    runtimeToggle.setText("Runtime");
+    lifecycleToggle.setText("Lifecycle");
 
-    userChip.setText("User");
-    userChip.setSelected(showUser);
+    userToggle.setTooltip("Show what scripts print");
+    runtimeToggle.setTooltip("Follow each walk's steps while the console is open");
+    lifecycleToggle.setTooltip("Show builds, playback, faults and other reports");
 
-    userChip.onClick = [this, &userChip] {
+    userToggle.setSelected(showUser);
+    runtimeToggle.setSelected(showRuntime);
+    lifecycleToggle.setSelected(showLifecycle);
+
+    userToggle.onClick = [this] {
         showUser = ! showUser;
 
-        userChip.setSelected(showUser);
+        userToggle.setSelected(showUser);
 
         pendingLine.clear();
     };
 
-    runtimeChip.setText("Runtime");
-
-    runtimeChip.onClick = [this, &runtimeChip] {
+    runtimeToggle.onClick = [this] {
         showRuntime = ! showRuntime;
 
-        runtimeChip.setSelected(showRuntime);
+        runtimeToggle.setSelected(showRuntime);
     };
 
-    lifecycleChip.setText("Lifecycle");
-    lifecycleChip.setSelected(showLifecycle);
-
-    lifecycleChip.onClick = [this, &lifecycleChip] {
+    lifecycleToggle.onClick = [this] {
         showLifecycle = ! showLifecycle;
 
-        lifecycleChip.setSelected(showLifecycle);
+        lifecycleToggle.setSelected(showLifecycle);
     };
+}
 
-    pauseButton.setText("Pause");
+void ScriptConsolePane::configureControls()
+{
+    ArsNovaUI::IconButton& pauseButton = controls.addButton(ArsNovaUI::IconLibrary::get().pause, "Stop adding lines until pressed again");
+    ArsNovaUI::IconButton& resetButton = controls.addButton(ArsNovaUI::IconLibrary::get().reset, "Clear the console");
+
+    controls.look       = ArsNovaUI::ButtonPane::Look::Flat;
+    controls.insetRatio = 0.0f;
 
     pauseButton.onClick = [this, &pauseButton] {
         paused = ! paused;
@@ -96,9 +129,7 @@ void ScriptConsolePane::configureToolbar()
         pendingLine.clear();
     };
 
-    clearButton.setText("Clear");
-
-    clearButton.onClick = [this] {
+    resetButton.onClick = [this] {
         log.clear();
 
         pendingLine.clear();

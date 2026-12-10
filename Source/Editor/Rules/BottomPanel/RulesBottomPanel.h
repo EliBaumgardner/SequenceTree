@@ -29,9 +29,8 @@
     The Terminal pane's shell starts the first time its tab is shown, which opens the patch's
     workspace folder; from then on, twice a second at most, the current problems and the Console's
     recent lines are written into that folder for the tools run there. Rules the workspace changed
-    are noted in the Console, the Errors pane's summary can be typed into the terminal, and the
-    Terminal tab shows activity while its shell runs behind another pane. The shell belongs to the
-    processor, so it keeps running when the window closes.
+    are noted in the Console, and the Terminal tab shows activity while its shell runs behind
+    another pane. The shell belongs to the processor, so it keeps running when the window closes.
 
     TraversalRulesWindow owns it, lays it out at the height its drawer asks for, writes the caret
     text and takes the editor to an error's place when the Errors pane asks.

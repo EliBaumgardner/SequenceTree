@@ -72,7 +72,6 @@ struct Node {
         bool removesTraversal = false;
     };
 
-    static constexpr int probabilityScale = 100;
 
     NodeInfo::Kind nodeType = NodeInfo::Kind::Node;
 
@@ -85,14 +84,16 @@ struct Node {
     int alternativeArrowDuration = -1;
     int modulatorPitchOffset     = 0;
 
-    int countLimit               = 0;
-    int triggerLimit             = 0;
-    int switchCountLimit         = 0;
-    int subLoopCountLimit        = 0;
-    int graphLoopLimit           = 0;
+    int countLimit       = 0;
+    int switchCountLimit = 0;
 
-    int repeatValue              = 1;
-    int probability              = probabilityScale;
+    int subLoopCountLimit = 0;
+    int graphLoopLimit    = 0;
+
+    int triggerLimit = 0;
+
+    int repeatValue = 1;
+    int probability = NodeInfo::maximumProbability;
 
 
     TraversalFlag flag;

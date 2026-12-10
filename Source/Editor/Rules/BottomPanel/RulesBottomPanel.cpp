@@ -219,12 +219,6 @@ void RulesBottomPanel::wireWorkspace()
 
     workspaceSync.onDirectoryChanged = [this] { terminalPane.showStatus(); };
 
-    errorLogPane.onSendToTerminal = [this] {
-        drawer.showTab(terminalTab);
-
-        terminalPane.terminal.sendText(errorLogPane.problemSummary(workspaceSync));
-    };
-
     terminalPane.onShellActivityChanged = [this](bool running) {
         const bool terminalHidden = drawer.state == ArsNovaUI::BottomDrawer::State::Collapsed || drawer.activeTab != terminalTab;
 

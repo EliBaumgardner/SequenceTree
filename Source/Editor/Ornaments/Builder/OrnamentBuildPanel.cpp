@@ -5,7 +5,6 @@
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
 #include "Processor/Document/Ornaments/PublishedLibraries.h"
-#include "Core/Model/ArrowInfo.h"
 
 OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
                                        juce::UndoManager& undoManager, OrnamentToolBar& toolBar)
@@ -197,7 +196,7 @@ void OrnamentBuildPanel::configureNameAndPort()
     nameEditor.autoFitText        = true;
     nameEditor.fontStyle          = ArsNovaUI::Theme::FontStyle::SemiBold;
     controller.onArrowModeChanged = controller.onClickModeChanged;
-    port.initialViewCentre        = { OrnamentCanvas::initialViewColumns * ArrowInfo::pixelsPerGridSpace, 0.0f };
+    port.initialViewCentre        = { OrnamentCanvas::initialViewColumns * OrnamentInfo::pixelsPerRow, 0.0f };
 
     nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
     nameEditor.setJustification(juce::Justification::centredLeft);

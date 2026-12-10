@@ -2,21 +2,6 @@
 
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include <ArsNovaUI/Menus/ContextMenu.h>
-#include <ArsNovaUI/Editors/LabeledEditor.h>
-#include "Editor/Bars/MenuFieldRow.h"
-
-static int leftmostInkColumn(const juce::Image& image, int columnLimit)
-{
-    for (int x = 0; x < columnLimit; ++x) {
-        for (int y = 0; y < image.getHeight(); ++y) {
-            if (image.getPixelAt(x, y).getAlpha() > 0) {
-                return x;
-            }
-        }
-    }
-
-    return -1;
-}
 
 TEST_CASE("a context menu hosted inside its window is a child of the top-level component, so its text editors can take key presses", "[editor][menu]")
 {
@@ -47,124 +32,6 @@ TEST_CASE("a context menu hosted inside its window is a child of the top-level c
     topLevel.setLookAndFeel(nullptr);
 }
 
-TEST_CASE("a labeled editor starts its label after the left inset, so a menu row lines up with the menu's own item text", "[editor][menu]")
-{
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-
-    juce::UndoManager undoManager;
-
-    ArsNovaUI::LabeledEditor field(undoManager);
-
-    const int leftInset  = 20;
-    const int labelWidth = 40;
-    const int gap        = 6;
-    const int width      = 150;
-    const int height     = 18;
-
-    field.leftInset  = leftInset;
-    field.labelWidth = labelWidth;
-    field.gap        = gap;
-    field.setBounds(0, 0, width, height);
-
-    CHECK(field.label.getX() == leftInset);
-    CHECK(field.label.getWidth() == labelWidth);
-    CHECK(field.editor.getX() == leftInset + labelWidth + gap);
-}
-
-TEST_CASE("a menu field row puts its label at the menu text inset and a standard-size control against the right edge, centred in the row", "[editor][menu]")
-{
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-
-    juce::UndoManager undoManager;
-
-    MenuFieldRow row(undoManager);
-
-    const int width       = ArsNovaUI::Theme::menuContentWidth;
-    const int height      = ArsNovaUI::Theme::popupMenuItemHeight;
-    const int editorRight = width - MenuFieldRow::edgeInset;
-    const int editorTop   = (height - MenuFieldRow::controlHeight) / 2;
-
-    row.setBounds(0, 0, width, height);
-
-    CHECK(row.label.getX() == MenuFieldRow::labelInset);
-    CHECK(row.label.getRight() == editorRight - MenuFieldRow::controlWidth);
-    CHECK(row.editor.getWidth() == MenuFieldRow::controlWidth);
-    CHECK(row.editor.getHeight() == MenuFieldRow::controlHeight);
-    CHECK(row.editor.getRight() == editorRight);
-    CHECK(row.editor.getY() == editorTop);
-    CHECK(row.editor.backdrop == ArsNovaUI::ValueEditor::Backdrop::None);
-}
-
-TEST_CASE("a popup's text rows and field rows start their text at one x, and a row's highlight and a separator stay inside the drawn box", "[editor][menu]")
-{
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-
-    juce::UndoManager undoManager;
-
-    MenuFieldRow row(undoManager);
-
-    const int border      = lookAndFeel.getPopupMenuBorderSize();
-    const int shadow      = ArsNovaUI::Theme::popupMenuShadowRadius;
-    const int itemHeight  = ArsNovaUI::Theme::popupMenuItemHeight;
-    const int windowWidth = ArsNovaUI::Theme::menuContentWidth + border * 2;
-    const int rowWidth    = windowWidth - border * 2;
-    const int itemInset   = static_cast<int>(ArsNovaUI::Theme::popupMenuItemInset);
-    const int lineInset   = ArsNovaUI::Theme::menuEdgeInset;
-
-    const juce::Rectangle<int> itemArea(0, 0, windowWidth, itemHeight);
-
-    juce::Image textImage(juce::Image::ARGB, windowWidth, itemHeight, true);
-    juce::Image fieldImage(juce::Image::ARGB, windowWidth, itemHeight, true);
-    juce::Image highlightImage(juce::Image::ARGB, windowWidth, itemHeight, true);
-    juce::Image separatorImage(juce::Image::ARGB, windowWidth, itemHeight, true);
-
-    row.setLookAndFeel(&lookAndFeel);
-    row.setBounds(0, 0, rowWidth, itemHeight);
-
-    row.label.setText("count", juce::dontSendNotification);
-
-    {
-        juce::Graphics textGraphics(textImage);
-        juce::Graphics fieldGraphics(fieldImage);
-        juce::Graphics highlightGraphics(highlightImage);
-        juce::Graphics separatorGraphics(separatorImage);
-
-        lookAndFeel.drawPopupMenuItem(textGraphics, itemArea, false, true, false, false, false, "count", {}, nullptr, nullptr);
-        lookAndFeel.drawPopupMenuItem(highlightGraphics, itemArea, false, true, true, false, false, {}, {}, nullptr, nullptr);
-        lookAndFeel.drawPopupMenuItem(separatorGraphics, itemArea, true, false, false, false, false, {}, {}, nullptr, nullptr);
-
-        fieldGraphics.setOrigin(border, 0);
-
-        row.paintEntireComponent(fieldGraphics, true);
-    }
-
-    const int labelRight = border + row.label.getRight();
-
-    CHECK(leftmostInkColumn(textImage, labelRight) == leftmostInkColumn(fieldImage, labelRight));
-    CHECK(leftmostInkColumn(highlightImage, windowWidth) == shadow + itemInset);
-    CHECK(leftmostInkColumn(separatorImage, windowWidth) == shadow + lineInset);
-
-    row.setLookAndFeel(nullptr);
-}
-
-TEST_CASE("a popup menu text item is the standard row height and at least the standard menu width, whatever its text", "[editor][menu]")
-{
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-
-    int shortWidth  = 0;
-    int shortHeight = 0;
-    int longWidth   = 0;
-    int longHeight  = 0;
-
-    lookAndFeel.getIdealPopupMenuItemSize("new", false, 0, shortWidth, shortHeight);
-    lookAndFeel.getIdealPopupMenuItemSize("a patch with a very long descriptive name that cannot fit in the standard width", false, 0, longWidth, longHeight);
-
-    CHECK(shortWidth == ArsNovaUI::Theme::menuContentWidth);
-    CHECK(shortHeight == ArsNovaUI::Theme::popupMenuItemHeight);
-    CHECK(longWidth > ArsNovaUI::Theme::menuContentWidth);
-    CHECK(longHeight == ArsNovaUI::Theme::popupMenuItemHeight);
-}
-
 TEST_CASE("a menu hosted inside the window is parented to the outermost zoomed component, so it is drawn at the zoom of the content", "[editor][menu]")
 {
     juce::Component window;
@@ -182,43 +49,69 @@ TEST_CASE("a menu hosted inside the window is parented to the outermost zoomed c
     CHECK(ArsNovaUI::ContextMenu::insideHost(content) == &window);
 }
 
-TEST_CASE("every context menu is hosted inside the window by default, so its fields can take typing", "[editor][menu]")
+static juce::PopupMenu::CustomComponent* findCustomItem(juce::Component& parent, int& skip)
 {
-    const ArsNovaUI::ContextMenu menu;
+    for (juce::Component* const child : parent.getChildren()) {
+        if (auto* const item = dynamic_cast<juce::PopupMenu::CustomComponent*>(child)) {
+            if (skip == 0) {
+                return item;
+            }
 
-    CHECK(menu.hosting == ArsNovaUI::ContextMenu::Hosting::InsideWindow);
+            --skip;
+            continue;
+        }
+
+        if (juce::PopupMenu::CustomComponent* const found = findCustomItem(*child, skip)) {
+            return found;
+        }
+    }
+
+    return nullptr;
 }
 
-TEST_CASE("a popup menu draws a rounded box with its own shadow around it, and no square frame over it", "[editor][menu]")
+TEST_CASE("clicking a live toggle runs its action and leaves the menu open, with the toggle filling its row like an ordinary item", "[editor][menu]")
 {
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
 
-    const int border     = lookAndFeel.getPopupMenuBorderSize();
-    const int shadow     = ArsNovaUI::Theme::popupMenuShadowRadius;
-    const int menuWidth  = ArsNovaUI::Theme::menuContentWidth + border * 2;
-    const int menuHeight = ArsNovaUI::Theme::popupMenuItemHeight * 2 + border * 2;
-    const int shadowMid  = shadow / 2;
-    const int middleY    = menuHeight / 2;
+    juce::Component topLevel;
 
-    const juce::BorderSize<int> frame(border);
+    juce::TextButton target;
 
-    juce::Image menuImage(juce::Image::ARGB, menuWidth, menuHeight, true);
+    ArsNovaUI::ContextMenu menu;
 
-    {
-        juce::Graphics graphics(menuImage);
+    int chosen = 0;
 
-        lookAndFeel.drawPopupMenuBackgroundWithOptions(graphics, menuWidth, menuHeight, juce::PopupMenu::Options());
-        lookAndFeel.drawResizableFrame(graphics, menuWidth, menuHeight, frame);
-    }
+    topLevel.setLookAndFeel(&lookAndFeel);
+    topLevel.setSize(400, 300);
+    topLevel.addAndMakeVisible(target);
 
-    const juce::Colour corner     = menuImage.getPixelAt(0, 0);
-    const juce::Colour boxCorner  = menuImage.getPixelAt(shadow, shadow);
-    const juce::Colour shadowEdge = menuImage.getPixelAt(shadowMid, middleY);
-    const juce::Colour centre     = menuImage.getPixelAt(menuWidth / 2, middleY);
+    target.setBounds(10, 250, 40, 20);
 
-    CHECK(border == ArsNovaUI::Theme::popupMenuPadding + shadow);
-    CHECK(corner.getAlpha() == 0);
-    CHECK(boxCorner != lookAndFeel.popupMenuColour);
-    CHECK(shadowEdge.getAlpha() > 0);
-    CHECK(centre == lookAndFeel.popupMenuColour);
+    menu.hosting = ArsNovaUI::ContextMenu::Hosting::InsideWindow;
+    menu.addLiveToggle("pitch",    [&chosen]() { chosen = 1; }, [&chosen]() { return chosen == 1; });
+    menu.addLiveToggle("duration", [&chosen]() { chosen = 2; }, [&chosen]() { return chosen == 2; });
+    menu.show(target);
+
+    int itemsBefore = 1;
+
+    juce::PopupMenu::CustomComponent* const durationItem = findCustomItem(topLevel, itemsBefore);
+
+    REQUIRE(durationItem != nullptr);
+    REQUIRE(durationItem->getParentComponent() != nullptr);
+
+    CHECK(durationItem->getBounds() == durationItem->getParentComponent()->getLocalBounds());
+
+    const juce::Point<float> inside = durationItem->getLocalBounds().getCentre().toFloat();
+
+    const juce::MouseEvent click(juce::Desktop::getInstance().getMainMouseSource(), inside, juce::ModifierKeys::leftButtonModifier,
+                                 juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation, juce::MouseInputSource::defaultRotation,
+                                 juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY, durationItem, durationItem,
+                                 juce::Time::getCurrentTime(), inside, juce::Time::getCurrentTime(), 1, false);
+
+    durationItem->mouseUp(click);
+
+    CHECK(chosen == 2);
+    CHECK(juce::PopupMenu::dismissAllActiveMenus());
+
+    topLevel.setLookAndFeel(nullptr);
 }

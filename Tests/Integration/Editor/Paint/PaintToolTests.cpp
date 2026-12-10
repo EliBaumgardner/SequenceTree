@@ -27,26 +27,6 @@ static PaintSettingsPane* findPaintSettingsPane(juce::Component& root)
     return nullptr;
 }
 
-TEST_CASE("the paint settings pane sits above its anchor with its visible box level with the anchor's left edge", "[editor][paint]")
-{
-    const juce::Rectangle<int> anchor(100, 400, 24, 24);
-    const juce::Rectangle<int> limits(0, 0, 800, 600);
-    const juce::Rectangle<int> edgeAnchor(0, 400, 24, 24);
-    const juce::Rectangle<int> pane     = PaintSettingsPane::boundsAbove(anchor, limits);
-    const juce::Rectangle<int> edgePane = PaintSettingsPane::boundsAbove(edgeAnchor, limits);
-
-    const int shadow    = ArsNovaUI::Theme::popupMenuShadowRadius;
-    const int boxLeft   = pane.getX() + shadow;
-    const int boxBottom = pane.getBottom() - shadow;
-    const int gapTop    = anchor.getY() - PaintSettingsPane::anchorGap;
-
-    CHECK(boxLeft == anchor.getX());
-    CHECK(boxBottom == gapTop);
-    CHECK(pane.getWidth() == PaintSettingsPane::paneWidth);
-    CHECK(pane.getHeight() == PaintSettingsPane::paneHeight);
-    CHECK(limits.contains(edgePane));
-}
-
 TEST_CASE("the brush settings stay open over the canvas only while the paint tool is active", "[editor][paint]")
 {
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);

@@ -21,7 +21,7 @@ void Modulator::bindValueEditorForMode()
 {
     Node::bindValueEditorForMode();
 
-    if (mode != NodeInfo::DisplayMode::Pitch || ! nodeValueTree.isValid()) {
+    if (mode != Node::DisplayMode::Pitch || ! nodeValueTree.isValid()) {
         return;
     }
 

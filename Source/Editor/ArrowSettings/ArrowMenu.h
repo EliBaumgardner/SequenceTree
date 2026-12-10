@@ -22,6 +22,7 @@ class ArrowMenu
 public:
 
     ArrowMenu(NodeCanvas& nodeCanvas, GraphDocument& graphDocument);
+    ~ArrowMenu();
 
     void showArrowContextMenu(Arrow* arrow);
 

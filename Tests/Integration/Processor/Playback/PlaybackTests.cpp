@@ -22,21 +22,21 @@ static void addEveryPlaybackMechanic(SequenceTreeAudioProcessor& processor)
     NodeFactory factory(graph, nullptr);
 
     const int rootId      = createRoot(graph, 0, 0);
-    const int hostId      = createChild(graph, rootId, 100, 0);
-    const int stepId      = createChild(graph, hostId, 220, 0);
-    const int chordId     = createChild(graph, hostId, 100, 80);
-    const int otherRootId = createRoot(graph, 0, 600);
-    const int otherStepId = createChild(graph, otherRootId, 120, 600);
+    const int hostId      = createChild(graph, rootId, 200, 0);
+    const int stepId      = createChild(graph, hostId, 440, 0);
+    const int chordId     = createChild(graph, hostId, 200, 160);
+    const int otherRootId = createRoot(graph, 0, 1200);
+    const int otherStepId = createChild(graph, otherRootId, 240, 1200);
 
-    const juce::ValueTree alternative   = factory.createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 100, 150, 25 });
-    const juce::ValueTree flag          = factory.createTraversalFlagNode(stepId, NodeInfo::Position { 300, 0, 25 });
-    const juce::ValueTree modulatorRoot = factory.createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 200, 25 });
+    const juce::ValueTree alternative   = factory.createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 300, 25 });
+    const juce::ValueTree flag          = factory.createTraversalFlagNode(stepId, NodeInfo::Position { 600, 0, 25 });
+    const juce::ValueTree modulatorRoot = factory.createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 400, 25 });
 
     const int alternativeId   = alternative.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
     const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-    factory.createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 100, 200, 25 });
-    factory.createDanglingArrow(graph.getNode(stepId), { 100, 0 }, ArrowInfo::Settings {});
+    factory.createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 200, 400, 25 });
+    factory.createDanglingArrow(graph.getNode(stepId), { 200, 0 }, ArrowInfo::Settings {});
 
     graph.connectNodes(stepId, otherRootId, nullptr);
 

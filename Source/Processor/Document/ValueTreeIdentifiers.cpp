@@ -31,8 +31,12 @@ const juce::Identifier ValueTreeIdentifiers::MidiNoteData         {"MidiNoteData
 const juce::Identifier ValueTreeIdentifiers::ArrowType            {"ArrowType"};
 const juce::Identifier ValueTreeIdentifiers::ArrowXBinding        {"ArrowXBinding"};
 const juce::Identifier ValueTreeIdentifiers::ArrowYBinding        {"ArrowYBinding"};
-const juce::Identifier ValueTreeIdentifiers::ArrowXMultiplier     {"ArrowXMultiplier"};
-const juce::Identifier ValueTreeIdentifiers::ArrowYMultiplier     {"ArrowYMultiplier"};
+const juce::Identifier ValueTreeIdentifiers::ArrowXMillisecondsPerSpace {"ArrowXMillisecondsPerSpace"};
+const juce::Identifier ValueTreeIdentifiers::ArrowYMillisecondsPerSpace {"ArrowYMillisecondsPerSpace"};
+const juce::Identifier ValueTreeIdentifiers::ArrowXSemitonesPerSpace    {"ArrowXSemitonesPerSpace"};
+const juce::Identifier ValueTreeIdentifiers::ArrowYSemitonesPerSpace    {"ArrowYSemitonesPerSpace"};
+const juce::Identifier ValueTreeIdentifiers::LegacyArrowXMultiplier     {"ArrowXMultiplier"};
+const juce::Identifier ValueTreeIdentifiers::LegacyArrowYMultiplier     {"ArrowYMultiplier"};
 const juce::Identifier ValueTreeIdentifiers::ArrowPitchOffset     {"ArrowPitchOffset"};
 const juce::Identifier ValueTreeIdentifiers::ArrowXTarget         {"ArrowXTarget"};
 const juce::Identifier ValueTreeIdentifiers::ArrowYTarget         {"ArrowYTarget"};

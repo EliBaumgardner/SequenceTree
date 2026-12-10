@@ -4,6 +4,7 @@
 #include "Editor/Nodes/Node.h"
 #include "Editor/Nodes/Arrow.h"
 #include "AllowedTraversalsMenu.h"
+#include "Editor/OwnedWindows.h"
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
@@ -14,6 +15,11 @@ ArrowMenu::ArrowMenu(NodeCanvas& nodeCanvas, GraphDocument& graphDocument)
     : nodeCanvas   (nodeCanvas),
       graphDocument(graphDocument)
 {
+}
+
+ArrowMenu::~ArrowMenu()
+{
+    OwnedWindows::release(allowedTraversalsLauncher);
 }
 
 void ArrowMenu::showArrowContextMenu(Arrow* arrow)
@@ -31,7 +37,7 @@ void ArrowMenu::showArrowContextMenu(Arrow* arrow)
             return;
         }
 
-        allowedTraversalsLauncher.show(nodeCanvas, [this, connection]() {
+        OwnedWindows::show(allowedTraversalsLauncher, nodeCanvas, [this, connection]() {
             auto content = std::make_unique<AllowedTraversalsMenu>(ArsNovaUI::CustomLookAndFeel::get(nodeCanvas), graphDocument.graphState, graphDocument.undoManager, connection);
 
             content->setSize(ArsNovaUI::Theme::menuContentWidth, content->getIdealHeight());

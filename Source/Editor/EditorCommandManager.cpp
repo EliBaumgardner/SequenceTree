@@ -16,7 +16,7 @@ EditorCommandManager::EditorCommandManager(SequenceTreeAudioProcessor& processor
 
 void EditorCommandManager::getAllCommands(juce::Array<juce::CommandID>& commands)
 {
-    const juce::Array<juce::CommandID> editorCommands { togglePlaybackCommand,
+    const juce::Array<juce::CommandID> editorCommands { togglePlaybackCommand, toggleNotePreviewCommand,
         juce::StandardApplicationCommandIDs::del,   juce::StandardApplicationCommandIDs::undo,
         juce::StandardApplicationCommandIDs::redo,  juce::StandardApplicationCommandIDs::copy,
         juce::StandardApplicationCommandIDs::paste, juce::StandardApplicationCommandIDs::selectAll };
@@ -34,6 +34,12 @@ void EditorCommandManager::getCommandInfo(juce::CommandID commandID, juce::Appli
         case togglePlaybackCommand: {
             info.setInfo("Play / Pause", "Start or pause playback", "Transport", 0);
             info.addDefaultKeypress(juce::KeyPress::spaceKey, noModifiers);
+
+            break;
+        }
+        case toggleNotePreviewCommand: {
+            info.setInfo("Note Preview Tool", "Turn the note preview tool on or off", "Tools", 0);
+            info.addDefaultKeypress('q', noModifiers);
 
             break;
         }
@@ -92,6 +98,11 @@ bool EditorCommandManager::perform(const InvocationInfo& info)
             }
 
             titleBar.applyPlaybackState(!processor.playback.isPlaying.load());
+
+            return true;
+        }
+        case toggleNotePreviewCommand: {
+            nodeCanvas.toggleTool(NodeCanvas::CanvasTool::NotePreview);
 
             return true;
         }

@@ -32,8 +32,10 @@ void NodeArrowCanvas::treePropertyChanged(const juce::ValueTree& tree, const juc
         || propertyIdentifier == ValueTreeIdentifiers::ArrowSync
         || propertyIdentifier == ValueTreeIdentifiers::ArrowXBinding
         || propertyIdentifier == ValueTreeIdentifiers::ArrowYBinding
-        || propertyIdentifier == ValueTreeIdentifiers::ArrowXMultiplier
-        || propertyIdentifier == ValueTreeIdentifiers::ArrowYMultiplier) {
+        || propertyIdentifier == ValueTreeIdentifiers::ArrowXMillisecondsPerSpace
+        || propertyIdentifier == ValueTreeIdentifiers::ArrowYMillisecondsPerSpace
+        || propertyIdentifier == ValueTreeIdentifiers::ArrowXSemitonesPerSpace
+        || propertyIdentifier == ValueTreeIdentifiers::ArrowYSemitonesPerSpace) {
         asyncUpdates.push_back({ .type        = AsyncUpdateType::ArrowInfoChanged,
                                  .nodeId      = tree.getParent().getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id),
                                  .childNodeId = tree.getProperty(ArsNovaUI::CanvasIdentifiers::Id) });
