@@ -14,7 +14,7 @@ PluginDocument::PluginDocument()
     publishedLibraries.load(userFolder.getChildFile("Ornament Libraries"));
     publishedLibraries.importLegacyLibraries(applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Ornament Libraries"));
 
-    watchForUnsavedChanges();
+    watchForChanges();
 }
 
 juce::ValueTree PluginDocument::createState(const juce::ValueTree& parameters) const
@@ -259,13 +259,14 @@ void PluginDocument::startUntitledPatch()
     applyNewPatchSettings(canvasSettings);
 }
 
-void PluginDocument::watchForUnsavedChanges()
+void PluginDocument::watchForChanges()
 {
-    unsavedChanges.watch(graphState.nodeMap);
-    unsavedChanges.watch(graphState.traversals.map);
-    unsavedChanges.watch(traversalRuleState.rules);
-    unsavedChanges.watch(traversalRuleState.folders);
-    unsavedChanges.watch(colourPresets);
-    unsavedChanges.watch(canvasSettings);
-    unsavedChanges.watch(ornamentLibraries.libraries);
+    for (juce::ValueTree* savedTree : { &graphState.nodeMap, &graphState.traversals.map, &traversalRuleState.rules, &traversalRuleState.folders,
+                                        &colourPresets, &canvasSettings, &ornamentLibraries.libraries }) {
+        unsavedChanges.watch(*savedTree);
+
+        stateCopy.watch(*savedTree);
+    }
+
+    stateCopy.watch(patch);
 }

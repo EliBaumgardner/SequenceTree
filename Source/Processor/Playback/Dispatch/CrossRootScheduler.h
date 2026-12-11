@@ -39,5 +39,5 @@ private:
     NoteScheduler&       scheduler;
     AudioUIBridge&       bridge;
 
-    std::vector<int> crossTreeScratch;
+    BoundedList<int> crossTreeScratch { TraversalLogic::maxCrossTreeTargets };
 };

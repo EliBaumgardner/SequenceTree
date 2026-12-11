@@ -108,6 +108,7 @@ int ScriptRun::runUntilReturn(int& programCounter) noexcept
 
     int stepsRemaining = context.script.stepBudget;
     int result         = -1;
+    int returned       = -1;
 
     while (programCounter >= 0 && programCounter < instructionCount) {
         const int instructionIndex = programCounter;
@@ -119,7 +120,7 @@ int ScriptRun::runUntilReturn(int& programCounter) noexcept
 
             reportFault(instructionIndex);
 
-            return -1;
+            break;
         }
 
         ++programCounter;
@@ -127,17 +128,21 @@ int ScriptRun::runUntilReturn(int& programCounter) noexcept
         const Progress progress = execute(instruction, programCounter, result);
 
         if (progress == Progress::Returned) {
-            return result;
+            returned = result;
+
+            break;
         }
 
         if (progress == Progress::Faulted || memory->trial.overflowed) {
             reportFault(instructionIndex);
 
-            return -1;
+            break;
         }
     }
 
-    return -1;
+    context.runs->stepsTaken += context.script.stepBudget - stepsRemaining;
+
+    return returned;
 }
 
 void ScriptRun::reportFault(int programCounter)
@@ -217,11 +222,26 @@ ScriptRun::Progress ScriptRun::execute(const ScriptInstruction& instruction, int
             return Progress::Faulted;
         }
 
-        default:
-            break;
+        case ScriptOpcode::Add:
+        case ScriptOpcode::Subtract:
+        case ScriptOpcode::Multiply:
+        case ScriptOpcode::Divide:
+        case ScriptOpcode::Modulo:
+        case ScriptOpcode::Negate:
+        case ScriptOpcode::Convert:
+        case ScriptOpcode::Equal:
+        case ScriptOpcode::NotEqual:
+        case ScriptOpcode::Less:
+        case ScriptOpcode::LessOrEqual:
+        case ScriptOpcode::Greater:
+        case ScriptOpcode::GreaterOrEqual:
+        case ScriptOpcode::LogicalNot:
+            return executeArithmetic(instruction);
     }
 
-    return executeArithmetic(instruction);
+    faultKind = ScriptFaultKind::InvalidInstruction;
+
+    return Progress::Faulted;
 }
 
 ScriptRun::Progress ScriptRun::popValue(const ScriptInstruction& instruction, int& programCounter, int& result)

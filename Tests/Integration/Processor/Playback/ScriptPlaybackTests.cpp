@@ -154,7 +154,7 @@ TEST_CASE("a script's pitch and velocity reach a node that holds no notes of its
 
     NoteScheduler& scheduler = processor.playback.eventManager.scheduler;
 
-    TraversalPool pool(1, 1, NativeTraversalRule::instance());
+    TraversalPool pool(1, 1);
 
     juce::MidiBuffer midi;
 
@@ -195,7 +195,7 @@ TEST_CASE("a note a script played on another node repeats that node, not the nod
     GraphState&   graph        = processor.document.graphState;
     EventManager& eventManager = processor.playback.eventManager;
 
-    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
+    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity);
 
     juce::MidiBuffer midi;
 
@@ -396,4 +396,139 @@ TEST_CASE("a playing script that runs past its budget sends the fault and the fu
     CHECK(fault.scriptGeneration == generation);
     CHECK(fault.callDepth == 1);
     CHECK(debugInfo->functionNames[stoppedFunction] == "main");
+}
+
+TEST_CASE("a block stops working through notes once their scripts have used its allowance of instructions, and the rest play late", "[playback][script]")
+{
+    constexpr int childOffset = 100;
+    constexpr int blockSize   = 512;
+    constexpr int walkCount   = 100;
+
+    constexpr double sampleRate = 48000.0;
+    constexpr double dueSample  = 10.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState&   graph        = processor.document.graphState;
+    EventManager& eventManager = processor.playback.eventManager;
+    NoteBudget&   budget       = processor.playback.noteBudget;
+
+    TraversalPool pool(walkCount, NodeRowSlab::previewRowCapacity);
+
+    juce::MidiBuffer midi;
+
+    NoteScheduler::ActiveNote dueNote;
+
+    const std::string looping = traversalWithMain(
+        "        int spins = 0;\n"
+        "        while 1 { spins += 1; }");
+
+    ScriptCompileResult compiled = compileTraversalScript(looping);
+
+    REQUIRE(compiled.succeeded());
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    createChild(graph, rootId, childOffset, 0);
+
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+
+    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
+
+    const DispatchContext context { nodes, pool, midi, sampleRate };
+
+    REQUIRE(rootNode != nullptr);
+    REQUIRE(!rootNode->traversals.empty());
+
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    pool.script               = &compiled.script;
+    dueNote.nodeId            = rootId;
+    dueNote.remainingSamples  = dueSample;
+    dueNote.sound             = NoteScheduler::Sound::Silent;
+    budget.eventsDeferred     = false;
+
+    for (int runId = 1; runId <= walkCount; ++runId) {
+        TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+
+        REQUIRE(walk != nullptr);
+
+        walk->logic.primary.target = rootId;
+        walk->logic.state          = TraversalLogic::TraversalState::Active;
+        dueNote.runId              = runId;
+
+        eventManager.scheduler.activeNotes.push(dueNote);
+    }
+
+    eventManager.processEvents(blockSize, context);
+
+    CHECK(budget.eventsDeferred);
+}
+
+TEST_CASE("a block rendered offline works through every due note, however many instructions their scripts run", "[playback][script]")
+{
+    constexpr int childOffset = 100;
+    constexpr int blockSize   = 512;
+    constexpr int walkCount   = 100;
+
+    constexpr double sampleRate = 48000.0;
+    constexpr double dueSample  = 10.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState&   graph        = processor.document.graphState;
+    EventManager& eventManager = processor.playback.eventManager;
+    NoteBudget&   budget       = processor.playback.noteBudget;
+
+    TraversalPool pool(walkCount, NodeRowSlab::previewRowCapacity);
+
+    juce::MidiBuffer midi;
+
+    NoteScheduler::ActiveNote dueNote;
+
+    const std::string looping = traversalWithMain(
+        "        int spins = 0;\n"
+        "        while 1 { spins += 1; }");
+
+    ScriptCompileResult compiled = compileTraversalScript(looping);
+
+    REQUIRE(compiled.succeeded());
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    createChild(graph, rootId, childOffset, 0);
+
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+
+    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
+
+    DispatchContext context { nodes, pool, midi, sampleRate };
+
+    REQUIRE(rootNode != nullptr);
+    REQUIRE(!rootNode->traversals.empty());
+
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    pool.script              = &compiled.script;
+    dueNote.nodeId           = rootId;
+    dueNote.remainingSamples = dueSample;
+    dueNote.sound            = NoteScheduler::Sound::Silent;
+    budget.eventsDeferred    = false;
+    context.renderedOffline  = true;
+
+    for (int runId = 1; runId <= walkCount; ++runId) {
+        TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+
+        REQUIRE(walk != nullptr);
+
+        walk->logic.primary.target = rootId;
+        walk->logic.state          = TraversalLogic::TraversalState::Active;
+        dueNote.runId              = runId;
+
+        eventManager.scheduler.activeNotes.push(dueNote);
+    }
+
+    eventManager.processEvents(blockSize, context);
+
+    CHECK(! budget.eventsDeferred);
 }

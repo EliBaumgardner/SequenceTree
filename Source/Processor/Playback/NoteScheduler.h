@@ -1,11 +1,11 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "Core/BoundedList.h"
 #include "Core/Model/GraphSnapshot.h"
 #include "DispatchContext.h"
 #include <cstddef>
 #include <span>
-#include <vector>
 
 /*
     The list of notes that are sounding, and the sender of their MIDI: a note-on when a note starts
@@ -114,7 +114,7 @@ public:
 
     static constexpr int maxExpectedActiveNotes = 1024;
 
-    std::vector<ActiveNote> activeNotes;
+    BoundedList<ActiveNote> activeNotes { maxExpectedActiveNotes };
 
     NoteBudget& budget;
 

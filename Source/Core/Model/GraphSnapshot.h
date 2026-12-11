@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <memory>
 #include <vector>
 
 #include "NodeInfo.h"
@@ -107,19 +108,21 @@ struct Node {
 
 struct NodeMap {
 
-    std::vector<Node> sortedById;
+    std::vector<std::shared_ptr<const Node>> sortedById;
 
     int startRootId = -1;
 
-    [[nodiscard]] const Node* find(int nodeId) const
-    {
-        const auto position = std::ranges::lower_bound(sortedById, nodeId, {}, &Node::nodeID);
+    static constexpr auto idOf = [](const std::shared_ptr<const Node>& node) noexcept [[clang::nonblocking]] { return node->nodeID; };
 
-        if (position == sortedById.end() || position->nodeID != nodeId) {
+    [[nodiscard]] const Node* find(int nodeId) const noexcept [[clang::nonblocking]]
+    {
+        const auto position = std::ranges::lower_bound(sortedById, nodeId, {}, idOf);
+
+        if (position == sortedById.end() || (*position)->nodeID != nodeId) {
             return nullptr;
         }
 
-        return &*position;
+        return position->get();
     }
 };
 

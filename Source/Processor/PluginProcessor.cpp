@@ -12,24 +12,34 @@
 #include <unordered_set>
 
 SequenceTreeAudioProcessor::SequenceTreeAudioProcessor()
-#ifndef JucePlugin_PreferredChannelConfigurations
-     : AudioProcessor (BusesProperties()
-                     #if ! JucePlugin_IsMidiEffect
-                      #if ! JucePlugin_IsSynth
-                       .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
-                      #endif
-                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
-                     #endif
-                       )
-#endif
-, valueTreeState(*this,nullptr,"STATE",createParameterLayout())
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      valueTreeState(*this, nullptr, "STATE", createParameterLayout())
 {
+    document.stateCopy.buildState = [this] {
+        const juce::ValueTree parameters = valueTreeState.copyState();
+
+        return document.createState(parameters);
+    };
+
+    document.stateCopy.handleAsyncUpdate();
+
+    document.unsavedChanges.addChangeListener(this);
+
     snapshots.publishActiveTraversalRule();
+}
+
+SequenceTreeAudioProcessor::~SequenceTreeAudioProcessor()
+{
+    document.unsavedChanges.removeChangeListener(this);
 }
 
 void SequenceTreeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     playback.prepare(sampleRate);
+
+    hostMidiReserve.ensureSize(NoteBudget::hostReserveBytes);
+
+    hostMidiReserveOwed = true;
 
     hostReadings.sampleRate.store(sampleRate);
     hostReadings.preparedBlockSize.store(samplesPerBlock);
@@ -42,28 +52,12 @@ void SequenceTreeAudioProcessor::releaseResources()
     snapshots.releaseRetiredSnapshots();
 }
 
-#ifndef JucePlugin_PreferredChannelConfigurations
 bool SequenceTreeAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-  #if JucePlugin_IsMidiEffect
-    juce::ignoreUnused (layouts);
-    return true;
-  #else
-    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
-     && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) {
-        return false;
-    }
+    const juce::AudioChannelSet mainOutput = layouts.getMainOutputChannelSet();
 
-   #if ! JucePlugin_IsSynth
-    if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet()) {
-        return false;
-    }
-   #endif
-
-    return true;
-  #endif
+    return mainOutput == juce::AudioChannelSet::mono() || mainOutput == juce::AudioChannelSet::stereo();
 }
-#endif
 
 void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
@@ -82,6 +76,7 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 
     const bool followsHost  = wrapperType != wrapperType_Standalone;
     const bool syncedToHost = hostSyncParameter.load() >= 0.5f;
+
     const bool offline      = isNonRealtime();
 
     const PlaybackEngine::BlockInfo block { .playHead = playHead, .tempoParameter = tempo, .velocityParameter = velocity, .numSamples = numSamples,
@@ -90,6 +85,12 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     TRUSTED_NONBLOCKING(buffer.clear());
     TRUSTED_NONBLOCKING(midiMessages.clear());
 
+    if (hostMidiReserveOwed) {
+        TRUSTED_NONBLOCKING(midiMessages.swapWith(hostMidiReserve));
+
+        hostMidiReserveOwed = false;
+    }
+
     playback.processBlock(snap, midiMessages, block);
 
     hostReadings.lastBlockSize.store(numSamples);
@@ -97,7 +98,9 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 
     hostReadings.blocksProcessed.fetch_add(1);
 
-    virtualMidiOutput.mirrorBlock(midiMessages, numSamples, playback.tempoInfo.currentSampleRate);
+    if (! offline) {
+        virtualMidiOutput.mirrorBlock(midiMessages, numSamples, playback.tempoInfo.currentSampleRate);
+    }
 }
 
 juce::AudioProcessorEditor* SequenceTreeAudioProcessor::createEditor()
@@ -172,9 +175,11 @@ void SequenceTreeAudioProcessor::changeProgramName (int index, const juce::Strin
 
 void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    const bool onMessageThread = juce::MessageManager::getInstance()->isThisTheMessageThread();
+
     juce::ValueTree state;
 
-    if (juce::MessageManager::getInstance()->isThisTheMessageThread()) {
+    if (onMessageThread) {
         applyRestoredState();
     }
 
@@ -184,10 +189,14 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
         state = pendingRestoreState;
     }
 
-    if (! state.isValid()) {
+    if (! state.isValid() && onMessageThread) {
         const juce::ValueTree parameters = valueTreeState.copyState();
 
         state = document.createState(parameters);
+    }
+
+    if (! state.isValid()) {
+        state = stateForOtherThreads();
     }
 
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
@@ -247,6 +256,8 @@ void SequenceTreeAudioProcessor::applyRestoredState()
 
     snapshots.publishActiveTraversalRule();
 
+    document.stateCopy.handleAsyncUpdate();
+
     {
         const juce::ScopedLock lock(restoreLock);
 
@@ -289,29 +300,45 @@ bool SequenceTreeAudioProcessor::savePatchFile()
     return written;
 }
 
-juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::createParameterLayout()
+void SequenceTreeAudioProcessor::changeListenerCallback(juce::ChangeBroadcaster*)
 {
-    juce::NormalisableRange<float> tempoRange { static_cast<float>(TraversalInfo::Settings::minimumTempoMultiplier),
-                                                static_cast<float>(TraversalInfo::Settings::maximumTempoMultiplier) };
-    tempoRange.setSkewForCentre(1.0f);
+    if (document.unsavedChanges.hasChanges.load()) {
+        const ChangeDetails stateChanged = ChangeDetails().withNonParameterStateChanged(true);
 
-    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+        updateHostDisplay(stateChanged);
+    }
+}
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID { tempoParameterId, parameterVersion },
-                                                           "Tempo Multiplier", tempoRange, 1.0f,
-                                                           juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float value, int) {
-                                                               return juce::String(value, 2);
-                                                           })));
+juce::ValueTree SequenceTreeAudioProcessor::stateForOtherThreads()
+{
+    StateCopy& stateCopy = document.stateCopy;
 
-    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { velocityParameterId, parameterVersion },
-                                                         "Velocity", NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, NodeInfo::maximumMidiVelocity));
+    const juce::ValueTree parameters = valueTreeState.copyState();
 
-    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { transposeParameterId, parameterVersion },
-                                                         "Transpose", minimumGlobalTranspose, maximumGlobalTranspose, 0));
+    const juce::Identifier parametersType = parameters.getType();
 
-    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { hostSyncParameterId, parameterVersion }, "Sync To Host", true));
+    juce::ValueTree latestCopy;
 
-    return layout;
+    if (stateCopy.changes.load() != stateCopy.copiedChanges.load()) {
+        stateCopy.refreshed.reset();
+
+        stateCopy.triggerAsyncUpdate();
+
+        stateCopy.refreshed.wait(StateCopy::refreshWaitMs);
+    }
+
+    {
+        const juce::ScopedLock copyLock(stateCopy.lock);
+
+        latestCopy = stateCopy.latest;
+    }
+
+    juce::ValueTree state           = latestCopy.createCopy();
+    juce::ValueTree staleParameters = state.getChildWithName(parametersType);
+
+    staleParameters.copyPropertiesAndChildrenFrom(parameters, nullptr);
+
+    return state;
 }
 
 bool SequenceTreeAudioProcessor::acceptsRestoredTree(const juce::ValueTree& restoredTree)
@@ -382,6 +409,31 @@ bool SequenceTreeAudioProcessor::readSavedState(const void* data, int sizeInByte
     pendingRestoreState = restoredTree;
 
     return true;
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::createParameterLayout()
+{
+    juce::NormalisableRange<float> tempoRange { static_cast<float>(TraversalInfo::Settings::minimumTempoMultiplier),
+                                                static_cast<float>(TraversalInfo::Settings::maximumTempoMultiplier) };
+    tempoRange.setSkewForCentre(1.0f);
+
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+    layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID { tempoParameterId, parameterVersion },
+                                                           "Tempo Multiplier", tempoRange, 1.0f,
+                                                           juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float value, int) {
+                                                               return juce::String(value, 2);
+                                                           })));
+
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { velocityParameterId, parameterVersion },
+                                                         "Velocity", NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, NodeInfo::maximumMidiVelocity));
+
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { transposeParameterId, parameterVersion },
+                                                         "Transpose", minimumGlobalTranspose, maximumGlobalTranspose, 0));
+
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { hostSyncParameterId, parameterVersion }, "Sync To Host", true));
+
+    return layout;
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

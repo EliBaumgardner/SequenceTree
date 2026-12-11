@@ -8,7 +8,6 @@ CrossRootScheduler::CrossRootScheduler(TraversalDispatcher& owner, NoteScheduler
       scheduler (s),
       bridge    (b)
 {
-    crossTreeScratch.reserve(TraversalLogic::maxCrossTreeTargets);
 }
 
 void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const DispatchContext& context) noexcept [[clang::nonblocking]]

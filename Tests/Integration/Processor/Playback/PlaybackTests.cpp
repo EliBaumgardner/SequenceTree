@@ -89,7 +89,7 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
     GraphState&   graph        = processor.document.graphState;
     EventManager& eventManager = processor.playback.eventManager;
 
-    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
+    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity);
 
     juce::MidiBuffer midi;
 
@@ -127,8 +127,8 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
     keptNote.nodeId                    = childId;
     keptNote.remainingSamples          = noteLengthSamples;
 
-    eventManager.scheduler.activeNotes.push_back(orphanedNote);
-    eventManager.scheduler.activeNotes.push_back(keptNote);
+    eventManager.scheduler.activeNotes.push(orphanedNote);
+    eventManager.scheduler.activeNotes.push(keptNote);
 
     eventManager.processEvents(blockSize, context);
 
@@ -153,7 +153,7 @@ TEST_CASE("a connection trigger whose target root was deleted is dropped without
     GraphState&   graph        = processor.document.graphState;
     EventManager& eventManager = processor.playback.eventManager;
 
-    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
+    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity);
 
     juce::MidiBuffer midi;
 
@@ -191,8 +191,8 @@ TEST_CASE("a connection trigger whose target root was deleted is dropped without
     connectionTrigger.isConnectionTrigger = true;
     connectionTrigger.remainingSamples    = noteLengthSamples;
 
-    eventManager.scheduler.activeNotes.push_back(steppingNote);
-    eventManager.scheduler.activeNotes.push_back(connectionTrigger);
+    eventManager.scheduler.activeNotes.push(steppingNote);
+    eventManager.scheduler.activeNotes.push(connectionTrigger);
 
     eventManager.processEvents(blockSize, context);
 
@@ -263,12 +263,13 @@ TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes 
 
     const Snapshot* const snapshot = processor.snapshots.getPublished();
 
-    const DispatchContext context { *snapshot->globalNodes, session.traversals, midi, sampleRate };
+    DispatchContext context { *snapshot->globalNodes, session.traversals, midi, sampleRate };
 
+    context.graphGeneration  = snapshot->generation;
     budget.blockBytes        = 0;
     session.renderingOffline = true;
     session.beginReplay(context, replaySamples);
-    session.continueReplay(context, snapshot->generation, blockSize, true);
+    session.continueReplay(context, blockSize, true);
 
     REQUIRE(session.playback == TraversalSession::Playback::Live);
 
@@ -327,4 +328,120 @@ TEST_CASE("starting the host after a replay made while it was stopped plays on f
 
     CHECK(session.playback == TraversalSession::Playback::Live);
     CHECK(resumedRunIds == replayedRunIds);
+}
+
+TEST_CASE("a note whose node is deleted after its first block is ended by the first block that plays the changed graph", "[audio]")
+{
+    constexpr int childOffset  = 100;
+    constexpr int runId        = 1;
+    constexpr int poolCapacity = 4;
+    constexpr int blockSize    = 512;
+
+    constexpr double sampleRate        = 48000.0;
+    constexpr double noteLengthSamples = 1.0e9;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState&   graph        = processor.document.graphState;
+    EventManager& eventManager = processor.playback.eventManager;
+
+    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity);
+
+    juce::MidiBuffer midi;
+
+    NoteScheduler::ActiveNote heldNote;
+
+    const int rootId  = createRoot(graph, 0, 0);
+    const int childId = createChild(graph, rootId, childOffset, 0);
+
+    auto isNoteOfDeletedNode = [childId](const NoteScheduler::ActiveNote& note) { return note.nodeId == childId; };
+
+    const GraphSnapshot::NodeMap& playedNodes = rebuildAndPublish(processor);
+
+    const GraphSnapshot::Node* const rootNode = playedNodes.find(rootId);
+
+    DispatchContext playedBlock { playedNodes, pool, midi, sampleRate };
+
+    REQUIRE(rootNode != nullptr);
+    REQUIRE(!rootNode->traversals.empty());
+
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+
+    REQUIRE(walk != nullptr);
+
+    walk->logic.primary.target   = childId;
+    walk->logic.state            = TraversalLogic::TraversalState::Active;
+    heldNote.runId               = runId;
+    heldNote.nodeId              = childId;
+    heldNote.remainingSamples    = noteLengthSamples;
+    playedBlock.graphGeneration  = processor.snapshots.getPublished()->generation;
+
+    eventManager.scheduler.activeNotes.push(heldNote);
+
+    eventManager.processEvents(blockSize, playedBlock);
+
+    REQUIRE(std::ranges::any_of(eventManager.scheduler.activeNotes, isNoteOfDeletedNode));
+
+    graph.removeNode(childId, nullptr);
+
+    const GraphSnapshot::NodeMap& editedNodes = rebuildAndPublish(processor);
+
+    DispatchContext editedBlock { editedNodes, pool, midi, sampleRate };
+
+    editedBlock.graphGeneration = processor.snapshots.getPublished()->generation;
+
+    eventManager.processEvents(blockSize, editedBlock);
+
+    CHECK(std::ranges::none_of(eventManager.scheduler.activeNotes, isNoteOfDeletedNode));
+}
+
+TEST_CASE("a delayed flag that finds every waiting place taken starts its traversal at once and raises the warning", "[playback]")
+{
+    constexpr int flagTraversalType = 2;
+    constexpr int poolCapacity      = 4;
+    constexpr int hostRunId         = 1;
+    constexpr int hostCount         = 1;
+
+    constexpr double sampleRate = 48000.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState&    graph         = processor.document.graphState;
+    FlagScheduler& flagScheduler = processor.playback.eventManager.dispatcher.flagScheduler;
+
+    NodeFactory factory(graph, nullptr);
+
+    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity);
+
+    juce::MidiBuffer midi;
+
+    NoteScheduler::NoteTiming timing;
+
+    const int rootId = createRoot(graph, 0, 0);
+    const int stepId = createChild(graph, rootId, 200, 0);
+
+    juce::ValueTree flag = factory.createTraversalFlagNode(stepId, NodeInfo::Position { 400, 0, 25 });
+
+    flag.setProperty(ValueTreeIdentifiers::TraversalFlagValue, flagTraversalType, nullptr);
+
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+
+    const GraphSnapshot::Node* const stepNode = nodes.find(stepId);
+
+    const DispatchContext context { nodes, pool, midi, sampleRate };
+
+    REQUIRE(stepNode != nullptr);
+
+    for (FlagScheduler::PendingStart& waiting : flagScheduler.pendingStarts) {
+        waiting.active = true;
+    }
+
+    timing.runId = hostRunId;
+
+    flagScheduler.dispatchFlags(*stepNode, TraversalInfo::Key {}, hostCount, timing, context);
+
+    CHECK(processor.bridge.flagStartsRushed.load());
+    CHECK_FALSE(pool.empty());
 }

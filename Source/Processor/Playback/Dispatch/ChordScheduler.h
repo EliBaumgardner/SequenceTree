@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/BoundedList.h"
 #include "Core/Traversal/NodeRowMap.h"
 #include "Processor/Channels/AudioUIBridge.h"
 #include "Processor/Playback/DispatchContext.h"
@@ -7,7 +8,6 @@
 #include "NoteDispatch.h"
 
 #include <utility>
-#include <vector>
 
 /*
     The scheduler for chords: the nodes that sound together with the node a walk plays because the
@@ -38,5 +38,7 @@ private:
 
     NodeRowMap chordVisits;
 
-    std::vector<std::pair<int, int>> chordFrontier;
+    static constexpr int chordFrontierCapacity = NodeRowMap::maxRows + 1;
+
+    BoundedList<std::pair<int, int>> chordFrontier { chordFrontierCapacity };
 };

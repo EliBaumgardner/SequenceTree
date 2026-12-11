@@ -20,7 +20,7 @@ constexpr int maxPreviewSteps = 64;
 
 extern const char* const countingAdvanceSource;
 
-std::vector<int> walkPrimary  (const GraphSnapshot::NodeMap& nodes, int rootId, int steps, const TraversalRule& rule, const RTScript* script = nullptr);
+std::vector<int> walkPrimary  (const GraphSnapshot::NodeMap& nodes, int rootId, int steps, const RTScript* script = nullptr);
 std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, const RTScript* script = nullptr);
 std::vector<int> walkPreview  (const GraphSnapshot::NodeMap& nodes, int startId, int alternativeId, int visitCount);
 

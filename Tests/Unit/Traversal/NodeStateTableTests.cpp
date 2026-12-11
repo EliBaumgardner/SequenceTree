@@ -277,7 +277,7 @@ TEST_CASE("a pool gives a traversal's rows back when it is erased or cleared, an
     const int erasedCount  = 3;
     const int endedCount   = 4;
 
-    TraversalPool pool(poolCapacity, ownRowCapacity, NativeTraversalRule::instance());
+    TraversalPool pool(poolCapacity, ownRowCapacity);
 
     TraversalPool::Instance* const erased = pool.acquire(erasedRunId, rootId, TraversalInfo::Settings {});
     TraversalPool::Instance* const ended  = pool.acquire(endedRunId, rootId, TraversalInfo::Settings {});

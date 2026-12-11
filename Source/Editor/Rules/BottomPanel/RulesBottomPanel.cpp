@@ -27,6 +27,7 @@ RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotP
     bridge.faults.overflowed.store(false);
     bridge.consoleNotesDropped.store(false);
     bridge.consoleEventsDeferred.store(false);
+    bridge.consoleFlagStartsRushed.store(false);
 
     bridge.console.drain([](const BridgeCommands::ConsoleCommand&) {});
     bridge.faults.drain([](const BridgeCommands::RuntimeFaultCommand&) {});
@@ -278,9 +279,11 @@ void RulesBottomPanel::deliverDrained()
 
 void RulesBottomPanel::reportPlayback()
 {
-    const bool playingNow     = playing.load();
-    const bool notesDropped   = bridge.consoleNotesDropped.exchange(false);
-    const bool eventsDeferred = bridge.consoleEventsDeferred.exchange(false);
+    const bool playingNow = playing.load();
+
+    const bool notesDropped     = bridge.consoleNotesDropped.exchange(false);
+    const bool eventsDeferred   = bridge.consoleEventsDeferred.exchange(false);
+    const bool flagStartsRushed = bridge.consoleFlagStartsRushed.exchange(false);
 
     if (playingNow && ! wasPlaying) {
         consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Info, "playback", "started" });
@@ -296,6 +299,10 @@ void RulesBottomPanel::reportPlayback()
 
     if (eventsDeferred) {
         consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Warning, "playback", "playback fell behind: some notes started a moment late" });
+    }
+
+    if (flagStartsRushed) {
+        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Warning, "playback", "too many delayed traversal starts: a flag started its traversal at once" });
     }
 
     wasPlaying = playingNow;

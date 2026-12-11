@@ -46,7 +46,8 @@ private:
 
     struct TraversalRow
     {
-        TraversalInfo::Key                             key;
+        TraversalInfo::Key key;
+
         std::unique_ptr<ArsNovaUI::CaptionLabel> label;
         std::unique_ptr<ArsNovaUI::ToggleSwitch> toggle;
     };

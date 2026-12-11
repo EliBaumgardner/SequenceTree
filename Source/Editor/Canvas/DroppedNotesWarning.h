@@ -5,10 +5,11 @@
 
 /*
     The warning the editor shows when playback could not play every note as written: some were
-    left out because a block's MIDI had no room for them, or some started late because more were
-    due at once than a block may work through. It checks the flags playback raises on the bridge a
-    few times a second and shows one dialog per run of playback, so a dense passage does not stack
-    them.
+    left out because a block's MIDI had no room for them, some started late because more were due
+    at once than a block may work through, or a traversal flag started its traversal at once
+    because too many delayed starts were already waiting. It checks the flags playback raises on
+    the bridge a few times a second and shows one dialog per run of playback, so a dense passage
+    does not stack them.
 
     The editor owns it, and it shows its dialog over the component it is given.
 */

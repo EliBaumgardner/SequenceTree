@@ -167,7 +167,7 @@ int ChildSelector::selectNextChild(const GraphSnapshot::NodeMap& nodes, int pare
 
     const RuleContext context { nodes, *parentNode, parentCount, traversalKey, isEligible, nodeState, static_cast<int>(selectionRandom >> 1) };
 
-    return rule->selectChild(context);
+    return TraversalRule::selectChild(context);
 }
 
 int ChildSelector::selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, const Walker& walker, const GraphSnapshot::Node& host) const noexcept [[clang::nonblocking]]

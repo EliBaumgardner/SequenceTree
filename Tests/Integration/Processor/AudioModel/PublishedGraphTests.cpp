@@ -139,11 +139,12 @@ TEST_CASE("a cross root arrow keeps each root's nodes in the published graph onc
     const int firstChildId  = createChild(graph, firstRootId, 100, 0);
     const int secondChildId = createChild(graph, secondRootId, 100, 400);
 
-    auto sameNodeId = [](const GraphSnapshot::Node& left, const GraphSnapshot::Node& right) { return left.nodeID == right.nodeID; };
+    auto sameNodeId = [](const auto& left, const auto& right) { return left->nodeID == right->nodeID; };
 
     graph.connectNodes(firstChildId, secondRootId, nullptr);
 
     const GraphSnapshot::NodeMap& published = rebuildAndPublish(processor);
+
 
     const GraphSnapshot::Connection* const crossRootConnection = published.find(firstChildId)->findConnection(secondRootId);
 

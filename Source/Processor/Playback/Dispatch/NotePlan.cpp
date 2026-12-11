@@ -13,7 +13,7 @@ NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& conte
     auto danglingArrowFor = [&](const GraphSnapshot::Node& target) {
         const int count = traversalLogic.childSelector.nodeState.get(NodeStateSlot::Count, target.nodeID) + 1;
 
-        return traversalLogic.childSelector.rule->selectDanglingArrow(target, count, activeKey);
+        return TraversalRule::selectDanglingArrow(target, count, activeKey);
     };
 
     if (scriptNote.nodeId == node.nodeID) {
@@ -181,7 +181,7 @@ void NotePlan::scaleByModulator(TraversalLogic& traversalLogic, const GraphSnaps
 
     const int modulatorCount = traversalLogic.childSelector.nodeState.get(NodeStateSlot::ModulatorCount, modulatorValueNode->nodeID) + 1;
 
-    modulatorDanglingIndex = traversalLogic.childSelector.rule->selectDanglingArrow(*modulatorValueNode, modulatorCount, activeKey);
+    modulatorDanglingIndex = TraversalRule::selectDanglingArrow(*modulatorValueNode, modulatorCount, activeKey);
     nextModulatorTarget    = traversalLogic.decideNextModulator(nodes);
 
     const int modulatorDuration = resolveDuration(*modulatorValueNode, nextModulatorTarget, traversalLogic.mod.walker.last, nodes, modulatorDanglingIndex);

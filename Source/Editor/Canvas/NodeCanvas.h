@@ -1,8 +1,10 @@
 #pragma once
 
 
-#include <map>
+#include <array>
+#include <cstddef>
 #include <unordered_set>
+#include <utility>
 
 #include "Editor/Nodes/Node.h"
 #include "NodeArrowCanvas.h"
@@ -37,7 +39,7 @@ class NodeCanvas : public NodeArrowCanvas
 {
 public:
 
-    enum class CanvasTool;
+    enum class CanvasTool : std::size_t;
 
     NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, OrnamentLibraries& ornamentLibraries, ArsNovaUI::CustomLookAndFeel& lookAndFeel);
 
@@ -77,13 +79,15 @@ public:
 
     std::unique_ptr<ArsNovaUI::CanvasNode> makeNode(const juce::ValueTree& nodeTree) override;
 
-    enum class CanvasTool { None, Paint, Span, NotePreview, Ornament };
+    enum class CanvasTool : std::size_t { None, Paint, Span, NotePreview, Ornament };
 
     GraphState& graphState;
 
     CanvasTool activeTool = CanvasTool::None;
 
-    std::map<CanvasTool, CanvasToolHandler*> toolHandlers;
+    static constexpr std::size_t toolCount = std::to_underlying(CanvasTool::Ornament) + 1;
+
+    std::array<CanvasToolHandler*, toolCount> toolHandlers {};
 
     CanvasToolHandler* activeToolHandler = nullptr;
 

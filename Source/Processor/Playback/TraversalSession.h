@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "Core/BoundedList.h"
 #include "Core/Traversal/TraversalPool.h"
 #include "Processor/Channels/CommandFifo.h"
 #include "Processor/Channels/EditorCommands.h"
@@ -42,15 +43,15 @@ public:
     void suspendActiveNotes  (juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
     void resumeSuspendedNotes(const DispatchContext& context) noexcept [[clang::nonblocking]];
 
-    void restartActiveTraversals(const DispatchContext& context)                                noexcept [[clang::nonblocking]];
-    void syncWithGraph          (const DispatchContext& context, std::uint64_t graphGeneration) noexcept [[clang::nonblocking]];
+    void restartActiveTraversals(const DispatchContext& context) noexcept [[clang::nonblocking]];
+    void syncWithGraph          (const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     void playPreview(const DispatchContext& context, int numSamples)       noexcept [[clang::nonblocking]];
     void beginReplay(const DispatchContext& context, double targetSamples) noexcept [[clang::nonblocking]];
 
     bool startTraversalsFromFirstRoot(const DispatchContext& context)      noexcept [[clang::nonblocking]];
 
-    Playback continueReplay(const DispatchContext& context, std::uint64_t graphGeneration, int numSamples, bool playing) noexcept [[clang::nonblocking]];
+    Playback continueReplay(const DispatchContext& context, int numSamples, bool playing) noexcept [[clang::nonblocking]];
 
     enum class Playback { Live, Suspended, Replaying, Cued };
 
@@ -82,6 +83,8 @@ private:
     void startPreview(const EditorCommands::Preview& request, const DispatchContext& context);
     void stopPreview (juce::MidiBuffer& midiMessages);
 
+    void finishReplay(const DispatchContext& context, bool playing) noexcept [[clang::nonblocking]];
+
     static int homeRootId(const TraversalPool::Instance& instance) noexcept [[clang::nonblocking]];
 
     EventManager& eventManager;
@@ -92,9 +95,9 @@ private:
     static constexpr int maxPreviewTraversals    = 16;
     static constexpr int previewRunIdBase        = 1 << 24;
 
-    std::vector<int> activeRootIdScratch;
-    std::vector<int> restartRootScratch;
-    std::vector<int> removedRunIdScratch;
+    BoundedList<int> activeRootIdScratch { scratchCapacity };
+    BoundedList<int> restartRootScratch  { scratchCapacity };
+    BoundedList<int> removedRunIdScratch { maxConcurrentTraversals };
 
     static constexpr int replayMidiCapacityBytes = 65536;
 

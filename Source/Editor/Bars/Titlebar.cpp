@@ -35,13 +35,12 @@ Titlebar::Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas
     addAndMakeVisible(patchControls);
 
     configureTransportPane();
-    configureModePane();
-    configureUndoRedoPane();
-    configureQuaverPane();
+    configureModePane     ();
+    configureUndoRedoPane ();
+    configureQuaverPane   ();
 
     configureDisplaySelector();
-
-    configureTempoField();
+    configureTempoField     ();
 }
 
 Titlebar::~Titlebar()

@@ -6,7 +6,6 @@
 
 NoteScheduler::NoteScheduler(NoteBudget& budget) : budget(budget)
 {
-    activeNotes.reserve(maxExpectedActiveNotes);
 }
 
 bool NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
@@ -21,14 +20,6 @@ bool NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role,
     const int noteOnSample = static_cast<int>(timing.sample);
 
     ActiveNote newNote;
-
-    if (activeNotes.size() >= activeNotes.capacity()) {
-        if (isHeard) {
-            budget.notesDropped = true;
-        }
-
-        return false;
-    }
 
     newNote.runId               = timing.runId;
     newNote.nodeId              = node.nodeID;
@@ -49,7 +40,13 @@ bool NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role,
         startOrnamentStep(newNote, node.ornament, timing.sample);
     }
 
-    TRUSTED_NONBLOCKING(activeNotes.push_back(newNote));
+    if (!activeNotes.push(newNote)) {
+        if (isHeard) {
+            budget.notesDropped = true;
+        }
+
+        return false;
+    }
 
     if (isNoteSounding(newNote)) {
         ++budget.soundingNotes;
@@ -68,14 +65,6 @@ void NoteScheduler::continueOrnament(ActiveNote note, const GraphSnapshot::Node*
 
     std::span<const OrnamentInfo::Step> figure;
 
-    if (activeNotes.size() >= activeNotes.capacity()) {
-        if (isHeard) {
-            budget.notesDropped = true;
-        }
-
-        return;
-    }
-
     if (node != nullptr) {
         figure = node->ornament;
     }
@@ -84,7 +73,13 @@ void NoteScheduler::continueOrnament(ActiveNote note, const GraphSnapshot::Node*
 
     startOrnamentStep(note, figure, sample);
 
-    TRUSTED_NONBLOCKING(activeNotes.push_back(note));
+    if (!activeNotes.push(note)) {
+        if (isHeard) {
+            budget.notesDropped = true;
+        }
+
+        return;
+    }
 
     if (isNoteSounding(note)) {
         ++budget.soundingNotes;

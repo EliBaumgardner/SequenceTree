@@ -91,52 +91,52 @@ TEST_CASE("a modulator walk unfolds the same sequence as a node traversal", "[tr
 
     SECTION("chain") {
         CHECK(walkModulator(mirrorAsModulators(chainShape()), 1, steps)
-              == walkPrimary(chainShape(), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(chainShape(), 1, steps));
     }
 
     SECTION("count limits") {
         CHECK(walkModulator(mirrorAsModulators(countLimitShape()), 1, steps)
-              == walkPrimary(countLimitShape(), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(countLimitShape(), 1, steps));
     }
 
     SECTION("switch count") {
         CHECK(walkModulator(mirrorAsModulators(switchCountShape()), 1, steps)
-              == walkPrimary(switchCountShape(), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(switchCountShape(), 1, steps));
     }
 
     SECTION("sub loop") {
         CHECK(walkModulator(mirrorAsModulators(subLoopShape()), 1, steps)
-              == walkPrimary(subLoopShape(), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(subLoopShape(), 1, steps));
     }
 
     SECTION("sub loop with an alternative") {
         CHECK(walkModulator(mirrorAsModulators(subLoopWithAlternativeShape()), 1, steps)
-              == walkPrimary(subLoopWithAlternativeShape(), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(subLoopWithAlternativeShape(), 1, steps));
     }
 
     SECTION("trigger limit") {
         CHECK(walkModulator(mirrorAsModulators(triggerLimitShape()), 1, steps)
-              == walkPrimary(triggerLimitShape(), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(triggerLimitShape(), 1, steps));
     }
 
     SECTION("alternatives") {
         CHECK(walkModulator(mirrorAsModulators(alternativeShape(1)), 1, steps)
-              == walkPrimary(alternativeShape(1), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(alternativeShape(1), 1, steps));
     }
 
     SECTION("held alternatives") {
         CHECK(walkModulator(mirrorAsModulators(alternativeShape(3)), 1, steps)
-              == walkPrimary(alternativeShape(3), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(alternativeShape(3), 1, steps));
     }
 
     SECTION("host hold beside an alternative") {
         CHECK(walkModulator(mirrorAsModulators(hostHoldWithAlternativeShape()), 1, steps)
-              == walkPrimary(hostHoldWithAlternativeShape(), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(hostHoldWithAlternativeShape(), 1, steps));
     }
 
     SECTION("encapsulation") {
         CHECK(walkModulator(mirrorAsModulators(encapsulationShape()), 1, steps)
-              == walkPrimary(encapsulationShape(), 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(encapsulationShape(), 1, steps));
     }
 
     SECTION("encapsulation entered from the root") {
@@ -150,13 +150,13 @@ TEST_CASE("a modulator walk unfolds the same sequence as a node traversal", "[tr
         const GraphSnapshot::NodeMap nodes = makeMap({ entryRoot, member, makeNode(3, 2, NodeInfo::Kind::Node, 1, {}) });
 
         CHECK(walkModulator(mirrorAsModulators(nodes), 1, steps)
-              == walkPrimary(nodes, 1, steps, NativeTraversalRule::instance()));
+              == walkPrimary(nodes, 1, steps));
     }
 
     SECTION("stepping into a tree") {
         for (int foreignLoopLimit : { 0, 1, 2 }) {
             CHECK(walkModulator(mirrorAsModulators(stepIntoTreeShape(foreignLoopLimit)), 1, steps)
-                  == walkPrimary(stepIntoTreeShape(foreignLoopLimit), 1, steps, NativeTraversalRule::instance()));
+                  == walkPrimary(stepIntoTreeShape(foreignLoopLimit), 1, steps));
         }
     }
 }
@@ -168,8 +168,8 @@ TEST_CASE("node ids past the state table size walk like small ones", "[traversal
 
     GraphSnapshot::NodeMap shifted;
 
-    for (const GraphSnapshot::Node& node : switchCountShape().sortedById) {
-        GraphSnapshot::Node moved = node;
+    for (const auto& node : switchCountShape().sortedById) {
+        GraphSnapshot::Node moved = *node;
 
         moved.nodeID = moved.nodeID + offset;
 
@@ -181,15 +181,15 @@ TEST_CASE("node ids past the state table size walk like small ones", "[traversal
             connection.childId = connection.childId + offset;
         }
 
-        shifted.sortedById.push_back(moved);
+        shifted.sortedById.push_back(std::make_shared<const GraphSnapshot::Node>(moved));
     }
 
-    std::vector<int> expected = walkPrimary(switchCountShape(), 1, steps, NativeTraversalRule::instance());
+    std::vector<int> expected = walkPrimary(switchCountShape(), 1, steps);
 
     for (int& id : expected) {
         id = id + offset;
     }
 
-    CHECK(walkPrimary(shifted, 1 + offset, steps, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(shifted, 1 + offset, steps) == expected);
     CHECK(walkModulator(mirrorAsModulators(shifted), 1 + offset, steps) == expected);
 }

@@ -18,8 +18,8 @@ TEST_CASE("the default script leaves every walk to the built-in traversal", "[tr
                                   triggerLimitShape(), weightedShape(), alternativeShape(1), alternativeShape(3),
                                   hostHoldWithAlternativeShape(), encapsulationShape(),
                                   stepIntoTreeShape(0), stepIntoTreeShape(2) }) {
-        CHECK(walkPrimary(nodes, 1, steps, NativeTraversalRule::instance(), &script)
-              == walkPrimary(nodes, 1, steps, NativeTraversalRule::instance()));
+        CHECK(walkPrimary(nodes, 1, steps, &script)
+              == walkPrimary(nodes, 1, steps));
     }
 }
 
@@ -30,8 +30,8 @@ TEST_CASE("an advance that counts and picks like the built-in rule walks the sam
     const int steps = 64;
 
     for (const GraphSnapshot::NodeMap& nodes : { chainShape(), countLimitShape(), weightedShape() }) {
-        CHECK(walkPrimary(nodes, 1, steps, NativeTraversalRule::instance(), &script)
-              == walkPrimary(nodes, 1, steps, NativeTraversalRule::instance()));
+        CHECK(walkPrimary(nodes, 1, steps, &script)
+              == walkPrimary(nodes, 1, steps));
     }
 }
 
@@ -43,7 +43,7 @@ TEST_CASE("a scripted modulator walk unfolds the same sequence as a scripted nod
 
     for (const GraphSnapshot::NodeMap& nodes : { chainShape(), countLimitShape() }) {
         CHECK(walkModulator(mirrorAsModulators(nodes), 1, steps, &script)
-              == walkPrimary(nodes, 1, steps, NativeTraversalRule::instance(), &script));
+              == walkPrimary(nodes, 1, steps, &script));
     }
 }
 
@@ -140,7 +140,7 @@ TEST_CASE("a script whose advance returns none sends the walker back to its root
 
     const std::vector<int> expected { 1, 1, 1, 1 };
 
-    CHECK(walkPrimary(chainShape(), 1, 3, NativeTraversalRule::instance(), &script) == expected);
+    CHECK(walkPrimary(chainShape(), 1, 3, &script) == expected);
 }
 
 TEST_CASE("a scripted advance never lands on an alternative, and alternatives still rotate", "[traversal][script]")

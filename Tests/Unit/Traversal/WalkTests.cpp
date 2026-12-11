@@ -10,42 +10,42 @@ TEST_CASE("a chain plays in order and loops back to the root", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 3, 1, 2, 3, 1 };
 
-    CHECK(walkPrimary(chainShape(), 1, 6, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(chainShape(), 1, 6) == expected);
 }
 
 TEST_CASE("the largest count limit that divides the parent count wins", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 1, 3, 1, 2, 1, 3 };
 
-    CHECK(walkPrimary(countLimitShape(), 1, 7, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(countLimitShape(), 1, 7) == expected);
 }
 
 TEST_CASE("a switch count holds the parent on that child for that many visits", "[traversal]")
 {
     const std::vector<int> expected { 1, 3, 1, 2, 1, 2, 1, 2, 1, 3, 1, 2 };
 
-    CHECK(walkPrimary(switchCountShape(), 1, 11, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(switchCountShape(), 1, 11) == expected);
 }
 
 TEST_CASE("a sub loop replays its subtree before returning to the root", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 3, 2, 3, 1, 2, 3, 2, 3, 1 };
 
-    CHECK(walkPrimary(subLoopShape(), 1, 10, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(subLoopShape(), 1, 10) == expected);
 }
 
 TEST_CASE("a sub loop's repeats rotate the repeated node's alternatives", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 3, 2, 10, 3, 1, 2, 3, 2, 10, 3, 1 };
 
-    CHECK(walkPrimary(subLoopWithAlternativeShape(), 1, 10, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(subLoopWithAlternativeShape(), 1, 10) == expected);
 }
 
 TEST_CASE("a spent trigger limit makes the child ineligible", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 1, 2, 1, 1, 1 };
 
-    CHECK(walkPrimary(triggerLimitShape(), 1, 6, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(triggerLimitShape(), 1, 6) == expected);
 }
 
 TEST_CASE("zero duration and disabled arrows are never taken", "[traversal]")
@@ -65,7 +65,7 @@ TEST_CASE("zero duration and disabled arrows are never taken", "[traversal]")
 
     const std::vector<int> expected { 1, 4, 1, 4, 1 };
 
-    CHECK(walkPrimary(nodes, 1, 4, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(nodes, 1, 4) == expected);
 }
 
 TEST_CASE("the graph loop limit ends the traversal", "[traversal]")
@@ -103,46 +103,44 @@ TEST_CASE("alternatives rotate from the host through each alternative and back",
 {
     const std::vector<int> expected { 1, 2, 1, 2, 10, 1, 2, 11, 1, 2, 1, 2, 10, 1, 2, 11, 1 };
 
-    CHECK(walkPrimary(alternativeShape(1), 1, 12, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(alternativeShape(1), 1, 12) == expected);
 }
 
 TEST_CASE("an alternative's switch count holds only that alternative", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 1, 2, 10, 1, 2, 10, 1, 2, 10, 1, 2, 11, 1, 2, 1, 2, 10, 1 };
 
-    CHECK(walkPrimary(alternativeShape(3), 1, 14, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(alternativeShape(3), 1, 14) == expected);
 }
 
 TEST_CASE("an alternative leaves its host's switch hold on its children intact", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 4, 1, 2, 10, 3, 1, 2, 3, 1, 2, 10, 3, 1, 2, 4 };
 
-    CHECK(walkPrimary(hostHoldWithAlternativeShape(), 1, 14, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(hostHoldWithAlternativeShape(), 1, 14) == expected);
 }
 
 TEST_CASE("an encapsulated group replays from its entry before leaving through its exit", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 3, 2, 3, 4, 1, 2, 3, 2, 3, 4, 1 };
 
-    CHECK(walkPrimary(encapsulationShape(), 1, 12, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(encapsulationShape(), 1, 12) == expected);
 }
 
 TEST_CASE("the largest dangling arrow limit that divides the count wins", "[traversal]")
 {
     GraphSnapshot::Node node;
 
-    const TraversalRule& rule = NativeTraversalRule::instance();
-
     node.danglingArrows.push_back({ 500, 1, {} });
     node.danglingArrows.push_back({ 500, 2, {} });
     node.danglingArrows.push_back({ 0,   4, {} });
     node.danglingArrows.push_back({ 500, 3, { TraversalInfo::Key {} } });
 
-    CHECK(rule.selectDanglingArrow(node, 1, TraversalInfo::Key {}) == 0);
-    CHECK(rule.selectDanglingArrow(node, 2, TraversalInfo::Key {}) == 1);
-    CHECK(rule.selectDanglingArrow(node, 3, TraversalInfo::Key {}) == 0);
-    CHECK(rule.selectDanglingArrow(node, 4, TraversalInfo::Key {}) == 1);
-    CHECK(rule.selectDanglingArrow(node, 3, TraversalInfo::Key { 1, 0 }) == 3);
+    CHECK(TraversalRule::selectDanglingArrow(node, 1, TraversalInfo::Key {}) == 0);
+    CHECK(TraversalRule::selectDanglingArrow(node, 2, TraversalInfo::Key {}) == 1);
+    CHECK(TraversalRule::selectDanglingArrow(node, 3, TraversalInfo::Key {}) == 0);
+    CHECK(TraversalRule::selectDanglingArrow(node, 4, TraversalInfo::Key {}) == 1);
+    CHECK(TraversalRule::selectDanglingArrow(node, 3, TraversalInfo::Key { 1, 0 }) == 3);
 }
 
 TEST_CASE("advancing two steps skips the node in between without counting it", "[traversal]")

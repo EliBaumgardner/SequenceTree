@@ -11,11 +11,13 @@
     call runs one of the script's functions, which can read and change the traversal's counts and
     variables, and returns what the script decided - where the walk goes and what it plays - in
     place of the built-in rule's choice. A call stops after a fixed number of instructions, so an
-    endless loop cannot hang playback, and uses only memory set aside in advance. A run can also be
-    a trial whose changes are thrown away, so playback can ask where a walk would go without moving
-    it. What a script prints goes to the host one piece at a time, up to a fixed number of lines
-    per run, and a run that faults tells the host why and which instructions were running, from
-    the faulting one out through each caller; a trial does neither.
+    endless loop cannot hang playback, and uses only memory set aside in advance. The instructions
+    every call runs are counted where its memory is kept, so playback can tell how much script
+    work a block has done. A run can also be a trial whose changes are thrown away, so playback
+    can ask where a walk would go without moving it. What a script prints goes to the host one
+    piece at a time, up to a fixed number of lines per run, and a run that faults tells the host
+    why and which instructions were running, from the faulting one out through each caller; a
+    trial does neither.
 
     TraversalLogic gathers what the script may see into a run, and TraversalStepper is what the
     script calls to step the walk or play a note. A script's variables belong either to one
@@ -218,4 +220,6 @@ struct ScriptRunStack
     std::array<ScriptRun::Memory, slotCount> slots {};
 
     int depth = 0;
+
+    std::int64_t stepsTaken = 0;
 };

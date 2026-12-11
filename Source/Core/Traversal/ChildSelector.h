@@ -56,8 +56,6 @@ public:
 
     unsigned int selectionRandom = 1;
 
-    const TraversalRule* rule = &NativeTraversalRule::instance();
-
 private:
 
     void selectSwitchNode(const GraphSnapshot::NodeMap& nodes, int targetId, int& chosenNodeId);

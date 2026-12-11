@@ -92,6 +92,7 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/PluginDocument.cpp
         Source/Processor/Document/RecentPatches.cpp
         Source/Processor/Document/UnsavedChanges.cpp
+        Source/Processor/Document/StateCopy.cpp
         Source/Processor/Document/StateJson.cpp
         Source/Processor/Document/TraversalRuleState.cpp
         Source/Processor/Document/TypedProperties.cpp
@@ -291,7 +292,9 @@ add_executable(SequenceTree_GraphTests
         Tests/Integration/Processor/Document/Ornaments/OrnamentSymbolTests.cpp
         Tests/Integration/Processor/Document/SavedStateTests.cpp
         Tests/Integration/Processor/Channels/HostTestPortTests.cpp
+        Tests/Integration/Processor/Channels/VirtualMidiOutputTests.cpp
         Tests/Integration/Processor/Document/PatchFileTests.cpp
+        Tests/Integration/Processor/HostNotificationTests.cpp
         Tests/Integration/Processor/Document/RuleFolderTests.cpp
         Tests/Integration/Processor/Document/RulePublishingTests.cpp
         Tests/Integration/Processor/AudioModel/PublishedGraphTests.cpp

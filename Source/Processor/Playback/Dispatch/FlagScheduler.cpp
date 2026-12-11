@@ -53,7 +53,11 @@ void FlagScheduler::dispatchFlags(const GraphSnapshot::Node& node, const Travers
             continue;
         }
 
-        queueStart(flagNode, hostKey, delayMs, timing.sample, timing.tempoMultiplier, context);
+        const double delaySamples = (delayMs / NodeInfo::millisecondsPerSecond) * context.sampleRate / timing.tempoMultiplier;
+
+        const PendingStart delayedStart { .flagNodeId = flagNode.nodeID, .remainingSamples = delaySamples + timing.sample, .hostKey = hostKey, .active = true };
+
+        queueStart(flagNode, delayedStart, timing.sample, context);
     }
 }
 
@@ -136,11 +140,9 @@ void FlagScheduler::queueRemoval(const GraphSnapshot::Node& flagNode, int hostRu
     hostInstance->runtime.pendingRemoval = true;
 }
 
-void FlagScheduler::queueStart(const GraphSnapshot::Node& flagNode, const TraversalInfo::Key& hostKey,
-                               int delayMs, double sample, double tempoMultiplier,
-                               const DispatchContext& context)
+void FlagScheduler::queueStart(const GraphSnapshot::Node& flagNode, const PendingStart& start, double sample, const DispatchContext& context)
 {
-    const double delaySamples = (delayMs / NodeInfo::millisecondsPerSecond) * context.sampleRate / tempoMultiplier;
+    const bool isHeard = context.output == NoteOutput::Heard;
 
     PendingStart* slot = nullptr;
 
@@ -153,17 +155,17 @@ void FlagScheduler::queueStart(const GraphSnapshot::Node& flagNode, const Traver
     }
 
     if (slot == nullptr) {
-        jassertfalse;
+        if (isHeard) {
+            bridge.flagStartsRushed.store(true);
+            bridge.consoleFlagStartsRushed.store(true);
+        }
 
-        startFlagTraversal(flagNode, hostKey, sample, context);
+        startFlagTraversal(flagNode, start.hostKey, sample, context);
 
         return;
     }
 
-    slot->flagNodeId       = flagNode.nodeID;
-    slot->hostKey          = hostKey;
-    slot->remainingSamples = delaySamples + sample;
-    slot->active           = true;
+    *slot = start;
 }
 
 void FlagScheduler::startFlagTraversal(const GraphSnapshot::Node& flagNode, const TraversalInfo::Key& hostKey, double sample,

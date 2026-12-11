@@ -26,30 +26,32 @@
 
     Each audio block it outputs only MIDI: it reads the current snapshot, the parameters and the
     host's transport, follows the host's play state, tempo and position (catching up silently after
-    a jump), plays, and copies the block's MIDI to the virtual port.
+    a jump), plays, and copies the block's MIDI to the virtual port unless the block is rendered
+    offline. The first block after the host prepares it gives the host's MIDI buffer the room
+    playback counts on, so a host that hands over a buffer with none does not make it grow there.
 
     It saves and loads the whole document as one state, refusing a state from a newer version, one
     it cannot read, or one with a broken graph, and says why in words. Parameters are restored at
     once on the host's thread; the rest is applied on the message thread, which rebuilds playback
-    and the open canvas. The patch file is written only when the user saves.
+    and the open canvas. A save the host asks for on another thread is written from a copy of the
+    state that the message thread keeps, which the save first asks it to bring up to date, so the
+    document is only read on its own thread. While the document has unsaved changes the host is
+    told after each one, so its project knows it has something to save. The patch file is written
+    only when the user saves.
 */
-
-/* investigate the default juce boilerplate and see if it is really needed or if the processor can be made leaner*/
 
 class SequenceTreeAudioProcessorEditor;
 
-class SequenceTreeAudioProcessor  : public juce::AudioProcessor
+class SequenceTreeAudioProcessor  : public juce::AudioProcessor, private juce::ChangeListener
 {
 public:
     SequenceTreeAudioProcessor();
-    ~SequenceTreeAudioProcessor() override = default;
+    ~SequenceTreeAudioProcessor() override;
 
     void prepareToPlay   (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
 
-#ifndef JucePlugin_PreferredChannelConfigurations
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-#endif
 
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) noexcept [[clang::nonblocking]] override;
 
@@ -95,6 +97,10 @@ public:
 
     juce::String loadError;
 
+    juce::MidiBuffer hostMidiReserve;
+
+    bool hostMidiReserveOwed = false;
+
     static constexpr const char* tempoParameterId     = "tempoMultiplier";
     static constexpr const char* velocityParameterId  = "velocity";
     static constexpr const char* transposeParameterId = "transpose";
@@ -135,7 +141,12 @@ public:
 
 private:
 
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+
+    juce::ValueTree stateForOtherThreads();
+
+    bool acceptsRestoredTree(const juce::ValueTree& restoredTree);
+    bool readSavedState     (const void* data, int sizeInBytes);
+
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
-    bool                                                       acceptsRestoredTree(const juce::ValueTree& restoredTree);
-    bool                                                       readSavedState(const void* data, int sizeInBytes);
 };

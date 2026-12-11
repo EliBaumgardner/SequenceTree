@@ -11,7 +11,8 @@
     passes them. It decides whether each flag fires - when the node's count reaches a multiple of
     the flag's limit - and holds the starts that wait for their arrow's duration until they are due,
     which may be in a later block. A removing flag ends its traversal with the current note. A fixed
-    number of starts can wait at once.
+    number of starts can wait at once; one that finds no room is made at once instead of after its
+    delay, and a flag on the bridge tells the editor.
 
     TraversalDispatcher owns it, and EventManager starts the due ones between notes.
 */
@@ -51,7 +52,7 @@ public:
 private:
 
     void queueRemoval(const GraphSnapshot::Node& flagNode, int hostRunId, const TraversalInfo::Key& hostKey, TraversalPool& traversalMap);
-    void queueStart  (const GraphSnapshot::Node& flagNode, const TraversalInfo::Key& hostKey, int delayMs, double sample, double tempoMultiplier, const DispatchContext& context);
+    void queueStart  (const GraphSnapshot::Node& flagNode, const PendingStart& start, double sample, const DispatchContext& context);
 
     void startFlagTraversal(const GraphSnapshot::Node& flagNode, const TraversalInfo::Key& hostKey, double sample, const DispatchContext& context);
 

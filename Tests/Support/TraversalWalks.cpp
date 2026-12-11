@@ -8,7 +8,7 @@
 #include "Core/Traversal/TraversalPool.h"
 #include "Core/Script/ScriptCompiler.h"
 
-std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, const TraversalRule& rule, const RTScript* script)
+std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, const RTScript* script)
 {
     ScriptRunStack runs;
 
@@ -20,9 +20,8 @@ std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, in
 
     logic.reset(rootId, TraversalInfo::Settings {});
 
-    logic.childSelector.rule = &rule;
-    logic.script             = script;
-    logic.scriptRuns         = &runs;
+    logic.script     = script;
+    logic.scriptRuns = &runs;
     logic.begin(nodes, rootId, 0);
 
     std::vector<int> visited { logic.primary.target };

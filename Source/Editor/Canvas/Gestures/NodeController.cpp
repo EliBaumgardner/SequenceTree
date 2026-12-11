@@ -19,10 +19,10 @@ NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocum
         encapsulationGestures.adoptCreatedChild(parentNodeId, child);
     };
 
-    nodeCanvas.toolHandlers = { { NodeCanvas::CanvasTool::Paint,       &nodeCanvas.valueField },
-                                { NodeCanvas::CanvasTool::Span,        &encapsulationGestures },
-                                { NodeCanvas::CanvasTool::NotePreview, &notePreviewGestures },
-                                { NodeCanvas::CanvasTool::Ornament,    &ornamentApplier } };
+    nodeCanvas.toolHandlers[std::to_underlying(NodeCanvas::CanvasTool::Paint)]       = &nodeCanvas.valueField;
+    nodeCanvas.toolHandlers[std::to_underlying(NodeCanvas::CanvasTool::Span)]        = &encapsulationGestures;
+    nodeCanvas.toolHandlers[std::to_underlying(NodeCanvas::CanvasTool::NotePreview)] = &notePreviewGestures;
+    nodeCanvas.toolHandlers[std::to_underlying(NodeCanvas::CanvasTool::Ornament)]    = &ornamentApplier;
 }
 
 NodeController::~NodeController()
@@ -31,7 +31,7 @@ NodeController::~NodeController()
         nodeCanvas.activeToolHandler->switchTool(nodeCanvas, CanvasToolHandler::ToolSwitch::Left);
     }
 
-    nodeCanvas.toolHandlers.clear();
+    nodeCanvas.toolHandlers.fill(nullptr);
 
     nodeCanvas.activeToolHandler = nullptr;
 }

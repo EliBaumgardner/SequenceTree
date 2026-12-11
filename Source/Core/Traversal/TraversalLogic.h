@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/BoundedList.h"
 #include "Core/Model/GraphSnapshot.h"
 #include "ChildSelector.h"
 #include "ModulatorWalk.h"
@@ -38,7 +39,7 @@ public:
 
     void advance(const GraphSnapshot::NodeMap& nodes, int steps = 1);
 
-    void advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes, std::vector<int>& traverserIds) noexcept [[clang::nonblocking]];
+    void advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes, BoundedList<int>& traverserIds) noexcept [[clang::nonblocking]];
 
     StepResult handleNodeEvent(const GraphSnapshot::NodeMap& nodes, int steps = 1) noexcept [[clang::nonblocking]];
 
@@ -130,6 +131,8 @@ private:
 
     void advanceByScript(const GraphSnapshot::NodeMap& nodes, const GraphSnapshot::Node& leavingNode, int steps, TraversalState deadEndState);
     void skipAhead      (const GraphSnapshot::NodeMap& nodes, int steps);
+
+    void seedPreviewCounts(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
 
     int referenceTargetId   = -1;
     int pendingJumpTargetId = -1;

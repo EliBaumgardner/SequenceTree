@@ -25,9 +25,13 @@ GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int coun
 
 GraphSnapshot::NodeMap makeMap(const std::vector<GraphSnapshot::Node>& nodes)
 {
-    GraphSnapshot::NodeMap map { nodes };
+    GraphSnapshot::NodeMap map;
 
-    std::ranges::sort(map.sortedById, {}, &GraphSnapshot::Node::nodeID);
+    for (const GraphSnapshot::Node& node : nodes) {
+        map.sortedById.push_back(std::make_shared<const GraphSnapshot::Node>(node));
+    }
+
+    std::ranges::sort(map.sortedById, {}, GraphSnapshot::NodeMap::idOf);
 
     return map;
 }
@@ -36,10 +40,10 @@ GraphSnapshot::NodeMap mirrorAsModulators(const GraphSnapshot::NodeMap& tree)
 {
     GraphSnapshot::NodeMap mirror;
 
-    for (const GraphSnapshot::Node& node : tree.sortedById) {
-        GraphSnapshot::Node modulator = node;
+    for (const auto& node : tree.sortedById) {
+        GraphSnapshot::Node modulator = *node;
 
-        switch (node.nodeType) {
+        switch (node->nodeType) {
             case NodeInfo::Kind::Root:
                 modulator.nodeType = NodeInfo::Kind::ModulatorRoot;
                 break;
@@ -56,7 +60,7 @@ GraphSnapshot::NodeMap mirrorAsModulators(const GraphSnapshot::NodeMap& tree)
                 break;
         }
 
-        mirror.sortedById.push_back(modulator);
+        mirror.sortedById.push_back(std::make_shared<const GraphSnapshot::Node>(modulator));
     }
 
     return mirror;
@@ -206,7 +210,11 @@ GraphSnapshot::NodeMap stepIntoTreeShape(int foreignLoopLimit)
 
 GraphSnapshot::NodeMap alternativeShapeWithTreeJump(int jumpOwnerId, int foreignRootLimit)
 {
-    std::vector<GraphSnapshot::Node> withForeignTree = alternativeShape(1).sortedById;
+    std::vector<GraphSnapshot::Node> withForeignTree;
+
+    for (const auto& node : alternativeShape(1).sortedById) {
+        withForeignTree.push_back(*node);
+    }
 
     for (GraphSnapshot::Node& node : withForeignTree) {
         if (node.nodeID == jumpOwnerId) {

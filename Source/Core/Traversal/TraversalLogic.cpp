@@ -28,10 +28,6 @@ void TraversalLogic::reset(int root, const TraversalInfo::Settings& newTraversal
 
 void TraversalLogic::begin(const GraphSnapshot::NodeMap& nodes, int startNodeId, int graphLoopLimit) noexcept [[clang::nonblocking]]
 {
-    const int seededCount = previewVisitCount - 1;
-
-    const auto seedableNodes = nodes.sortedById | std::views::take(NodeRowSlab::previewRowCapacity);
-
     primary.target = startNodeId;
     state = TraversalState::Active;
 
@@ -43,40 +39,7 @@ void TraversalLogic::begin(const GraphSnapshot::NodeMap& nodes, int startNodeId,
     if (mode == TraversalMode::Preview) {
         loop.limit = 1;
 
-        for (const GraphSnapshot::Node& node : seedableNodes) {
-            childSelector.nodeState.set(NodeStateSlot::ModulatorCount, node.nodeID, seededCount);
-            childSelector.nodeState.set(NodeStateSlot::Chord,          node.nodeID, seededCount);
-
-            if (node.nodeType != NodeInfo::Kind::Alternative) {
-                childSelector.nodeState.set(NodeStateSlot::Count, node.nodeID, seededCount);
-            }
-
-            if (node.countLimit > 0) {
-                const int seededCrossTreeCount = seededCount % node.countLimit;
-
-                childSelector.nodeState.set(NodeStateSlot::CrossTree, node.nodeID, seededCrossTreeCount);
-            }
-
-            if (node.alternativeRootId != -1 && seededCount > 0 && ChildSelector::isModulatorChild(node.nodeType)) {
-                childSelector.nodeState.set(NodeStateSlot::ActiveAlternative, node.nodeID, NodeStateTable::hostPlays);
-            }
-        }
-
-        for (const GraphSnapshot::Node& host : seedableNodes) {
-            if (host.alternativeRootId == -1 || !ChildSelector::isAudibleChild(host.nodeType)) {
-                continue;
-            }
-
-            for (int visit = 1; visit < previewVisitCount; ++visit) {
-                const int countedVisits = visit - 1;
-
-                childSelector.nodeState.set(NodeStateSlot::Count, host.nodeID, countedVisits);
-
-                childSelector.advanceAlternative(nodes, primary, Walk::Primary, host.nodeID);
-            }
-
-            childSelector.nodeState.set(NodeStateSlot::Count, host.nodeID, seededCount);
-        }
+        seedPreviewCounts(nodes);
     }
 
     childSelector.advanceAlternative(nodes, primary, Walk::Primary, startNodeId);
@@ -173,7 +136,7 @@ void TraversalLogic::advance(const GraphSnapshot::NodeMap& nodes, int steps)
     skipAhead(nodes, steps);
 }
 
-void TraversalLogic::advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes, std::vector<int>& traverserIds) noexcept [[clang::nonblocking]]
+void TraversalLogic::advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes, BoundedList<int>& traverserIds) noexcept [[clang::nonblocking]]
 {
     auto scanHost = [&](int hostId) noexcept [[clang::nonblocking]] {
         const GraphSnapshot::Node* const hostNode = nodes.find(hostId);
@@ -223,7 +186,7 @@ void TraversalLogic::advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes,
             int& switchCount = childSelector.nodeState.ref(NodeStateSlot::CrossTreeSwitch, childId);
 
             if (switchCount > 0) {
-                TRUSTED_NONBLOCKING(traverserIds.push_back(childId));
+                traverserIds.push(childId);
 
                 switchCount++;
 
@@ -236,7 +199,7 @@ void TraversalLogic::advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes,
                 count++;
 
                 if (count >= childNode.countLimit) {
-                    TRUSTED_NONBLOCKING(traverserIds.push_back(childId));
+                    traverserIds.push(childId);
 
                     if (childNode.switchCountLimit > 1) {
                         switchCount = 1;
@@ -607,5 +570,51 @@ void TraversalLogic::skipAhead(const GraphSnapshot::NodeMap& nodes, int steps)
         primary.target = skipTarget->nodeID;
 
         childSelector.advanceAlternative(nodes, primary, Walk::Primary, primary.target);
+    }
+}
+
+void TraversalLogic::seedPreviewCounts(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
+{
+    const int seededCount = previewVisitCount - 1;
+
+    const auto seedableNodes = nodes.sortedById | std::views::take(NodeRowSlab::previewRowCapacity);
+
+    for (const auto& seedable : seedableNodes) {
+        const GraphSnapshot::Node& node = *seedable;
+
+        childSelector.nodeState.set(NodeStateSlot::ModulatorCount, node.nodeID, seededCount);
+        childSelector.nodeState.set(NodeStateSlot::Chord, node.nodeID, seededCount);
+
+        if (node.nodeType != NodeInfo::Kind::Alternative) {
+            childSelector.nodeState.set(NodeStateSlot::Count, node.nodeID, seededCount);
+        }
+
+        if (node.countLimit > 0) {
+            const int seededCrossTreeCount = seededCount % node.countLimit;
+
+            childSelector.nodeState.set(NodeStateSlot::CrossTree, node.nodeID, seededCrossTreeCount);
+        }
+
+        if (node.alternativeRootId != -1 && seededCount > 0 && ChildSelector::isModulatorChild(node.nodeType)) {
+            childSelector.nodeState.set(NodeStateSlot::ActiveAlternative, node.nodeID, NodeStateTable::hostPlays);
+        }
+    }
+
+    for (const auto& seedableHost : seedableNodes) {
+        const GraphSnapshot::Node& host = *seedableHost;
+
+        if (host.alternativeRootId == -1 || ! ChildSelector::isAudibleChild(host.nodeType)) {
+            continue;
+        }
+
+        for (int visit = 1; visit < previewVisitCount; ++visit) {
+            const int countedVisits = visit - 1;
+
+            childSelector.nodeState.set(NodeStateSlot::Count, host.nodeID, countedVisits);
+
+            childSelector.advanceAlternative(nodes, primary, Walk::Primary, host.nodeID);
+        }
+
+        childSelector.nodeState.set(NodeStateSlot::Count, host.nodeID, seededCount);
     }
 }

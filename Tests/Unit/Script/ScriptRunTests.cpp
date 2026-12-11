@@ -334,7 +334,7 @@ TEST_CASE("a trial run that writes more nodes than its table holds faults, and a
         node.nodeID   = id;
         node.parentId = id - 1;
 
-        chain.sortedById.push_back(node);
+        chain.sortedById.push_back(std::make_shared<const GraphSnapshot::Node>(node));
     }
 
     fixture.nodes = chain;

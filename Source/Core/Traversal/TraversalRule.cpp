@@ -54,7 +54,7 @@ const GraphSnapshot::Node* RuleContext::eligibleChild(int childId) const noexcep
     return &child;
 }
 
-int TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) const noexcept [[clang::nonblocking]]
+int TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) noexcept [[clang::nonblocking]]
 {
     int chosen   = -1;
     int maxLimit = 0;
@@ -81,7 +81,7 @@ int TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int coun
     return chosen;
 }
 
-int NativeTraversalRule::selectChild(const RuleContext& context) const noexcept [[clang::nonblocking]]
+int TraversalRule::selectChild(const RuleContext& context) noexcept [[clang::nonblocking]]
 {
     WeightedPick weightedPick;
 
@@ -120,11 +120,4 @@ int NativeTraversalRule::selectChild(const RuleContext& context) const noexcept 
     }
 
     return -1;
-}
-
-const NativeTraversalRule& NativeTraversalRule::instance()
-{
-    static const NativeTraversalRule nativeRule;
-
-    return nativeRule;
 }

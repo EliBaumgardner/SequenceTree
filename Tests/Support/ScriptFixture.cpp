@@ -30,7 +30,7 @@ GraphSnapshot::NodeMap twoNodeGraph()
     parent.connections.push_back(connection);
     child.notes.push_back(note);
 
-    return GraphSnapshot::NodeMap { { parent, child } };
+    return GraphSnapshot::NodeMap { { std::make_shared<const GraphSnapshot::Node>(parent), std::make_shared<const GraphSnapshot::Node>(child) } };
 }
 
 int runFirstFunction(const std::string& body)

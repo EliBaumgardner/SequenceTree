@@ -20,9 +20,10 @@ enum class CommandDelivery { Deliver, Record };
     editor open the queues fill and overflow, and the canvas starts again from a clean state when it
     next reads them.
 
-    When a block has to leave notes out because its MIDI would not fit, or has more notes due than
-    it may work through and plays the rest late, playback raises a flag here that the editor turns
-    into a warning, and a second copy of each flag that the rules window's Console reads.
+    When a block has to leave notes out because its MIDI would not fit, has more notes due than it
+    may work through and plays the rest late, or starts a flag's traversal at once because no more
+    delayed starts could wait, playback raises a flag here that the editor turns into a warning,
+    and a second copy of each flag that the rules window's Console reads.
 
     Two more queues are open to every reader, since the rules window is their only one: what
     scripts print, with the steps of each walk while the window asks to follow playback, and the
@@ -39,7 +40,7 @@ class AudioUIBridge
 {
 public:
 
-    constexpr bool hasPendingCommands() const
+    bool hasPendingCommands() const
     {
         return highlights.hasPending()
         || arrows.hasPending()
@@ -56,11 +57,15 @@ public:
     CommandFifo<BridgeCommands::ConsoleCommand, consoleCapacity>    console;
     CommandFifo<BridgeCommands::RuntimeFaultCommand, faultCapacity> faults;
 
-    std::atomic<bool> notesDropped          { false };
-    std::atomic<bool> eventsDeferred        { false };
-    std::atomic<bool> consoleNotesDropped   { false };
-    std::atomic<bool> consoleEventsDeferred { false };
-    std::atomic<bool> runtimeTraceEnabled   { false };
+    std::atomic<bool> notesDropped     { false };
+    std::atomic<bool> eventsDeferred   { false };
+    std::atomic<bool> flagStartsRushed { false };
+
+    std::atomic<bool> consoleNotesDropped     { false };
+    std::atomic<bool> consoleEventsDeferred   { false };
+    std::atomic<bool> consoleFlagStartsRushed { false };
+
+    std::atomic<bool> runtimeTraceEnabled { false };
 
     std::uint64_t audioSequence = 0;
 

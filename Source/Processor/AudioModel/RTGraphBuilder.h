@@ -62,6 +62,8 @@ private:
     void linkRTNodeParents      (NodeBuildMap& builtNodes, const std::unordered_map<int, juce::ValueTree>& tempNodeMap);
     void createRTNodeConnections(NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap);
 
+    void collectDurationRefreshTargets(std::span<const int> nodeIds);
+
     void fillDurationMap  (const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode);
     void fillEncapsulation(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode);
     void fillTraversalFlag(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode);

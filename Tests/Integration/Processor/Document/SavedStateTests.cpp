@@ -7,7 +7,9 @@
 #include "Support/ProcessorHarness.h"
 #include "Support/GraphBuilders.h"
 
+#include <atomic>
 #include <memory>
+#include <thread>
 
 struct LegacyStateWriter : SequenceTreeAudioProcessor
 {
@@ -405,4 +407,124 @@ TEST_CASE("a new patch starts its arrows at 250 ms and 1 semitone per grid squar
     CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowXSemitonesPerSpace))    == 1);
     CHECK(static_cast<int>(settings.getProperty(ValueTreeIdentifiers::ArrowYSemitonesPerSpace))    == 1);
     CHECK(static_cast<double>(settings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier))     == 1.0);
+}
+
+TEST_CASE("a save the host asks for on another thread while the message thread is busy writes the document as it was last copied, not as it is mid-edit", "[graph][state]")
+{
+    constexpr int childOffset = 100;
+
+    SequenceTreeAudioProcessor processor;
+
+    juce::MemoryBlock copiedState;
+    juce::MemoryBlock otherThreadState;
+
+    GraphState& graph = processor.document.graphState;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    processor.document.stateCopy.handleAsyncUpdate();
+    processor.getStateInformation(copiedState);
+
+    createChild(graph, rootId, childOffset, 0);
+
+    std::thread hostThread([&processor, &otherThreadState] { processor.getStateInformation(otherThreadState); });
+
+    hostThread.join();
+
+    CHECK(otherThreadState == copiedState);
+}
+
+TEST_CASE("a save on another thread carries a parameter that changed after the document was last copied", "[graph][state]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    juce::MemoryBlock otherThreadState;
+    juce::MemoryBlock messageThreadState;
+
+    juce::RangedAudioParameter* const transpose = processor.valueTreeState.getParameter(SequenceTreeAudioProcessor::transposeParameterId);
+
+    REQUIRE(transpose != nullptr);
+
+    transpose->setValueNotifyingHost(1.0f);
+
+    std::thread hostThread([&processor, &otherThreadState] { processor.getStateInformation(otherThreadState); });
+
+    hostThread.join();
+
+    processor.getStateInformation(messageThreadState);
+
+    CHECK(otherThreadState == messageThreadState);
+}
+
+TEST_CASE("a save on another thread while the message thread is free carries an edit made just before it", "[graph][state]")
+{
+    constexpr int childOffset = 100;
+    constexpr int pollMs      = 1;
+
+    SequenceTreeAudioProcessor processor;
+
+    juce::MemoryBlock otherThreadState;
+    juce::MemoryBlock messageThreadState;
+
+    std::atomic<bool> saved { false };
+
+    GraphState& graph = processor.document.graphState;
+    StateCopy&  copy  = processor.document.stateCopy;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    createChild(graph, rootId, childOffset, 0);
+
+    std::thread hostThread([&processor, &otherThreadState, &saved] {
+        processor.getStateInformation(otherThreadState);
+
+        saved.store(true);
+    });
+
+    while (! saved.load()) {
+        copy.handleUpdateNowIfNeeded();
+
+        juce::Thread::sleep(pollMs);
+    }
+
+    hostThread.join();
+
+    processor.getStateInformation(messageThreadState);
+
+    CHECK(otherThreadState == messageThreadState);
+}
+
+TEST_CASE("once editing pauses, a save on another thread carries the edits without the message thread's help", "[graph][state]")
+{
+    constexpr int childOffset   = 100;
+    constexpr int pollMs        = 50;
+    constexpr int settleLimitMs = 5000;
+
+    SequenceTreeAudioProcessor processor;
+
+    juce::MemoryBlock otherThreadState;
+    juce::MemoryBlock messageThreadState;
+
+    GraphState& graph = processor.document.graphState;
+    StateCopy&  copy  = processor.document.stateCopy;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    createChild(graph, rootId, childOffset, 0);
+
+    const juce::uint32 settleDeadlineMs = juce::Time::getMillisecondCounter() + settleLimitMs;
+
+    while (copy.copiedChanges.load() != copy.changes.load() && juce::Time::getMillisecondCounter() < settleDeadlineMs) {
+        juce::Thread::sleep(pollMs);
+
+        juce::Timer::callPendingTimersSynchronously();
+    }
+
+    std::thread hostThread([&processor, &otherThreadState] { processor.getStateInformation(otherThreadState); });
+
+    hostThread.join();
+
+    processor.getStateInformation(messageThreadState);
+
+    CHECK(otherThreadState == messageThreadState);
 }

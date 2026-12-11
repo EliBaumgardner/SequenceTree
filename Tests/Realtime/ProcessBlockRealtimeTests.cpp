@@ -101,7 +101,7 @@ TEST_CASE("claiming, reading and giving back shared node state rows stays realti
     const int erasedRunId    = 1;
     const int rowsAfterErase = nodeTotal * (poolCapacity - 1);
 
-    TraversalPool pool(poolCapacity, NodeRowSlab::playbackRowCapacity, NativeTraversalRule::instance());
+    TraversalPool pool(poolCapacity, NodeRowSlab::playbackRowCapacity);
 
     for (int runId = 1; runId <= poolCapacity; ++runId) {
         TraversalPool::Instance* const instance = pool.acquire(runId, rootId, TraversalInfo::Settings {});
@@ -123,6 +123,65 @@ TEST_CASE("claiming, reading and giving back shared node state rows stays realti
     pool.clear();
 
     CHECK(pool.nodeStateRows.rowsInUse == 0);
+}
+
+TEST_CASE("processBlock stays realtime-safe when the host's MIDI buffer comes with no room reserved", "[realtime]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double hostBpm    = 120.0;
+
+    constexpr int blockSize    = 512;
+    constexpr int playedBlocks = 200;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, blockSize);
+
+    buildOrnamentedGraph(processor);
+
+    host.playHead.position.setIsPlaying(true);
+    host.playHead.position.setBpm(hostBpm);
+
+    processor.setPlayHead(&host.playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    host.play(playedBlocks);
+
+    processor.releaseResources();
+    processor.setPlayHead(nullptr);
+
+    REQUIRE(host.noteOns > 0);
+}
+
+TEST_CASE("processBlock stays realtime-safe when a block's MIDI wakes the port's sleeping sender", "[realtime]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double hostBpm    = 120.0;
+
+    constexpr int blockSize    = 512;
+    constexpr int playedBlocks = 200;
+    constexpr int quietMs      = 200;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, blockSize);
+
+    buildOrnamentedGraph(processor);
+
+    host.playHead.position.setIsPlaying(true);
+    host.playHead.position.setBpm(hostBpm);
+
+    processor.setPlayHead(&host.playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    juce::Thread::sleep(quietMs);
+
+    host.play(playedBlocks);
+
+    processor.releaseResources();
+    processor.setPlayHead(nullptr);
+
+    REQUIRE(host.noteOns > 0);
 }
 
 TEST_CASE("processBlock stays realtime-safe while playing, editing, retiming, relocating and resetting", "[realtime]")

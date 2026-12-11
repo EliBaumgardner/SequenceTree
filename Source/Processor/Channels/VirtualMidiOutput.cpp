@@ -4,19 +4,29 @@
 #include <algorithm>
 
 VirtualMidiOutput::VirtualMidiOutput()
+    : juce::Thread(JucePlugin_Name " MIDI port")
 {
+    const juce::Thread::RealtimeOptions senderTiming = juce::Thread::RealtimeOptions().withPeriodMs(drainIntervalMs);
+
     port = juce::MidiOutput::createNewDevice(availablePortName());
 
     if (port == nullptr) {
         return;
     }
 
-    startTimer(drainIntervalMs);
+    if (! startRealtimeThread(senderTiming)) {
+        startThread(juce::Thread::Priority::highest);
+    }
 }
 
 VirtualMidiOutput::~VirtualMidiOutput()
 {
-    stopTimer();
+    signalThreadShouldExit();
+
+    senderAsleep.store(false);
+    senderAsleep.notify_one();
+
+    stopThread(noStopTimeout);
 
     if (port == nullptr) {
         return;
@@ -46,21 +56,12 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
     previousBlock.halfwayMs = clockMs + blockDurationMs / 2;
     previousBlock.endMs     = blockStartMs + blockDurationMs;
 
-    for (juce::MidiBufferIterator iterator = midiMessages.cbegin(); iterator != midiMessages.cend(); TRUSTED_NONBLOCKING(++iterator)) {
-        const juce::MidiMessageMetadata metadata = TRUSTED_NONBLOCKING(*iterator);
+    queueBlock(midiMessages, blockStartMs, sampleRate);
 
-        TimedMessage message;
+    TRUSTED_NONBLOCKING(const bool messagesWaiting = messages.hasPending());
 
-        if (metadata.numBytes > static_cast<int>(message.bytes.size())) {
-            continue;
-        }
-
-        std::copy_n(metadata.data, metadata.numBytes, message.bytes.begin());
-
-        message.size   = metadata.numBytes;
-        message.timeMs = blockStartMs + metadata.samplePosition * NodeInfo::millisecondsPerSecond / sampleRate;
-
-        messages.push(message);
+    if (messagesWaiting && senderAsleep.exchange(false)) {
+        TRUSTED_NONBLOCKING(senderAsleep.notify_one());
     }
 }
 
@@ -79,11 +80,56 @@ juce::String VirtualMidiOutput::availablePortName()
     return portName;
 }
 
-void VirtualMidiOutput::hiResTimerCallback()
+void VirtualMidiOutput::queueBlock(const juce::MidiBuffer& midiMessages, const double blockStartMs, const double sampleRate) noexcept [[clang::nonblocking]]
 {
-    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    for (juce::MidiBufferIterator iterator = midiMessages.cbegin(); iterator != midiMessages.cend(); TRUSTED_NONBLOCKING(++iterator)) {
+        const juce::MidiMessageMetadata metadata = TRUSTED_NONBLOCKING(*iterator);
 
+        TimedMessage message;
+
+        if (metadata.numBytes > static_cast<int>(message.bytes.size())) {
+            continue;
+        }
+
+        std::copy_n(metadata.data, metadata.numBytes, message.bytes.begin());
+
+        message.size   = metadata.numBytes;
+        message.timeMs = blockStartMs + metadata.samplePosition * NodeInfo::millisecondsPerSecond / sampleRate;
+
+        messages.push(message);
+    }
+}
+
+void VirtualMidiOutput::run()
+{
+    while (! threadShouldExit()) {
+        const double nowMs = juce::Time::getMillisecondCounterHiRes();
+
+        forwardMessages(nowMs);
+
+        if (waitingCount > 0 || nowMs < awakeUntilMs) {
+            wait(drainIntervalMs);
+
+            continue;
+        }
+
+        senderAsleep.store(true);
+
+        if (! messages.hasPending() && ! threadShouldExit()) {
+            senderAsleep.wait(true);
+        }
+
+        senderAsleep.store(false);
+    }
+}
+
+void VirtualMidiOutput::forwardMessages(const double nowMs)
+{
     bool droppedMessages = messages.overflowed.exchange(false);
+
+    if (messages.hasPending()) {
+        awakeUntilMs = nowMs + idleBeforeSleepMs;
+    }
 
     messages.drain([this, &droppedMessages](const TimedMessage& message) {
         if (waitingCount == waitingMessages.size()) {

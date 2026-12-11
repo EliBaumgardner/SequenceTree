@@ -54,7 +54,7 @@ public:
         }
     }
 
-    constexpr bool hasPending() const
+    bool hasPending() const
     {
         return fifo.getNumReady() > 0;
     }

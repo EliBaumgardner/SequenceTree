@@ -63,7 +63,7 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
 
     std::unordered_set<int> replacedGraphIds;
 
-    std::vector<GraphSnapshot::Node> replacementNodes;
+    std::vector<std::shared_ptr<const GraphSnapshot::Node>> replacementNodes;
 
     for (GraphUpdate& update : updates) {
         replacedGraphIds.insert(update.graphId);
@@ -71,23 +71,9 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
         std::ranges::move(update.nodes.sortedById, std::back_inserter(replacementNodes));
     }
 
-    std::ranges::sort(replacementNodes, {}, &GraphSnapshot::Node::nodeID);
+    std::ranges::sort(replacementNodes, {}, GraphSnapshot::NodeMap::idOf);
 
-    if (edit->globalNodes == nullptr) {
-        merged->sortedById = std::move(replacementNodes);
-    }
-    else {
-        auto isOutsideGraphs = [&replacedGraphIds](const GraphSnapshot::Node& node) { return ! replacedGraphIds.contains(node.graphID); };
-
-        const std::size_t mergedCapacity = edit->globalNodes->sortedById.size() + replacementNodes.size();
-
-        merged->sortedById.reserve(mergedCapacity);
-
-        std::ranges::set_union(replacementNodes,
-                               edit->globalNodes->sortedById | std::views::filter(isOutsideGraphs),
-                               std::back_inserter(merged->sortedById),
-                               {}, &GraphSnapshot::Node::nodeID, &GraphSnapshot::Node::nodeID);
-    }
+    mergeReplacementNodes(*edit, *merged, replacementNodes, replacedGraphIds);
 
     merged->startRootId = findStartRootId(*merged);
 
@@ -201,8 +187,8 @@ int AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)
         return node.nodeID == node.graphID && node.nodeType == NodeInfo::Kind::Root;
     };
 
-    for (const GraphSnapshot::Node& node : nodes.sortedById) {
-        for (const GraphSnapshot::Connection& connection : node.connections) {
+    for (const auto& node : nodes.sortedById) {
+        for (const GraphSnapshot::Connection& connection : node->connections) {
             const int childId = connection.childId;
 
             const GraphSnapshot::Node* const childNode = nodes.find(childId);
@@ -215,17 +201,37 @@ int AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)
 
     std::ranges::sort(linkedRootIds);
 
-    for (const GraphSnapshot::Node& node : nodes.sortedById) {
-        if (isGraphRoot(node) && !std::ranges::binary_search(linkedRootIds, node.nodeID)) {
-            return node.nodeID;
+    for (const auto& node : nodes.sortedById) {
+        if (isGraphRoot(*node) && !std::ranges::binary_search(linkedRootIds, node->nodeID)) {
+            return node->nodeID;
         }
     }
 
-    for (const GraphSnapshot::Node& node : nodes.sortedById) {
-        if (isGraphRoot(node)) {
-            return node.nodeID;
+    for (const auto& node : nodes.sortedById) {
+        if (isGraphRoot(*node)) {
+            return node->nodeID;
         }
     }
 
     return -1;
+}
+
+void AudioSnapshotPublisher::mergeReplacementNodes(const Snapshot& edit, GraphSnapshot::NodeMap& merged, std::vector<std::shared_ptr<const GraphSnapshot::Node>>& replacementNodes,
+                                                   const std::unordered_set<int>& replacedGraphIds)
+{
+    if (edit.globalNodes == nullptr) {
+        merged.sortedById = std::move(replacementNodes);
+    }
+    else {
+        auto isOutsideGraphs = [&replacedGraphIds](const std::shared_ptr<const GraphSnapshot::Node>& node) { return ! replacedGraphIds.contains(node->graphID); };
+
+        const std::size_t mergedCapacity = edit.globalNodes->sortedById.size() + replacementNodes.size();
+
+        merged.sortedById.reserve(mergedCapacity);
+
+        std::ranges::set_union(replacementNodes,
+                               edit.globalNodes->sortedById | std::views::filter(isOutsideGraphs),
+                               std::back_inserter(merged.sortedById),
+                               {}, GraphSnapshot::NodeMap::idOf, GraphSnapshot::NodeMap::idOf);
+    }
 }

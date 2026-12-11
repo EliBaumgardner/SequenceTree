@@ -10,7 +10,7 @@ TEST_CASE("a preview at count N takes the child the live walk takes on its Nth v
 {
     const GraphSnapshot::NodeMap nodes = countLimitShape();
 
-    const std::vector<int> live = walkPrimary(nodes, 1, 7, NativeTraversalRule::instance());
+    const std::vector<int> live = walkPrimary(nodes, 1, 7);
 
     for (int visit = 1; visit <= 4; ++visit) {
         const std::vector<int> expected { 1, live[static_cast<std::size_t>(visit * 2 - 1)] };

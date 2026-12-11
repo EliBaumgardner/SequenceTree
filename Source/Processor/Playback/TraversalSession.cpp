@@ -6,8 +6,8 @@
 #include <algorithm>
 
 TraversalSession::TraversalSession(EventManager& eventManager, EventManager& previewEventManager)
-    : traversals         (maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity, NativeTraversalRule::instance()),
-      previewTraversals  (maxPreviewTraversals,    NodeRowSlab::previewRowCapacity,  NativeTraversalRule::instance()),
+    : traversals         (maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity),
+      previewTraversals  (maxPreviewTraversals,    NodeRowSlab::previewRowCapacity),
       eventManager       (eventManager),
       previewEventManager(previewEventManager)
 {
@@ -15,10 +15,6 @@ TraversalSession::TraversalSession(EventManager& eventManager, EventManager& pre
     previewTraversals.reportHost   = &previewEventManager.dispatcher.stepper.reports;
     previewTraversals.mode         = TraversalMode::Preview;
     previewTraversals.runIdCounter = previewRunIdBase;
-
-    activeRootIdScratch.reserve(scratchCapacity);
-    restartRootScratch .reserve(scratchCapacity);
-    removedRunIdScratch.reserve(maxConcurrentTraversals);
 
     replayMidi.ensureSize(replayMidiCapacityBytes);
 }
@@ -90,15 +86,6 @@ void TraversalSession::resumeSuspendedNotes(const DispatchContext& context) noex
     playback = Playback::Live;
 }
 
-int TraversalSession::homeRootId(const TraversalPool::Instance& instance) noexcept [[clang::nonblocking]]
-{
-    if (instance.runtime.originRootId != -1) {
-        return instance.runtime.originRootId;
-    }
-
-    return instance.logic.rootId;
-}
-
 void TraversalSession::restartActiveTraversals(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     restartRootScratch.clear();
@@ -111,8 +98,8 @@ void TraversalSession::restartActiveTraversals(const DispatchContext& context) n
 
         const int rootId = homeRootId(instance);
 
-        if (std::ranges::find(restartRootScratch, rootId) == restartRootScratch.end() && restartRootScratch.size() < restartRootScratch.capacity()) {
-            TRUSTED_NONBLOCKING(restartRootScratch.push_back(rootId));
+        if (std::ranges::find(restartRootScratch, rootId) == restartRootScratch.end()) {
+            restartRootScratch.push(rootId);
         }
     }
 
@@ -133,10 +120,9 @@ void TraversalSession::restartActiveTraversals(const DispatchContext& context) n
     }
 }
 
-void TraversalSession::syncWithGraph(const DispatchContext& context, std::uint64_t graphGeneration) noexcept [[clang::nonblocking]]
+void TraversalSession::syncWithGraph(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    if (graphGeneration == syncedGraphGeneration
-        && traversals.epoch == syncedPoolEpoch) {
+    if (context.graphGeneration == syncedGraphGeneration && traversals.epoch == syncedPoolEpoch) {
         return;
     }
 
@@ -148,7 +134,7 @@ void TraversalSession::syncWithGraph(const DispatchContext& context, std::uint64
 
     syncTraversalLoopLimits(context);
 
-    syncedGraphGeneration = graphGeneration;
+    syncedGraphGeneration = context.graphGeneration;
     syncedPoolEpoch       = traversals.epoch;
 }
 
@@ -215,7 +201,8 @@ void TraversalSession::beginReplay(const DispatchContext& context, double target
 
     const DispatchContext replayContext { context.nodes, context.traversalMap, replayMidi,
                                           context.sampleRate, context.tempoMultiplier,
-                                          context.velocityScale, context.transpose, replayOutput };
+                                          context.velocityScale, context.transpose, replayOutput, context.graphGeneration,
+                                          context.renderedOffline };
 
     TRUSTED_NONBLOCKING(replayMidi.clear());
 
@@ -245,9 +232,7 @@ bool TraversalSession::startTraversalsFromFirstRoot(const DispatchContext& conte
     return true;
 }
 
-TraversalSession::Playback TraversalSession::continueReplay(const DispatchContext& context,
-                                                            std::uint64_t graphGeneration, int numSamples,
-                                                            bool playing) noexcept [[clang::nonblocking]]
+TraversalSession::Playback TraversalSession::continueReplay(const DispatchContext& context, int numSamples, bool playing) noexcept [[clang::nonblocking]]
 {
     const bool heardAtOnce = playing && replayRemainingSamples < 1.0;
 
@@ -265,9 +250,10 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
 
     const DispatchContext replayContext { context.nodes, context.traversalMap, replayMidi,
                                           context.sampleRate, context.tempoMultiplier,
-                                          context.velocityScale, context.transpose, replayOutput };
+                                          context.velocityScale, context.transpose, replayOutput, context.graphGeneration,
+                                          context.renderedOffline };
 
-    syncWithGraph(replayContext, graphGeneration);
+    syncWithGraph(replayContext);
 
     const double budgetMs  = NodeInfo::millisecondsPerSecond * replayShareOfBlock * numSamples / context.sampleRate;
     const double startedMs = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
@@ -294,23 +280,7 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
         return Playback::Replaying;
     }
 
-    eventManager.bridge.deliverRecording();
-
-    for (const auto& [runId, instance] : traversals.entries()) {
-        eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::LineEnd, 0, runId, instance.logic.traversal.key.typeId, instance.logic.primary.target, 0, 0.0 });
-    }
-
-    if (playing) {
-        TRUSTED_NONBLOCKING(context.midiMessages.addEvents(replayMidi, 0, -1, 0));
-    }
-
-    TRUSTED_NONBLOCKING(replayMidi.clear());
-
-    playback = Playback::Cued;
-
-    if (playing) {
-        playback = Playback::Live;
-    }
+    finishReplay(context, playing);
 
     return playback;
 }
@@ -372,8 +342,8 @@ void TraversalSession::removeDeletedTraversals(const GraphSnapshot::NodeMap& nod
             }
         }
 
-        if (!stillAssigned && removedRunIdScratch.size() < removedRunIdScratch.capacity()) {
-            TRUSTED_NONBLOCKING(removedRunIdScratch.push_back(runId));
+        if (!stillAssigned) {
+            removedRunIdScratch.push(runId);
         }
     }
 
@@ -395,8 +365,8 @@ void TraversalSession::startMissingTraversals(const DispatchContext& context) no
 
         const int rootId = homeRootId(instance);
 
-        if (std::ranges::find(activeRootIdScratch, rootId) == activeRootIdScratch.end() && activeRootIdScratch.size() < activeRootIdScratch.capacity()) {
-            TRUSTED_NONBLOCKING(activeRootIdScratch.push_back(rootId));
+        if (std::ranges::find(activeRootIdScratch, rootId) == activeRootIdScratch.end()) {
+            activeRootIdScratch.push(rootId);
         }
     }
 
@@ -588,4 +558,34 @@ void TraversalSession::stopPreview(juce::MidiBuffer& midiMessages)
     previewEventManager.scheduler.clear();
     previewEventManager.dispatcher.flagScheduler.clear();
     previewTraversals.clear();
+}
+
+void TraversalSession::finishReplay(const DispatchContext& context, bool playing) noexcept [[clang::nonblocking]]
+{
+    eventManager.bridge.deliverRecording();
+
+    for (const auto& [runId, instance] : traversals.entries()) {
+        eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::LineEnd, 0, runId, instance.logic.traversal.key.typeId, instance.logic.primary.target, 0, 0.0 });
+    }
+
+    if (playing) {
+        TRUSTED_NONBLOCKING(context.midiMessages.addEvents(replayMidi, 0, -1, 0));
+    }
+
+    TRUSTED_NONBLOCKING(replayMidi.clear());
+
+    playback = Playback::Cued;
+
+    if (playing) {
+        playback = Playback::Live;
+    }
+}
+
+int TraversalSession::homeRootId(const TraversalPool::Instance& instance) noexcept [[clang::nonblocking]]
+{
+    if (instance.runtime.originRootId != -1) {
+        return instance.runtime.originRootId;
+    }
+
+    return instance.logic.rootId;
 }

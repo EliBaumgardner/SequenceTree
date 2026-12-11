@@ -65,13 +65,15 @@ ArrowProperties::ArrowProperties(juce::ValueTree arrow)
     const int defaultXBinding = static_cast<int>(defaults.xBinding);
     const int defaultYBinding = static_cast<int>(defaults.yBinding);
 
-    arrowType       .referTo(arrow, ValueTreeIdentifiers::ArrowType,        nullptr, defaultType);
-    xBinding        .referTo(arrow, ValueTreeIdentifiers::ArrowXBinding,    nullptr, defaultXBinding);
-    yBinding        .referTo(arrow, ValueTreeIdentifiers::ArrowYBinding,    nullptr, defaultYBinding);
+    arrowType.referTo(arrow, ValueTreeIdentifiers::ArrowType,    nullptr, defaultType);
+    xBinding .referTo(arrow, ValueTreeIdentifiers::ArrowXBinding,nullptr, defaultXBinding);
+    yBinding .referTo(arrow, ValueTreeIdentifiers::ArrowYBinding,nullptr, defaultYBinding);
+
     xMillisecondsPerSpace.referTo(arrow, ValueTreeIdentifiers::ArrowXMillisecondsPerSpace, nullptr, defaults.xMillisecondsPerSpace);
     yMillisecondsPerSpace.referTo(arrow, ValueTreeIdentifiers::ArrowYMillisecondsPerSpace, nullptr, defaults.yMillisecondsPerSpace);
     xSemitonesPerSpace   .referTo(arrow, ValueTreeIdentifiers::ArrowXSemitonesPerSpace,    nullptr, defaults.xSemitonesPerSpace);
     ySemitonesPerSpace   .referTo(arrow, ValueTreeIdentifiers::ArrowYSemitonesPerSpace,    nullptr, defaults.ySemitonesPerSpace);
+
     isSynced        .referTo(arrow, ValueTreeIdentifiers::ArrowSync,        nullptr, defaults.isSynced);
     durationOverride.referTo(arrow, ValueTreeIdentifiers::ArrowDuration,    nullptr, defaults.durationOverride);
     pitchOffset     .referTo(arrow, ValueTreeIdentifiers::ArrowPitchOffset, nullptr);

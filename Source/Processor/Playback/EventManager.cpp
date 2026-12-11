@@ -28,16 +28,32 @@ void EventManager::followTempo(double tempoMultiplier) noexcept [[clang::nonbloc
 
 void EventManager::processEvents(int numSamples, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    const double blockLength = static_cast<double>(numSamples);
+    const double blockLength  = static_cast<double>(numSamples);
+    const double blockSeconds = blockLength / context.sampleRate;
 
-    const bool isHeard = context.output == NoteOutput::Heard;
+    const std::int64_t scriptStepAllowance = static_cast<std::int64_t>(scriptStepsPerSecond * blockSeconds);
+
+    const bool isHeard     = context.output == NoteOutput::Heard;
+    const bool hasDeadline = ! context.renderedOffline;
 
     const auto isDueInBlock = [blockLength](const FlagScheduler::PendingStart& pending) { return pending.active && pending.remainingSamples < blockLength; };
 
-    handleOrphanNotes(context);
+    ScriptRunStack& scriptRuns = context.traversalMap.scriptRuns;
+
+    scriptRuns.stepsTaken = 0;
+
+    if (checkedGraphGeneration != context.graphGeneration) {
+        handleOrphanNotes(context);
+
+        checkedGraphGeneration = context.graphGeneration;
+    }
 
     for (int eventsProcessed = 0; eventsProcessed < maxEventsPerBlock; ++eventsProcessed)
     {
+        if (hasDeadline && scriptRuns.stepsTaken >= scriptStepAllowance) {
+            break;
+        }
+
         const NoteScheduler::ActiveNote* const nextNote = scheduler.nextToExpire();
 
         double expiringTime = blockLength;
@@ -60,21 +76,7 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
 
         const NoteScheduler::ActiveNote expiredNote = scheduler.expireNext(context.midiMessages, expirySample);
 
-        if (expiredNote.ornament.remainingSamples > 0.0) {
-            scheduler.continueOrnament(expiredNote, context.nodes.find(expiredNote.nodeId), context, expiryTime);
-
-            continue;
-        }
-
-        if (expiredNote.role == NoteScheduler::NoteRole::ChordVoice) {
-            if (NoteScheduler::isNodeAudible(expiredNote.nodeType)) {
-                bridge.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, expiredNote.runId);
-            }
-
-            continue;
-        }
-
-        dispatcher.handleExpiredNote(expiredNote, expiryTime, context);
+        finishExpiredNote(expiredNote, expiryTime, context);
     }
 
     const NoteScheduler::ActiveNote* const deferredNote = scheduler.nextToExpire();
@@ -142,4 +144,23 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
 
         dispatcher.pushNote(*rootNode, orphanedRunId, context, 0);
     }
+}
+
+void EventManager::finishExpiredNote(const NoteScheduler::ActiveNote& expiredNote, double expiryTime, const DispatchContext& context) noexcept [[clang::nonblocking]]
+{
+    if (expiredNote.ornament.remainingSamples > 0.0) {
+        scheduler.continueOrnament(expiredNote, context.nodes.find(expiredNote.nodeId), context, expiryTime);
+
+        return;
+    }
+
+    if (expiredNote.role == NoteScheduler::NoteRole::ChordVoice) {
+        if (NoteScheduler::isNodeAudible(expiredNote.nodeType)) {
+            bridge.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, expiredNote.runId);
+        }
+
+        return;
+    }
+
+    dispatcher.handleExpiredNote(expiredNote, expiryTime, context);
 }

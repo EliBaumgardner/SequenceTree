@@ -11,7 +11,7 @@ TEST_CASE("a negative probability walks like a probability of 0, as a node trave
     const GraphSnapshot::NodeMap negative = weightedShapeWith(-30, 50);
     const GraphSnapshot::NodeMap zero     = weightedShapeWith(0, 50);
 
-    CHECK(walkPrimary(negative, 1, steps, NativeTraversalRule::instance()) == walkPrimary(zero, 1, steps, NativeTraversalRule::instance()));
+    CHECK(walkPrimary(negative, 1, steps) == walkPrimary(zero, 1, steps));
     CHECK(walkModulator(mirrorAsModulators(negative), 1, steps) == walkModulator(mirrorAsModulators(zero), 1, steps));
 }
 

@@ -43,7 +43,7 @@ class TraversalPool
 public:
     struct Instance;
 
-    TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule);
+    TraversalPool(int capacity, int rowCapacity);
     void erase(int runId) noexcept [[clang::nonblocking]];
     void clear()          noexcept [[clang::nonblocking]];
 
@@ -52,7 +52,7 @@ public:
         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
     }
 
-    [[nodiscard]] constexpr auto entries() const noexcept
+    [[nodiscard]] auto entries() const noexcept
     {
         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
     }

@@ -11,19 +11,19 @@ TEST_CASE("a stepped into tree loops as many times as its loop limit, then retur
     SECTION("loop limit 1 passes through once") {
         const std::vector<int> expected { 1, 2, 5, 6, 1, 2, 5, 6, 1 };
 
-        CHECK(walkPrimary(stepIntoTreeShape(1), 1, 8, NativeTraversalRule::instance()) == expected);
+        CHECK(walkPrimary(stepIntoTreeShape(1), 1, 8) == expected);
     }
 
     SECTION("loop limit 2 loops twice") {
         const std::vector<int> expected { 1, 2, 5, 6, 5, 6, 1, 2, 5, 6, 5, 6, 1 };
 
-        CHECK(walkPrimary(stepIntoTreeShape(2), 1, 12, NativeTraversalRule::instance()) == expected);
+        CHECK(walkPrimary(stepIntoTreeShape(2), 1, 12) == expected);
     }
 
     SECTION("loop limit 0 never returns home") {
         const std::vector<int> expected { 1, 2, 5, 6, 5, 6, 5, 6, 5, 6, 5 };
 
-        CHECK(walkPrimary(stepIntoTreeShape(0), 1, 10, NativeTraversalRule::instance()) == expected);
+        CHECK(walkPrimary(stepIntoTreeShape(0), 1, 10) == expected);
     }
 }
 
@@ -42,7 +42,7 @@ TEST_CASE("a traversal arrow relocates the walker onto the other tree for good",
 
     const std::vector<int> expected { 1, 2, 1, 2, 5, 6, 5, 6, 5 };
 
-    CHECK(walkPrimary(nodes, 1, 8, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(nodes, 1, 8) == expected);
 
     NodeRowSlab rows(ownRowCapacity);
 
@@ -69,14 +69,14 @@ TEST_CASE("a traversal arrow on the voiced alternative relocates the walker", "[
 {
     const std::vector<int> expected { 1, 2, 1, 2, 10, 5, 6, 5, 6, 5, 6, 5 };
 
-    CHECK(walkPrimary(alternativeShapeWithTreeJump(10, 1), 1, 10, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(alternativeShapeWithTreeJump(10, 1), 1, 10) == expected);
 }
 
 TEST_CASE("a host's traversal arrow waits while one of its alternatives is voiced", "[traversal]")
 {
     const std::vector<int> expected { 1, 2, 1, 2, 10, 1, 2, 11, 1, 2, 5, 6, 5 };
 
-    CHECK(walkPrimary(alternativeShapeWithTreeJump(2, 2), 1, 10, NativeTraversalRule::instance()) == expected);
+    CHECK(walkPrimary(alternativeShapeWithTreeJump(2, 2), 1, 10) == expected);
 }
 
 TEST_CASE("a cross root tree connection fires on its count limit and holds for its switch count", "[traversal]")
@@ -103,15 +103,14 @@ TEST_CASE("a cross root tree connection fires on its count limit and holds for i
 
     TraversalLogic logic;
 
-    std::vector<int> spawned;
+    BoundedList<int> spawned(TraversalLogic::maxCrossTreeTargets);
+
     std::vector<int> spawnedPerVisit;
 
     logic.childSelector.nodeState.bind(rows, 0);
 
     logic.reset(1, TraversalInfo::Settings {});
     logic.begin(nodes, 1, 0);
-
-    spawned.reserve(TraversalLogic::maxCrossTreeTargets);
 
     for (int visit = 0; visit < 8; ++visit) {
         logic.advanceCrossTreeCounts(nodes, spawned);
@@ -126,5 +125,5 @@ TEST_CASE("a cross root tree connection fires on its count limit and holds for i
     }
 
     CHECK(spawnedPerVisit == expected);
-    CHECK(walkPrimary(nodes, 1, 3, NativeTraversalRule::instance()) == neverEntered);
+    CHECK(walkPrimary(nodes, 1, 3) == neverEntered);
 }

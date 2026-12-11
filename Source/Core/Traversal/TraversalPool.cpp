@@ -2,7 +2,7 @@
 
 #include <cassert>
 
-TraversalPool::TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule)
+TraversalPool::TraversalPool(int capacity, int rowCapacity)
     : nodeStateRows(rowCapacity),
       slots        (static_cast<std::size_t>(capacity))
 {
@@ -12,8 +12,6 @@ TraversalPool::TraversalPool(int capacity, int rowCapacity, const TraversalRule&
         Slot& slot = slots[static_cast<std::size_t>(owner)];
 
         slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
-
-        slot.entry.second.logic.childSelector.rule = &rule;
     }
 }
 

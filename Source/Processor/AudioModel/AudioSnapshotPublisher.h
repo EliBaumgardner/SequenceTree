@@ -91,7 +91,9 @@ private:
     void publishChangedTraversalRule();
     void collectRetiredSnapshots    ();
 
-    static int findStartRootId(const GraphSnapshot::NodeMap& nodes);
+    static int  findStartRootId      (const GraphSnapshot::NodeMap& nodes);
+    static void mergeReplacementNodes(const Snapshot& edit, GraphSnapshot::NodeMap& merged, std::vector<std::shared_ptr<const GraphSnapshot::Node>>& replacementNodes,
+                                      const std::unordered_set<int>& replacedGraphIds);
 
     struct RetiredSnapshot
     {

@@ -19,7 +19,7 @@ void UnsavedChanges::setHasChanges(bool changed)
 {
     const bool hadChanges = hasChanges.exchange(changed);
 
-    if (hadChanges != changed) {
+    if (changed || hadChanges) {
         sendChangeMessage();
     }
 }

@@ -155,25 +155,12 @@ void PlaybackEngine::followHostTransport(const BlockInfo& block, bool previewToo
 
 void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessages, const BlockInfo& block, const WalkRequest& request) noexcept
 {
-    double hostTempoScale = 1.0;
-
-    if (tempoInfo.hostBpm > 0.0) {
-        hostTempoScale = tempoInfo.hostBpm / TempoInfo::referenceBpm;
-    }
-
-    const DispatchContext context {
-        *snap.globalNodes,
-        traversalSession.traversals,
-        midiMessages,
-        tempoInfo.currentSampleRate,
-        block.tempoParameter * hostTempoScale,
-        block.velocityParameter / static_cast<double>(NodeInfo::maximumMidiVelocity),
-        block.transpose
-    };
+    const DispatchContext context = blockContext(snap, midiMessages, block);
 
     const DispatchContext previewContext { context.nodes, traversalSession.previewTraversals, context.midiMessages,
                                            context.sampleRate, context.tempoMultiplier,
-                                           context.velocityScale, context.transpose };
+                                           context.velocityScale, context.transpose, context.output, context.graphGeneration,
+                                           context.renderedOffline };
 
     traversalSession.playPreview(previewContext, block.numSamples);
 
@@ -195,7 +182,7 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
 
     traversalSession.renderingOffline = block.offline;
 
-    if (traversalSession.continueReplay(context, snap.generation, block.numSamples, request.playing) == TraversalSession::Playback::Replaying) {
+    if (traversalSession.continueReplay(context, block.numSamples, request.playing) == TraversalSession::Playback::Replaying) {
         return;
     }
 
@@ -215,7 +202,7 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
         traversalSession.restartActiveTraversals(context);
     }
 
-    traversalSession.syncWithGraph(context, snap.generation);
+    traversalSession.syncWithGraph(context);
 
     if (traversalSession.traversals.empty() && !traversalSession.startTraversalsFromFirstRoot(context)) {
         if (!eventManager.scheduler.activeNotes.empty()) {
@@ -226,4 +213,28 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
     }
 
     eventManager.processEvents(block.numSamples, context);
+}
+
+DispatchContext PlaybackEngine::blockContext(const Snapshot& snap, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept
+{
+    double hostTempoScale = 1.0;
+
+    if (tempoInfo.hostBpm > 0.0) {
+        hostTempoScale = tempoInfo.hostBpm / TempoInfo::referenceBpm;
+    }
+
+    const DispatchContext context {
+        *snap.globalNodes,
+        traversalSession.traversals,
+        midiMessages,
+        tempoInfo.currentSampleRate,
+        block.tempoParameter * hostTempoScale,
+        block.velocityParameter / static_cast<double>(NodeInfo::maximumMidiVelocity),
+        block.transpose,
+        NoteOutput::Heard,
+        snap.generation,
+        block.offline
+    };
+
+    return context;
 }

@@ -9,10 +9,12 @@
 /*
     Whether the open patch differs from its file. It watches the graph, rules, colour presets,
     canvas settings and the patch's ornament libraries, turns on at any change to them, and tells
-    its listeners whenever it turns on or off, which is how the save button greys out. Loading and
-    saving turn it off. Choosing which ornament to edit is not a change. The patch's own name and
-    file are not watched, since renaming moves the file at once, and nor are the host parameters,
-    which the audio thread may change while a change message would allocate.
+    its listeners whenever it turns on or off, which is how the save button greys out, and again
+    after each further change while it is on, which is how the processor tells the host that its
+    project has something new to save. Loading and saving turn it off. Choosing which ornament to
+    edit is not a change. The patch's own name and file are not watched, since renaming moves the
+    file at once, and nor are the host parameters, which the audio thread may change while a
+    change message would allocate.
 
     PluginDocument owns it.
 */

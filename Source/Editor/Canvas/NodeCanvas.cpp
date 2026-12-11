@@ -228,17 +228,14 @@ void NodeCanvas::updateApplied(const AsyncUpdate& update)
 
 void NodeCanvas::setActiveTool(CanvasTool tool)
 {
-    const auto toolHandlerEntry = toolHandlers.find(tool);
-
     CanvasToolHandler* const previousToolHandler = activeToolHandler;
 
     activeTool        = tool;
-    activeToolHandler = nullptr;
+    activeToolHandler = toolHandlers[std::to_underlying(tool)];
     mouseTargets      = {};
 
-    if (toolHandlerEntry != toolHandlers.end()) {
-        activeToolHandler = toolHandlerEntry->second;
-        mouseTargets      = activeToolHandler->mouseTargets;
+    if (activeToolHandler != nullptr) {
+        mouseTargets = activeToolHandler->mouseTargets;
     }
 
     setInterceptsClicks(mouseTargets.nodes, mouseTargets.nodeParts);

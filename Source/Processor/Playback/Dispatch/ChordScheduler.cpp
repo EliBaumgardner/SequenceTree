@@ -6,9 +6,6 @@ ChordScheduler::ChordScheduler(NoteScheduler& s, AudioUIBridge& b)
     : scheduler(s),
       bridge   (b)
 {
-    const int chordFrontierCapacity = NodeRowMap::maxRows + 1;
-
-    chordFrontier.reserve(chordFrontierCapacity);
 }
 
 void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchContext& context, int parentCount, int transpose) noexcept [[clang::nonblocking]]
@@ -50,17 +47,13 @@ void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchC
 
         int chordPlayCount = dispatch.traversal.childSelector.nodeState.increment(NodeStateSlot::Chord, chordNode.nodeID);
 
-        if (chordFrontier.size() < chordFrontier.capacity()) {
-            TRUSTED_NONBLOCKING(chordFrontier.push_back({ chordNode.nodeID, chordPlayCount }));
-        }
+        chordFrontier.push({ chordNode.nodeID, chordPlayCount });
     };
 
     chordVisits.clear();
     chordFrontier.clear();
 
-    if (chordFrontier.size() < chordFrontier.capacity()) {
-        TRUSTED_NONBLOCKING(chordFrontier.push_back({ dispatch.node.nodeID, parentCount }));
-    }
+    chordFrontier.push({ dispatch.node.nodeID, parentCount });
 
     while (!chordFrontier.empty())
     {
