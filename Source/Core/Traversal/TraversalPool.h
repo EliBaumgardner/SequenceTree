@@ -14,9 +14,11 @@
     a run id, beside a record of whether a traversal flag or a jump from another tree started it,
     where it came from, and whether it is waiting to be removed. A counter that changes whenever a
     traversal starts or stops lets the session skip its work when nothing changed, and the pool
-    keeps the script variables its traversals share and the host their own scripts report what they
-    print to. Its traversals also share one block of memory,
-    sized when it is made, for what each remembers about the nodes it passes: a traversal's part is
+    keeps the slot of the script variables its traversals share, the count of script safepoints its
+    traversals have taken, and the host their own scripts report what they print to. Each
+    traversal gets a script slot of its own, counted from a base the pool is given, so two pools
+    running one script never share a traversal's variables. Its traversals also share one block of
+    memory, sized when it is made, for what each remembers about the nodes it passes: a traversal's part is
     given back when it is removed or the pool is cleared, while one that has ended keeps it, since
     it can resume with its counts.
 
@@ -43,7 +45,7 @@ class TraversalPool
 public:
     struct Instance;
 
-    TraversalPool(int capacity, int rowCapacity);
+    TraversalPool(int capacity, int rowCapacity, int scriptSlotBase = 0);
     void erase(int runId) noexcept [[clang::nonblocking]];
     void clear()          noexcept [[clang::nonblocking]];
 
@@ -90,13 +92,13 @@ public:
 
     int previewVisitCount = 1;
 
-    const RTScript* script = nullptr;
+    ScriptProgram* script     = nullptr;
+    ScriptHost*    reportHost = nullptr;
 
-    ScriptHost* reportHost = nullptr;
+    std::int64_t scriptSafepoints = 0;
 
-    ScriptGlobals  globals;
-    ScriptRunStack scriptRuns;
-    NodeRowSlab    nodeStateRows;
+    ScriptGlobals globals;
+    NodeRowSlab   nodeStateRows;
 
     int runIdCounter = 0;
 

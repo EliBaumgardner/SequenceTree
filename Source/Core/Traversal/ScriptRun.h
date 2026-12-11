@@ -1,30 +1,30 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <span>
+#include <string_view>
 
-#include "Core/Script/RTScript.h"
+#include "Core/Script/ScriptFault.h"
+#include "Core/Script/ScriptProgram.h"
 #include "TraversalRule.h"
 
 /*
-    The interpreter that runs a compiled traversal script on the audio thread, for one traversal. A
-    call runs one of the script's functions, which can read and change the traversal's counts and
-    variables, and returns what the script decided - where the walk goes and what it plays - in
-    place of the built-in rule's choice. A call stops after a fixed number of instructions, so an
-    endless loop cannot hang playback, and uses only memory set aside in advance. The instructions
-    every call runs are counted where its memory is kept, so playback can tell how much script
-    work a block has done. A run can also be a trial whose changes are thrown away, so playback
-    can ask where a walk would go without moving it. What a script prints goes to the host one
-    piece at a time, up to a fixed number of lines per run, and a run that faults tells the host
-    why and which instructions were running, from the faulting one out through each caller; a
-    trial does neither.
+    One call of a compiled traversal script on the audio thread, for one traversal. It runs one of
+    the script's functions with the traversal's own variables as self and its pool's as shared, and
+    returns where the script sends the walk; a call stops after a fixed number of steps and takes its
+    memory from the program's pool under a cap, so a script can neither hang nor starve playback.
+    A trial run works on copies and logs its count changes, so playback can ask where a walk would
+    go without moving it, and prints and reports nothing. A run that faults tells its host why and
+    on which line of which function, out through each caller.
 
-    TraversalLogic gathers what the script may see into a run, and TraversalStepper is what the
-    script calls to step the walk or play a note. A script's variables belong either to one
-    traversal or to every traversal in a pool.
+    TraversalLogic gathers what the script may see into a run, ScriptBindings finds the run through
+    the Luau state when the script calls back, and TraversalStepper is the host that steps the walk
+    or plays a note.
 */
 
 enum class ScriptWrites { Commit, Trial };
+enum class ScriptTable  { None, Traversal, Shared };
 
 struct ScriptNote
 {
@@ -40,14 +40,13 @@ struct ScriptNote
 
 struct ScriptConsoleEvent
 {
-    ScriptPrintKind kind = ScriptPrintKind::LineEnd;
+    ScriptPrintKind kind = ScriptPrintKind::Line;
 
     std::uint64_t scriptGeneration = 0;
 
-    int intValue = 0;
-    int nodeId   = -1;
+    std::string_view text;
 
-    double realValue = 0.0;
+    int nodeId = -1;
 };
 
 
@@ -64,24 +63,19 @@ public:
     virtual void reportFault (const ScriptFault& fault)        noexcept [[clang::nonblocking]] = 0;
 };
 
-using ScriptMembers = std::array<double, RTScript::maxMembers>;
-
 struct ScriptGlobals
 {
-    ScriptMembers values {};
-
     std::uint64_t generation = 0;
-};
 
-struct ScriptRunStack;
+    int slot = -1;
+};
 
 struct ScriptRunContext
 {
-    const RTScript& script;
-    const GraphSnapshot::NodeMap&  nodes;
+    ScriptProgram&                program;
+    const GraphSnapshot::NodeMap& nodes;
 
     NodeStateTable& nodeState;
-    ScriptMembers&  members;
 
     TraversalInfo::Key traversalKey;
 
@@ -93,9 +87,12 @@ struct ScriptRunContext
 
     ScriptWrites writes = ScriptWrites::Commit;
 
-    ScriptHost*     host    = nullptr;
-    ScriptGlobals*  globals = nullptr;
-    ScriptRunStack* runs    = nullptr;
+    ScriptHost* host = nullptr;
+
+    int traversalSlot = 0;
+    int sharedSlot    = -1;
+
+    std::int64_t* safepointsTaken = nullptr;
 };
 
 class ScriptRun
@@ -105,55 +102,21 @@ public:
     explicit ScriptRun(const ScriptRunContext& runContext) noexcept [[clang::nonblocking]];
     ~ScriptRun ()                                          noexcept [[clang::nonblocking]];
 
-    int call(int functionIndex, std::span<const int> arguments) noexcept [[clang::nonblocking]];
+    int call(int functionRef, std::span<const int> callArguments) noexcept [[clang::nonblocking]];
+
+    [[nodiscard]] int readState(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]];
+
+    void start           (ScriptTable table)                          noexcept [[clang::nonblocking]];
+    void writeState      (NodeStateSlot slot, int nodeId, int value)  noexcept [[clang::nonblocking]];
+    void enterEnvironment(lua_State* state, int sharedIndex)    const noexcept;
+
+    static int runFunction  (lua_State* state);
+    static int collectFrames(lua_State* state);
+
+    static void countSafepoint(lua_State* state, int gc);
 
     ScriptRun           (const ScriptRun&) = delete;
     ScriptRun& operator=(const ScriptRun&) = delete;
-
-    struct Memory;
-
-private:
-
-    enum class Progress;
-
-    [[nodiscard]] bool enterFunction(int functionIndex, int returnAddress, int& programCounter);
-
-    int runUntilReturn(int& programCounter) noexcept;
-
-    void reportFault(int programCounter);
-
-    Progress execute          (const ScriptInstruction& instruction, int& programCounter, int& result);
-    Progress popValue         (const ScriptInstruction& instruction, int& programCounter, int& result);
-    Progress returnFromFrame  (int& result, const double value, int& programCounter);
-    Progress pushValue        (const ScriptInstruction& instruction);
-    Progress executeNodeOpcode(const ScriptInstruction& instruction);
-    Progress executePrint     (const ScriptInstruction& instruction);
-    Progress executeArithmetic(const ScriptInstruction& instruction);
-    Progress drawRandom       ();
-
-    [[nodiscard]] int readField  (ScriptField field, int nodeId);
-    [[nodiscard]] int noteValue  (ScriptField field, const GraphSnapshot::Node& node) const;
-    [[nodiscard]] int readContext(ScriptContextValue value) const;
-    [[nodiscard]] int readState  (NodeStateSlot slot, int nodeId) const;
-    [[nodiscard]] int childAt    (int parentId, int childIndex) const;
-
-    void writeField(ScriptField field,  int nodeId, int value);
-    void writeState(NodeStateSlot slot, int nodeId, int value);
-
-    static double convert       (ScriptNumber number, double value);
-    static double calculate     (const ScriptInstruction& instruction, double left, double right);
-    static double realArithmetic(ScriptOpcode opcode, double left, double right);
-    static int    arithmetic    (ScriptOpcode opcode, int left, int right);
-    static int    operandsNeeded(ScriptOpcode opcode);
-
-    enum class Progress { Running, Returned, Faulted };
-
-    struct Frame
-    {
-        int returnAddress = -1;
-        int localBase     = 0;
-        int stackBase     = 0;
-    };
 
     struct TrialWrite
     {
@@ -167,9 +130,6 @@ private:
     {
         static constexpr int writeCapacity = 64;
 
-        ScriptMembers members {};
-        ScriptMembers globals {};
-
         std::array<TrialWrite, writeCapacity> writes {};
 
         int writeCount = 0;
@@ -177,49 +137,32 @@ private:
         bool overflowed = false;
     };
 
-    static constexpr int stackCapacity         = RTScript::maxStack * RTScript::maxCallDepth;
-    static constexpr int localCapacity         = RTScript::maxLocals * RTScript::maxCallDepth;
-
-    static constexpr int playNoteArgumentCount = 4;
-    static constexpr int randomDiscardedBits   = 8;
-    static constexpr int xorshiftFirstShift    = 13;
-    static constexpr int xorshiftSecondShift   = 17;
-    static constexpr int xorshiftThirdShift    = 5;
-
-    static constexpr unsigned int randomSeedMultiplier = 2654435761u;
-    static constexpr unsigned int randomSeedOffset     = 2463534242u;
+    static constexpr std::string_view runnerName = "scriptRunner";
 
     ScriptRunContext context;
 
-    Memory*        memory       = nullptr;
-    ScriptMembers* memberValues = nullptr;
-    ScriptMembers* globalValues = nullptr;
+    Trial       trial;
+    ScriptFault fault;
 
-    ScriptFaultKind faultKind = ScriptFaultKind::None;
+    std::span<const int> arguments;
 
-    int stackTop   = 0;
-    int frameCount = 0;
-    int printCount = 0;
+    ScriptRun* outer = nullptr;
+
+    ScriptTable freshTable = ScriptTable::None;
+
+    int functionRef    = LUA_NOREF;
+    int result         = -1;
+    int safepointsLeft = ScriptProgram::safepointBudget;
+    int printCount     = 0;
 
     unsigned int randomState = 1;
-};
 
-struct ScriptRun::Memory
-{
-    std::array<double, stackCapacity>         stack {};
-    std::array<double, localCapacity>         locals {};
-    std::array<Frame, RTScript::maxCallDepth> frames {};
+private:
 
-    Trial trial;
-};
+    void reportFault(lua_State* state, int status) noexcept [[clang::nonblocking]];
 
-struct ScriptRunStack
-{
-    static constexpr int slotCount = 2;
+    static void pushSlotTable(lua_State* state, int tablesIndex, int slot, bool fresh);
 
-    std::array<ScriptRun::Memory, slotCount> slots {};
-
-    int depth = 0;
-
-    std::int64_t stepsTaken = 0;
+    static constexpr unsigned int randomSeedMultiplier = 2654435761u;
+    static constexpr unsigned int randomSeedOffset     = 2463534242u;
 };

@@ -1,53 +1,149 @@
 #include "ScriptCompiler.h"
 
-#include "Core/Script/Emitter/ScriptEmitter.h"
-#include "ScriptLexer.h"
-#include "ScriptParser.h"
+#include "Core/Traversal/ScriptBindings.h"
+#include "Luau/Ast.h"
+#include "Luau/BytecodeBuilder.h"
+#include "Luau/Compiler.h"
+#include "Luau/Parser.h"
+#include "ScriptTypeChecker.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <charconv>
+#include <optional>
+#include <string_view>
+#include <utility>
 
-static std::string typeName(ValueType type)
+static constexpr std::string_view chunkName = "rule";
+
+static constexpr std::array<const char*, 3> mutableGlobals { "current", "shared", nullptr };
+
+static ScriptDiagnostic diagnosticAt(const Luau::Location& location, const std::string& message)
 {
-    switch (type) {
-        case ValueType::Int:      return "int";
-        case ValueType::Float:    return "float";
-        case ValueType::Double:   return "double";
-        case ValueType::Bool:     return "bool";
-        case ValueType::Node:     return "Node";
-        case ValueType::Void:     return "void";
-        case ValueType::Inferred: return "let";
+    const int line   = static_cast<int>(location.begin.line) + 1;
+    const int column = static_cast<int>(location.begin.column) + 1;
+    const int width  = static_cast<int>(location.end.column) - static_cast<int>(location.begin.column);
+
+    ScriptDiagnostic diagnostic { message, line, column, 1 };
+
+    if (location.end.line == location.begin.line && width > 0) {
+        diagnostic.length = width;
     }
 
-    return {};
+    return diagnostic;
 }
 
-static ScriptOutline makeOutline(const ClassDeclaration& declaration)
+static ScriptDiagnostic runtimeDiagnostic(std::string_view message)
+{
+    const std::size_t lineStart = chunkName.size() + 1;
+
+    ScriptDiagnostic diagnostic { std::string(message), 1, 1, 1 };
+
+    if (! message.starts_with(chunkName) || message.size() <= lineStart || message[chunkName.size()] != ':') {
+        return diagnostic;
+    }
+
+    const char* const digits     = message.data() + lineStart;
+    const char* const messageEnd = message.data() + message.size();
+
+    const auto [lineEnd, error] = std::from_chars(digits, messageEnd, diagnostic.line);
+
+    if (error == std::errc() && lineEnd + 1 < messageEnd && *lineEnd == ':') {
+        const std::string_view text(lineEnd + 1, messageEnd);
+
+        diagnostic.message = std::string(text.substr(text.find_first_not_of(' ')));
+    }
+
+    return diagnostic;
+}
+
+static void outlineVariables(ScriptOutline& outline, const Luau::AstExprFunction& function, ScriptOutlineEntry::Kind kind)
+{
+    const char* detail = "self";
+
+    if (function.args.size == 0) {
+        return;
+    }
+
+    if (kind == ScriptOutlineEntry::Kind::Global) {
+        detail = "shared";
+    }
+
+    const Luau::AstLocal* const table = function.args.data[0];
+
+    for (Luau::AstStat* const statement : function.body->body) {
+        const Luau::AstStatAssign* const assignment = statement->as<Luau::AstStatAssign>();
+
+        if (assignment == nullptr) {
+            continue;
+        }
+
+        for (Luau::AstExpr* const target : assignment->vars) {
+            const Luau::AstExprIndexName* const field = target->as<Luau::AstExprIndexName>();
+
+            if (field == nullptr || field->expr->as<Luau::AstExprLocal>() == nullptr || field->expr->as<Luau::AstExprLocal>()->local != table) {
+                continue;
+            }
+
+            const int line = static_cast<int>(statement->location.begin.line) + 1;
+
+            outline.entries.push_back({ kind, field->index.value, detail, line });
+        }
+    }
+}
+
+static void outlineFunction(ScriptOutline& outline, const Luau::AstStatFunction& statement)
+{
+    const Luau::AstExprIndexName* const name     = statement.name->as<Luau::AstExprIndexName>();
+    const Luau::AstExprFunction&        function = *statement.func;
+
+    const int line = static_cast<int>(statement.location.begin.line) + 1;
+
+    std::string parameters;
+
+    if (name == nullptr) {
+        return;
+    }
+
+    const std::string_view functionName = name->index.value;
+
+    for (std::size_t index = 1; index < function.args.size; ++index) {
+        if (! parameters.empty()) {
+            parameters += ", ";
+        }
+
+        parameters += function.args.data[index]->name.value;
+    }
+
+    outline.entries.push_back({ ScriptOutlineEntry::Kind::Function, std::string(functionName) + "(" + parameters + ")", "function", line });
+
+    if (functionName == "init") {
+        outlineVariables(outline, function, ScriptOutlineEntry::Kind::Member);
+    }
+
+    if (functionName == "initShared") {
+        outlineVariables(outline, function, ScriptOutlineEntry::Kind::Global);
+    }
+}
+
+static ScriptOutline makeOutline(const Luau::AstStatBlock& root)
 {
     ScriptOutline outline;
 
-    outline.className = declaration.name;
+    for (Luau::AstStat* const statement : root.body) {
+        const Luau::AstStatLocal*    const local    = statement->as<Luau::AstStatLocal>();
+        const Luau::AstStatFunction* const function = statement->as<Luau::AstStatFunction>();
 
-    for (const MemberDeclaration& global : declaration.globals) {
-        outline.entries.push_back({ ScriptOutlineEntry::Kind::Global, global.name, typeName(global.type), global.line });
-    }
+        const bool declaresTable = local != nullptr && local->vars.size == 1 && local->values.size == 1 && local->values.data[0]->is<Luau::AstExprTable>();
 
-    for (const MemberDeclaration& member : declaration.members) {
-        outline.entries.push_back({ ScriptOutlineEntry::Kind::Member, member.name, typeName(member.type), member.line });
-    }
-
-    for (const FunctionDeclaration& function : declaration.functions) {
-        std::string parameters;
-
-        for (const Parameter& parameter : function.parameters) {
-            if (! parameters.empty()) {
-                parameters += ", ";
-            }
-
-            parameters += typeName(parameter.type);
+        if (declaresTable && outline.className.empty()) {
+            outline.className = local->vars.data[0]->name.value;
         }
 
-        outline.entries.push_back({ ScriptOutlineEntry::Kind::Function, function.name + "(" + parameters + ")", typeName(function.returnType), function.line });
+        if (function != nullptr) {
+            outlineFunction(outline, *function);
+        }
     }
 
     std::ranges::stable_sort(outline.entries, {}, &ScriptOutlineEntry::line);
@@ -55,39 +151,142 @@ static ScriptOutline makeOutline(const ClassDeclaration& declaration)
     return outline;
 }
 
+static std::optional<ScriptDiagnostic> findFunctions(ScriptProgram& program, int tableIndex)
+{
+    lua_State* const state = program.state;
+
+    const std::array<std::pair<const char*, int*>, 4> entries { {
+        { "main", &program.mainRef },
+        { "advance", &program.advanceRef },
+        { "init", &program.initRef },
+        { "initShared", &program.initSharedRef },
+    } };
+
+    for (const auto& [name, ref] : entries) {
+        lua_rawgetfield(state, tableIndex, name);
+
+        if (lua_isfunction(state, -1)) {
+            *ref = lua_ref(state, -1);
+        }
+        else if (! lua_isnil(state, -1)) {
+            return ScriptDiagnostic { std::string("'") + name + "' must be a function", 1, 1, 1 };
+        }
+
+        lua_pop(state, 1);
+    }
+
+    return std::nullopt;
+}
+
+static std::optional<ScriptDiagnostic> runChunk(ScriptProgram& program, const std::string& bytecode)
+{
+    static constexpr const char* missingTable = "the script must end by returning its table, as in 'return Traversal'";
+
+    lua_State* const state = program.state;
+
+    int chunkSafepoints = ScriptProgram::safepointBudget;
+    int status          = LUA_OK;
+
+    lua_getref(state, program.environmentRef);
+
+    const int environment = lua_gettop(state);
+
+    const std::string loadName = "=" + std::string(chunkName);
+
+    if (luau_load(state, loadName.c_str(), bytecode.data(), bytecode.size(), environment) != 0) {
+        return runtimeDiagnostic(lua_tostring(state, -1));
+    }
+
+    lua_callbacks(state)->userdata = &chunkSafepoints;
+
+    status = lua_pcall(state, 0, 1, 0);
+
+    lua_callbacks(state)->userdata = nullptr;
+
+    if (status != LUA_OK) {
+        return runtimeDiagnostic(lua_tostring(state, -1));
+    }
+
+    if (! lua_istable(state, -1)) {
+        return ScriptDiagnostic { missingTable, 1, 1, 1 };
+    }
+
+    const int table = lua_gettop(state);
+
+    std::optional<ScriptDiagnostic> failure = findFunctions(program, table);
+
+    lua_setreadonly(state, environment, true);
+    lua_settop(state, 0);
+
+    return failure;
+}
+
 static std::atomic<std::uint64_t> compileCount { 0 };
 
-ScriptCompileResult compileTraversalScript(const std::string& source)
+ScriptCompileResult checkTraversalScript(const std::string& source)
 {
     ScriptCompileResult result;
 
-    Lexer lexer(source, result.diagnostics);
+    Luau::Allocator       allocator;
+    Luau::AstNameTable    names(allocator);
+    Luau::CompileOptions  options;
+    Luau::BytecodeBuilder builder;
 
-    const std::vector<Token> tokens = lexer.run();
+    const Luau::ParseResult parsed = Luau::Parser::parse(source.data(), source.size(), names, allocator);
 
-    if (!result.diagnostics.empty()) {
+    for (const Luau::ParseError& error : parsed.errors) {
+        result.diagnostics.push_back(diagnosticAt(error.getLocation(), error.getMessage()));
+    }
+
+    if (parsed.root != nullptr) {
+        result.outline = makeOutline(*parsed.root);
+    }
+
+    if (! result.diagnostics.empty()) {
         return result;
     }
 
-    Parser parser(tokens, result.diagnostics);
+    options.mutableGlobals = mutableGlobals.data();
 
-    const ClassDeclaration declaration = parser.run();
-    result.outline                     = makeOutline(declaration);
+    try {
+        Luau::compileOrThrow(builder, parsed, names, options);
 
-    if (!result.diagnostics.empty()) {
+        result.bytecode = builder.getBytecode();
+    }
+    catch (const Luau::CompileError& error) {
+        result.diagnostics.push_back(diagnosticAt(error.getLocation(), error.what()));
+    }
+
+    ScriptTypeChecker(source).check(result.diagnostics);
+
+    return result;
+}
+
+ScriptCompileResult compileTraversalScript(const std::string& source)
+{
+    ScriptCompileResult result = checkTraversalScript(source);
+
+    if (! result.succeeded()) {
         return result;
     }
 
-    Emitter emitter(result.script, result.diagnostics);
-    emitter.run(declaration);
+    std::shared_ptr<ScriptProgram> program = std::make_shared<ScriptProgram>();
 
-    if (!result.diagnostics.empty()) {
-        result.script = RTScript {};
+    ScriptBindings::install(*program);
+
+    std::optional<ScriptDiagnostic> failure = runChunk(*program, result.bytecode);
+
+    if (failure.has_value()) {
+        result.diagnostics.push_back(std::move(*failure));
 
         return result;
     }
 
-    result.script.generation = ++compileCount;
+    lua_gc(program->state, LUA_GCCOLLECT, 0);
+    lua_gc(program->state, LUA_GCSTOP, 0);
+
+    program->generation = ++compileCount;
+    result.program      = std::move(program);
 
     return result;
 }
@@ -95,27 +294,20 @@ ScriptCompileResult compileTraversalScript(const std::string& source)
 const char* defaultTraversalScriptSource()
 {
     return
-        "import core;\n"
+        "-- main runs each time a note ends. It moves the walk\n"
+        "-- one node and plays that node as it is written.\n"
         "\n"
-        "// main runs each time a note ends. It moves\n"
-        "// the walk one node and plays that node as\n"
-        "// it is written.\n"
+        "local Traversal = {}\n"
         "\n"
-        "class Traversal : defaultTraversal {\n"
+        "function Traversal.main(self)\n"
+        "    local node = advance(1)\n"
         "\n"
-        "public:\n"
+        "    if node == nil then\n"
+        "        return\n"
+        "    end\n"
         "\n"
-        "    Node selectedNode;\n"
+        "    playNote(node, node.pitch, node.duration, node.velocity)\n"
+        "end\n"
         "\n"
-        "    void main() {\n"
-        "        selectedNode = advance(1);\n"
-        "\n"
-        "        int pitch    = selectedNode.pitch;\n"
-        "        int duration = selectedNode.duration;\n"
-        "        int velocity = selectedNode.velocity;\n"
-        "\n"
-        "        playNote(selectedNode, pitch, duration, velocity);\n"
-        "    }\n"
-        "\n"
-        "};\n";
+        "return Traversal\n";
 }

@@ -4,9 +4,9 @@
 
 #include "Core/Script/ScriptCompiler.h"
 
-std::string classWith(const std::string& body)
+std::string scriptWith(const std::string& body)
 {
-    return "class Traversal : defaultTraversal {\npublic:\n" + body + "\n};\n";
+    return "local Traversal = {}\n" + body + "\nreturn Traversal\n";
 }
 
 GraphSnapshot::NodeMap twoNodeGraph()
@@ -33,17 +33,17 @@ GraphSnapshot::NodeMap twoNodeGraph()
     return GraphSnapshot::NodeMap { { std::make_shared<const GraphSnapshot::Node>(parent), std::make_shared<const GraphSnapshot::Node>(child) } };
 }
 
-int runFirstFunction(const std::string& body)
+std::shared_ptr<ScriptProgram> compileProgram(const std::string& source)
 {
-    const ScriptCompileResult compiled = compileTraversalScript(classWith(body));
+    ScriptCompileResult compiled = compileTraversalScript(source);
 
-    ScriptFixture fixture;
+    for (const ScriptDiagnostic& diagnostic : compiled.diagnostics) {
+        UNSCOPED_INFO(diagnostic.line << ": " << diagnostic.message);
+    }
 
     REQUIRE(compiled.succeeded());
 
-    ScriptRun run(fixture.context(compiled.script, ScriptWrites::Commit, nullptr));
-
-    return run.call(0, {});
+    return compiled.program;
 }
 
 ScriptFixture::ScriptFixture()
@@ -51,8 +51,8 @@ ScriptFixture::ScriptFixture()
     nodeState.bind(rows, 0);
 }
 
-ScriptRunContext ScriptFixture::context(const RTScript& script, ScriptWrites writes, ScriptHost* host)
+ScriptRunContext ScriptFixture::context(ScriptProgram& program, ScriptWrites writes, ScriptHost* host)
 {
-    return { script, nodes, nodeState, members, TraversalInfo::Key {}, 0, 1, NodeStateSlot::Count,
-             [] (NodeInfo::Kind) noexcept [[clang::nonblocking]] { return true; }, writes, host, &globals, &runs };
+    return { program, nodes, nodeState, TraversalInfo::Key {}, 0, 1, NodeStateSlot::Count,
+             [] (NodeInfo::Kind) noexcept [[clang::nonblocking]] { return true; }, writes, host, 0, 0, &safepointsTaken };
 }

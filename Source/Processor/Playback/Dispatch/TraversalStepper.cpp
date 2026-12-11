@@ -12,7 +12,7 @@ ScriptNote TraversalStepper::step(TraversalPool::Instance& instance, int stepRun
 {
     TraversalLogic& traversal = instance.logic;
 
-    const bool scriptHasMain = traversal.script != nullptr && traversal.script->mainFunction != -1;
+    const bool scriptHasMain = traversal.script != nullptr && traversal.script->mainRef != LUA_NOREF;
 
     mainRun             = { &instance, &context, {} };
     runId               = stepRunId;
@@ -23,7 +23,7 @@ ScriptNote TraversalStepper::step(TraversalPool::Instance& instance, int stepRun
     if (scriptHasMain) {
         ScriptRun run(traversal.makeScriptContext(context.nodes, Walk::Primary, ScriptWrites::Commit, this));
 
-        run.call(traversal.script->mainFunction, {});
+        run.call(traversal.script->mainRef, {});
 
         if (mainRun.note.kind == ScriptNote::Kind::Default) {
             mainRun.note = { ScriptNote::Kind::Silent, traversal.primary.target };
@@ -36,7 +36,7 @@ ScriptNote TraversalStepper::step(TraversalPool::Instance& instance, int stepRun
     const ScriptNote steppedNote = mainRun.note;
 
     if (steppedNote.kind == ScriptNote::Kind::Played) {
-        bridge.pushTrace({ BridgeCommands::ConsoleKind::NotePlayed, ScriptPrintKind::LineEnd, 0, runId, traversalId, steppedNote.nodeId, steppedNote.pitch, 0.0 });
+        bridge.pushTrace({ BridgeCommands::ConsoleKind::NotePlayed, ScriptPrintKind::Line, 0, runId, traversalId, steppedNote.nodeId, steppedNote.pitch });
     }
 
     mainRun             = {};
@@ -69,7 +69,7 @@ int TraversalStepper::advance(int steps) noexcept [[clang::nonblocking]]
 
     applyTreeJump(step, traversal, runtime, context);
 
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::StepAdvanced, ScriptPrintKind::LineEnd, 0, runId, traversalId, traversal.primary.target, steps, 0.0 });
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::StepAdvanced, ScriptPrintKind::Line, 0, runId, traversalId, traversal.primary.target, steps });
 
     if (!traversal.shouldTraverse()) {
         return -1;
@@ -130,7 +130,7 @@ void TraversalStepper::applyTreeJump(const TraversalLogic::StepResult& step, Tra
         return;
     }
 
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::TreeJumped, ScriptPrintKind::LineEnd, 0, runId, traversalId, traversal.rootId, step.jumpedFromRootId, 0.0 });
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::TreeJumped, ScriptPrintKind::Line, 0, runId, traversalId, traversal.rootId, step.jumpedFromRootId });
 
     if (runtime.originRootId == -1) {
         runtime.originRootId = step.jumpedFromRootId;

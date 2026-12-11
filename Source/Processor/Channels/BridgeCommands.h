@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Script/RTScript.h"
+#include "Core/Script/ScriptFault.h"
 
 #include <cstdint>
 
@@ -11,10 +11,10 @@
     from note preview so the arrow can draw the two differently. They have a header of their own so
     Arrow can use them without the whole bridge.
 
-    Two more go to the rules window: a piece of what a script printed, or a step of the walk when
-    the window asks to follow playback, and a script fault with the instructions that were running.
-    They carry numbers only; the window turns them back into text and lines from the script's debug
-    table.
+    Two more go to the rules window: a line a script printed, or a step of the walk when the window
+    asks to follow playback, and a script fault with the lines that were running. A printed line's
+    text travels in the bridge's text ring, and the command says where in the ring it starts and
+    how long it is.
 */
 
 namespace BridgeCommands
@@ -69,7 +69,7 @@ struct CountCommand
 struct ConsoleCommand
 {
     ConsoleKind     kind      = ConsoleKind::Print;
-    ScriptPrintKind printKind = ScriptPrintKind::LineEnd;
+    ScriptPrintKind printKind = ScriptPrintKind::Line;
 
     std::uint64_t scriptGeneration = 0;
 
@@ -77,10 +77,10 @@ struct ConsoleCommand
     int traversalId = -1;
     int nodeId      = -1;
     int intValue    = 0;
+    int textLength  = 0;
 
-    double realValue = 0.0;
-
-    std::uint64_t sequence = 0;
+    std::uint64_t textStart = 0;
+    std::uint64_t sequence  = 0;
 };
 
 struct RuntimeFaultCommand

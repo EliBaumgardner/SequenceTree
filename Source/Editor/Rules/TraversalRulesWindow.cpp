@@ -388,7 +388,7 @@ void TraversalRulesWindow::compileViewedPage()
 
     const juce::String source = viewed.page->getDocument().getAllContent();
 
-    ScriptCompileResult result = compileTraversalScript(source.toStdString());
+    ScriptCompileResult result = checkTraversalScript(source.toStdString());
 
     state.setRuleSource(viewed.ruleId, source, nullptr);
 
@@ -397,7 +397,9 @@ void TraversalRulesWindow::compileViewedPage()
     for (const ScriptDiagnostic& diagnostic : result.diagnostics) {
         const int errorLineIndex = diagnostic.line - 1;
 
-        viewed.page->errorLines.push_back(errorLineIndex);
+        if (diagnostic.severity == ScriptDiagnostic::Severity::Error) {
+            viewed.page->errorLines.push_back(errorLineIndex);
+        }
     }
 
     viewed.page->repaint();
@@ -417,11 +419,13 @@ void TraversalRulesWindow::showCompileStatus(const ScriptCompileResult& result)
 
     const bool isLiveRule = traversalRuleState.activeRuleId == viewed.ruleId;
 
-    const int instructionTotal = static_cast<int>(result.script.instructions.size());
-    const int errorTotal       = static_cast<int>(result.diagnostics.size());
+    const auto isError = [] (const ScriptDiagnostic& diagnostic) { return diagnostic.severity == ScriptDiagnostic::Severity::Error; };
 
-    const juce::String instructionCount = juce::String(instructionTotal);
-    const juce::String errorCount       = juce::String(errorTotal);
+    const int bytecodeTotal = static_cast<int>(result.bytecode.size());
+    const int errorTotal    = static_cast<int>(std::ranges::count_if(result.diagnostics, isError));
+
+    const juce::String bytecodeSize = juce::String(bytecodeTotal);
+    const juce::String errorCount   = juce::String(errorTotal);
 
     bottomPanel.showCompileResult(viewed.ruleId, properties.ruleName, result.diagnostics);
 
@@ -438,12 +442,12 @@ void TraversalRulesWindow::showCompileStatus(const ScriptCompileResult& result)
     }
 
     if (! isLiveRule) {
-        bottomPanel.showStatus(instructionCount + " instructions - press play to make this the live rule", ArsNovaUI::BottomDrawer::StatusTone::Success);
+        bottomPanel.showStatus("compiled to " + bytecodeSize + " bytes - press play to make this the live rule", ArsNovaUI::BottomDrawer::StatusTone::Success);
 
         return;
     }
 
-    bottomPanel.showStatus(instructionCount + " instructions - live", ArsNovaUI::BottomDrawer::StatusTone::Success);
+    bottomPanel.showStatus("compiled to " + bytecodeSize + " bytes - live", ArsNovaUI::BottomDrawer::StatusTone::Success);
 }
 
 void TraversalRulesWindow::showCaretPosition()

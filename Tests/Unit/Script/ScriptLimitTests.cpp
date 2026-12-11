@@ -1,169 +1,81 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Core/Traversal/ScriptRun.h"
-#include "Core/Script/ScriptCompiler.h"
 #include "Support/ScriptFixture.h"
 
-#include <string>
 #include <array>
-#include <optional>
+#include <memory>
 
-class NestedRunHost : public ScriptHost
+TEST_CASE("a call that never ends is stopped by its safepoint budget", "[script]")
 {
-public:
-
-    explicit NestedRunHost(const ScriptRunContext& context) : nestedContext(context) {}
-
-    int advance(int steps) noexcept override
-    {
-        return ScriptRun(nestedContext).call(0, {});
-    }
-
-    void playNote(const ScriptNote& note) noexcept override {}
-
-    int noteDuration(int nodeId) noexcept override
-    {
-        return 0;
-    }
-
-    void logConsole (const ScriptConsoleEvent& event) noexcept override {}
-    void reportFault(const ScriptFault& fault)        noexcept override {}
-
-    ScriptRunContext nestedContext;
-};
-
-TEST_CASE("a script that never returns is stopped by the step budget", "[script]")
-{
-    CHECK(runFirstFunction("int value() { while 1 == 1 { } return 2; }") == -1);
-}
-
-TEST_CASE("endless recursion is stopped by the call depth", "[script]")
-{
-    CHECK(runFirstFunction("int value() { return value() + 1; }") == -1);
-}
-
-TEST_CASE("the compiler refuses functions that would overflow the traversal stack", "[script]")
-{
-    std::string manyLocals;
-    std::string fittingLocals;
-    std::string deepExpression = "1";
-
-    for (int local = 0; local <= RTScript::maxLocals; ++local) {
-        manyLocals += "int v" + std::to_string(local) + " = 1;\n";
-    }
-
-    for (int local = 0; local < RTScript::maxLocals; ++local) {
-        fittingLocals += "int v" + std::to_string(local) + " = 1;\n";
-    }
-
-    for (int depth = 0; depth <= RTScript::maxStack; ++depth) {
-        deepExpression = "1 + (" + deepExpression + ")";
-    }
-
-    CHECK_FALSE(compileTraversalScript(classWith("int value() {\n" + manyLocals + "return 1; }")).succeeded());
-    CHECK_FALSE(compileTraversalScript(classWith("int value() { return " + deepExpression + "; }")).succeeded());
-
-    CHECK(compileTraversalScript(classWith("int value() {\n" + fittingLocals + "return 1; }")).succeeded());
-}
-
-TEST_CASE("a call at the deepest point of an expression counts its arguments once toward the stack", "[script]")
-{
-    const std::string helper = "\nint f(int amount) { return amount; }";
-
-    std::string fitting = "f(1)";
-    std::string tooDeep = "f(1)";
-
-    for (int depth = 0; depth < RTScript::maxStack - 1; ++depth) {
-        fitting = "1 + (" + fitting + ")";
-    }
-
-    for (int depth = 0; depth < RTScript::maxStack; ++depth) {
-        tooDeep = "1 + (" + tooDeep + ")";
-    }
-
-    CHECK(runFirstFunction("int value() { return " + fitting + "; }" + helper) == RTScript::maxStack);
-
-    CHECK_FALSE(compileTraversalScript(classWith("int value() { return " + tooDeep + "; }" + helper)).succeeded());
-}
-
-TEST_CASE("a built-in call at the deepest point of an expression counts its arguments once toward the stack", "[script]")
-{
-    std::string fitting = "core::random(1, 0)";
-    std::string tooDeep = "core::random(1, 0)";
-
-    for (int depth = 0; depth < RTScript::maxStack - 2; ++depth) {
-        fitting = "1 + (" + fitting + ")";
-    }
-
-    for (int depth = 0; depth < RTScript::maxStack - 1; ++depth) {
-        tooDeep = "1 + (" + tooDeep + ")";
-    }
-
-    CHECK(compileTraversalScript("import core;\n" + classWith("int value() { return " + fitting + "; }")).succeeded());
-
-    CHECK_FALSE(compileTraversalScript("import core;\n" + classWith("int value() { return " + tooDeep + "; }")).succeeded());
-}
-
-TEST_CASE("a return into a full stack faults instead of writing past it", "[script]")
-{
-    const int calleeIndex = 1;
-    const int fullStack   = RTScript::maxStack * RTScript::maxCallDepth;
-
-    const std::size_t pushCount = static_cast<std::size_t>(fullStack);
-
-    RTScript script;
+    const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith("function Traversal.main(self) while true do end end\n"));
 
     ScriptFixture fixture;
 
-    script.instructions.assign(pushCount, ScriptInstruction(ScriptOpcode::PushInt));
-    script.instructions.push_back(ScriptInstruction(ScriptOpcode::Call, calleeIndex));
-    script.instructions.push_back(ScriptInstruction(ScriptOpcode::Return));
+    ScriptRun run(fixture.context(*program, ScriptWrites::Commit, nullptr));
 
-    const int calleeEntry = static_cast<int>(script.instructions.size());
+    run.call(program->mainRef, {});
 
-    script.instructions.push_back(ScriptInstruction(ScriptOpcode::Return));
-
-    script.functions = { ScriptFunction {}, ScriptFunction { calleeEntry, 0, 0 } };
-
-    ScriptRun run(fixture.context(script, ScriptWrites::Commit, nullptr));
-
-    CHECK(run.call(0, {}) == -1);
+    CHECK(run.fault.kind == ScriptFaultKind::StepBudgetExceeded);
+    CHECK(fixture.safepointsTaken == ScriptProgram::safepointBudget);
 }
 
-TEST_CASE("a run started while every slot is taken faults, and a slot given back is used again", "[script]")
+TEST_CASE("endless recursion faults and the next call runs", "[script]")
 {
-    const ScriptCompileResult compiled = compileTraversalScript(classWith("int value() { return 7; }"));
+    const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(
+        "local function deeper(depth) return deeper(depth + 1) + 1 end\n"
+        "function Traversal.main(self) deeper(0) end\n"
+        "function Traversal.advance(self, numSteps) return current end\n"));
 
     ScriptFixture fixture;
 
-    REQUIRE(compiled.succeeded());
+    const std::array<int, 1> arguments { 1 };
 
-    const ScriptRunContext context = fixture.context(compiled.script, ScriptWrites::Commit, nullptr);
+    const ScriptRunContext context = fixture.context(*program, ScriptWrites::Commit, nullptr);
 
-    std::array<std::optional<ScriptRun>, ScriptRunStack::slotCount> heldRuns;
+    ScriptRun recursing(context);
 
-    for (std::optional<ScriptRun>& heldRun : heldRuns) {
-        heldRun.emplace(context);
-    }
+    recursing.call(program->mainRef, {});
 
-    CHECK(ScriptRun(context).call(0, {}) == -1);
-
-    heldRuns.back().reset();
-
-    CHECK(ScriptRun(context).call(0, {}) == 7);
+    CHECK(recursing.fault.kind != ScriptFaultKind::None);
+    CHECK(ScriptRun(context).call(program->advanceRef, arguments) == 1);
 }
 
-TEST_CASE("a run that main's host starts while main is running gets a slot of its own", "[script]")
+TEST_CASE("a call that takes more memory than its cap faults and the next call runs", "[script]")
 {
-    const ScriptCompileResult compiled = compileTraversalScript(classWith("Node picked;\nint seven() { return 7; }\nvoid main() { picked = advance(1); }"));
+    const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(
+        "function Traversal.main(self)\n"
+        "    local items = table.create(100000, 0)\n"
+        "end\n"
+        "function Traversal.advance(self, numSteps) return current end\n"));
 
     ScriptFixture fixture;
 
-    REQUIRE(compiled.succeeded());
+    const std::array<int, 1> arguments { 1 };
 
-    NestedRunHost host(fixture.context(compiled.script, ScriptWrites::Commit, nullptr));
+    const ScriptRunContext context = fixture.context(*program, ScriptWrites::Commit, nullptr);
 
-    ScriptRun(fixture.context(compiled.script, ScriptWrites::Commit, &host)).call(compiled.script.mainFunction, {});
+    ScriptRun growing(context);
 
-    CHECK(fixture.members[0] == 7);
+    growing.call(program->mainRef, {});
+
+    CHECK(growing.fault.kind == ScriptFaultKind::MemoryExceeded);
+    CHECK(ScriptRun(context).call(program->advanceRef, arguments) == 1);
+}
+
+TEST_CASE("sorting in table.sort's own order counts against the budget", "[script]")
+{
+    const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(
+        "function Traversal.main(self)\n"
+        "    local items = table.create(10000, 1)\n"
+        "    table.sort(items)\n"
+        "end\n"));
+
+    ScriptFixture fixture;
+
+    ScriptRun run(fixture.context(*program, ScriptWrites::Commit, nullptr));
+
+    run.call(program->mainRef, {});
+
+    CHECK(run.fault.kind == ScriptFaultKind::StepBudgetExceeded);
 }

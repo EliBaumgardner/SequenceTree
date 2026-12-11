@@ -7,7 +7,7 @@
 
 TraversalSession::TraversalSession(EventManager& eventManager, EventManager& previewEventManager)
     : traversals         (maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity),
-      previewTraversals  (maxPreviewTraversals,    NodeRowSlab::previewRowCapacity),
+      previewTraversals  (maxPreviewTraversals,    NodeRowSlab::previewRowCapacity, maxConcurrentTraversals),
       eventManager       (eventManager),
       previewEventManager(previewEventManager)
 {
@@ -28,23 +28,17 @@ void TraversalSession::clearTraversals() noexcept [[clang::nonblocking]]
     traversals.clear();
 }
 
-void TraversalSession::setTraversalScript(const RTScript* script) noexcept [[clang::nonblocking]]
+void TraversalSession::setTraversalScript(ScriptProgram* script) noexcept [[clang::nonblocking]]
 {
-    const RTScript* activeScript = nullptr;
-
-    if (script != nullptr && !script->isEmpty()) {
-        activeScript = script;
-    }
-
-    traversals.script        = activeScript;
-    previewTraversals.script = activeScript;
+    traversals.script        = script;
+    previewTraversals.script = script;
 
     for (auto& [runId, instance] : traversals.entries()) {
-        instance.logic.script = activeScript;
+        instance.logic.script = script;
     }
 
     for (auto& [runId, instance] : previewTraversals.entries()) {
-        instance.logic.script = activeScript;
+        instance.logic.script = script;
     }
 }
 
@@ -448,7 +442,7 @@ void TraversalSession::startTraversal(const GraphSnapshot::Node& rootNode, const
 
     acquired->logic.begin(context.nodes, rootId, rootNode.graphLoopLimit);
 
-    eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::LineEnd, 0, runId, traversal.key.typeId, rootId, 0, 0.0 });
+    eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::Line, 0, runId, traversal.key.typeId, rootId, 0 });
 
     eventManager.bridge.highlightNode(rootNode, BridgeCommands::HighlightKind::Show, runId, traversal.key.typeId);
 
@@ -565,7 +559,7 @@ void TraversalSession::finishReplay(const DispatchContext& context, bool playing
     eventManager.bridge.deliverRecording();
 
     for (const auto& [runId, instance] : traversals.entries()) {
-        eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::LineEnd, 0, runId, instance.logic.traversal.key.typeId, instance.logic.primary.target, 0, 0.0 });
+        eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::Line, 0, runId, instance.logic.traversal.key.typeId, instance.logic.primary.target, 0 });
     }
 
     if (playing) {

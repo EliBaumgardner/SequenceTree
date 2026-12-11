@@ -14,7 +14,7 @@
 /*
     A folder on disk that mirrors the patch's traversal rules, so a command-line tool such as
     Claude Code, run in the rules window's terminal, can read and edit them as files. Each rule is
-    a .strule file under rules/, in folders named like the rules window's folders, beside a
+    a .luau file under rules/, in folders named like the rules window's folders, beside a
     manifest of which file holds which rule and which rule is playing, and a CLAUDE.md that tells
     such a tool what the folder is and how the scripting language works. The rules window's drawer
     gives it the current problems and Console lines to write under .sequencetree/.
@@ -84,7 +84,7 @@ public:
     static constexpr const char* reportsFolderName = ".sequencetree";
     static constexpr const char* workspacesName    = "Workspaces";
     static constexpr const char* untitledName      = "Untitled";
-    static constexpr const char* ruleExtension     = ".strule";
+    static constexpr const char* ruleExtension     = ".luau";
     static constexpr const char* folderExtension   = ".workspace";
     static constexpr const char* manifestName      = "manifest.json";
     static constexpr const char* guideName         = "CLAUDE.md";

@@ -7,3 +7,9 @@
 [submodule "ArsNovaUI"]
 	path = ArsNovaUI
 	url = https://github.com/EliBaumgardner/ArsNovaUI.git
+[submodule "Luau"]
+	path = Luau
+	url = https://github.com/luau-lang/luau.git
+[submodule "tlsf"]
+	path = tlsf
+	url = https://github.com/mattconte/tlsf.git

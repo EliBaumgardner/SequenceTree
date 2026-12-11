@@ -3,14 +3,17 @@
 #include "Core/Traversal/ScriptRun.h"
 #include "Core/Traversal/TraversalLogic.h"
 #include "Core/Script/ScriptCompiler.h"
+#include "Support/ScriptFixture.h"
 #include "Support/TraversalShapes.h"
 #include "Support/TraversalWalks.h"
 
+#include <cstdint>
+#include <memory>
 #include <vector>
 
 TEST_CASE("the default script leaves every walk to the built-in traversal", "[traversal][script]")
 {
-    const RTScript script = compileScript(defaultTraversalScriptSource());
+    const std::shared_ptr<ScriptProgram> script = compileProgram(defaultTraversalScriptSource());
 
     const int steps = 64;
 
@@ -18,38 +21,49 @@ TEST_CASE("the default script leaves every walk to the built-in traversal", "[tr
                                   triggerLimitShape(), weightedShape(), alternativeShape(1), alternativeShape(3),
                                   hostHoldWithAlternativeShape(), encapsulationShape(),
                                   stepIntoTreeShape(0), stepIntoTreeShape(2) }) {
-        CHECK(walkPrimary(nodes, 1, steps, &script)
+        CHECK(walkPrimary(nodes, 1, steps, script.get())
               == walkPrimary(nodes, 1, steps));
     }
 }
 
 TEST_CASE("an advance that counts and picks like the built-in rule walks the same sequence", "[traversal][script]")
 {
-    const RTScript script = compileScript(countingAdvanceSource);
+    const std::shared_ptr<ScriptProgram> script = compileProgram(countingAdvanceSource);
 
     const int steps = 64;
 
     for (const GraphSnapshot::NodeMap& nodes : { chainShape(), countLimitShape(), weightedShape() }) {
-        CHECK(walkPrimary(nodes, 1, steps, &script)
+        CHECK(walkPrimary(nodes, 1, steps, script.get())
               == walkPrimary(nodes, 1, steps));
     }
 }
 
 TEST_CASE("a scripted modulator walk unfolds the same sequence as a scripted node traversal", "[traversal][parity][script]")
 {
-    const RTScript script = compileScript(countingAdvanceSource);
+    const std::shared_ptr<ScriptProgram> script = compileProgram(countingAdvanceSource);
 
     const int steps = 48;
 
     for (const GraphSnapshot::NodeMap& nodes : { chainShape(), countLimitShape() }) {
-        CHECK(walkModulator(mirrorAsModulators(nodes), 1, steps, &script)
-              == walkPrimary(nodes, 1, steps, &script));
+        CHECK(walkModulator(mirrorAsModulators(nodes), 1, steps, script.get())
+              == walkPrimary(nodes, 1, steps, script.get()));
     }
 }
 
 TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[traversal][script]")
 {
-    const RTScript script = compileScript(countingAdvanceSource);
+    const std::shared_ptr<ScriptProgram> script = compileProgram(scriptWith(
+        "function Traversal.init(self) self.moves = 0 end\n"
+        "function Traversal.advance(self, numSteps)\n"
+        "    self.moves += 1\n"
+        "    current.count += 1\n"
+        "    local options = {}\n"
+        "    for _, child in children(current) do\n"
+        "        if child ~= nil then table.insert(options, child) end\n"
+        "    end\n"
+        "    if #options == 0 then return nil end\n"
+        "    return options[(self.moves + current.count) % #options + 1]\n"
+        "end\n"));
 
     const int steps = 32;
 
@@ -65,10 +79,11 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
         int owner = 0;
 
         for (TraversalLogic* logic : { &stepped, &peeked }) {
-            logic->childSelector.nodeState.bind(rows, owner++);
+            logic->childSelector.nodeState.bind(rows, owner);
 
             logic->reset(1, TraversalInfo::Settings {});
-            logic->script = &script;
+            logic->script     = script.get();
+            logic->scriptSlot = owner++;
             logic->begin(nodes, 1, 0);
         }
 
@@ -93,22 +108,19 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
 
 TEST_CASE("a scripted advance receives the number of steps to take", "[traversal][script]")
 {
-    const RTScript script = compileScript(
-        "class Traversal : defaultTraversal {\n"
-        "public:\n"
-        "    Node advance(int numSteps) {\n"
-        "        Node at = current;\n"
-        "        int taken = 0;\n"
-        "        while taken < numSteps {\n"
-        "            Node next = none;\n"
-        "            for child in at.children { if child.eligible { next = child; break; } }\n"
-        "            if next == none { return none; }\n"
-        "            at = next;\n"
-        "            taken += 1;\n"
-        "        }\n"
-        "        return at;\n"
-        "    }\n"
-        "};\n");
+    const std::shared_ptr<ScriptProgram> script = compileProgram(scriptWith(
+        "function Traversal.advance(self, numSteps)\n"
+        "    local at = current\n"
+        "    for taken = 1, numSteps do\n"
+        "        local next = nil\n"
+        "        for _, child in children(at) do\n"
+        "            if child ~= nil then next = child break end\n"
+        "        end\n"
+        "        if next == nil then return nil end\n"
+        "        at = next\n"
+        "    end\n"
+        "    return at\n"
+        "end\n"));
 
     const GraphSnapshot::NodeMap nodes = makeMap({
         makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
@@ -116,7 +128,7 @@ TEST_CASE("a scripted advance receives the number of steps to take", "[traversal
         makeNode(3, 2, NodeInfo::Kind::Node,     1, {})
     });
 
-    ScriptRunStack runs;
+    std::int64_t safepoints = 0;
 
     NodeRowSlab rows(ownRowCapacity);
 
@@ -125,35 +137,33 @@ TEST_CASE("a scripted advance receives the number of steps to take", "[traversal
     logic.childSelector.nodeState.bind(rows, 0);
 
     logic.reset(1, TraversalInfo::Settings {});
-    logic.script     = &script;
-    logic.scriptRuns = &runs;
+    logic.script           = script.get();
+    logic.scriptSafepoints = &safepoints;
     logic.begin(nodes, 1, 0);
 
     CHECK(logic.handleNodeEvent(nodes, 2).enteredId == 3);
     CHECK(logic.handleNodeEvent(nodes, 1).kind == TraversalLogic::StepResult::Kind::LoopedToRoot);
 }
 
-TEST_CASE("a script whose advance returns none sends the walker back to its root", "[traversal][script]")
+TEST_CASE("a script whose advance returns nil sends the walker back to its root", "[traversal][script]")
 {
-    const RTScript script = compileScript(
-        "class Traversal : defaultTraversal { public: Node advance(int numSteps) { return none; } };");
+    const std::shared_ptr<ScriptProgram> script = compileProgram(scriptWith("function Traversal.advance(self, numSteps) return nil end\n"));
 
     const std::vector<int> expected { 1, 1, 1, 1 };
 
-    CHECK(walkPrimary(chainShape(), 1, 3, &script) == expected);
+    CHECK(walkPrimary(chainShape(), 1, 3, script.get()) == expected);
 }
 
 TEST_CASE("a scripted advance never lands on an alternative, and alternatives still rotate", "[traversal][script]")
 {
-    const RTScript script = compileScript(
-        "class Traversal : defaultTraversal {\n"
-        "public:\n"
-        "    Node advance(int numSteps) {\n"
-        "        current.count += 1;\n"
-        "        for child in children { if child.eligible { return child; } }\n"
-        "        return none;\n"
-        "    }\n"
-        "};\n");
+    const std::shared_ptr<ScriptProgram> script = compileProgram(scriptWith(
+        "function Traversal.advance(self, numSteps)\n"
+        "    current.count += 1\n"
+        "    for _, child in children(current) do\n"
+        "        if child ~= nil then return child end\n"
+        "    end\n"
+        "    return nil\n"
+        "end\n"));
 
     GraphSnapshot::Node host        = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 10, 3 });
     GraphSnapshot::Node alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
@@ -168,7 +178,7 @@ TEST_CASE("a scripted advance never lands on an alternative, and alternatives st
         alternative
     });
 
-    ScriptRunStack runs;
+    std::int64_t safepoints = 0;
 
     NodeRowSlab rows(ownRowCapacity);
 
@@ -179,8 +189,8 @@ TEST_CASE("a scripted advance never lands on an alternative, and alternatives st
     logic.childSelector.nodeState.bind(rows, 0);
 
     logic.reset(1, TraversalInfo::Settings {});
-    logic.script     = &script;
-    logic.scriptRuns = &runs;
+    logic.script           = script.get();
+    logic.scriptSafepoints = &safepoints;
     logic.begin(nodes, 1, 0);
 
     for (int step = 0; step < 24; ++step) {

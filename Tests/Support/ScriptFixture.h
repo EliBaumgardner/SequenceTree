@@ -1,40 +1,41 @@
 #pragma once
 
 #include "Core/Model/GraphSnapshot.h"
-#include "Core/Script/RTScript.h"
+#include "Core/Script/ScriptProgram.h"
 #include "Core/Traversal/NodeRowSlab.h"
 #include "Core/Traversal/NodeStateTable.h"
 #include "Core/Traversal/ScriptRun.h"
 
+#include <cstdint>
+#include <memory>
 #include <string>
 
 /*
-    What a script test runs a compiled script against: a two-node graph, the row table and state
-    that a traversal would own, and the members, globals and run stack a script keeps between
-    calls, so a test can call one of the script's functions directly and read what it did.
+    What a script test runs a compiled script against: a two-node graph, and the row table and
+    state a traversal would own, so a test can call one of the script's functions directly, as the
+    traversal it names, and read what it did.
 
-    A script body under test is wrapped in the class every traversal script must be, so a test
-    writes only the members and functions it is about.
+    A script body under test is wrapped in the table every traversal script returns, so a test
+    writes only the functions it is about, as Traversal.name.
 */
 
 constexpr int testRowCapacity = 1024;
 
-std::string classWith(const std::string& body);
+std::string scriptWith(const std::string& body);
 
 GraphSnapshot::NodeMap twoNodeGraph();
 
-int runFirstFunction(const std::string& body);
+std::shared_ptr<ScriptProgram> compileProgram(const std::string& source);
 
 struct ScriptFixture
 {
     ScriptFixture();
 
-    ScriptRunContext context(const RTScript& script, ScriptWrites writes, ScriptHost* host);
+    ScriptRunContext context(ScriptProgram& program, ScriptWrites writes, ScriptHost* host);
 
     GraphSnapshot::NodeMap nodes = twoNodeGraph();
     NodeRowSlab            rows  { testRowCapacity };
     NodeStateTable         nodeState;
-    ScriptMembers          members {};
-    ScriptGlobals          globals;
-    ScriptRunStack         runs;
+
+    std::int64_t safepointsTaken = 0;
 };

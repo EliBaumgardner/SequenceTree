@@ -21,11 +21,20 @@ void ScriptReporter::playNote(const ScriptNote&) noexcept [[clang::nonblocking]]
 
 void ScriptReporter::logConsole(const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]]
 {
-    BridgeCommands::ConsoleCommand command { BridgeCommands::ConsoleKind::Print, event.kind, event.scriptGeneration, runId,
-                                             traversalId, event.nodeId, event.intValue, event.realValue };
+    BridgeCommands::ConsoleCommand command { BridgeCommands::ConsoleKind::Print, event.kind, event.scriptGeneration, runId, traversalId, event.nodeId };
 
     if (bridge.delivery == CommandDelivery::Record) {
         return;
+    }
+
+    const std::optional<std::uint64_t> textStart = bridge.consoleText.write(event.text);
+
+    if (textStart.has_value()) {
+        command.textStart  = *textStart;
+        command.textLength = static_cast<int>(event.text.size());
+    }
+    else {
+        command.printKind = ScriptPrintKind::Throttled;
     }
 
     command.sequence = bridge.audioSequence++;

@@ -53,25 +53,33 @@ static juce::ValueTree buildOrnamentedGraph(SequenceTreeAudioProcessor& processo
 }
 
 static const char* const scriptedTraversalSource =
-    "int advancesTaken = 0;\n"
-    "class Traversal : defaultTraversal {\n"
-    "public:\n"
-    "    int visits = 1;\n"
-    "    Node selectedNode;\n"
-    "    Node advance(int numSteps) {\n"
-    "        advancesTaken += 1;\n"
-    "        visits += 1;\n"
-    "        for child in children { if child.eligible { return child; } }\n"
-    "        return none;\n"
-    "    }\n"
-    "    void main() {\n"
-    "        selectedNode = advance(1);\n"
-    "        int pitch    = selectedNode.pitch;\n"
-    "        int duration = selectedNode.duration;\n"
-    "        int velocity = selectedNode.velocity;\n"
-    "        playNote(selectedNode, pitch, duration, velocity);\n"
-    "    }\n"
-    "};\n";
+    "local Traversal = {}\n"
+    "function Traversal.initShared(shared)\n"
+    "    shared.advancesTaken = 0\n"
+    "end\n"
+    "function Traversal.init(self)\n"
+    "    self.visits = 1\n"
+    "    self.history = {}\n"
+    "end\n"
+    "function Traversal.advance(self, numSteps)\n"
+    "    shared.advancesTaken += 1\n"
+    "    self.visits += 1\n"
+    "    for _, child in children(current) do\n"
+    "        if child ~= nil then return child end\n"
+    "    end\n"
+    "    return nil\n"
+    "end\n"
+    "function Traversal.main(self)\n"
+    "    self.selectedNode = advance(1)\n"
+    "    local node = self.selectedNode\n"
+    "    if node == nil then return end\n"
+    "    table.insert(self.history, { node, node.pitch })\n"
+    "    if #self.history > 64 then self.history = {} end\n"
+    "    local label = string.format('%d:%d', node.id, node.pitch) .. string.rep('-', self.visits % 16)\n"
+    "    local scratch = { label, { node.duration }, label:upper() }\n"
+    "    playNote(node, node.pitch, node.duration, node.velocity)\n"
+    "end\n"
+    "return Traversal\n";
 
 static void addTreeWithModulator(GraphState& graph)
 {
@@ -436,7 +444,7 @@ TEST_CASE("processBlock stays realtime-safe while a restored state waits for the
     REQUIRE(processor.pendingRestoreState.isValid());
 }
 
-TEST_CASE("processBlock stays realtime-safe while a script prints, is traced step by step, and runs past its budget", "[realtime][script][console]")
+TEST_CASE("processBlock stays realtime-safe while a script prints, is traced step by step, runs past its budget and past its memory cap", "[realtime][script][console]")
 {
     constexpr double sampleRate = 48000.0;
 
@@ -449,27 +457,35 @@ TEST_CASE("processBlock stays realtime-safe while a script prints, is traced ste
     TraversalRuleState& rules = processor.document.traversalRuleState;
 
     const std::string printingSource =
-        "class Traversal : defaultTraversal {\n"
-        "public:\n"
-        "    Node selectedNode;\n"
-        "    void main() {\n"
-        "        selectedNode = advance(1);\n"
-        "        print(\"step\", selectedNode.pitch, 0.5, selectedNode);\n"
-        "        playNote(selectedNode, selectedNode.pitch, selectedNode.duration, selectedNode.velocity);\n"
-        "    }\n"
-        "};\n";
+        "local Traversal = {}\n"
+        "function Traversal.main(self)\n"
+        "    local node = advance(1)\n"
+        "    if node == nil then return end\n"
+        "    print('step', node.pitch, 0.5, node, { 1 })\n"
+        "    playNote(node, node.pitch, node.duration, node.velocity)\n"
+        "end\n"
+        "return Traversal\n";
 
     const std::string loopingSource =
-        "class Traversal : defaultTraversal {\n"
-        "public:\n"
-        "    void main() {\n"
-        "        int spins = 0;\n"
-        "        while 1 { print(spins); spins += 1; }\n"
-        "    }\n"
-        "};\n";
+        "local Traversal = {}\n"
+        "function Traversal.main(self)\n"
+        "    local spins = 0\n"
+        "    while true do print(spins) spins += 1 end\n"
+        "end\n"
+        "return Traversal\n";
+
+    const std::string growingSource =
+        "local Traversal = {}\n"
+        "function Traversal.main(self)\n"
+        "    advance(1)\n"
+        "    local items = {}\n"
+        "    for index = 1, 8000 do items[index] = { index } end\n"
+        "end\n"
+        "return Traversal\n";
 
     const int printingRuleId = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
     const int loopingRuleId  = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int growingRuleId  = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
     int faultCount = 0;
 
@@ -477,6 +493,7 @@ TEST_CASE("processBlock stays realtime-safe while a script prints, is traced ste
 
     rules.setRuleSource(printingRuleId, printingSource, nullptr);
     rules.setRuleSource(loopingRuleId,  loopingSource,  nullptr);
+    rules.setRuleSource(growingRuleId,  growingSource,  nullptr);
 
     rules.activeRuleId.setValue(printingRuleId, nullptr);
 
@@ -497,6 +514,10 @@ TEST_CASE("processBlock stays realtime-safe while a script prints, is traced ste
 
     host.play(200);
 
+    rules.activeRuleId.setValue(growingRuleId, nullptr);
+
+    host.play(200);
+
     processor.releaseResources();
     processor.setPlayHead(nullptr);
 
@@ -506,7 +527,7 @@ TEST_CASE("processBlock stays realtime-safe while a script prints, is traced ste
     REQUIRE(faultCount > 0);
 }
 
-TEST_CASE("processBlock stays realtime-safe while a script with globals, members and its own advance plays and is replaced", "[realtime][script]")
+TEST_CASE("processBlock stays realtime-safe while a script with shared and own variables, growing tables, built text and its own advance plays and is replaced", "[realtime][script]")
 {
     constexpr double sampleRate = 48000.0;
 
@@ -519,7 +540,7 @@ TEST_CASE("processBlock stays realtime-safe while a script with globals, members
     TraversalRuleState& rules = processor.document.traversalRuleState;
 
     const std::string scriptedSource    = scriptedTraversalSource;
-    const std::string replacementSource = scriptedSource + "int marker = 3;\n";
+    const std::string replacementSource = scriptedSource + "-- marker\n";
 
     const int defaultRuleId     = rules.activeRuleId;
     const int scriptedRuleId    = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
@@ -534,11 +555,11 @@ TEST_CASE("processBlock stays realtime-safe while a script with globals, members
 
     processor.rtGraphBuilder.rebuildAllGraphs();
 
-    const RTScript* const scripted = processor.snapshots.getPublished()->traversalScript.get();
+    const ScriptProgram* const scripted = processor.snapshots.getPublished()->traversalScript.get();
 
     REQUIRE(scripted != nullptr);
-    REQUIRE(scripted->mainFunction != -1);
-    REQUIRE(scripted->advanceFunction != -1);
+    REQUIRE(scripted->mainRef != LUA_NOREF);
+    REQUIRE(scripted->advanceRef != LUA_NOREF);
 
     host.playHead.position.setIsPlaying(true);
     host.playHead.position.setBpm(120.0);

@@ -11,7 +11,7 @@
 
     TraversalStepper is one and moves the walk as well. It also keeps a second one, tagged like
     itself, that TraversalSession gives every walk it starts for the scripts the walk runs on its
-    own - its advance, its modulator's choice and its global setup - so their prints and faults
+    own - its advance, its modulator's choice and the setup of its variables - so their prints and faults
     reach the window too. It runs on the audio thread and only pushes to the bridge's lock-free
     queues.
 */

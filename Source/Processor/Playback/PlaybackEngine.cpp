@@ -39,7 +39,7 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
     const bool replayWanted    = tempoInfo.pendingRelocationSamples.has_value() || traversalSession.playback == TraversalSession::Playback::Replaying;
     const bool replayThisBlock = replayWanted && !resetHit && !previewToolActive;
 
-    const RTScript* activeScript = nullptr;
+    ScriptProgram* activeScript = nullptr;
 
     if (snap != nullptr) {
         activeScript = snap->traversalScript.get();
@@ -77,6 +77,11 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
     }
     else if (resetHit) {
         traversalSession.clearTraversals();
+    }
+
+    if (activeScript != nullptr) {
+        TRUSTED_NONBLOCKING(lua_gc(activeScript->state, LUA_GCSTEP, ScriptProgram::cleanupStepKilobytes));
+        TRUSTED_NONBLOCKING(lua_gc(activeScript->state, LUA_GCSTOP, 0));
     }
 
     if (noteBudget.notesDropped) {

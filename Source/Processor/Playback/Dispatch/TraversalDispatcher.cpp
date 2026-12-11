@@ -189,7 +189,7 @@ TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, int ro
 
     instance->logic.begin(context.nodes, startNodeId, graphLoopLimit);
 
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::LineEnd, 0, runId, traversal.key.typeId, startNodeId, 0, 0.0 });
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::Line, 0, runId, traversal.key.typeId, startNodeId, 0 });
 
     return instance;
 }
@@ -216,7 +216,7 @@ void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int r
         return;
     }
 
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::RunEnded, ScriptPrintKind::LineEnd, 0, runId, traversal.traversal.key.typeId, traversal.primary.target, 0, 0.0 });
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::RunEnded, ScriptPrintKind::Line, 0, runId, traversal.traversal.key.typeId, traversal.primary.target, 0 });
 
     if (traversal.mod.isActive()) {
         display.hideModulator(traversal.mod.walker, runId, traversal.traversal.key.typeId);

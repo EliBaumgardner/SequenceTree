@@ -17,12 +17,14 @@
     keep separate counts. It can also say where it would go next without moving, and it runs note
     preview as well as playback.
 
-    The scripts it runs on its own - the script's advance, its modulator's choice and its global
-    setup - report what they print and the faults that stop them to the host it is given for that,
-    which may not move the walk or play.
+    The scripts it runs on its own - the script's advance, its modulator's choice and the setup of
+    its variables - report what they print and the faults that stop them to the host it is given
+    for that, which may not move the walk or play. Its script variables live in the program, in the
+    slot the pool gave it, and start again whenever the program it last ran differs.
 
     It only decides the path: TraversalDispatcher turns each step into MIDI and canvas updates. It
-    uses no JUCE, so the tests run it on its own, and it never allocates on the audio thread.
+    uses no JUCE, so the tests run it on its own, and apart from what a script takes from its own
+    pool it never allocates on the audio thread.
     TraversalPool holds them, and TraversalSession starts and stops them.
 */
 
@@ -111,15 +113,15 @@ public:
     static constexpr unsigned int seedInstanceMultiplier = 2246822519u;
     static constexpr unsigned int seedOffset             = 2463534242u;
 
-    const RTScript* script = nullptr;
+    ScriptProgram* script = nullptr;
 
     std::uint64_t membersGeneration = 0;
 
-    ScriptMembers scriptMembers {};
+    int scriptSlot = 0;
 
-    ScriptGlobals*  sharedGlobals = nullptr;
-    ScriptRunStack* scriptRuns    = nullptr;
-    ScriptHost*     reportHost    = nullptr;
+    ScriptGlobals* sharedGlobals    = nullptr;
+    ScriptHost*    reportHost       = nullptr;
+    std::int64_t*  scriptSafepoints = nullptr;
 
 private:
 

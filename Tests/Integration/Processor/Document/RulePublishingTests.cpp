@@ -6,11 +6,15 @@
 
 #include <string>
 
+static const char* const markedSource = "local Traversal = {}\n"
+                                        "function Traversal.initShared(shared) shared.marker = 3 end\n"
+                                        "return Traversal\n";
+
 TEST_CASE("making another rule live publishes its script with no rules window open", "[graph][rules]")
 {
     SequenceTreeAudioProcessor processor;
 
-    const std::string sourceWithGlobal = std::string(defaultTraversalScriptSource()) + "\nint marker = 3;\n";
+    const std::string sourceWithGlobal = markedSource;
 
     const int ruleId = processor.document.traversalRuleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
@@ -22,12 +26,12 @@ TEST_CASE("making another rule live publishes its script with no rules window op
 
     processor.document.traversalRuleState.activeRuleId.setValue(ruleId, nullptr);
 
-    const RTScript* const published = processor.snapshots.getPublished()->traversalScript.get();
+    const ScriptProgram* const published = processor.snapshots.getPublished()->traversalScript.get();
 
     REQUIRE(published != nullptr);
 
     CHECK(published->generation != generationBefore);
-    CHECK(published->globalDefaults.size() == 1);
+    CHECK(published->initSharedRef != LUA_NOREF);
 }
 
 TEST_CASE("typing in the live rule publishes its script once the typing pauses", "[graph][rules]")
@@ -36,7 +40,7 @@ TEST_CASE("typing in the live rule publishes its script once the typing pauses",
 
     TraversalRuleState& ruleState = processor.document.traversalRuleState;
 
-    const std::string sourceWithGlobal = std::string(defaultTraversalScriptSource()) + "\nint marker = 3;\n";
+    const std::string sourceWithGlobal = markedSource;
 
     const int liveRuleId       = ruleState.activeRuleId;
     const int pollIntervalMs   = 50;
@@ -56,12 +60,12 @@ TEST_CASE("typing in the live rule publishes its script once the typing pauses",
         juce::Timer::callPendingTimersSynchronously();
     }
 
-    const RTScript* const published = processor.snapshots.getPublished()->traversalScript.get();
+    const ScriptProgram* const published = processor.snapshots.getPublished()->traversalScript.get();
 
     REQUIRE(published != nullptr);
 
     CHECK(published->generation != generationBefore);
-    CHECK(published->globalDefaults.size() == 1);
+    CHECK(published->initSharedRef != LUA_NOREF);
 }
 
 TEST_CASE("typing in a rule that is not live publishes nothing", "[graph][rules]")
@@ -70,7 +74,7 @@ TEST_CASE("typing in a rule that is not live publishes nothing", "[graph][rules]
 
     TraversalRuleState& ruleState = processor.document.traversalRuleState;
 
-    const std::string sourceWithGlobal = std::string(defaultTraversalScriptSource()) + "\nint marker = 3;\n";
+    const std::string sourceWithGlobal = markedSource;
 
     const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
     const int pauseWaitMs = 600;

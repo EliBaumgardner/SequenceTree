@@ -50,7 +50,7 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
 
     TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, processor->projectTerminal);
 
-    const juce::String brokenSource = "class Walk : defaultTraversal\n{\npublic:\n    void main()\n    {\n        missingName = 3;\n    }\n};\n";
+    const juce::String brokenSource = "local Walk = {}\nfunction Walk.main(self)\n    local pitch = = 3\nend\nreturn Walk\n";
 
     const int ruleId = ruleState.activeRuleId;
 

@@ -2,16 +2,20 @@
 
 #include <cassert>
 
-TraversalPool::TraversalPool(int capacity, int rowCapacity)
+TraversalPool::TraversalPool(int capacity, int rowCapacity, int scriptSlotBase)
     : nodeStateRows(rowCapacity),
       slots        (static_cast<std::size_t>(capacity))
 {
     assert(capacity > 0);
 
+    globals.slot = scriptSlotBase;
+
     for (int owner = 0; owner < capacity; ++owner) {
         Slot& slot = slots[static_cast<std::size_t>(owner)];
 
         slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
+
+        slot.entry.second.logic.scriptSlot = scriptSlotBase + owner;
     }
 }
 
@@ -89,7 +93,7 @@ TraversalPool::Instance* TraversalPool::acquire(int runId, int rootId, const Tra
         slot.entry.second.logic.previewVisitCount = previewVisitCount;
         slot.entry.second.logic.script            = script;
         slot.entry.second.logic.sharedGlobals     = &globals;
-        slot.entry.second.logic.scriptRuns        = &scriptRuns;
+        slot.entry.second.logic.scriptSafepoints  = &scriptSafepoints;
         slot.entry.second.logic.reportHost        = reportHost;
         ++activeCount;
         ++epoch;

@@ -39,7 +39,7 @@
 <text x="68" y="344" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">rtGraphBuilder · listens to the document</text>
 <rect x="400" y="308" width="344" height="58" rx="8" fill="#ffffff" stroke="#8a5cc7" stroke-width="1.4"/>
 <text x="412" y="328" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" fill="#1f1f1f" text-anchor="start">AudioSnapshotPublisher</text>
-<text x="412" y="344" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">snapshots · publishes Snapshot { NodeMap, RTScript }</text>
+<text x="412" y="344" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">snapshots · publishes Snapshot { NodeMap, ScriptProgram }</text>
 <rect x="40" y="396" width="720" height="330" rx="10" fill="#fdf1e4" stroke="#d07a2a" stroke-width="1.4"/>
 <text x="56" y="416" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#d07a2a" text-anchor="start">3  Playback: runs on the audio thread inside processBlock · Source/Processor/Playback</text>
 <rect x="56" y="428" width="420" height="284" rx="8" fill="#ffffff" stroke="#d07a2a" stroke-width="1.4"/>

@@ -16,7 +16,8 @@
     The drawer along the bottom of the rules window and the panes in it, and the one place they
     meet: no pane knows another pane or the window. Thirty times a second it empties the audio
     thread's print and fault queues into the Console and Errors panes in the order they happened,
-    reading them by the debug tables it keeps of each script playback has been given; a new fault
+    reading each printed line's text from the bridge and placing each fault in the rule its script
+    came from, which it remembers for each script playback has been given; a new fault
     raises the Errors count and puts a line in the Console that opens the Errors pane. It asks the
     audio thread to report each walk's steps only while the Console is open on its Runtime stream.
     The Console also notes when playback starts and stops, when playback dropped or delayed notes,
@@ -75,10 +76,11 @@ private:
     void showFault         (const BridgeCommands::RuntimeFaultCommand& command);
     void deliverDrained    ();
     void reportPlayback    ();
-    void scriptPublished   (int ruleId, const RTScript& script);
+    void scriptPublished   (int ruleId, const ScriptProgram& script);
     void refreshStatus     ();
 
-    juce::String ruleName(int ruleId) const;
+    juce::String ruleName       (int ruleId) const;
+    juce::String readConsoleText(const BridgeCommands::ConsoleCommand& command);
 
     TraversalRuleState&     traversalRuleState;
     AudioSnapshotPublisher& snapshots;
@@ -87,7 +89,14 @@ private:
 
     const std::atomic<bool>& playing;
 
-    std::vector<BridgeCommands::ConsoleCommand>      drainedConsole;
+    struct ConsoleLine
+    {
+        BridgeCommands::ConsoleCommand command;
+
+        juce::String text;
+    };
+
+    std::vector<ConsoleLine>                         drainedConsole;
     std::vector<BridgeCommands::RuntimeFaultCommand> drainedFaults;
 
     juce::String compileStatus;

@@ -49,7 +49,7 @@ TEST_CASE("opening a workspace writes every rule under rules/ in its folders, wi
     workspace.open();
 
     const juce::File directory    = workspace.directory;
-    const juce::File walkFile     = directory.getChildFile("rules/Bass/Walk.strule");
+    const juce::File walkFile     = directory.getChildFile("rules/Bass/Walk.luau");
     const juce::File manifestFile = directory.getChildFile("manifest.json");
     const juce::File guideFile    = directory.getChildFile("CLAUDE.md");
 
@@ -81,7 +81,7 @@ TEST_CASE("an edit saved to a rule's file changes the rule as one step the user 
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    const juce::String editedSource = "class Walk : defaultTraversal { public: void main() { advance(2); } };";
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
 
     juce::StringArray messages;
 
@@ -124,7 +124,7 @@ TEST_CASE("the workspace's own writes are never read back as edits", "[workspace
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    const juce::String changedSource = "class Walk : defaultTraversal { public: void main() { advance(3); } };";
+    const juce::String changedSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
 
     int externalChanges = 0;
 
@@ -158,13 +158,13 @@ TEST_CASE("a new rule file adds a rule in folders made to match, and deleting th
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    const juce::String fillSource = "class Fill : defaultTraversal { public: void main() { advance(1); } };";
+    const juce::String fillSource = "local Fill = {} function Fill.main(self) advance(1) end return Fill";
 
     ruleState.ensureDefaultRule();
 
     workspace.open();
 
-    const juce::File fillFile = workspace.directory.getChildFile("rules/Drums/Fill.strule");
+    const juce::File fillFile = workspace.directory.getChildFile("rules/Drums/Fill.luau");
 
     fillFile.create();
     fillFile.replaceWithText(fillSource);
@@ -502,14 +502,14 @@ TEST_CASE("renaming a rule's file renames the rule and keeps its id", "[workspac
     const int walkId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
     ruleState.setRuleName(walkId, "Walk", nullptr);
-    ruleState.setRuleSource(walkId, "class Walk : defaultTraversal {};\n", nullptr);
+    ruleState.setRuleSource(walkId, "return {}\n", nullptr);
 
     const int ruleCount = ruleState.rules.getNumChildren();
 
     workspace.open();
 
     const juce::File walkFile = workspace.directory.getChildFile(workspace.relativePathOf(walkId));
-    const juce::File runFile  = walkFile.getSiblingFile("Run.strule");
+    const juce::File runFile  = walkFile.getSiblingFile("Run.luau");
 
     REQUIRE(walkFile.moveFileTo(runFile));
 

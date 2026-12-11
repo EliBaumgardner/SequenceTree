@@ -1,10 +1,8 @@
 #include "RulesDebugSession.h"
 
-#include <algorithm>
 #include <cstddef>
-#include <utility>
 
-void RulesDebugSession::remember(std::uint64_t generation, int ruleId, std::shared_ptr<const RTScript::DebugInfo> debugInfo)
+void RulesDebugSession::remember(std::uint64_t generation, int ruleId)
 {
     const int entryCount = static_cast<int>(entries.size());
 
@@ -18,7 +16,7 @@ void RulesDebugSession::remember(std::uint64_t generation, int ruleId, std::shar
         entries.pop_front();
     }
 
-    entries.push_back({ std::move(debugInfo), generation, ruleId });
+    entries.push_back({ generation, ruleId });
 }
 
 const RulesDebugSession::Entry* RulesDebugSession::find(std::uint64_t generation) const
@@ -32,47 +30,23 @@ const RulesDebugSession::Entry* RulesDebugSession::find(std::uint64_t generation
     return nullptr;
 }
 
-RulesDebugSession::Frame RulesDebugSession::frameAt(std::uint64_t generation, int programCounter) const
+std::vector<RulesDebugSession::Frame> RulesDebugSession::framesOf(const ScriptFault& fault) const
 {
-    const Entry* const entry = find(generation);
+    const Entry* const entry = find(fault.scriptGeneration);
 
-    Frame frame;
+    std::vector<Frame> frames;
 
-    if (entry == nullptr || entry->debugInfo == nullptr || programCounter < 0) {
-        return frame;
+    int ruleId = -1;
+
+    if (entry != nullptr) {
+        ruleId = entry->ruleId;
     }
 
-    const RTScript::DebugInfo& debugInfo = *entry->debugInfo;
+    for (int depth = 0; depth < fault.frameCount; ++depth) {
+        const ScriptFaultFrame& recorded = fault.frames[static_cast<std::size_t>(depth)];
 
-    const std::size_t instructionIndex = static_cast<std::size_t>(programCounter);
-    const std::size_t functionCount    = std::min(debugInfo.functionEntries.size(), debugInfo.functionNames.size());
-
-    frame.ruleId = entry->ruleId;
-
-    if (instructionIndex < debugInfo.instructionLines.size()) {
-        frame.line = debugInfo.instructionLines[instructionIndex];
+        frames.push_back({ juce::String(recorded.function.data()), ruleId, recorded.line });
     }
 
-    for (std::size_t function = 0; function < functionCount && debugInfo.functionEntries[function] <= programCounter; ++function) {
-        frame.functionName = juce::String(debugInfo.functionNames[function]);
-    }
-
-    return frame;
-}
-
-juce::String RulesDebugSession::textAt(std::uint64_t generation, int literalIndex) const
-{
-    const Entry* const entry = find(generation);
-
-    if (entry == nullptr || entry->debugInfo == nullptr || literalIndex < 0) {
-        return "?";
-    }
-
-    const std::size_t index = static_cast<std::size_t>(literalIndex);
-
-    if (index >= entry->debugInfo->stringLiterals.size()) {
-        return "?";
-    }
-
-    return juce::String(entry->debugInfo->stringLiterals[index]);
+    return frames;
 }

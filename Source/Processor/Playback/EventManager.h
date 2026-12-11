@@ -16,11 +16,11 @@
     changes, everything waiting is rescaled so it still lands at the same point in the music.
 
     A block works through a fixed number of these at most, and stops sooner once the scripts run
-    for them have used the block's allowance of script instructions, which is set by the block's
+    for them have used the block's allowance of script safepoints, which is set by the block's
     length, so neither a graph with far more due at once nor a slow script can hold up the audio
     thread; whatever is still due then plays at the start of the next block, and a flag tells the
     editor that notes ran late. A block rendered offline has no deadline, so the allowance of
-    instructions is not applied to it.
+    safepoints is not applied to it.
 
     PlaybackEngine has two, one for playback and one for note preview, each with its own list of
     notes and its own dispatcher, run on the audio thread.
@@ -44,7 +44,7 @@ public:
 
     static constexpr int maxEventsPerBlock = 4096;
 
-    static constexpr double scriptStepsPerSecond = 64'000'000.0;
+    static constexpr double scriptSafepointsPerSecond = 8'000'000.0;
 
 private:
 

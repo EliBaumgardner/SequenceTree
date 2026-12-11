@@ -46,7 +46,7 @@ void AudioSnapshotPublisher::publish(std::shared_ptr<Snapshot> snapshot)
     collectRetiredSnapshots();
 }
 
-void AudioSnapshotPublisher::publishScript(std::shared_ptr<RTScript> script)
+void AudioSnapshotPublisher::publishScript(std::shared_ptr<ScriptProgram> script)
 {
     auto edit = beginEdit();
 
@@ -95,7 +95,7 @@ ScriptCompileResult AudioSnapshotPublisher::publishActiveTraversalRule()
     ScriptCompileResult result = compileTraversalScript(compiledRuleSource.toStdString());
 
     if (result.succeeded()) {
-        std::shared_ptr<RTScript> script = std::make_shared<RTScript>(std::move(result.script));
+        std::shared_ptr<ScriptProgram> script = result.program;
 
         publishScript(script);
 

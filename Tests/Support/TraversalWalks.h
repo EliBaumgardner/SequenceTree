@@ -1,9 +1,10 @@
 #pragma once
 
 #include "Core/Model/GraphSnapshot.h"
-#include "Core/Script/RTScript.h"
+#include "Core/Script/ScriptProgram.h"
 #include "Core/Traversal/TraversalRule.h"
 
+#include <memory>
 #include <vector>
 
 /*
@@ -20,8 +21,6 @@ constexpr int maxPreviewSteps = 64;
 
 extern const char* const countingAdvanceSource;
 
-std::vector<int> walkPrimary  (const GraphSnapshot::NodeMap& nodes, int rootId, int steps, const RTScript* script = nullptr);
-std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, const RTScript* script = nullptr);
+std::vector<int> walkPrimary  (const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script = nullptr);
+std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, ScriptProgram* script = nullptr);
 std::vector<int> walkPreview  (const GraphSnapshot::NodeMap& nodes, int startId, int alternativeId, int visitCount);
-
-RTScript compileScript(const char* source);

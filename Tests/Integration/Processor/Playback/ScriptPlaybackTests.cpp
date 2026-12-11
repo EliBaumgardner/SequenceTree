@@ -29,7 +29,7 @@ static std::vector<PlayedNote> playChainWithScript(const char* scriptSource)
 
         REQUIRE(compiled.succeeded());
 
-        processor.snapshots.publishScript(std::make_shared<RTScript>(std::move(compiled.script)));
+        processor.snapshots.publishScript(compiled.program);
     }
 
     return playProcessor(processor);
@@ -37,8 +37,7 @@ static std::vector<PlayedNote> playChainWithScript(const char* scriptSource)
 
 static std::string traversalWithMain(const std::string& mainBody)
 {
-    return "class Traversal : defaultTraversal {\npublic:\n    Node selectedNode;\n    void main() {\n"
-           + mainBody + "\n    }\n};\n";
+    return "local Traversal = {}\nfunction Traversal.main(self)\n" + mainBody + "\nend\nreturn Traversal\n";
 }
 
 TEST_CASE("the default script plays exactly what the built-in traversal plays", "[graph][script]")
@@ -53,10 +52,10 @@ TEST_CASE("the default script plays exactly what the built-in traversal plays", 
 TEST_CASE("main's playNote values reach the MIDI output, and the rhythm is unchanged", "[graph][script]")
 {
     const std::string shifted = traversalWithMain(
-        "        selectedNode = advance(1);\n"
-        "        int velocity = selectedNode.velocity;\n"
-        "        velocity += 10;\n"
-        "        playNote(selectedNode, selectedNode.pitch - 12, selectedNode.duration, velocity);");
+        "    self.selectedNode = advance(1)\n"
+        "    local node = self.selectedNode\n"
+        "    if node == nil then return end\n"
+        "    playNote(node, node.pitch - 12, node.duration, node.velocity + 10)");
 
     const std::vector<PlayedNote> builtIn = playChainWithScript(nullptr);
     const std::vector<PlayedNote> played  = playChainWithScript(shifted.c_str());
@@ -87,8 +86,9 @@ TEST_CASE("a saved patch with branches and a live rule loads and plays exactly a
     TraversalRuleState& ruleState = original.document.traversalRuleState;
 
     const std::string shifted = traversalWithMain(
-        "        selectedNode = advance(1);\n"
-        "        playNote(selectedNode, selectedNode.pitch - 12, selectedNode.duration, selectedNode.velocity);");
+        "    local node = advance(1)\n"
+        "    if node == nil then return end\n"
+        "    playNote(node, node.pitch - 12, node.duration, node.velocity)");
 
     const int rootId   = createRoot(graph, 0, 0);
     const int firstId  = createChild(graph, rootId, 100, 0);
@@ -125,15 +125,15 @@ TEST_CASE("a saved patch with branches and a live rule loads and plays exactly a
 TEST_CASE("a main that never plays is silent, and the walk still keeps time", "[graph][script]")
 {
     const std::string silentEveryOther = traversalWithMain(
-        "        selectedNode = advance(1);\n"
-        "        if selectedNode.id % 2 == 0 {\n"
-        "            playNote(selectedNode, selectedNode.pitch, selectedNode.duration, selectedNode.velocity);\n"
-        "        }");
+        "    local node = advance(1)\n"
+        "    if node ~= nil and node.id % 2 == 0 then\n"
+        "        playNote(node, node.pitch, node.duration, node.velocity)\n"
+        "    end");
 
     const std::vector<PlayedNote> builtIn = playChainWithScript(nullptr);
     const std::vector<PlayedNote> played  = playChainWithScript(silentEveryOther.c_str());
 
-    CHECK(playChainWithScript(traversalWithMain("        selectedNode = advance(1);").c_str()).size() == 1);
+    CHECK(playChainWithScript(traversalWithMain("    advance(1)").c_str()).size() == 1);
     CHECK(played.size() < builtIn.size());
     CHECK(played.size() > 1);
 
@@ -234,14 +234,15 @@ TEST_CASE("a note a script played on another node repeats that node, not the nod
     CHECK(std::ranges::any_of(eventManager.scheduler.activeNotes, isNoteOfPlayedNode));
 }
 
-TEST_CASE("what a playing script prints reaches the bridge as pieces of one line, tagged with the script that printed them", "[graph][script][console]")
+TEST_CASE("what a playing script prints reaches the bridge as one line of text, tagged with the script that printed it", "[graph][script][console]")
 {
     SequenceTreeAudioProcessor processor;
 
     const std::string printing = traversalWithMain(
-        "        selectedNode = advance(1);\n"
-        "        print(\"step\", selectedNode.pitch);\n"
-        "        playNote(selectedNode, selectedNode.pitch, selectedNode.duration, selectedNode.velocity);");
+        "    local node = advance(1)\n"
+        "    if node == nil then return end\n"
+        "    print('step', node.pitch)\n"
+        "    playNote(node, node.pitch, node.duration, node.velocity)");
 
     ScriptCompileResult compiled = compileTraversalScript(printing);
 
@@ -249,25 +250,26 @@ TEST_CASE("what a playing script prints reaches the bridge as pieces of one line
 
     REQUIRE(compiled.succeeded());
 
-    const std::uint64_t generation = compiled.script.generation;
+    const std::uint64_t generation = compiled.program->generation;
 
     addPlayedChain(processor);
 
-    processor.snapshots.publishScript(std::make_shared<RTScript>(std::move(compiled.script)));
+    processor.snapshots.publishScript(compiled.program);
 
     const std::vector<PlayedNote> played = playProcessor(processor);
 
     processor.bridge.console.drain([&received](const BridgeCommands::ConsoleCommand& command) { received.push_back(command); });
 
     REQUIRE(played.size() > 1);
-    REQUIRE(received.size() >= 3);
+    REQUIRE(received.size() > 1);
+
+    const juce::String firstLine = processor.bridge.consoleText.read(received[0].textStart, received[0].textLength);
 
     CHECK(received[0].kind == BridgeCommands::ConsoleKind::Print);
-    CHECK(received[0].printKind == ScriptPrintKind::Text);
-    CHECK(received[0].intValue == 0);
+    CHECK(received[0].printKind == ScriptPrintKind::Line);
     CHECK(received[0].scriptGeneration == generation);
-    CHECK(received[1].printKind == ScriptPrintKind::Int);
-    CHECK(received[2].printKind == ScriptPrintKind::LineEnd);
+    CHECK(firstLine.startsWith("step "));
+    CHECK(firstLine.length() > 5);
     CHECK_FALSE(processor.bridge.faults.hasPending());
 }
 
@@ -275,21 +277,20 @@ TEST_CASE("what a script's advance prints reaches the bridge, and a node's durat
 {
     SequenceTreeAudioProcessor processor;
 
-    const std::string printingAdvance = "class Traversal : defaultTraversal {\npublic:\n"
-                                        "    void main() {\n"
-                                        "        Node next = advance(1);\n"
-                                        "        playNote(next, next.pitch, next.duration, next.velocity);\n"
-                                        "    }\n"
-                                        "    Node advance(int numSteps) {\n"
-                                        "        print(\"advance\", current.duration);\n"
-                                        "        for child in children {\n"
-                                        "            if child != none {\n"
-                                        "                return child;\n"
-                                        "            }\n"
-                                        "        }\n"
-                                        "        return none;\n"
-                                        "    }\n"
-                                        "};\n";
+    const std::string printingAdvance = "local Traversal = {}\n"
+                                        "function Traversal.main(self)\n"
+                                        "    local next = advance(1)\n"
+                                        "    if next == nil then return end\n"
+                                        "    playNote(next, next.pitch, next.duration, next.velocity)\n"
+                                        "end\n"
+                                        "function Traversal.advance(self, numSteps)\n"
+                                        "    print('advance', current.duration)\n"
+                                        "    for _, child in children(current) do\n"
+                                        "        if child ~= nil then return child end\n"
+                                        "    end\n"
+                                        "    return nil\n"
+                                        "end\n"
+                                        "return Traversal\n";
 
     ScriptCompileResult compiled = compileTraversalScript(printingAdvance);
 
@@ -299,19 +300,19 @@ TEST_CASE("what a script's advance prints reaches the bridge, and a node's durat
 
     addPlayedChain(processor);
 
-    processor.snapshots.publishScript(std::make_shared<RTScript>(std::move(compiled.script)));
+    processor.snapshots.publishScript(compiled.program);
 
     playProcessor(processor);
 
     processor.bridge.console.drain([&received](const BridgeCommands::ConsoleCommand& command) { received.push_back(command); });
 
-    REQUIRE(received.size() >= 3);
+    REQUIRE_FALSE(received.empty());
+
+    const juce::String firstLine = processor.bridge.consoleText.read(received[0].textStart, received[0].textLength);
 
     CHECK(received[0].kind == BridgeCommands::ConsoleKind::Print);
-    CHECK(received[0].printKind == ScriptPrintKind::Text);
-    CHECK(received[1].printKind == ScriptPrintKind::Int);
-    CHECK(received[1].intValue == 0);
-    CHECK(received[2].printKind == ScriptPrintKind::LineEnd);
+    CHECK(received[0].printKind == ScriptPrintKind::Line);
+    CHECK(firstLine == "advance 0");
 }
 
 TEST_CASE("while the rules window follows playback, each walk's start and end reach the bridge in the order they happened", "[graph][script][console]")
@@ -359,8 +360,8 @@ TEST_CASE("a playing script that runs past its budget sends the fault and the fu
     SequenceTreeAudioProcessor processor;
 
     const std::string looping = traversalWithMain(
-        "        int spins = 0;\n"
-        "        while 1 { spins += 1; }");
+        "    local spins = 0\n"
+        "    while true do spins += 1 end");
 
     ScriptCompileResult compiled = compileTraversalScript(looping);
 
@@ -368,15 +369,11 @@ TEST_CASE("a playing script that runs past its budget sends the fault and the fu
 
     REQUIRE(compiled.succeeded());
 
-    const std::uint64_t generation = compiled.script.generation;
-
-    const std::shared_ptr<const RTScript::DebugInfo> debugInfo = compiled.script.debugInfo;
-
-    std::size_t stoppedFunction = 0;
+    const std::uint64_t generation = compiled.program->generation;
 
     addPlayedChain(processor);
 
-    processor.snapshots.publishScript(std::make_shared<RTScript>(std::move(compiled.script)));
+    processor.snapshots.publishScript(compiled.program);
 
     playProcessor(processor);
 
@@ -386,19 +383,13 @@ TEST_CASE("a playing script that runs past its budget sends the fault and the fu
 
     const ScriptFault& fault = received.front().fault;
 
-    for (std::size_t index = 0; index < debugInfo->functionEntries.size(); ++index) {
-        if (debugInfo->functionEntries[index] <= fault.callStack[0]) {
-            stoppedFunction = index;
-        }
-    }
-
     CHECK(fault.kind == ScriptFaultKind::StepBudgetExceeded);
     CHECK(fault.scriptGeneration == generation);
-    CHECK(fault.callDepth == 1);
-    CHECK(debugInfo->functionNames[stoppedFunction] == "main");
+    CHECK(fault.frameCount == 1);
+    CHECK(std::string(fault.frames[0].function.data()) == "main");
 }
 
-TEST_CASE("a block stops working through notes once their scripts have used its allowance of instructions, and the rest play late", "[playback][script]")
+TEST_CASE("a block stops working through notes once their scripts have used its allowance of safepoints, and the rest play late", "[playback][script]")
 {
     constexpr int childOffset = 100;
     constexpr int blockSize   = 512;
@@ -420,8 +411,8 @@ TEST_CASE("a block stops working through notes once their scripts have used its 
     NoteScheduler::ActiveNote dueNote;
 
     const std::string looping = traversalWithMain(
-        "        int spins = 0;\n"
-        "        while 1 { spins += 1; }");
+        "    local spins = 0\n"
+        "    while true do spins += 1 end");
 
     ScriptCompileResult compiled = compileTraversalScript(looping);
 
@@ -442,7 +433,7 @@ TEST_CASE("a block stops working through notes once their scripts have used its 
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    pool.script               = &compiled.script;
+    pool.script               = compiled.program.get();
     dueNote.nodeId            = rootId;
     dueNote.remainingSamples  = dueSample;
     dueNote.sound             = NoteScheduler::Sound::Silent;
@@ -465,7 +456,7 @@ TEST_CASE("a block stops working through notes once their scripts have used its 
     CHECK(budget.eventsDeferred);
 }
 
-TEST_CASE("a block rendered offline works through every due note, however many instructions their scripts run", "[playback][script]")
+TEST_CASE("a block rendered offline works through every due note, however many safepoints their scripts take", "[playback][script]")
 {
     constexpr int childOffset = 100;
     constexpr int blockSize   = 512;
@@ -487,8 +478,8 @@ TEST_CASE("a block rendered offline works through every due note, however many i
     NoteScheduler::ActiveNote dueNote;
 
     const std::string looping = traversalWithMain(
-        "        int spins = 0;\n"
-        "        while 1 { spins += 1; }");
+        "    local spins = 0\n"
+        "    while true do spins += 1 end");
 
     ScriptCompileResult compiled = compileTraversalScript(looping);
 
@@ -509,7 +500,7 @@ TEST_CASE("a block rendered offline works through every due note, however many i
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    pool.script              = &compiled.script;
+    pool.script              = compiled.program.get();
     dueNote.nodeId           = rootId;
     dueNote.remainingSamples = dueSample;
     dueNote.sound            = NoteScheduler::Sound::Silent;

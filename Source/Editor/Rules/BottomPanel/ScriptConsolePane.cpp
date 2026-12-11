@@ -48,7 +48,7 @@ void ScriptConsolePane::resized()
     }
 }
 
-void ScriptConsolePane::addCommand(const BridgeCommands::ConsoleCommand& command, const RulesDebugSession& session)
+void ScriptConsolePane::addCommand(const BridgeCommands::ConsoleCommand& command, const juce::String& text)
 {
     const bool isPrint = command.kind == BridgeCommands::ConsoleKind::Print;
 
@@ -57,7 +57,7 @@ void ScriptConsolePane::addCommand(const BridgeCommands::ConsoleCommand& command
     }
 
     if (isPrint && showUser) {
-        addPrint(command, session);
+        addPrint(command, text);
     }
 
     if (! isPrint && showRuntime) {
@@ -96,8 +96,6 @@ void ScriptConsolePane::configureToggles()
         showUser = ! showUser;
 
         userToggle.setSelected(showUser);
-
-        pendingLine.clear();
     };
 
     runtimeToggle.onClick = [this] {
@@ -125,21 +123,15 @@ void ScriptConsolePane::configureControls()
         paused = ! paused;
 
         pauseButton.setSelected(paused);
-
-        pendingLine.clear();
     };
 
     resetButton.onClick = [this] {
         log.clear();
-
-        pendingLine.clear();
     };
 }
 
-void ScriptConsolePane::addPrint(const BridgeCommands::ConsoleCommand& command, const RulesDebugSession& session)
+void ScriptConsolePane::addPrint(const BridgeCommands::ConsoleCommand& command, const juce::String& text)
 {
-    const juce::String piece = pieceText(command, session);
-
     juce::String runCategory = "run " + juce::String(command.runId);
 
     if (command.runId < 0) {
@@ -152,19 +144,7 @@ void ScriptConsolePane::addPrint(const BridgeCommands::ConsoleCommand& command, 
         return;
     }
 
-    if (command.printKind == ScriptPrintKind::LineEnd) {
-        log.append({ ArsNovaUI::LogConsoleView::Severity::Info, runCategory, pendingLine });
-
-        pendingLine.clear();
-
-        return;
-    }
-
-    if (pendingLine.isNotEmpty()) {
-        pendingLine << " ";
-    }
-
-    pendingLine << piece;
+    log.append({ ArsNovaUI::LogConsoleView::Severity::Info, runCategory, text });
 }
 
 void ScriptConsolePane::addTrace(const BridgeCommands::ConsoleCommand& command)
@@ -198,25 +178,3 @@ void ScriptConsolePane::addTrace(const BridgeCommands::ConsoleCommand& command)
     log.append({ ArsNovaUI::LogConsoleView::Severity::Muted, runCategory, text });
 }
 
-juce::String ScriptConsolePane::pieceText(const BridgeCommands::ConsoleCommand& command, const RulesDebugSession& session) const
-{
-    switch (command.printKind) {
-        case ScriptPrintKind::Text: return session.textAt(command.scriptGeneration, command.intValue);
-        case ScriptPrintKind::Int:  return juce::String           (command.intValue);
-        case ScriptPrintKind::Real: return juce::String           (command.realValue);
-        case ScriptPrintKind::Node: return "node #" + juce::String(command.intValue);
-
-        case ScriptPrintKind::Bool: {
-            if (command.intValue != 0) {
-                return "true";
-            }
-
-            return "false";
-        }
-
-        default:
-            break;
-    }
-
-    return {};
-}

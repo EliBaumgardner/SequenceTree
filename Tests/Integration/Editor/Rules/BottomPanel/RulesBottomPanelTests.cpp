@@ -9,13 +9,28 @@
 #include <cstddef>
 #include <memory>
 #include <signal.h>
+#include <string_view>
 
-static const char* const printingRule = "class Walk : defaultTraversal {\n"
-                                        "public:\n"
-                                        "    void main() {\n"
-                                        "        print(\"pitch\", 60);\n"
-                                        "    }\n"
-                                        "};\n";
+static const char* const printingRule = "local Walk = {}\n"
+                                        "function Walk.main(self)\n"
+                                        "    print('pitch', 60)\n"
+                                        "end\n"
+                                        "return Walk\n";
+
+static BridgeCommands::ConsoleCommand printedLine(AudioUIBridge& bridge, std::string_view text, std::uint64_t generation, std::uint64_t sequence)
+{
+    const int runId      = 3;
+    const int nodeId     = 1;
+    const int textLength = static_cast<int>(text.size());
+
+    BridgeCommands::ConsoleCommand command { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Line, generation, runId, 0, nodeId };
+
+    command.textStart  = bridge.consoleText.write(text).value();
+    command.textLength = textLength;
+    command.sequence   = sequence;
+
+    return command;
+}
 
 TEST_CASE("a compile fills the rules drawer's Errors pane and counts its errors on the tab", "[editor][rules][bottompanel]")
 {
@@ -104,7 +119,7 @@ TEST_CASE("clicking the rules drawer's status line opens the Errors pane for a p
     CHECK(panel.drawer.activeTab == RulesBottomPanel::errorsTab);
     CHECK(panel.errorLogPane.isVisible());
 
-    panel.showStatus("12 instructions - live", ArsNovaUI::BottomDrawer::StatusTone::Success);
+    panel.showStatus("compiled to 120 bytes - live", ArsNovaUI::BottomDrawer::StatusTone::Success);
     panel.drawer.onStatusClicked();
 
     CHECK(panel.drawer.activeTab == RulesBottomPanel::consoleTab);
@@ -113,7 +128,7 @@ TEST_CASE("clicking the rules drawer's status line opens the Errors pane for a p
     panel.setLookAndFeel(nullptr);
 }
 
-TEST_CASE("what the playing script prints reaches the Console as one line with its text read back", "[editor][rules][bottompanel][console]")
+TEST_CASE("what the playing script prints reaches the Console as one line, its text read from the bridge's ring", "[editor][rules][bottompanel][console]")
 {
     TraversalRuleState ruleState;
 
@@ -142,18 +157,12 @@ TEST_CASE("what the playing script prints reaches the Console as one line with i
 
     const std::uint64_t generation = publisher.getPublished()->traversalScript->generation;
 
-    const BridgeCommands::ConsoleCommand text    { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Text, generation, 3, 0, 1, 0 };
-    const BridgeCommands::ConsoleCommand number  { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Int, generation, 3, 0, 1, 60 };
-    const BridgeCommands::ConsoleCommand lineEnd { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::LineEnd, generation, 3, 0, 1, 0 };
-
     REQUIRE_FALSE(panel.consolePane.log.entries.empty());
 
     CHECK(panel.consolePane.log.entries.back().text.contains("is playing"));
     CHECK(panel.debugSession.liveGeneration == generation);
 
-    bridge.console.push(text);
-    bridge.console.push(number);
-    bridge.console.push(lineEnd);
+    bridge.console.push(printedLine(bridge, "pitch 60", generation, 0));
 
     panel.drainBridge();
 
@@ -189,19 +198,18 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
 
     REQUIRE(publisher.publishActiveTraversalRule().succeeded());
 
-    const RTScript& script = *publisher.getPublished()->traversalScript;
+    const ScriptProgram& script = *publisher.getPublished()->traversalScript;
 
-    const std::size_t mainIndex = static_cast<std::size_t>(script.mainFunction);
-    const int         mainEntry = script.functions[mainIndex].entry;
-    const std::size_t entryLine = static_cast<std::size_t>(mainEntry);
-    const int         mainLine  = script.debugInfo->instructionLines[entryLine];
+    const int printLine = 3;
 
     BridgeCommands::RuntimeFaultCommand command;
 
     command.fault.kind             = ScriptFaultKind::StepBudgetExceeded;
     command.fault.scriptGeneration = script.generation;
-    command.fault.callStack[0]     = mainEntry;
-    command.fault.callDepth        = 1;
+    command.fault.frames[0].line   = printLine;
+    command.fault.frameCount       = 1;
+
+    std::ranges::copy(std::string_view("main"), command.fault.frames[0].function.begin());
 
     const std::size_t consoleLinesBefore = panel.consolePane.log.entries.size();
 
@@ -215,7 +223,7 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
 
     CHECK(panel.errorLogPane.faults.front().repeatCount == 2);
     CHECK(panel.errorLogPane.rowList.rows[1].text == "at main()");
-    CHECK(panel.errorLogPane.locations[1].line == mainLine);
+    CHECK(panel.errorLogPane.locations[1].line == printLine);
     CHECK(panel.errorLogPane.locations[1].ruleId == ruleState.activeRuleId);
     CHECK(panel.drawer.tabs[RulesBottomPanel::errorsTab].badgeCount == 1);
     CHECK(panel.drawer.statusText == "1 runtime fault");
@@ -382,7 +390,7 @@ TEST_CASE("a fault from a script that has since been replaced is not shown", "[e
 
     staleFault.fault.kind             = ScriptFaultKind::StepBudgetExceeded;
     staleFault.fault.scriptGeneration = replacedGeneration;
-    staleFault.fault.callDepth        = 1;
+    staleFault.fault.frameCount       = 1;
 
     panel.debugSession.liveGeneration = liveGeneration;
 
@@ -394,53 +402,6 @@ TEST_CASE("a fault from a script that has since been replaced is not shown", "[e
     CHECK(panel.drawer.tabs[RulesBottomPanel::errorsTab].badgeCount == 0);
 }
 
-TEST_CASE("a print cut short by a fault is not joined onto the next print", "[editor][rules][bottompanel]")
-{
-    TraversalRuleState ruleState;
-
-    AudioSnapshotPublisher publisher { ruleState };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    ArsNovaUI::TerminalSession terminalSession;
-
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
-
-    const int cutValue  = 1;
-    const int nextValue = 2;
-
-    BridgeCommands::ConsoleCommand cutPiece  { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Int, 0, 0, 0, -1, cutValue, 0.0, 0 };
-    BridgeCommands::ConsoleCommand nextPiece { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Int, 0, 0, 0, -1, nextValue, 0.0, 2 };
-    BridgeCommands::ConsoleCommand lineEnd   { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::LineEnd, 0, 0, 0, -1, 0, 0.0, 3 };
-
-    BridgeCommands::RuntimeFaultCommand fault;
-
-    fault.fault.kind      = ScriptFaultKind::StepBudgetExceeded;
-    fault.fault.callDepth = 1;
-    fault.sequence        = 1;
-
-    bridge.console.push(cutPiece);
-    bridge.console.push(nextPiece);
-    bridge.console.push(lineEnd);
-
-    bridge.faults.push(fault);
-
-    panel.drainBridge();
-
-    REQUIRE_FALSE(panel.consolePane.log.entries.empty());
-
-    CHECK(panel.consolePane.log.entries.back().text == juce::String(nextValue));
-}
 
 TEST_CASE("the drawer writes the current problems and the Console's lines into an opened workspace", "[editor][rules][bottompanel][workspace]")
 {
@@ -518,21 +479,15 @@ TEST_CASE("the Console shows prints and faults in the order the audio thread sen
 
     REQUIRE(publisher.publishActiveTraversalRule().succeeded());
 
-    const RTScript& script = *publisher.getPublished()->traversalScript;
-
-    const std::size_t mainIndex = static_cast<std::size_t>(script.mainFunction);
-
-    const BridgeCommands::ConsoleCommand number  { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Int, script.generation, 3, 0, 1, 60, 0.0, 2 };
-    const BridgeCommands::ConsoleCommand lineEnd { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::LineEnd, script.generation, 3, 0, 1, 0, 0.0, 3 };
+    const ScriptProgram& script = *publisher.getPublished()->traversalScript;
 
     fault.fault.kind             = ScriptFaultKind::StepBudgetExceeded;
     fault.fault.scriptGeneration = script.generation;
-    fault.fault.callStack[0]     = script.functions[mainIndex].entry;
-    fault.fault.callDepth        = 1;
+    fault.fault.frames[0].line   = 3;
+    fault.fault.frameCount       = 1;
     fault.sequence               = 1;
 
-    bridge.console.push(number);
-    bridge.console.push(lineEnd);
+    bridge.console.push(printedLine(bridge, "60", script.generation, 2));
     bridge.faults.push(fault);
 
     panel.drainBridge();
@@ -639,13 +594,9 @@ TEST_CASE("a print from a script that no walk is stepping is labelled script in 
 
     ScriptConsolePane consolePane;
 
-    RulesDebugSession session;
+    const BridgeCommands::ConsoleCommand line { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Line, 0, noRun, 0, 1 };
 
-    const BridgeCommands::ConsoleCommand number  { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Int, 0, noRun, 0, 1, pitch };
-    const BridgeCommands::ConsoleCommand lineEnd { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::LineEnd, 0, noRun, 0, 1, 0 };
-
-    consolePane.addCommand(number, session);
-    consolePane.addCommand(lineEnd, session);
+    consolePane.addCommand(line, juce::String(pitch));
 
     REQUIRE_FALSE(consolePane.log.entries.empty());
 

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Core/Model/GraphSnapshot.h"
-#include "Core/Script/RTScript.h"
-#include "Processor/Document/TraversalRuleState.h"
 #include "Core/Script/ScriptCompiler.h"
+#include "Core/Script/ScriptProgram.h"
+#include "Processor/Document/TraversalRuleState.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -23,12 +23,15 @@
     playback whether or not the rules window is open. It republishes only when the playing rule or
     its text has actually changed - at once, or shortly after typing pauses - so editing other rules
     never resets the playing script's variables. Each script it publishes is announced, with the
-    rule it came from, to whoever listens, which is how the rules window learns the debug table of
-    the script that plays.
+    rule it came from, to whoever listens, which is how the rules window learns which rule the
+    prints and faults of the playing script belong to.
 
+    The compiled script is a Luau program the audio thread changes as it runs, so a snapshot holds
+    it by shared pointer and every snapshot published until the next compile holds the same one.
     The audio thread must never free memory, so a replaced snapshot is freed only when no block is
-    running, and is kept until a later publish otherwise. The processor owns it, and publishing
-    happens on the message thread only.
+    running, and is kept until a later publish otherwise; a program is closed when the last
+    snapshot holding it is freed. The processor owns it, and publishing happens on the message
+    thread only.
 */
 
 struct GraphUpdate {
@@ -41,7 +44,7 @@ struct GraphUpdate {
 struct Snapshot {
 
     std::shared_ptr<GraphSnapshot::NodeMap> globalNodes;
-    std::shared_ptr<RTScript>               traversalScript;
+    std::shared_ptr<ScriptProgram>          traversalScript;
 
     std::uint64_t generation = 0;
 };
@@ -66,7 +69,7 @@ public:
     }
 
     void publish      (std::shared_ptr<Snapshot> snapshot);
-    void publishScript(std::shared_ptr<RTScript> script);
+    void publishScript(std::shared_ptr<ScriptProgram> script);
     void publishGraphs(std::vector<GraphUpdate> updates);
 
     void releaseRetiredSnapshots();
@@ -77,7 +80,7 @@ public:
 
     const Snapshot* getPublished() const { return publishedSnapshot.get(); }
 
-    std::function<void(int, const RTScript&)> onScriptPublished;
+    std::function<void(int, const ScriptProgram&)> onScriptPublished;
 
 private:
 

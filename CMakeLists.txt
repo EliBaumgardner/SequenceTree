@@ -19,6 +19,28 @@ add_subdirectory(JUCE)
 set(ARSNOVAUI_PATH "${CMAKE_CURRENT_SOURCE_DIR}/ArsNovaUI" CACHE PATH "Checkout of the ArsNovaUI library")
 add_subdirectory(${ARSNOVAUI_PATH} ${CMAKE_CURRENT_BINARY_DIR}/ArsNovaUI)
 
+set(LUAU_BUILD_CLI   OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(Luau EXCLUDE_FROM_ALL)
+target_compile_definitions(Luau.VM PUBLIC LUA_USE_LONGJMP=1)
+
+# Luau's VM writes every error message, lua_pushfstring and string.format with the C library's
+# vsnprintf and snprintf, which lock the process's locale on macOS, so a script that faults or formats
+# text during playback would take a lock on the audio thread. The VM alone is compiled with those two
+# names pointed at SequenceTree's lock-free formatter (Source/Core/Script/ScriptTextFormat.cpp);
+# Luau's own source is left unchanged. _FORTIFY_SOURCE is off for the VM because the fortified
+# headers redefine vsnprintf and would undo the redirect in optimised builds.
+add_library(SequenceTreeLuauFormat STATIC Source/Core/Script/ScriptTextFormat.cpp)
+target_compile_features(SequenceTreeLuauFormat PRIVATE cxx_std_23)
+set_target_properties(SequenceTreeLuauFormat PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(Luau.VM PRIVATE vsnprintf=sequenceTreeFormat snprintf=sequenceTreePrint _FORTIFY_SOURCE=0)
+target_link_libraries(Luau.VM PUBLIC SequenceTreeLuauFormat)
+set_target_properties(Luau.Common Luau.Ast Luau.Bytecode Luau.Compiler Luau.VM Luau.Inliner Luau.Config Luau.Analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+add_library(tlsf STATIC tlsf/tlsf.c)
+target_include_directories(tlsf PUBLIC tlsf)
+set_target_properties(tlsf PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Add your plugin
 juce_add_plugin(SequenceTree
         PRODUCT_NAME "SequenceTree"
@@ -51,20 +73,16 @@ target_compile_definitions(SequenceTree PUBLIC
 )
 
 add_library(SequenceTreeCore STATIC
-        Source/Core/Script/Emitter/ScriptCodeWriter.cpp
-        Source/Core/Script/Emitter/ScriptEmitter.cpp
-        Source/Core/Script/Emitter/ScriptExpressionEmitter.cpp
-        Source/Core/Script/Emitter/ScriptStatementEmitter.cpp
-        Source/Core/Script/Emitter/ScriptSymbols.cpp
-        Source/Core/Script/Emitter/ScriptTypes.cpp
         Source/Core/Script/ScriptCompiler.cpp
-        Source/Core/Script/ScriptLexer.cpp
-        Source/Core/Script/ScriptParser.cpp
+        Source/Core/Script/ScriptMemoryPool.cpp
+        Source/Core/Script/ScriptProgram.cpp
+        Source/Core/Script/ScriptTypeChecker.cpp
         Source/Core/Traversal/ChildSelector.cpp
         Source/Core/Traversal/ModulatorWalk.cpp
         Source/Core/Traversal/NodeRowMap.cpp
         Source/Core/Traversal/NodeRowSlab.cpp
         Source/Core/Traversal/NodeStateTable.cpp
+        Source/Core/Traversal/ScriptBindings.cpp
         Source/Core/Traversal/ScriptRun.cpp
         Source/Core/Traversal/TraversalLogic.cpp
         Source/Core/Traversal/TraversalPool.cpp
@@ -74,6 +92,7 @@ add_library(SequenceTreeCore STATIC
 
 target_compile_features(SequenceTreeCore PUBLIC cxx_std_23)
 target_include_directories(SequenceTreeCore PUBLIC Source)
+target_include_directories(SequenceTreeLuauFormat PUBLIC Source)
 set_target_properties(SequenceTreeCore PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 
 if(MSVC)
@@ -81,6 +100,9 @@ if(MSVC)
 else()
     target_compile_options(SequenceTreeCore PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
+
+target_link_libraries(SequenceTreeCore PUBLIC Luau.VM Luau.Compiler Luau.Ast tlsf)
+target_link_libraries(SequenceTreeCore PRIVATE Luau.Analysis Luau.Config)
 
 target_link_libraries(SequenceTreeCore PRIVATE
         juce::juce_recommended_config_flags
@@ -124,6 +146,7 @@ set(SEQUENCETREE_SOURCES
 
         Source/Processor/Playback/TraversalSession.cpp
         Source/Processor/Channels/AudioUIBridge.cpp
+        Source/Processor/Channels/ConsoleTextRing.cpp
         Source/Processor/Channels/VirtualMidiOutput.cpp
         Source/Processor/Channels/HostTestPort.cpp
         Source/Editor/PluginEditor.cpp
@@ -256,10 +279,12 @@ add_executable(SequenceTree_Tests
         Tests/Unit/Traversal/PreviewWalkTests.cpp
         Tests/Unit/Traversal/NodeStateTableTests.cpp
         Tests/Unit/Script/ScriptCompileTests.cpp
-        Tests/Unit/Script/ScriptLanguageTests.cpp
+        Tests/Unit/Script/ScriptMemoryPoolTests.cpp
         Tests/Unit/Script/ScriptRunTests.cpp
         Tests/Unit/Script/ScriptLimitTests.cpp
         Tests/Unit/Script/ScriptConsoleTests.cpp
+        Tests/Unit/Script/ScriptTypeCheckTests.cpp
+        Tests/Unit/Script/ScriptTextFormatTests.cpp
 )
 
 target_compile_features(SequenceTree_Tests PRIVATE cxx_std_23)
@@ -339,7 +364,7 @@ target_include_directories(SequenceTree_GraphTests PRIVATE Source Tests JUCE/mod
 
 target_compile_definitions(SequenceTree_GraphTests PRIVATE SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
 
-target_link_libraries(SequenceTree_GraphTests PRIVATE SequenceTree ArsNovaUIVterm Catch2::Catch2)
+target_link_libraries(SequenceTree_GraphTests PRIVATE SequenceTree SequenceTreeCore ArsNovaUIVterm Catch2::Catch2)
 
 catch_discover_tests(SequenceTree_GraphTests DISCOVERY_MODE PRE_TEST)
 
@@ -359,7 +384,7 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
 
     target_include_directories(SequenceTree_RealtimeTests PRIVATE Source Tests JUCE/modules ${ARSNOVAUI_PATH})
 
-    target_link_libraries(SequenceTree_RealtimeTests PRIVATE SequenceTree ArsNovaUIVterm Catch2::Catch2)
+    target_link_libraries(SequenceTree_RealtimeTests PRIVATE SequenceTree SequenceTreeCore ArsNovaUIVterm Catch2::Catch2)
 
     catch_discover_tests(SequenceTree_RealtimeTests DISCOVERY_MODE PRE_TEST)
 endif()

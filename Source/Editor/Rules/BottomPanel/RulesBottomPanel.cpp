@@ -29,7 +29,7 @@ RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotP
     bridge.consoleEventsDeferred.store(false);
     bridge.consoleFlagStartsRushed.store(false);
 
-    bridge.console.drain([](const BridgeCommands::ConsoleCommand&) {});
+    bridge.console.drain([this](const BridgeCommands::ConsoleCommand& command) { readConsoleText(command); });
     bridge.faults.drain([](const BridgeCommands::RuntimeFaultCommand&) {});
 
     if (published != nullptr && published->traversalScript != nullptr) {
@@ -60,7 +60,9 @@ void RulesBottomPanel::resized()
 
 void RulesBottomPanel::showCompileResult(int ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics)
 {
-    const int errorCount = static_cast<int>(diagnostics.size());
+    const auto isError = [] (const ScriptDiagnostic& diagnostic) { return diagnostic.severity == ScriptDiagnostic::Severity::Error; };
+
+    const int errorCount = static_cast<int>(std::ranges::count_if(diagnostics, isError));
 
     const juce::String failedText = "'" + ruleName + "' does not compile (errors: " + juce::String(errorCount) + ")";
 
@@ -101,17 +103,13 @@ void RulesBottomPanel::drainBridge()
     drainedConsole.clear();
     drainedFaults.clear();
 
-    bridge.console.drain([this](const BridgeCommands::ConsoleCommand& command) { drainedConsole.push_back(command); });
+    bridge.console.drain([this](const BridgeCommands::ConsoleCommand& command) { drainedConsole.push_back({ command, readConsoleText(command) }); });
     bridge.faults.drain([this](const BridgeCommands::RuntimeFaultCommand& command) { drainedFaults.push_back(command); });
 
     const std::size_t consoleCount = drainedConsole.size();
     const std::size_t faultCount   = drainedFaults.size();
 
     deliverDrained();
-
-    if (consoleDropped) {
-        consolePane.pendingLine.clear();
-    }
 
     if (faultCount > 0) {
         errorLogPane.rebuildRows();
@@ -173,7 +171,7 @@ void RulesBottomPanel::timerCallback()
 
 void RulesBottomPanel::configureCallbacks()
 {
-    snapshots.onScriptPublished = [this](int ruleId, const RTScript& script) { scriptPublished(ruleId, script); };
+    snapshots.onScriptPublished = [this](int ruleId, const ScriptProgram& script) { scriptPublished(ruleId, script); };
 
     consolePane.onOpenErrorLogRequested = [this](int) { drawer.showTab(errorsTab); };
 
@@ -237,15 +235,26 @@ void RulesBottomPanel::showFault(const BridgeCommands::RuntimeFaultCommand& comm
         return;
     }
 
-    const RulesDebugSession::Frame frame = debugSession.frameAt(command.fault.scriptGeneration, command.fault.callStack[0]);
+    const RulesDebugSession::Entry* const entry  = debugSession.find(command.fault.scriptGeneration);
+    const std::vector<RulesDebugSession::Frame> frames = debugSession.framesOf(command.fault);
 
-    const int faultIndex = errorLogPane.addFault(command, debugSession, ruleName(frame.ruleId));
+    int ruleId = -1;
+
+    juce::String text = ErrorLogPane::faultReason(command.fault);
+
+    if (entry != nullptr) {
+        ruleId = entry->ruleId;
+    }
+
+    if (! frames.empty()) {
+        text << " at Ln " << juce::String(frames.front().line);
+    }
+
+    text << " - click to see the trace";
+
+    const int faultIndex = errorLogPane.addFault(command, debugSession, ruleName(ruleId));
 
     const std::size_t addedIndex = static_cast<std::size_t>(faultIndex);
-
-    const juce::String text = ErrorLogPane::faultReason(command.fault.kind) + " at Ln " + juce::String(frame.line) + " - click to see the trace";
-
-    consolePane.pendingLine.clear();
 
     if (errorLogPane.faults[addedIndex].repeatCount == 1) {
         consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Error, "fault", text, faultIndex });
@@ -262,10 +271,10 @@ void RulesBottomPanel::deliverDrained()
 
     while (consoleIndex < consoleCount || faultIndex < faultCount) {
         const bool faultsLeft   = faultIndex < faultCount;
-        const bool consoleFirst = consoleIndex < consoleCount && (! faultsLeft || drainedConsole[consoleIndex].sequence < drainedFaults[faultIndex].sequence);
+        const bool consoleFirst = consoleIndex < consoleCount && (! faultsLeft || drainedConsole[consoleIndex].command.sequence < drainedFaults[faultIndex].sequence);
 
         if (consoleFirst) {
-            consolePane.addCommand(drainedConsole[consoleIndex], debugSession);
+            consolePane.addCommand(drainedConsole[consoleIndex].command, drainedConsole[consoleIndex].text);
 
             ++consoleIndex;
         }
@@ -308,13 +317,11 @@ void RulesBottomPanel::reportPlayback()
     wasPlaying = playingNow;
 }
 
-void RulesBottomPanel::scriptPublished(int ruleId, const RTScript& script)
+void RulesBottomPanel::scriptPublished(int ruleId, const ScriptProgram& script)
 {
-    const int instructionTotal = static_cast<int>(script.instructions.size());
+    const juce::String text = "'" + ruleName(ruleId) + "' is playing";
 
-    const juce::String text = "'" + ruleName(ruleId) + "' is playing (" + juce::String(instructionTotal) + " instructions)";
-
-    debugSession.remember(script.generation, ruleId, script.debugInfo);
+    debugSession.remember(script.generation, ruleId);
 
     errorLogPane.clearStaleFaults(script.generation);
 
@@ -356,4 +363,15 @@ juce::String RulesBottomPanel::ruleName(int ruleId) const
     const RuleProperties properties(rule);
 
     return properties.ruleName;
+}
+
+juce::String RulesBottomPanel::readConsoleText(const BridgeCommands::ConsoleCommand& command)
+{
+    const bool carriesText = command.kind == BridgeCommands::ConsoleKind::Print && command.printKind == ScriptPrintKind::Line;
+
+    if (! carriesText) {
+        return {};
+    }
+
+    return bridge.consoleText.read(command.textStart, command.textLength);
 }

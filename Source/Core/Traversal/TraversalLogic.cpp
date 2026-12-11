@@ -84,7 +84,7 @@ void TraversalLogic::advance(const GraphSnapshot::NodeMap& nodes, int steps)
         return;
     }
 
-    if (script != nullptr && script->advanceFunction != -1) {
+    if (script != nullptr && script->advanceRef != LUA_NOREF) {
         advanceByScript(nodes, *targetNode, steps, deadEndState);
 
         return;
@@ -243,12 +243,16 @@ TraversalLogic::StepResult TraversalLogic::handleNodeEvent(const GraphSnapshot::
 ScriptRunContext TraversalLogic::makeScriptContext(const GraphSnapshot::NodeMap& nodes, Walk walk, ScriptWrites writes,
                                                    ScriptHost* host) noexcept [[clang::nonblocking]]
 {
-    ScriptRunContext context { *script, nodes, childSelector.nodeState, scriptMembers, traversal.key,
-                               static_cast<int>(childSelector.selectionRandom >> 1), primary.target, NodeStateSlot::Count,
-                               &ChildSelector::isAdvanceableChild, writes, host, sharedGlobals, scriptRuns };
+    const int randomValue = static_cast<int>(childSelector.selectionRandom >> 1);
 
-    const std::size_t memberCount = std::min(script->memberDefaults.size(), scriptMembers.size());
-    const std::size_t globalCount = std::min(script->globalDefaults.size(), scriptMembers.size());
+    int sharedSlot = -1;
+
+    if (sharedGlobals != nullptr) {
+        sharedSlot = sharedGlobals->slot;
+    }
+
+    ScriptRunContext context { *script, nodes, childSelector.nodeState, traversal.key, randomValue, primary.target, NodeStateSlot::Count,
+                               &ChildSelector::isAdvanceableChild, writes, host, scriptSlot, sharedSlot, scriptSafepoints };
 
     if (walk == Walk::Modulator) {
         context.currentNodeId = mod.walker.target;
@@ -262,23 +266,15 @@ ScriptRunContext TraversalLogic::makeScriptContext(const GraphSnapshot::NodeMap&
     initialContext.host   = reportHost;
 
     if (sharedGlobals != nullptr && sharedGlobals->generation != script->generation) {
-        sharedGlobals->values.fill(0);
-
-        std::copy_n(script->globalDefaults.begin(), globalCount, sharedGlobals->values.begin());
-
         sharedGlobals->generation = script->generation;
 
-        ScriptRun(initialContext).call(script->globalInitFunction, {});
+        ScriptRun(initialContext).start(ScriptTable::Shared);
     }
 
     if (membersGeneration != script->generation) {
-        scriptMembers.fill(0);
-
-        std::copy_n(script->memberDefaults.begin(), memberCount, scriptMembers.begin());
-
         membersGeneration = script->generation;
 
-        ScriptRun(initialContext).call(script->memberInitFunction, {});
+        ScriptRun(initialContext).start(ScriptTable::Traversal);
     }
 
     return context;
@@ -290,12 +286,12 @@ const GraphSnapshot::Node* TraversalLogic::peekNextTarget(const GraphSnapshot::N
 
     const GraphSnapshot::Node* const targetNode = nodes.find(primary.target);
 
-    if (script != nullptr && script->advanceFunction != -1) {
+    if (script != nullptr && script->advanceRef != LUA_NOREF) {
         ScriptRun run(makeScriptContext(nodes, Walk::Primary, ScriptWrites::Trial, nullptr));
 
         const int scriptArguments[] = { 1 };
 
-        const GraphSnapshot::Node* const scriptTarget = nodes.find(run.call(script->advanceFunction, scriptArguments));
+        const GraphSnapshot::Node* const scriptTarget = nodes.find(run.call(script->advanceRef, scriptArguments));
 
         if (scriptTarget == nullptr || scriptTarget->nodeID == primary.target) {
             return nullptr;
@@ -356,7 +352,7 @@ const GraphSnapshot::Node* TraversalLogic::peekNextTarget(const GraphSnapshot::N
 
 const GraphSnapshot::Node* TraversalLogic::decideNextModulator(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
 {
-    const bool scriptAdvances = script != nullptr && script->advanceFunction != -1;
+    const bool scriptAdvances = script != nullptr && script->advanceRef != LUA_NOREF;
 
     const bool needsDecision = mod.decidedTarget == -1 && mod.isActive() && mod.walker.target != -1
                             && nodes.find(mod.walker.target) != nullptr;
@@ -368,7 +364,7 @@ const GraphSnapshot::Node* TraversalLogic::decideNextModulator(const GraphSnapsh
 
         const int scriptArguments[] = { 1 };
 
-        scriptChoice = run.call(script->advanceFunction, scriptArguments);
+        scriptChoice = run.call(script->advanceRef, scriptArguments);
     }
 
     if (needsDecision) {
@@ -533,7 +529,7 @@ void TraversalLogic::advanceByScript(const GraphSnapshot::NodeMap& nodes, const 
 
     ScriptRun run(makeScriptContext(nodes, Walk::Primary, ScriptWrites::Commit, reportHost));
 
-    const int chosenId = run.call(script->advanceFunction, scriptArguments);
+    const int chosenId = run.call(script->advanceRef, scriptArguments);
 
     const GraphSnapshot::Node*       const chosenNode = nodes.find(chosenId);
     const GraphSnapshot::Connection* const connection = leavingNode.findConnection(chosenId);

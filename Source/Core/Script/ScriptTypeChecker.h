@@ -1,0 +1,35 @@
+#pragma once
+
+#include "Luau/FileResolver.h"
+#include "ScriptCompiler.h"
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+/*
+    Luau's type checker run over one traversal script, in strict mode, with the types of
+    everything the bindings offer loaded from the declarations file, so a misspelt node property
+    or a value of the wrong kind is found while the script is written. What it finds comes back as
+    warnings: they are shown where the script is edited but never stop a script from playing, since
+    strict checking also questions scripts that play correctly. It hands the checker the script's
+    text itself, as the only file the checker can read.
+
+    The compiler runs one on every check, after the grammar has read without errors.
+*/
+
+class ScriptTypeChecker : public Luau::FileResolver
+{
+public:
+
+    explicit ScriptTypeChecker(const std::string& scriptSource);
+
+    std::optional<Luau::SourceCode> readSource(const Luau::ModuleName& name) override;
+
+    void check(std::vector<ScriptDiagnostic>& diagnostics);
+
+    static constexpr std::string_view moduleName = "rule";
+
+    std::string source;
+};

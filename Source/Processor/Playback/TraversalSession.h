@@ -8,7 +8,7 @@
 #include "DispatchContext.h"
 #include "Processor/Playback/Dispatch/TraversalDispatcher.h"
 #include "Core/Model/GraphSnapshot.h"
-#include "Core/Script/RTScript.h"
+#include "Core/Script/ScriptProgram.h"
 #include <atomic>
 #include <cstdint>
 
@@ -37,7 +37,7 @@ public:
     TraversalSession(EventManager& eventManager, EventManager& previewEventManager);
 
     void clearTraversals ()                         noexcept [[clang::nonblocking]];
-    void setTraversalScript(const RTScript* script) noexcept [[clang::nonblocking]];
+    void setTraversalScript(ScriptProgram* script) noexcept [[clang::nonblocking]];
 
     void silenceAllNotes     (juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
     void suspendActiveNotes  (juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];

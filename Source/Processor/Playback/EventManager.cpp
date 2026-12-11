@@ -31,16 +31,16 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
     const double blockLength  = static_cast<double>(numSamples);
     const double blockSeconds = blockLength / context.sampleRate;
 
-    const std::int64_t scriptStepAllowance = static_cast<std::int64_t>(scriptStepsPerSecond * blockSeconds);
+    const std::int64_t scriptSafepointAllowance = static_cast<std::int64_t>(scriptSafepointsPerSecond * blockSeconds);
 
     const bool isHeard     = context.output == NoteOutput::Heard;
     const bool hasDeadline = ! context.renderedOffline;
 
     const auto isDueInBlock = [blockLength](const FlagScheduler::PendingStart& pending) { return pending.active && pending.remainingSamples < blockLength; };
 
-    ScriptRunStack& scriptRuns = context.traversalMap.scriptRuns;
+    std::int64_t& scriptSafepoints = context.traversalMap.scriptSafepoints;
 
-    scriptRuns.stepsTaken = 0;
+    scriptSafepoints = 0;
 
     if (checkedGraphGeneration != context.graphGeneration) {
         handleOrphanNotes(context);
@@ -50,7 +50,7 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
 
     for (int eventsProcessed = 0; eventsProcessed < maxEventsPerBlock; ++eventsProcessed)
     {
-        if (hasDeadline && scriptRuns.stepsTaken >= scriptStepAllowance) {
+        if (hasDeadline && scriptSafepoints >= scriptSafepointAllowance) {
             break;
         }
 

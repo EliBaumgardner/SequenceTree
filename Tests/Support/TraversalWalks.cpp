@@ -8,9 +8,9 @@
 #include "Core/Traversal/TraversalPool.h"
 #include "Core/Script/ScriptCompiler.h"
 
-std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, const RTScript* script)
+std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script)
 {
-    ScriptRunStack runs;
+    std::int64_t safepoints = 0;
 
     NodeRowSlab rows(ownRowCapacity);
 
@@ -20,8 +20,8 @@ std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, in
 
     logic.reset(rootId, TraversalInfo::Settings {});
 
-    logic.script     = script;
-    logic.scriptRuns = &runs;
+    logic.script           = script;
+    logic.scriptSafepoints = &safepoints;
     logic.begin(nodes, rootId, 0);
 
     std::vector<int> visited { logic.primary.target };
@@ -43,11 +43,11 @@ std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, in
     return visited;
 }
 
-std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, const RTScript* script)
+std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, ScriptProgram* script)
 {
     const int hostId = 0;
 
-    ScriptRunStack runs;
+    std::int64_t safepoints = 0;
 
     NodeRowSlab rows(ownRowCapacity);
 
@@ -56,8 +56,8 @@ std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulato
     logic.childSelector.nodeState.bind(rows, 0);
 
     logic.reset(hostId, TraversalInfo::Settings {});
-    logic.script     = script;
-    logic.scriptRuns = &runs;
+    logic.script           = script;
+    logic.scriptSafepoints = &safepoints;
 
     logic.mod.activate(modulatorRootId, hostId);
 
@@ -122,43 +122,37 @@ std::vector<int> walkPreview(const GraphSnapshot::NodeMap& nodes, int startId, i
     return visited;
 }
 
-RTScript compileScript(const char* source)
-{
-    ScriptCompileResult compiled = compileTraversalScript(source);
-
-    REQUIRE(compiled.succeeded());
-
-    return compiled.script;
-}
-
 const char* const countingAdvanceSource =
-    "class Traversal : defaultTraversal {\n"
-    "public:\n"
-    "    Node advance(int numSteps) {\n"
-    "        current.count += 1;\n"
-    "        int maxLimit = 0;\n"
-    "        for child in children {\n"
-    "            if child.eligible and current.count % child.limit == 0 and child.limit > maxLimit {\n"
-    "                maxLimit = child.limit;\n"
-    "            }\n"
-    "        }\n"
-    "        int totalWeight = 0;\n"
-    "        for child in children {\n"
-    "            if child.eligible and current.count % child.limit == 0 and child.limit == maxLimit {\n"
-    "                totalWeight += child.probability;\n"
-    "            }\n"
-    "        }\n"
-    "        if totalWeight <= 0 { return none; }\n"
-    "        int span = totalWeight;\n"
-    "        if span < 100 { span = 100; }\n"
-    "        int pick = traversal.random % span;\n"
-    "        int running = 0;\n"
-    "        for child in children {\n"
-    "            if child.eligible and current.count % child.limit == 0 and child.limit == maxLimit {\n"
-    "                running += child.probability;\n"
-    "                if pick < running { return child; }\n"
-    "            }\n"
-    "        }\n"
-    "        return none;\n"
-    "    }\n"
-    "};\n";
+    "local Traversal = {}\n"
+    "\n"
+    "local function takes(child)\n"
+    "    return child ~= nil and current.count % child.limit == 0\n"
+    "end\n"
+    "\n"
+    "function Traversal.advance(self, numSteps)\n"
+    "    current.count += 1\n"
+    "    local maxLimit = 0\n"
+    "    for _, child in children(current) do\n"
+    "        if takes(child) and child.limit > maxLimit then\n"
+    "            maxLimit = child.limit\n"
+    "        end\n"
+    "    end\n"
+    "    local totalWeight = 0\n"
+    "    for _, child in children(current) do\n"
+    "        if takes(child) and child.limit == maxLimit then\n"
+    "            totalWeight += child.probability\n"
+    "        end\n"
+    "    end\n"
+    "    if totalWeight <= 0 then return nil end\n"
+    "    local pick = traversal.random % math.max(totalWeight, 100)\n"
+    "    local running = 0\n"
+    "    for _, child in children(current) do\n"
+    "        if takes(child) and child.limit == maxLimit then\n"
+    "            running += child.probability\n"
+    "            if pick < running then return child end\n"
+    "        end\n"
+    "    end\n"
+    "    return nil\n"
+    "end\n"
+    "\n"
+    "return Traversal\n";

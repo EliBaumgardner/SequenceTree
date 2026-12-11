@@ -47,12 +47,17 @@ void ErrorLogPane::showDiagnostics(int ruleId, const juce::String& ruleName, con
     compileLocations.clear();
 
     for (const ScriptDiagnostic& diagnostic : diagnostics) {
-        const juce::String messageText = juce::String(diagnostic.message);
-        const juce::String detailText  = "Ln " + juce::String(diagnostic.line) + ":" + juce::String(diagnostic.column);
+        const juce::String detailText = "Ln " + juce::String(diagnostic.line) + ":" + juce::String(diagnostic.column);
+
+        juce::String messageText = juce::String(diagnostic.message);
 
         const Location location { ruleId, diagnostic.line, diagnostic.column };
 
         ArsNovaUI::RowList::Row row;
+
+        if (diagnostic.severity == ScriptDiagnostic::Severity::Warning) {
+            messageText = "warning: " + messageText;
+        }
 
         row.style     = ArsNovaUI::RowList::RowStyle::Item;
         row.badgeTone = ArsNovaUI::RowList::BadgeTone::Strong;
@@ -99,7 +104,7 @@ int ErrorLogPane::addFault(const BridgeCommands::RuntimeFaultCommand& command, c
 
     const auto isSameFault = [&fault](const Fault& known) {
         return known.command.fault.scriptGeneration == fault.scriptGeneration && known.command.fault.kind == fault.kind
-               && known.command.fault.callStack[0] == fault.callStack[0];
+               && known.command.fault.frames[0].line == fault.frames[0].line;
     };
 
     const auto known      = std::ranges::find_if(faults, isSameFault);
@@ -113,11 +118,7 @@ int ErrorLogPane::addFault(const BridgeCommands::RuntimeFaultCommand& command, c
         return knownIndex;
     }
 
-    for (int depth = 0; depth < fault.callDepth; ++depth) {
-        const int programCounter = fault.callStack[static_cast<std::size_t>(depth)];
-
-        added.frames.push_back(session.frameAt(fault.scriptGeneration, programCounter));
-    }
+    added.frames = session.framesOf(fault);
 
     if (static_cast<int>(faults.size()) >= maxFaults) {
         faults.erase(faults.begin());
@@ -161,7 +162,7 @@ juce::Array<juce::var> ErrorLogPane::faultEntries(const ProjectWorkspaceSync& wo
     juce::Array<juce::var> runtimeFaults;
 
     for (const Fault& fault : faults) {
-        const juce::String reason = faultReason(fault.command.fault.kind);
+        const juce::String reason = faultReason(fault.command.fault);
 
         juce::Array<juce::var> calls;
 
@@ -177,17 +178,22 @@ juce::Array<juce::var> ErrorLogPane::faultEntries(const ProjectWorkspaceSync& wo
     return runtimeFaults;
 }
 
-juce::String ErrorLogPane::faultReason(ScriptFaultKind kind)
+juce::String ErrorLogPane::faultReason(const ScriptFault& fault)
 {
-    switch (kind) {
-        case ScriptFaultKind::StepBudgetExceeded: return "Ran too many instructions in one call - an endless loop?";
-        case ScriptFaultKind::StackOverflow:      return "Ran out of room on the script's stack";
-        case ScriptFaultKind::StackUnderflow:     return "Took a value from an empty stack";
-        case ScriptFaultKind::CallDepthExceeded:  return "Calls nested too deeply - endless recursion?";
-        case ScriptFaultKind::InvalidFunction:    return "Called a function that does not exist";
-        case ScriptFaultKind::InvalidIndex:       return "Read or wrote outside the script's variables";
-        case ScriptFaultKind::InvalidInstruction: return "Ran an instruction the player does not know";
+    const juce::String message(fault.message.data());
+
+    switch (fault.kind) {
+        case ScriptFaultKind::StepBudgetExceeded: return "Ran too many steps in one call - an endless loop?";
+        case ScriptFaultKind::MemoryExceeded:     return "Took more memory in one call than a script may use";
         case ScriptFaultKind::None:               break;
+
+        case ScriptFaultKind::RuntimeError: {
+            if (message.startsWith("rule:")) {
+                return message.fromFirstOccurrenceOf(":", false, false).fromFirstOccurrenceOf(":", false, false).trimStart();
+            }
+
+            return message;
+        }
     }
 
     return "The script stopped";
@@ -195,7 +201,7 @@ juce::String ErrorLogPane::faultReason(ScriptFaultKind kind)
 
 void ErrorLogPane::addFaultRows(const Fault& fault)
 {
-    juce::String reason = faultReason(fault.command.fault.kind);
+    juce::String reason = faultReason(fault.command.fault);
 
     ArsNovaUI::RowList::Row heading;
 

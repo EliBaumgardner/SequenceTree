@@ -286,7 +286,7 @@ static const char* const guideIntroduction =
     "This folder mirrors the traversal rules of a SequenceTree patch, and SequenceTree keeps it in step both ways "
     "while the patch is open.\n"
     "\n"
-    "- `rules/` holds one `.strule` file per rule, in the folders of the rules window. Saving a file changes its rule "
+    "- `rules/` holds one `.luau` file per rule, written in Luau, in the folders of the rules window. Saving a file changes its rule "
     "within half a second, as a step the user can undo. A new file adds a rule, renaming or moving a file renames or "
     "moves its rule, and deleting a file removes its rule; the last rule is never removed.\n"
     "- `manifest.json` gives each rule's id, name and file, and the rule that is playing (`activeRuleFile`).\n"

@@ -24,7 +24,7 @@
     report for the workspace's diagnostics file.
 
     RulesBottomPanel owns it and hands it compile results and faults, with the debug session that
-    turns a fault's instructions into functions and lines.
+    places a fault's functions and lines in the rule its script came from.
 */
 
 class ErrorLogPane : public juce::Component
@@ -49,7 +49,7 @@ public:
     juce::Array<juce::var> compileErrorEntries(const ProjectWorkspaceSync& workspace) const;
     juce::Array<juce::var> faultEntries       (const ProjectWorkspaceSync& workspace) const;
 
-    static juce::String faultReason(ScriptFaultKind kind);
+    static juce::String faultReason(const ScriptFault& fault);
 
     struct Location
     {

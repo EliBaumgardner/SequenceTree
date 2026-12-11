@@ -2,6 +2,7 @@
 
 #include "BridgeCommands.h"
 #include "CommandFifo.h"
+#include "ConsoleTextRing.h"
 #include "Core/Model/GraphSnapshot.h"
 #include <array>
 #include <atomic>
@@ -29,7 +30,9 @@ enum class CommandDelivery { Deliver, Record };
     scripts print, with the steps of each walk while the window asks to follow playback, and the
     faults that stop a script. Following costs the audio thread one flag check while it is off.
     Every print, step and fault carries the next number of one count kept on the audio thread, so
-    the window can show the two queues in the order things happened.
+    the window can show the two queues in the order things happened. The text of each printed line
+    goes into a ring of bytes beside the print queue, and a line that finds the ring full is sent as
+    a note that lines were left out.
     Prints are not sent during a silent catch-up.
 
     It is the only way the audio thread reaches the UI, and only the classes that send and read
@@ -56,6 +59,8 @@ public:
 
     CommandFifo<BridgeCommands::ConsoleCommand, consoleCapacity>    console;
     CommandFifo<BridgeCommands::RuntimeFaultCommand, faultCapacity> faults;
+
+    ConsoleTextRing consoleText;
 
     std::atomic<bool> notesDropped     { false };
     std::atomic<bool> eventsDeferred   { false };

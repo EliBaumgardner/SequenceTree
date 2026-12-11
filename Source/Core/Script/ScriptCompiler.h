@@ -1,30 +1,37 @@
 #pragma once
 
+#include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
-#include "RTScript.h"
+#include "ScriptProgram.h"
 
 /*
-    The way into the traversal scripting language: one call that turns a script's text into the
-    compiled form the audio thread runs. It runs three phases in order - splitting the text into
-    words, checking the grammar into a syntax tree, and writing instructions - and stops at the
-    first phase that finds errors, which come back as messages tied to the place in the text they
-    concern. Each compile starts fresh. The result also carries an outline of the script's class,
-    variables and functions, filled whenever the text could be split into words, so the editor can
-    show it while the script still has errors. The header also holds the script a new rule starts
-    with.
+    The way into traversal scripts, which are written in Luau. Checking a script reports every
+    grammar error with the line, column and length it concerns, outlines the script's table - its
+    functions and the variables its init functions set - even while it has errors, compiles it, and
+    type-checks it; what the type checker finds is a warning that never stops a script from playing.
+    Compiling a script checks it and then builds the program the audio thread runs, running the
+    script once to find its functions; an error in that first run is reported like a grammar error.
+    Each compile starts fresh and gets a number of its own. The header also holds the script a new
+    rule starts with.
 
-    It runs on the message thread: AudioSnapshotPublisher compiles the rule that plays, and
-    TraversalRulesWindow compiles the text being edited to show its errors.
+    It runs on the message thread: TraversalRulesWindow checks the text being edited to show its
+    errors, and AudioSnapshotPublisher compiles the rule that plays.
 */
 
 struct ScriptDiagnostic
 {
+    enum class Severity { Error, Warning };
+
     std::string message;
-    int         line   = 1;
-    int         column = 1;
-    int         length = 1;
+
+    int line   = 1;
+    int column = 1;
+    int length = 1;
+
+    Severity severity = Severity::Error;
 };
 
 struct ScriptOutlineEntry
@@ -48,14 +55,20 @@ struct ScriptOutline
 
 struct ScriptCompileResult
 {
-    RTScript                      script;
-    std::vector<ScriptDiagnostic> diagnostics;
+    std::shared_ptr<ScriptProgram> program;
+    std::vector<ScriptDiagnostic>  diagnostics;
 
     ScriptOutline outline;
 
-    [[nodiscard]] bool succeeded() const { return diagnostics.empty(); }
+    std::string bytecode;
+
+    [[nodiscard]] bool succeeded() const
+    {
+        return std::ranges::none_of(diagnostics, [] (const ScriptDiagnostic& diagnostic) { return diagnostic.severity == ScriptDiagnostic::Severity::Error; });
+    }
 };
 
+ScriptCompileResult checkTraversalScript  (const std::string& source);
 ScriptCompileResult compileTraversalScript(const std::string& source);
 
 const char* defaultTraversalScriptSource();

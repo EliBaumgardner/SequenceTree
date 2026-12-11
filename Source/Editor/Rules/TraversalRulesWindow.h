@@ -22,7 +22,7 @@
     and runtime fault, each taking the editor to its place when clicked.
     Adding, renaming, moving and deleting rules and folders are undo steps on the document, while
     each page keeps its own undo history for typing. Shortly after typing stops, the text is
-    compiled to mark errors and show the instruction count.
+    checked to mark errors, list type warnings and show how large it compiles to.
 
     The window never sends a rule to playback; AudioSnapshotPublisher does that on its own, so
     playback follows the rules whether or not the window is open. The window follows changes made
