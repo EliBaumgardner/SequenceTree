@@ -15,9 +15,14 @@ compile_commands.json
 # macOS system files
 .DS_Store
 
+# IDE and profiling output
+.idea/
+*.profraw
+
 # Agent tooling, local scripts and generated reports
 tooling/
 .claude/
+.codebox/
 .opencode/
 .gemini/
 .obsidian/
