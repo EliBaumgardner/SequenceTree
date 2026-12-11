@@ -14,7 +14,7 @@ jobs:
   tests:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -35,7 +35,7 @@ jobs:
   realtime:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -76,7 +76,7 @@ jobs:
       PLUGINVAL_VERSION: v1.0.4
       VST3SDK_TAG: v3.8.1_build_84
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -99,7 +99,7 @@ jobs:
       - name: Restore the VST3 validator
         if: matrix.format == 'VST3'
         id: vst3validator
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/vst3validator
           key: vst3validator-${{ env.VST3SDK_TAG }}-${{ runner.os }}-${{ runner.arch }}
@@ -141,7 +141,7 @@ jobs:
 
       - name: Upload the pluginval logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pluginval-logs-${{ matrix.format }}
           path: ${{ runner.temp }}/pluginval-logs
