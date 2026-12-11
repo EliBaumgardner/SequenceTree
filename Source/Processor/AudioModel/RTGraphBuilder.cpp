@@ -8,7 +8,7 @@
 #include "AudioSnapshotPublisher.h"
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
-#include "Processor/Document/Ornaments/OrnamentFigure.h"
+
 #include "Processor/Document/TypedProperties.h"
 #include "Processor/Document/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
@@ -16,7 +16,8 @@
 RTGraphBuilder::RTGraphBuilder(GraphState& graphState, OrnamentLibraries& ornamentLibraries, AudioSnapshotPublisher& snapshots)
     : graphState       (graphState),
       ornamentLibraries(ornamentLibraries),
-      snapshots        (snapshots)
+      snapshots        (snapshots),
+      converter        (graphState, ornamentLibraries)
 {
     graphState.nodeMap         .addListener(this);
     graphState.traversals.map  .addListener(this);
@@ -195,7 +196,7 @@ void RTGraphBuilder::updateDurationMaps(std::span<const int> nodeIds)
 
         auto refreshedNode = std::make_shared<GraphSnapshot::Node>(**globalNode);
 
-        fillDurationMap(targetTree, *refreshedNode);
+        converter.fillDurationMap(targetTree, *refreshedNode);
 
         *globalNode  = std::move(refreshedNode);
         refreshedAny = true;
@@ -295,16 +296,11 @@ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
         return;
     }
 
-    std::unordered_map<int,juce::ValueTree> tempNodeMap;
-
-    NodeBuildMap builtNodes;
-
-    createRTNodes(rootNodeValueTree, builtNodes, tempNodeMap);
-    linkRTNodeParents(builtNodes, tempNodeMap);
-    createRTNodeConnections(builtNodes, tempNodeMap);
+    GraphSnapshot::NodeMap graphNodes = converter.convert(rootNodeValueTree);
 
     builtGraphIds.insert(rootNodeId);
-    queueGraph(rootNodeId, freezeNodes(builtNodes));
+
+    queueGraph(rootNodeId, std::move(graphNodes));
 }
 
 void RTGraphBuilder::discardGraph(int graphId)
@@ -371,129 +367,6 @@ void RTGraphBuilder::publishQueuedGraphs()
     snapshots.publishGraphs(std::move(updates));
 }
 
-void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap) {
-    std::vector<juce::ValueTree> stack = {rootNodeValueTree};
-
-    const int builtRootId = rootNodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-    while(!stack.empty()) {
-
-        juce::ValueTree currentValueTree = stack.back();
-
-        int nodeId = currentValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-        stack.pop_back();
-
-        if (tempNodeMap.count(nodeId) != 0) {
-            continue;
-        }
-
-        GraphSnapshot::Node rtNode = makeRTNode(currentValueTree, nodeId);
-
-        juce::ValueTree nodeValueTreeChildren = currentValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-
-        tempNodeMap[nodeId] = currentValueTree;
-
-        if (rtNode.nodeType != NodeInfo::Kind::TraversalFlag) {
-            for (const juce::ValueTree& childIdTree : nodeValueTreeChildren) {
-                const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-                const juce::ValueTree childDataTree = graphState.getNode(childId);
-
-                const bool isOtherRoot = childDataTree.getType() == ValueTreeIdentifiers::RootNodeData && childId != builtRootId;
-
-                if (!childDataTree.isValid() || isOtherRoot) {
-                    continue;
-                }
-
-                stack.push_back(childDataTree);
-            }
-        }
-
-        builtNodes[nodeId] = std::move(rtNode);
-    }
-}
-
-void RTGraphBuilder::linkRTNodeParents(NodeBuildMap& builtNodes, const std::unordered_map<int, juce::ValueTree>& tempNodeMap)
-{
-    const int maximumChainSteps = static_cast<int>(builtNodes.size());
-
-    auto isAlternative = [](const GraphSnapshot::Node& node) { return NodeInfo::kindTraits[static_cast<int>(node.nodeType)].isAlternative; };
-
-    for (auto& [nodeId, rtNode] : builtNodes) {
-        const juce::ValueTree parentValueTree = graphState.getNodeParent(nodeId);
-
-        const int parentId = parentValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-        if (parentValueTree.isValid() && builtNodes.count(parentId) > 0) {
-            rtNode.parentId = parentId;
-        }
-    }
-
-    for (auto& [nodeId, rtNode] : builtNodes) {
-        int firstAlternativeId = nodeId;
-
-        if (!isAlternative(rtNode) || builtNodes.count(rtNode.parentId) == 0) {
-            continue;
-        }
-
-        for (int step = 0; step < maximumChainSteps; ++step) {
-            const auto parent = builtNodes.find(builtNodes.at(firstAlternativeId).parentId);
-
-            if (parent == builtNodes.end() || !isAlternative(parent->second)) {
-                break;
-            }
-
-            firstAlternativeId = parent->first;
-        }
-
-        const auto host = builtNodes.find(builtNodes.at(firstAlternativeId).parentId);
-
-        rtNode.alternativeRootId = firstAlternativeId;
-
-        if (host != builtNodes.end() && !isAlternative(host->second)) {
-            host->second.alternativeRootId = firstAlternativeId;
-        }
-    }
-
-    for (auto& [nodeId, rtNode] : builtNodes) {
-        if (rtNode.nodeType == NodeInfo::Kind::TraversalFlag) {
-            fillTraversalFlag(tempNodeMap.at(nodeId), rtNode);
-        }
-    }
-}
-
-void RTGraphBuilder::createRTNodeConnections(NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap)
-{
-    for (auto& [id, nodeValueTree] : tempNodeMap) {
-        if (nodeValueTree.getType() == ValueTreeIdentifiers::TraversalFlagData) {
-            continue;
-        }
-
-        juce::ValueTree nodeChildrenIds = nodeValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-
-        for (int i = 0; i < nodeChildrenIds.getNumChildren(); i++) {
-            juce::ValueTree childIdTree = nodeChildrenIds.getChild(i);
-
-            int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-            juce::ValueTree childDataTree = graphState.getNode(childId);
-
-            if (!childDataTree.isValid()) {
-                continue;
-            }
-
-            GraphSnapshot::Connection& connection = connectionFor(builtNodes[id], childId);
-
-            classifyRootConnection(nodeValueTree, childIdTree, childDataTree, connection);
-
-            connection.isSynced = ArrowBindingOps::getArrowInfo(childIdTree).isSynced;
-
-            collectDisabledTraversals(childIdTree, connection.disabledTraversals);
-        }
-    }
-}
-
 void RTGraphBuilder::collectDurationRefreshTargets(std::span<const int> nodeIds)
 {
     durationRefreshScratch.clear();
@@ -528,127 +401,6 @@ void RTGraphBuilder::collectDurationRefreshTargets(std::span<const int> nodeIds)
                 durationRefreshScratch.push_back(parentId);
             }
         }
-    }
-}
-
-void RTGraphBuilder::fillDurationMap(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode)
-{
-    for (GraphSnapshot::Connection& connection : rtNode.connections) {
-        connection.duration = -1;
-    }
-
-    rtNode.alternativeArrowDuration = -1;
-    rtNode.danglingArrows.clear();
-
-    const bool isAlternative = (nodeValueTree.getType() == ValueTreeIdentifiers::AlternativeNodeData
-                             || nodeValueTree.getType() == ValueTreeIdentifiers::AlternativeModulatorData);
-
-    const int centreX = nodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
-    const int centreY = nodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
-
-    auto durationTo = [&](const juce::ValueTree& connection, const juce::ValueTree& other) {
-        const int deltaX = static_cast<int>(other.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition)) - centreX;
-        const int deltaY = static_cast<int>(other.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition)) - centreY;
-
-        return ArrowInfo::Settings::durationFromDelta(ArrowBindingOps::getArrowInfo(connection), deltaX, deltaY);
-    };
-
-    if (isAlternative) {
-        juce::ValueTree parent = graphState.getNodeParent(rtNode.nodeID);
-
-        if (parent.isValid()) {
-            const int parentId = parent.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-            rtNode.alternativeArrowDuration = durationTo(graphState.getConnection(parentId, rtNode.nodeID), parent);
-        }
-    }
-
-    if (nodeValueTree.getType() != ValueTreeIdentifiers::TraversalFlagData) {
-        juce::ValueTree childIds = nodeValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-
-        for (int i = 0; i < childIds.getNumChildren(); i++) {
-            juce::ValueTree childIdTree = childIds.getChild(i);
-
-            const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-            juce::ValueTree childTree = graphState.getNode(childId);
-
-            if (!childTree.isValid()) {
-                continue;
-            }
-
-            GraphSnapshot::Connection& connection = connectionFor(rtNode, childId);
-
-            if (childTree.getType() != ValueTreeIdentifiers::AlternativeNodeData
-                && childTree.getType() != ValueTreeIdentifiers::AlternativeModulatorData) {
-                connection.duration = durationTo(childIdTree, childTree);
-            }
-        }
-    }
-
-    juce::ValueTree danglingArrows = nodeValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::DanglingArrows);
-
-    for (int i = 0; i < danglingArrows.getNumChildren(); i++) {
-        juce::ValueTree arrowTree = danglingArrows.getChild(i);
-
-        const int tipX = arrowTree.getProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipX);
-        const int tipY = arrowTree.getProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipY);
-
-        const ArrowProperties arrow(arrowTree);
-
-        GraphSnapshot::Node::DanglingArrow dangling;
-
-        dangling.duration   = ArrowInfo::Settings::durationFromDelta(ArrowBindingOps::getArrowInfo(arrowTree), tipX, tipY);
-        dangling.countLimit = arrow.countLimit;
-
-        collectDisabledTraversals(arrowTree, dangling.disabledTraversals);
-
-        rtNode.danglingArrows.push_back(std::move(dangling));
-    }
-}
-
-void RTGraphBuilder::fillEncapsulation(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode)
-{
-    const NodeProperties properties(nodeValueTree);
-
-    const int encapsulatorId = properties.encapsulatorId;
-
-    const juce::ValueTree encapsulator = graphState.getNode(encapsulatorId);
-
-    if (! encapsulator.isValid()) {
-        return;
-    }
-
-    const std::vector<int> memberNodeIds = graphState.encapsulation.memberIds(encapsulatorId);
-
-    if (memberNodeIds.empty()) {
-        return;
-    }
-
-    rtNode.encapsulationEntryId = memberNodeIds.front();
-}
-
-void RTGraphBuilder::fillTraversalFlag(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode)
-{
-    const NodeProperties flag(nodeValueTree);
-
-    const int flagValue    = flag.traversalFlagValue;
-    const int flagInstance = flag.traversalInstance;
-
-    juce::ValueTree flagChildren = nodeValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-
-    if (flagValue == 0) {
-        return;
-    }
-
-    rtNode.flag.traversal        = graphState.traversals.settingsFor({ std::abs(flagValue), flagInstance });
-    rtNode.flag.removesTraversal = flagValue < 0;
-
-    if (flagChildren.getNumChildren() > 0) {
-        rtNode.flag.targetId = flagChildren.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    }
-    else if (!rtNode.flag.removesTraversal) {
-        rtNode.flag.targetId = rtNode.parentId;
     }
 }
 
@@ -707,140 +459,4 @@ void RTGraphBuilder::rememberOwners(juce::ValueTree graphOwner, const juce::Valu
     }
 
     triggerAsyncUpdate();
-}
-
-GraphSnapshot::Node RTGraphBuilder::makeRTNode(const juce::ValueTree& nodeValueTree, int nodeId)
-{
-    const NodeProperties properties(nodeValueTree);
-
-    const juce::String ornamentUid = properties.ornamentUid;
-
-    juce::ValueTree nodeValueTreeTraversals = nodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
-    juce::ValueTree nodeMidiNotes           = nodeValueTree.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
-    juce::ValueTree ornament                = ornamentLibraries.findOrnament(ornamentUid);
-
-    int loopLimit = properties.loopLimit;
-
-    GraphSnapshot::Node rtNode;
-
-    rtNode.graphID           = properties.rootNodeId;
-    rtNode.nodeID            = nodeId;
-    rtNode.nodeType          = GraphState::kindOf(nodeValueTree);
-    rtNode.countLimit        = properties.countLimit;
-    rtNode.triggerLimit      = properties.triggerLimit;
-    rtNode.switchCountLimit  = properties.switchCountLimit;
-    rtNode.subLoopCountLimit = properties.subLoopCountLimit;
-    rtNode.repeatValue       = properties.repeatValue;
-    rtNode.probability       = properties.probability;
-
-    if (rtNode.nodeType == NodeInfo::Kind::Root) {
-        rtNode.subLoopCountLimit = loopLimit;
-        rtNode.graphLoopLimit    = loopLimit;
-    }
-
-    if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isAlternative) {
-        rtNode.subLoopCountLimit = GraphState::defaultSubLoopCountLimit;
-    }
-
-    if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isModulator) {
-        rtNode.modulatorPitchOffset = properties.modAmount;
-    }
-
-    for (int i = 0; i < nodeValueTreeTraversals.getNumChildren(); i++) {
-        const TraversalReferenceProperties reference(nodeValueTreeTraversals.getChild(i));
-
-        const TraversalInfo::Key key { reference.traversalId, reference.traversalInstance };
-
-        rtNode.traversals.push_back(graphState.traversals.settingsFor(key));
-    }
-
-    fillDurationMap(nodeValueTree, rtNode);
-    fillEncapsulation(nodeValueTree, rtNode);
-
-    for (int i = 0; i < nodeMidiNotes.getNumChildren(); i++) {
-        const NoteProperties note(nodeMidiNotes.getChild(i));
-
-        const int storedChannel = note.midiChannel;
-
-        GraphSnapshot::Note rtNote;
-
-        rtNote.pitch       = note.midiPitch;
-        rtNote.velocity    = note.midiVelocity;
-        rtNote.duration    = note.midiDuration;
-        rtNote.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, storedChannel);
-
-        rtNode.notes.push_back(std::move(rtNote));
-    }
-
-    if (OrnamentFigure::isComplete(ornament)) {
-        rtNode.ornament = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
-    }
-
-    return rtNode;
-}
-
-void RTGraphBuilder::collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys)
-{
-    juce::ValueTree disabledTraversals = owner.getChildWithName(ValueTreeIdentifiers::DisabledTraversalIds);
-
-    if (!disabledTraversals.isValid()) {
-        return;
-    }
-
-    for (int i = 0; i < disabledTraversals.getNumChildren(); i++) {
-        const TraversalReferenceProperties entry(disabledTraversals.getChild(i));
-
-        disabledKeys.push_back({ entry.traversalId, entry.traversalInstance });
-    }
-}
-
-void RTGraphBuilder::classifyRootConnection(const juce::ValueTree& parentValueTree,
-                                            const juce::ValueTree& childIdTree,
-                                            const juce::ValueTree& childValueTree,
-                                            GraphSnapshot::Connection& connection)
-{
-    const NodeProperties parentProperties(parentValueTree);
-
-    const ArrowProperties arrow(childIdTree);
-
-    const int childId   = childValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int arrowType = arrow.arrowType;
-
-    const bool isRootChild          = childValueTree.getType() == ValueTreeIdentifiers::RootNodeData;
-    const bool isOwnRoot            = parentProperties.rootNodeId == childId;
-    const bool isOtherRoot          = isRootChild && ! isOwnRoot;
-    const bool isTraversalArrow     = arrowType == static_cast<int>(ArrowInfo::Type::Traversal);
-    const bool isCrossRootTreeArrow = arrowType == static_cast<int>(ArrowInfo::Type::CrossRootTree);
-    const bool isNodeArrow          = arrowType == static_cast<int>(ArrowInfo::Type::Node);
-
-    connection.isTreeJump  = isOtherRoot && isTraversalArrow;
-    connection.isCrossRoot = isOtherRoot && (isCrossRootTreeArrow || isNodeArrow);
-}
-
-GraphSnapshot::Connection& RTGraphBuilder::connectionFor(GraphSnapshot::Node& node, int childId)
-{
-    for (GraphSnapshot::Connection& connection : node.connections) {
-        if (connection.childId == childId) {
-            return connection;
-        }
-    }
-
-    node.connections.emplace_back();
-    node.connections.back().childId = childId;
-
-    return node.connections.back();
-}
-
-GraphSnapshot::NodeMap RTGraphBuilder::freezeNodes(NodeBuildMap& source)
-{
-    GraphSnapshot::NodeMap frozen;
-    frozen.sortedById.reserve(source.size());
-
-    for (auto& [nodeId, node] : source) {
-        frozen.sortedById.push_back(std::make_shared<const GraphSnapshot::Node>(std::move(node)));
-    }
-
-    std::ranges::sort(frozen.sortedById, {}, GraphSnapshot::NodeMap::idOf);
-
-    return frozen;
 }

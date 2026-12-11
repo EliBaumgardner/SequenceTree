@@ -109,6 +109,7 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/Document/Ornaments/OrnamentSymbol.cpp
         Source/Processor/AudioModel/AudioSnapshotPublisher.cpp
         Source/Processor/AudioModel/RTGraphBuilder.cpp
+        Source/Processor/AudioModel/RTGraphConverter.cpp
         Source/Processor/Playback/EventManager.cpp
         Source/Processor/Playback/Dispatch/ChordScheduler.cpp
         Source/Processor/Playback/Dispatch/CrossRootScheduler.cpp
