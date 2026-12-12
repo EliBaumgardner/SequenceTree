@@ -56,6 +56,19 @@ TEST_CASE("an error while the script first runs is reported on its line", "[scri
     CHECK(result.program == nullptr);
 }
 
+TEST_CASE("an error value that is not text, raised while the script first runs, is reported in words", "[script]")
+{
+    const ScriptCompileResult result = compileTraversalScript(
+        "local Traversal = {}\n"
+        "error({ code = 1 })\n"
+        "return Traversal\n");
+
+    REQUIRE_FALSE(result.diagnostics.empty());
+
+    CHECK(result.diagnostics.back().message.starts_with("table"));
+    CHECK(result.program == nullptr);
+}
+
 TEST_CASE("a script must return its table, and main and advance in it must be functions", "[script]")
 {
     const ScriptCompileResult noTable  = compileTraversalScript("local Traversal = {}\n");

@@ -211,37 +211,12 @@ int ScriptRun::collectFrames(lua_State* state)
 {
     ScriptRun* const run = static_cast<ScriptRun*>(lua_getthreaddata(state));
 
-    lua_Debug frame {};
-
-    if (run == nullptr) {
-        return 1;
+    if (run != nullptr) {
+        run->recordFrames(state);
     }
 
-    run->fault.frameCount = 0;
-
-    for (int level = 1; run->fault.frameCount < ScriptFault::maxFrames && lua_getinfo(state, level, "sln", &frame) != 0; ++level) {
-        std::string_view name;
-
-        if (frame.name != nullptr) {
-            name = frame.name;
-        }
-
-        if (name == runnerName) {
-            break;
-        }
-
-        if (frame.currentline < 0) {
-            continue;
-        }
-
-        ScriptFaultFrame& recorded = run->fault.frames[static_cast<std::size_t>(run->fault.frameCount++)];
-
-        const std::size_t nameLength = std::min(name.size(), recorded.function.size() - 1);
-
-        recorded.line = frame.currentline;
-
-        std::copy_n(name.begin(), nameLength, recorded.function.begin());
-        recorded.function[nameLength] = '\0';
+    if (lua_type(state, 1) != LUA_TSTRING) {
+        luaL_tolstring(state, 1, nullptr);
     }
 
     return 1;
@@ -266,6 +241,8 @@ void ScriptRun::reportFault(lua_State* state, int status) noexcept [[clang::nonb
 
     std::size_t messageLength = 0;
 
+    int errorType = LUA_TNONE;
+
     fault.kind             = ScriptFaultKind::RuntimeError;
     fault.scriptGeneration = context.program.generation;
     fault.nodeId           = context.currentNodeId;
@@ -279,10 +256,20 @@ void ScriptRun::reportFault(lua_State* state, int status) noexcept [[clang::nonb
         fault.kind = ScriptFaultKind::StepBudgetExceeded;
     }
 
-    TRUSTED_NONBLOCKING(message = lua_tolstring(state, -1, &messageLength));
+    TRUSTED_NONBLOCKING(errorType = lua_type(state, -1));
+
+    if (errorType == LUA_TSTRING) {
+        TRUSTED_NONBLOCKING(message = lua_tolstring(state, -1, &messageLength));
+    }
 
     if (message != nullptr) {
-        const std::size_t copiedLength = std::min(messageLength, fault.message.size() - 1);
+        const unsigned char* const bytes = reinterpret_cast<const unsigned char*>(message);
+
+        std::size_t copiedLength = std::min(messageLength, fault.message.size() - 1);
+
+        while (copiedLength > 0 && (bytes[copiedLength] & continuationMask) == continuationMark) {
+            --copiedLength;
+        }
 
         std::copy_n(message, copiedLength, fault.message.begin());
         fault.message[copiedLength] = '\0';
@@ -293,6 +280,36 @@ void ScriptRun::reportFault(lua_State* state, int status) noexcept [[clang::nonb
     }
 
     context.host->reportFault(fault);
+}
+
+void ScriptRun::recordFrames(lua_State* state)
+{
+    lua_Debug frame {};
+
+    fault.frameCount = 0;
+
+    for (int level = 1; fault.frameCount < ScriptFault::maxFrames && lua_getinfo(state, level, "sln", &frame) != 0; ++level) {
+        std::string_view name;
+
+        if (frame.name != nullptr) {
+            name = frame.name;
+        }
+
+        if (name == runnerName) {
+            break;
+        }
+
+        if (frame.currentline >= 0) {
+            ScriptFaultFrame& recorded = fault.frames[static_cast<std::size_t>(fault.frameCount++)];
+
+            const std::size_t nameLength = std::min(name.size(), recorded.function.size() - 1);
+
+            recorded.line                 = frame.currentline;
+            recorded.function[nameLength] = '\0';
+
+            std::copy_n(name.begin(), nameLength, recorded.function.begin());
+        }
+    }
 }
 
 void ScriptRun::pushSlotTable(lua_State* state, int tablesIndex, int slot, bool fresh)

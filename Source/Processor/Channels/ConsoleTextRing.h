@@ -14,7 +14,10 @@
     back where it starts, which travels with the line's console command, and the window copies the
     line out when it reads that command, which frees the ring up to the line's end. Nothing waits
     and nothing allocates on the writing side; a line that does not fit in the space the window has
-    not read yet is refused, and the writer sends a note that lines were left out instead.
+    not read yet is refused, and the writer sends a note that lines were left out instead. That
+    note carries where the ring stood when the line was refused, and reading it frees whatever came
+    before, so lines whose commands were lost on a full console queue cannot hold the ring for good.
+    Reading never moves the freed point back.
 
     AudioUIBridge owns it beside the console queue; ScriptReporter writes and RulesBottomPanel reads.
 */

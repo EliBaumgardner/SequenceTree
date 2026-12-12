@@ -43,13 +43,13 @@ void ErrorLogPane::resized()
 
 void ErrorLogPane::showDiagnostics(int ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics)
 {
-    compileRows.clear();
-    compileLocations.clear();
+    compileProblems.clear();
 
     for (const ScriptDiagnostic& diagnostic : diagnostics) {
         const juce::String detailText = "Ln " + juce::String(diagnostic.line) + ":" + juce::String(diagnostic.column);
+        const juce::String message    = juce::String(diagnostic.message);
 
-        juce::String messageText = juce::String(diagnostic.message);
+        juce::String messageText = message;
 
         const Location location { ruleId, diagnostic.line, diagnostic.column };
 
@@ -65,8 +65,7 @@ void ErrorLogPane::showDiagnostics(int ruleId, const juce::String& ruleName, con
         row.detail    = detailText;
         row.badge     = ruleName;
 
-        compileRows.push_back(row);
-        compileLocations.push_back(location);
+        compileProblems.push_back({ row, message, location, diagnostic.severity });
     }
 
     rebuildRows();
@@ -85,9 +84,15 @@ void ErrorLogPane::clearStaleFaults(std::uint64_t liveGeneration)
 
 void ErrorLogPane::rebuildRows()
 {
-    rowList.rows       = compileRows;
-    locations          = compileLocations;
+    rowList.rows.clear();
+    locations.clear();
+
     rowList.hoveredRow = -1;
+
+    for (const CompileProblem& problem : compileProblems) {
+        rowList.rows.push_back(problem.row);
+        locations.push_back(problem.location);
+    }
 
     for (const Fault& fault : faults) {
         addFaultRows(fault);
@@ -133,28 +138,29 @@ juce::var ErrorLogPane::problemReport(const ProjectWorkspaceSync& workspace) con
 {
     const juce::DynamicObject::Ptr report = new juce::DynamicObject();
 
-    report->setProperty("compileErrors", compileErrorEntries(workspace));
+    report->setProperty("compileErrors", compileEntries(workspace, ScriptDiagnostic::Severity::Error));
+    report->setProperty("compileWarnings", compileEntries(workspace, ScriptDiagnostic::Severity::Warning));
     report->setProperty("runtimeFaults", faultEntries(workspace));
 
     return juce::var(report.get());
 }
 
-juce::Array<juce::var> ErrorLogPane::compileErrorEntries(const ProjectWorkspaceSync& workspace) const
+juce::Array<juce::var> ErrorLogPane::compileEntries(const ProjectWorkspaceSync& workspace, ScriptDiagnostic::Severity severity) const
 {
-    const std::size_t compileCount = compileRows.size();
+    juce::Array<juce::var> entries;
 
-    juce::Array<juce::var> compileErrors;
-
-    for (std::size_t index = 0; index < compileCount; ++index) {
-        const Location& location = compileLocations[index];
+    for (const CompileProblem& problem : compileProblems) {
+        const Location& location = problem.location;
 
         const juce::String rulePath = workspace.relativePathOf(location.ruleId);
-        const juce::String message  = compileRows[index].text;
+        const juce::String message  = problem.message;
 
-        compileErrors.add(juce::JSONUtils::makeObject({ { "file", rulePath }, { "line", location.line }, { "column", location.column }, { "message", message } }));
+        if (problem.severity == severity) {
+            entries.add(juce::JSONUtils::makeObject({ { "file", rulePath }, { "line", location.line }, { "column", location.column }, { "message", message } }));
+        }
     }
 
-    return compileErrors;
+    return entries;
 }
 
 juce::Array<juce::var> ErrorLogPane::faultEntries(const ProjectWorkspaceSync& workspace) const
@@ -180,7 +186,7 @@ juce::Array<juce::var> ErrorLogPane::faultEntries(const ProjectWorkspaceSync& wo
 
 juce::String ErrorLogPane::faultReason(const ScriptFault& fault)
 {
-    const juce::String message(fault.message.data());
+    const juce::String message { juce::CharPointer_UTF8(fault.message.data()) };
 
     switch (fault.kind) {
         case ScriptFaultKind::StepBudgetExceeded: return "Ran too many steps in one call - an endless loop?";

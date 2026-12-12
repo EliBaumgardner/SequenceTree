@@ -13,7 +13,12 @@
     knows no locale, and keeps snprintf's contract: it never writes past the buffer, always ends
     the text, and returns the length the whole text would have had.
 
-    Only Luau's VM calls it; nothing in SequenceTree calls it directly.
+    It also reads numbers for Luau. The C library's strtod asks the process's locale for its
+    decimal point under the same lock, so on macOS the strtod of Luau's VM and of its parser point
+    at a reader fixed to the C locale: it takes no lock, and "1.5" reads the same whatever locale
+    the host has set.
+
+    Only Luau calls it; nothing in SequenceTree calls it directly.
 */
 
 struct FormatSpec
@@ -41,3 +46,5 @@ struct FormatOutput
 
 extern "C" int sequenceTreeFormat(char* buffer, std::size_t size, const char* format, va_list arguments);
 extern "C" int sequenceTreePrint (char* buffer, std::size_t size, const char* format, ...);
+
+extern "C" double sequenceTreeNumber(const char* text, char** end);

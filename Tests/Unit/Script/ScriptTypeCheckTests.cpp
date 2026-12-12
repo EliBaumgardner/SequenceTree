@@ -107,3 +107,84 @@ TEST_CASE("every global the declarations name is there while a script plays", "[
     CHECK(checks.find("current") != std::string::npos);
     CHECK(run.fault.kind == ScriptFaultKind::None);
 }
+
+TEST_CASE("a script that reaches for the clock, coroutines or the library's random numbers is warned where it does", "[script][types]")
+{
+    const ScriptCompileResult result = compileTraversalScript(scriptWith(
+        "function Traversal.main(self)\n"
+        "    local roll = math.random(1, 6)\n"
+        "    local now = os.clock()\n"
+        "    local running = coroutine.running()\n"
+        "end\n"));
+
+    const int randomLine    = 3;
+    const int clockLine     = 4;
+    const int coroutineLine = 5;
+
+    std::set<int> warnedLines;
+
+    for (const ScriptDiagnostic& diagnostic : result.diagnostics) {
+        if (diagnostic.severity == ScriptDiagnostic::Severity::Warning) {
+            warnedLines.insert(diagnostic.line);
+        }
+    }
+
+    CHECK(result.succeeded());
+    CHECK(warnedLines.contains(randomLine));
+    CHECK(warnedLines.contains(clockLine));
+    CHECK(warnedLines.contains(coroutineLine));
+}
+
+TEST_CASE("a condition tested twice is a warning on the repeat, and a variable kept unused is not", "[script][types]")
+{
+    const ScriptCompileResult result = compileTraversalScript(scriptWith(
+        "function Traversal.main(self)\n"
+        "    local spare = 1\n"
+        "    local node = advance(1)\n"
+        "    if node == nil then return end\n"
+        "    if node.pitch > 60 then\n"
+        "        playNote(node, node.pitch, node.duration, node.velocity)\n"
+        "    elseif node.pitch > 60 then\n"
+        "        playNote(node, node.pitch, node.duration, node.velocity)\n"
+        "    end\n"
+        "end\n"));
+
+    const int spareLine  = 3;
+    const int repeatLine = 8;
+
+    std::set<int> warnedLines;
+
+    for (const ScriptDiagnostic& diagnostic : result.diagnostics) {
+        if (diagnostic.severity == ScriptDiagnostic::Severity::Warning) {
+            warnedLines.insert(diagnostic.line);
+        }
+    }
+
+    CHECK(result.succeeded());
+    CHECK(warnedLines.contains(repeatLine));
+    CHECK_FALSE(warnedLines.contains(spareLine));
+}
+
+TEST_CASE("code after a call that always raises an error is a warning on its line", "[script][types]")
+{
+    const ScriptCompileResult result = compileTraversalScript(scriptWith(
+        "function Traversal.main(self)\n"
+        "    local node = advance(1)\n"
+        "    if node == nil then return end\n"
+        "    error(\"stop here\")\n"
+        "    playNote(node, node.pitch, node.duration, node.velocity)\n"
+        "end\n"));
+
+    const int unreachableLine = 6;
+
+    std::set<int> warnedLines;
+
+    for (const ScriptDiagnostic& diagnostic : result.diagnostics) {
+        if (diagnostic.severity == ScriptDiagnostic::Severity::Warning) {
+            warnedLines.insert(diagnostic.line);
+        }
+    }
+
+    CHECK(result.succeeded());
+    CHECK(warnedLines.contains(unreachableLine));
+}

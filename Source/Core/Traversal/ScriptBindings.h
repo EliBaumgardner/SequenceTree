@@ -83,4 +83,7 @@ namespace ScriptBindings
         { "instance", ScriptName::Instance },
         { "random", ScriptName::Random },
     } };
+
+    constexpr std::array<const char*, 2> closedLibraries     { "os", "coroutine" };
+    constexpr std::array<const char*, 2> closedMathFunctions { "random", "randomseed" };
 }

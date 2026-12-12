@@ -1,11 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "Core/Script/ScriptCompiler.h"
 #include "Core/Traversal/ScriptRun.h"
 #include "Support/ScriptFixture.h"
 
 #include <array>
+#include <clocale>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 class RecordingHost : public ScriptHost
@@ -391,4 +394,32 @@ TEST_CASE("a table keyed by nodes walks its keys in the same order in every prog
     REQUIRE(host.played.size() == 2);
 
     CHECK(host.played[0].pitch == host.played[1].pitch);
+}
+
+TEST_CASE("a decimal number is read the same way whatever the host's locale", "[script]")
+{
+    const std::string hostLocale = std::setlocale(LC_NUMERIC, nullptr);
+
+    ScriptCompileResult compiled;
+
+    ScriptFixture fixture;
+
+    RecordingHost host;
+
+    REQUIRE(std::setlocale(LC_NUMERIC, "de_DE.UTF-8") != nullptr);
+
+    compiled = compileTraversalScript(scriptWith(
+        "function Traversal.main(self)\n"
+        "    playNote(current, (tonumber(\"60.5\") or 0) + 0.5, 480, 100)\n"
+        "end\n"));
+
+    if (compiled.succeeded()) {
+        ScriptRun(fixture.context(*compiled.program, ScriptWrites::Commit, &host)).call(compiled.program->mainRef, {});
+    }
+
+    std::setlocale(LC_NUMERIC, hostLocale.c_str());
+
+    REQUIRE(host.played.size() == 1);
+
+    CHECK(host.played.front().pitch == 61);
 }

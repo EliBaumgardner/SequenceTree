@@ -6,8 +6,14 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <span>
 #include <string_view>
+
+#if defined(__APPLE__)
+    #include <xlocale.h>
+#endif
 
 static void putText(FormatOutput& output, std::string_view text)
 {
@@ -216,11 +222,17 @@ static void writeInteger(FormatOutput& output, const FormatSpec& spec, unsigned 
         zeros = 1;
     }
 
+    char* const digitsStart = body.data() + zeros;
+    char* const bodyEnd     = body.data() + body.size();
+
+    const std::string_view text(body.data(), zeros + digitCount);
+
     std::fill_n(body.begin(), zeros, '0');
-    std::copy_n(digits.begin(), digitCount, body.begin() + static_cast<std::ptrdiff_t>(zeros));
+
+    std::copy_n(digits.begin(), digitCount, digitsStart);
 
     if (upper) {
-        raiseCase(body.data(), body.data() + body.size());
+        raiseCase(body.data(), bodyEnd);
     }
 
     if (hexPrefix && upper) {
@@ -234,7 +246,47 @@ static void writeInteger(FormatOutput& output, const FormatSpec& spec, unsigned 
         field.zeroPad = false;
     }
 
-    putField(output, field, prefix, std::string_view(body.data(), zeros + digitCount));
+    putField(output, field, prefix, text);
+}
+
+static std::chars_format floatStyle(char conversion)
+{
+    std::chars_format style = std::chars_format::general;
+
+    if (conversion == 'f') {
+        style = std::chars_format::fixed;
+    }
+
+    if (conversion == 'e') {
+        style = std::chars_format::scientific;
+    }
+
+    if (conversion == 'a') {
+        style = std::chars_format::hex;
+    }
+
+    return style;
+}
+
+static std::to_chars_result writeMagnitude(double magnitude, std::span<char> body, std::chars_format style, int precision)
+{
+    char* const bodyEnd = body.data() + body.size();
+
+    std::string_view word = "inf";
+
+    if (std::isnan(magnitude)) {
+        word = "nan";
+    }
+
+    if (! std::isfinite(magnitude)) {
+        return { std::copy(word.begin(), word.end(), body.data()), std::errc() };
+    }
+
+    if (precision < 0) {
+        return std::to_chars(body.data(), bodyEnd, magnitude, style);
+    }
+
+    return std::to_chars(body.data(), bodyEnd, magnitude, style, precision);
 }
 
 static void writeFloat(FormatOutput& output, const FormatSpec& spec, double value)
@@ -251,18 +303,16 @@ static void writeFloat(FormatOutput& output, const FormatSpec& spec, double valu
 
     const bool hex = conversion == 'a';
 
+    const std::chars_format style = floatStyle(conversion);
+
     std::array<char, 512> body {};
     std::array<char, 4>   prefix {};
 
     std::size_t prefixLength = 0;
 
-    std::chars_format style = std::chars_format::general;
-
     int precision = spec.precision;
 
     FormatSpec field = spec;
-
-    std::to_chars_result converted { body.data(), std::errc() };
 
     if (std::signbit(value)) {
         prefix[prefixLength++] = '-';
@@ -274,17 +324,7 @@ static void writeFloat(FormatOutput& output, const FormatSpec& spec, double valu
         prefix[prefixLength++] = ' ';
     }
 
-    if (conversion == 'f') {
-        style = std::chars_format::fixed;
-    }
-
-    if (conversion == 'e') {
-        style = std::chars_format::scientific;
-    }
-
     if (hex) {
-        style = std::chars_format::hex;
-
         prefix[prefixLength++] = '0';
         prefix[prefixLength++] = 'x';
     }
@@ -295,28 +335,20 @@ static void writeFloat(FormatOutput& output, const FormatSpec& spec, double valu
 
     const double magnitude = std::fabs(value);
 
-    if (std::isnan(magnitude) || std::isinf(magnitude)) {
-        std::string_view word = "inf";
+    const std::to_chars_result converted = writeMagnitude(magnitude, body, style, precision);
 
-        if (std::isnan(magnitude)) {
-            word = "nan";
-        }
-
-        converted.ptr = std::copy(word.begin(), word.end(), body.begin());
+    if (! std::isfinite(magnitude)) {
         field.zeroPad = false;
-    }
-    else if (precision < 0) {
-        converted = std::to_chars(body.data(), body.data() + body.size(), magnitude, style);
-    }
-    else {
-        converted = std::to_chars(body.data(), body.data() + body.size(), magnitude, style, precision);
     }
 
     const std::size_t bodyLength = static_cast<std::size_t>(converted.ptr - body.data());
 
+    char* const bodyEnd   = body.data() + body.size();
+    char* const prefixEnd = prefix.data() + prefix.size();
+
     if (upper) {
-        raiseCase(body.data(), body.data() + body.size());
-        raiseCase(prefix.data(), prefix.data() + prefix.size());
+        raiseCase(body.data(), bodyEnd);
+        raiseCase(prefix.data(), prefixEnd);
     }
 
     putField(output, field, std::string_view(prefix.data(), prefixLength), std::string_view(body.data(), bodyLength));
@@ -376,15 +408,18 @@ static void writeConversion(FormatOutput& output, const FormatSpec& spec, va_lis
             const char* text = va_arg(*arguments, const char*);
 
             std::size_t textLength = 0;
+            std::size_t limit      = 0;
 
             if (text == nullptr) {
                 text = "(null)";
             }
 
-            textLength = std::strlen(text);
-
-            if (spec.precision >= 0) {
-                textLength = std::min(textLength, static_cast<std::size_t>(spec.precision));
+            if (spec.precision < 0) {
+                textLength = std::strlen(text);
+            }
+            else {
+                limit      = static_cast<std::size_t>(spec.precision);
+                textLength = strnlen(text, limit);
             }
 
             field.zeroPad = false;
@@ -473,3 +508,10 @@ extern "C" int sequenceTreePrint(char* buffer, std::size_t size, const char* for
 
     return length;
 }
+
+#if defined(__APPLE__)
+extern "C" double sequenceTreeNumber(const char* text, char** end)
+{
+    return strtod_l(text, end, LC_C_LOCALE);
+}
+#endif

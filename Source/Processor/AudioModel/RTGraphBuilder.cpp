@@ -178,29 +178,7 @@ void RTGraphBuilder::updateDurationMaps(std::span<const int> nodeIds)
 
     collectDurationRefreshTargets(nodeIds);
 
-    bool refreshedAny = false;
-
-    for (int targetId : durationRefreshScratch) {
-        const juce::ValueTree targetTree = graphState.getNode(targetId);
-        if (!targetTree.isValid()) {
-            continue;
-        }
-
-        auto& globalNodes = edit->globalNodes->sortedById;
-
-        const auto globalNode = std::ranges::lower_bound(globalNodes, targetId, {}, GraphSnapshot::NodeMap::idOf);
-
-        if (globalNode == globalNodes.end() || (*globalNode)->nodeID != targetId) {
-            continue;
-        }
-
-        auto refreshedNode = std::make_shared<GraphSnapshot::Node>(**globalNode);
-
-        converter.fillDurationMap(targetTree, *refreshedNode);
-
-        *globalNode  = std::move(refreshedNode);
-        refreshedAny = true;
-    }
+    const bool refreshedAny = refreshDurations(*edit->globalNodes);
 
     if (!refreshedAny) {
         return;
@@ -459,4 +437,34 @@ void RTGraphBuilder::rememberOwners(juce::ValueTree graphOwner, const juce::Valu
     }
 
     triggerAsyncUpdate();
+}
+
+bool RTGraphBuilder::refreshDurations(GraphSnapshot::NodeMap& globalNodes)
+{
+    auto& sortedNodes = globalNodes.sortedById;
+
+    bool refreshedAny = false;
+
+    for (int targetId : durationRefreshScratch) {
+        const juce::ValueTree targetTree = graphState.getNode(targetId);
+
+        const auto globalNode = std::ranges::lower_bound(sortedNodes, targetId, {}, GraphSnapshot::NodeMap::idOf);
+
+        if (! targetTree.isValid()) {
+            continue;
+        }
+
+        if (globalNode == sortedNodes.end() || (*globalNode)->nodeID != targetId) {
+            continue;
+        }
+
+        auto refreshedNode = std::make_shared<GraphSnapshot::Node>(**globalNode);
+
+        converter.fillDurationMap(targetTree, *refreshedNode);
+
+        *globalNode  = std::move(refreshedNode);
+        refreshedAny = true;
+    }
+
+    return refreshedAny;
 }

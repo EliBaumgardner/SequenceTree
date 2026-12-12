@@ -35,6 +35,16 @@ target_compile_features(SequenceTreeLuauFormat PRIVATE cxx_std_23)
 set_target_properties(SequenceTreeLuauFormat PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(Luau.VM PRIVATE vsnprintf=sequenceTreeFormat snprintf=sequenceTreePrint _FORTIFY_SOURCE=0)
 target_link_libraries(Luau.VM PUBLIC SequenceTreeLuauFormat)
+
+# strtod reads the locale's decimal point under the same lock on macOS, and under a host locale
+# that writes a comma it stops at the point in "1.5". The VM (tonumber, arithmetic on text) and the
+# parser (number literals) are compiled with strtod pointed at sequenceTreeNumber, which reads in
+# the C locale without the lock.
+if(APPLE)
+    target_compile_definitions(Luau.VM  PRIVATE strtod=sequenceTreeNumber)
+    target_compile_definitions(Luau.Ast PRIVATE strtod=sequenceTreeNumber)
+    target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
+endif()
 set_target_properties(Luau.Common Luau.Ast Luau.Bytecode Luau.Compiler Luau.VM Luau.Inliner Luau.Config Luau.Analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(tlsf STATIC tlsf/tlsf.c)

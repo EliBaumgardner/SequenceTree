@@ -162,7 +162,7 @@ The usual cause of lateness is waiting: on memory being handed out, or on anothe
 
 ### A programming language built in
 
-The scripting feature is a small language written from scratch. The script is read, checked and translated into compact instructions for a tiny virtual machine, and that machine runs the script during playback. The translating happens off the audio path, so only the finished instructions ever reach it.
+Scripts are written in Luau, an existing language made for embedding in other programs. The script is checked and compiled to Luau bytecode off the audio path, so only the compiled script ever reaches it. The plugin runs it during playback inside its own fixed block of memory, reserved before playback starts.
 
 User code can't be allowed to freeze the music, so every script runs with a **fixed step allowance**. A script stuck in an endless loop is cut off and playback continues. A script with errors never goes live, and the last version that worked keeps playing.
 

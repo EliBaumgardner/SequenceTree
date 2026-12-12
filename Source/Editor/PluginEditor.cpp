@@ -16,16 +16,19 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
       nodeCanvas            (graphDocument, p.bridge, p.document.ornamentLibraries, lookAndFeel),
       nodeController        (nodeCanvas, graphDocument, notePreviewGestures, p.document.ornamentLibraries),
       port                  (nodeCanvas),
+
       traversalMenu         (notePreviewGestures, p.document.graphState, p.document.colourPresets, p.document.undoManager),
       nodeMenu              (nodeCanvas, p.document.graphState, p.document.colourPresets, p.document.undoManager),
       menuArea              (nodeCanvas, traversalMenu, nodeMenu),
       titleBar              (p, nodeCanvas, nodeController, graphDocument, notePreviewGestures),
       bottomBar             (nodeCanvas, graphDocument, p.document.colourPresets, p.document.ornamentLibraries),
+
       canvasFrame           (nodeCanvas, menuArea, titleBar, bottomBar),
       audioProcessor        (p),
       nodeLimitWarning      (p.document.graphState, workspace),
       droppedNotesWarning   (p.bridge, p.playback.isPlaying, workspace),
       commandManager        (p, titleBar, nodeCanvas, port, nodeController.selectionGestures),
+
       traversalRulesLauncher("Traversal Rules", [this]() { return makeRulesWindow(); }),
       settingsLauncher      ("Settings", [this]() { return makeSettingsMenu(); }),
       ornamentLauncher      ("Ornaments", [this]() { return makeOrnamentWindow(); })

@@ -23,21 +23,24 @@ void ScriptReporter::logConsole(const ScriptConsoleEvent& event) noexcept [[clan
 {
     BridgeCommands::ConsoleCommand command { BridgeCommands::ConsoleKind::Print, event.kind, event.scriptGeneration, runId, traversalId, event.nodeId };
 
+    std::optional<std::uint64_t> textStart;
+
     if (bridge.delivery == CommandDelivery::Record) {
         return;
     }
 
-    const std::optional<std::uint64_t> textStart = bridge.consoleText.write(event.text);
+    textStart = bridge.consoleText.write(event.text);
 
     if (textStart.has_value()) {
-        command.textStart  = *textStart;
         command.textLength = static_cast<int>(event.text.size());
     }
     else {
         command.printKind = ScriptPrintKind::Throttled;
+        textStart         = bridge.consoleText.write({});
     }
 
-    command.sequence = bridge.audioSequence++;
+    command.textStart = textStart.value_or(0);
+    command.sequence  = bridge.audioSequence++;
 
     bridge.console.push(command);
 }

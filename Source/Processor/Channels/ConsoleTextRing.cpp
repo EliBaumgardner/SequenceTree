@@ -6,6 +6,7 @@ std::optional<std::uint64_t> ConsoleTextRing::write(std::string_view text) noexc
 {
     const std::uint64_t head = written.load(std::memory_order_relaxed);
     const std::uint64_t tail = released.load(std::memory_order_acquire);
+
     const std::uint64_t used = head - tail;
     const std::uint64_t end  = head + text.size();
 
@@ -27,7 +28,9 @@ std::optional<std::uint64_t> ConsoleTextRing::write(std::string_view text) noexc
 juce::String ConsoleTextRing::read(std::uint64_t start, int length)
 {
     const std::size_t byteCount = static_cast<std::size_t>(std::max(length, 0));
-    const std::uint64_t end     = start + byteCount;
+
+    const std::uint64_t end   = start + byteCount;
+    const std::uint64_t freed = released.load(std::memory_order_relaxed);
 
     std::string text(byteCount, '\0');
 
@@ -37,7 +40,9 @@ juce::String ConsoleTextRing::read(std::uint64_t start, int length)
         text[index] = bytes[position];
     }
 
-    released.store(end, std::memory_order_release);
+    if (end > freed) {
+        released.store(end, std::memory_order_release);
+    }
 
     return juce::String::fromUTF8(text.data(), static_cast<int>(byteCount));
 }

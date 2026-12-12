@@ -588,3 +588,152 @@ TEST_CASE("processBlock stays realtime-safe while a script with shared and own v
 
     REQUIRE(host.noteOns > 0);
 }
+
+TEST_CASE("processBlock stays realtime-safe while a script turns text into numbers, formats, matches patterns, sorts, traces and catches its own errors", "[realtime][script]")
+{
+    constexpr double sampleRate = 48000.0;
+
+    constexpr int blockSize = 512;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, blockSize);
+
+    TraversalRuleState& rules = processor.document.traversalRuleState;
+
+    const std::string libraryCallsSource =
+        "local Traversal = {}\n"
+        "local function numbersFromText()\n"
+        "    local text = '10'\n"
+        "    local exponent = '2.5e3'\n"
+        "    local easy = tonumber('1.5')\n"
+        "    local long = tonumber('3.14159265358979323846264338327950288')\n"
+        "    local tiny = tonumber('1e-320')\n"
+        "    local huge = tonumber('1.7976931348623157e308')\n"
+        "    local hex = tonumber('0x1F')\n"
+        "    local base16 = tonumber('ff', 16)\n"
+        "    local base36 = tonumber('zz', 36)\n"
+        "    local padded = tonumber('  12  ')\n"
+        "    local word = tonumber('abc')\n"
+        "    local sum = text + 5\n"
+        "    local product = exponent * 2\n"
+        "    return easy + long + tiny + huge + hex + base16 + base36 + padded + sum + product, word\n"
+        "end\n"
+        "local function textFromValues(node)\n"
+        "    local third = tostring(1 / 3)\n"
+        "    local large = tostring(1e100)\n"
+        "    local nodeText = tostring(node)\n"
+        "    local tableText = tostring({})\n"
+        "    local flag = tostring(true)\n"
+        "    local formatted = string.format('%d %5.2f %g %e %x %X %o %c %s %q %i %u %5s %-5s|', 42, 3.14159, 0.1, 12345.678, 255, 255, 8, 65, 'text', 'quoted\\n', 7, 9, 'ab', 'cd')\n"
+        "    local precise = string.format('%.14g', 0.1)\n"
+        "    local wide = string.format('%10.3f', -1e15)\n"
+        "    return third .. large .. nodeText .. tableText .. flag .. formatted .. precise .. wide\n"
+        "end\n"
+        "local function stringCalls()\n"
+        "    local upper = string.upper('Mixed Text')\n"
+        "    local lower = string.lower('Mixed Text')\n"
+        "    local repeated = string.rep('ab', 50)\n"
+        "    local part = string.sub(repeated, 3, 9)\n"
+        "    local code = string.byte('A')\n"
+        "    local letters = string.char(72, 105)\n"
+        "    local reversed = string.reverse('abc')\n"
+        "    local length = string.len(repeated)\n"
+        "    local pieces = string.split('a,b,c', ',')\n"
+        "    local first, last = string.find('word12 ,x7f', '%a+%d*%s?%p?%w+%x')\n"
+        "    local matched = string.match('word12 ,x7f', '%a+%d*%s?%p?%w+%x')\n"
+        "    local replaced, count = string.gsub('one two three', '%a+', '<%0>')\n"
+        "    local shouted = string.gsub('one two three', '%a+', function(word) return string.upper(word) end)\n"
+        "    local words = 0\n"
+        "    for word in string.gmatch('one two three', '%a+') do words += 1 end\n"
+        "    return upper .. lower .. part .. code .. letters .. reversed .. length .. #pieces .. first .. last .. matched .. replaced .. count .. shouted .. words\n"
+        "end\n"
+        "local function tableCalls()\n"
+        "    local list = {}\n"
+        "    for index = 1, 50 do table.insert(list, 's' .. index) end\n"
+        "    table.insert(list, 1, 'first')\n"
+        "    local removed = table.remove(list)\n"
+        "    local joined = table.concat(list, ',')\n"
+        "    table.sort(list)\n"
+        "    table.sort(list, function(left, right) return left > right end)\n"
+        "    local position = table.find(list, 's10')\n"
+        "    local copy = table.clone(list)\n"
+        "    local one, two, three = table.unpack({ 1, 2, 3 })\n"
+        "    local packed = table.pack(1, 2, 3)\n"
+        "    return removed .. #joined .. position .. #copy .. one .. two .. three .. packed.n\n"
+        "end\n"
+        "local function mathCalls()\n"
+        "    local mantissa, power = math.frexp(8)\n"
+        "    local rebuilt = math.ldexp(mantissa, power)\n"
+        "    local masked = bit32.band(0xFF, 0x0F)\n"
+        "    local shifted = bit32.lshift(1, 4)\n"
+        "    local umlaut = utf8.char(228, 8364)\n"
+        "    local characters = utf8.len(umlaut)\n"
+        "    local point = utf8.codepoint(umlaut, 1)\n"
+        "    local bytes = buffer.create(64)\n"
+        "    buffer.writeu32(bytes, 0, 123456)\n"
+        "    local stored = buffer.readu32(bytes, 0)\n"
+        "    local direction = vector.create(1, 2, 3)\n"
+        "    local size = vector.magnitude(direction)\n"
+        "    local total = math.floor(2.7) + math.sin(0.5) + math.pow(2, 10) + math.fmod(7, 3) + math.noise(0.5, 1.5) + math.clamp(5, 0, 3) + math.round(2.5)\n"
+        "    return total + rebuilt + masked + shifted + characters + point + stored + size\n"
+        "end\n"
+        "local function caughtErrors()\n"
+        "    local trace = debug.traceback()\n"
+        "    local source, line, name = debug.info(1, 'sln')\n"
+        "    local okText, textError = pcall(function() error('caught on purpose') end)\n"
+        "    local okTable, tableError = pcall(function() error({ code = 1 }) end)\n"
+        "    local okIndex, indexError = pcall(function() local missing = nil; return missing.x end)\n"
+        "    local okHandled, handled = xpcall(function() error('handled') end, function(message) return 'handled: ' .. tostring(message) end)\n"
+        "    return trace, source, line, name, okText, textError, okTable, tableError.code, okIndex, indexError, okHandled, handled\n"
+        "end\n"
+        "local function dive(depth)\n"
+        "    return dive(depth + 1) + 1\n"
+        "end\n"
+        "function Traversal.main(self)\n"
+        "    local node = advance(1)\n"
+        "    if node == nil then return end\n"
+        "    local total, word = numbersFromText()\n"
+        "    local text = textFromValues(node)\n"
+        "    local strings = stringCalls()\n"
+        "    local tables = tableCalls()\n"
+        "    local maths = mathCalls()\n"
+        "    local trace, source, line, name, okText, textError, okTable, code, okIndex, indexError, okHandled, handled = caughtErrors()\n"
+        "    print(total, word, text, strings, tables, maths)\n"
+        "    print(trace, source, line, name, okText, textError, okTable, code, okIndex, indexError, okHandled, handled)\n"
+        "    playNote(node, node.pitch, node.duration, node.velocity)\n"
+        "    local okDeep, deepError = pcall(dive, 1)\n"
+        "    print(okDeep, deepError)\n"
+        "end\n"
+        "return Traversal\n";
+
+    const int libraryCallsRuleId = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    int faultCount = 0;
+
+    addTreeWithModulator(processor.document.graphState);
+
+    rules.setRuleSource(libraryCallsRuleId, libraryCallsSource, nullptr);
+
+    rules.activeRuleId.setValue(libraryCallsRuleId, nullptr);
+
+    processor.rtGraphBuilder.rebuildAllGraphs();
+
+    host.playHead.position.setIsPlaying(true);
+    host.playHead.position.setBpm(120.0);
+
+    processor.setPlayHead(&host.playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    host.midi.ensureSize(2048);
+
+    host.play(200);
+
+    processor.releaseResources();
+    processor.setPlayHead(nullptr);
+
+    processor.bridge.faults.drain([&faultCount](const BridgeCommands::RuntimeFaultCommand&) { ++faultCount; });
+
+    REQUIRE(host.noteOns > 0);
+    REQUIRE(faultCount == 0);
+}

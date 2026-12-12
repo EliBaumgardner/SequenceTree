@@ -367,9 +367,7 @@ juce::String RulesBottomPanel::ruleName(int ruleId) const
 
 juce::String RulesBottomPanel::readConsoleText(const BridgeCommands::ConsoleCommand& command)
 {
-    const bool carriesText = command.kind == BridgeCommands::ConsoleKind::Print && command.printKind == ScriptPrintKind::Line;
-
-    if (! carriesText) {
+    if (command.kind != BridgeCommands::ConsoleKind::Print) {
         return {};
     }
 

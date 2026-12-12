@@ -120,7 +120,7 @@ Scripts run while audio plays, so each call has fixed limits:
 
 A call that goes over its steps or its memory stops where it is; if `main` had not called `playNote` yet, that step is silent. `table.sort` counts its comparisons as steps, so a long list sorts only within the limit. Every fault is reported in the Errors pane of the rules window with the reason, the function and line it stopped in, and the calls that led there.
 
-The editor reports grammar errors with the line and column they occur on, every one at once, and an error the script hits when it first runs, such as indexing `nil` at the top of the file, on its line. A script with errors is never played: the last version that compiled keeps running until the errors are fixed. The editor also checks types in strict mode against the built-ins above, so a misspelt node property is caught as you write it. What it finds is shown as a warning and never stops a script from playing.
+The editor reports grammar errors with the line and column they occur on, every one at once, and an error the script hits when it first runs, such as indexing `nil` at the top of the file, on its line. A script with errors is never played: the last version that compiled keeps running until the errors are fixed. The editor also checks types in strict mode against the built-ins above, so a misspelt node property is caught as you write it. What it finds is shown as a warning and never stops a script from playing. Two of Luau's lint checks run as well: a condition tested twice in one `if` chain, and code after a `return` that can never run. The checks that flag every unused or reused name are off, because a short script often keeps such names on purpose. A comment on the first line, `--!nolint DuplicateCondition` or `--!nolint UnreachableCode`, turns one of them off for that rule. Two common shapes draw a warning until the script says what it means: arithmetic on a variable of `self` wants `self` given a type, as in `function Traversal.main(self: { steps: number })`, and an `advance` that returns `nil` on one path and a node on another wants its result declared, as in `function Traversal.advance(self, numSteps): Node?`.
 
 
 ## Examples
@@ -160,7 +160,7 @@ function Traversal.init(self)
     self.steps = 0
 end
 
-function Traversal.main(self)
+function Traversal.main(self: { steps: number })
     local next = advance(1)
 
     self.steps += 1
@@ -244,7 +244,7 @@ function Traversal.main(self)
     playNote(next, next.pitch, next.duration, next.velocity)
 end
 
-function Traversal.advance(self, numSteps)
+function Traversal.advance(self, numSteps): Node?
     local options = 0
 
     for _, child in children(current) do

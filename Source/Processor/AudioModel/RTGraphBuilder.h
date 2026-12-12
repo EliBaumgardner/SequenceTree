@@ -56,9 +56,14 @@ private:
 
     void rebuildGraphsForTraversal(int traversalId);
     void publishQueuedGraphs ();
+
     void collectDurationRefreshTargets(std::span<const int> nodeIds);
+
     void rememberStructureChange(const juce::ValueTree& parent, const juce::ValueTree& child);
     void rememberOwners         (juce::ValueTree graphOwner, const juce::ValueTree& reshapedNode);
+
+    bool refreshDurations(GraphSnapshot::NodeMap& globalNodes);
+
     struct PendingChanges
     {
         std::unordered_set<int> addedNodeIds;

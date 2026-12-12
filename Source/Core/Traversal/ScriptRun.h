@@ -159,10 +159,14 @@ public:
 
 private:
 
-    void reportFault(lua_State* state, int status) noexcept [[clang::nonblocking]];
+    void reportFault (lua_State* state, int status) noexcept [[clang::nonblocking]];
+    void recordFrames(lua_State* state);
 
     static void pushSlotTable(lua_State* state, int tablesIndex, int slot, bool fresh);
 
     static constexpr unsigned int randomSeedMultiplier = 2654435761u;
     static constexpr unsigned int randomSeedOffset     = 2463534242u;
+
+    static constexpr unsigned char continuationMask = 0xC0;
+    static constexpr unsigned char continuationMark = 0x80;
 };

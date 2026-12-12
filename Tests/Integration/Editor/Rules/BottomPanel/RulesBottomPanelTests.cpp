@@ -4,11 +4,13 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 #include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Playback/Dispatch/ScriptReporter.h"
 #include "Support/TemporaryFolder.h"
 
 #include <cstddef>
 #include <memory>
 #include <signal.h>
+#include <string>
 #include <string_view>
 
 static const char* const printingRule = "local Walk = {}\n"
@@ -425,14 +427,16 @@ TEST_CASE("the drawer writes the current problems and the Console's lines into a
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
-    const std::vector<ScriptDiagnostic> twoErrors { { "first", 1, 1, 1 }, { "second", 2, 3, 1 } };
+    const std::vector<ScriptDiagnostic> twoErrorsAndAWarning { { "first", 1, 1, 1 }, { "second", 2, 3, 1 }, { "unused", 3, 1, 1, ScriptDiagnostic::Severity::Warning } };
 
     ruleState.ensureDefaultRule();
 
     workspace.open();
 
-    panel.showCompileResult(ruleState.activeRuleId, "Default", twoErrors);
+    panel.showCompileResult(ruleState.activeRuleId, "Default", twoErrorsAndAWarning);
+
     panel.consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Info, "build", "hello" });
+
     panel.exportReports();
 
     const juce::File reports = workspace.directory.getChildFile(".sequencetree");
@@ -440,13 +444,16 @@ TEST_CASE("the drawer writes the current problems and the Console's lines into a
     const juce::var diagnostics = juce::JSON::parse(reports.getChildFile("diagnostics.json").loadFileAsString());
 
     REQUIRE(diagnostics["compileErrors"].size() == 2);
+    REQUIRE(diagnostics["compileWarnings"].size() == 1);
 
     const juce::var secondError = diagnostics["compileErrors"][1];
+    const juce::var warning     = diagnostics["compileWarnings"][0];
 
     CHECK(secondError["file"].toString() == workspace.relativePathOf(ruleState.activeRuleId));
     CHECK(static_cast<int>(secondError["line"]) == 2);
     CHECK(static_cast<int>(secondError["column"]) == 3);
     CHECK(secondError["message"].toString() == "second");
+    CHECK(warning["message"].toString() == "unused");
     CHECK(reports.getChildFile("console.log").loadFileAsString().contains("[build] hello"));
 }
 
@@ -602,4 +609,61 @@ TEST_CASE("a print from a script that no walk is stepping is labelled script in 
 
     CHECK(consolePane.log.entries.back().text == "60");
     CHECK(consolePane.log.entries.back().category == "script");
+}
+
+TEST_CASE("the console shows lines again after its queue and its text ring were both full", "[editor][rules][bottompanel][console]")
+{
+    TraversalRuleState ruleState;
+
+    AudioSnapshotPublisher publisher { ruleState };
+
+    AudioUIBridge bridge;
+
+    std::atomic<bool> playing { false };
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    ArsNovaUI::TerminalSession terminalSession;
+
+    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+
+    ScriptReporter reporter { bridge };
+
+    const std::size_t lineBytes = 256;
+    const std::size_t lineCount = ConsoleTextRing::capacity / lineBytes;
+
+    const std::string fullLine(lineBytes, 'x');
+
+    const ScriptConsoleEvent note     { ScriptPrintKind::Throttled, 0, {} };
+    const ScriptConsoleEvent longLine { ScriptPrintKind::Line, 0, fullLine };
+    const ScriptConsoleEvent refused  { ScriptPrintKind::Line, 0, "refused" };
+    const ScriptConsoleEvent visible  { ScriptPrintKind::Line, 0, "visible" };
+
+    for (int index = 0; index < AudioUIBridge::consoleCapacity; ++index) {
+        reporter.logConsole(note);
+    }
+
+    for (std::size_t index = 0; index < lineCount; ++index) {
+        reporter.logConsole(longLine);
+    }
+
+    panel.drainBridge();
+
+    reporter.logConsole(refused);
+
+    panel.drainBridge();
+
+    reporter.logConsole(visible);
+
+    panel.drainBridge();
+
+    REQUIRE_FALSE(panel.consolePane.log.entries.empty());
+
+    CHECK(panel.consolePane.log.entries.back().text == "visible");
 }

@@ -127,6 +127,63 @@ TEST_CASE("a fault reports its message and the function and line of each call ou
     CHECK(fault.frames[2].line == 10);
 }
 
+TEST_CASE("an error that is not text is reported in words", "[script][console]")
+{
+    const std::shared_ptr<ScriptProgram> tableProgram  = compileProgram(scriptWith("function Traversal.main(self) error({ code = 1 }) end\n"));
+    const std::shared_ptr<ScriptProgram> numberProgram = compileProgram(scriptWith("function Traversal.main(self) error(42, 0) end\n"));
+
+    ScriptFixture fixture;
+
+    ConsoleHost tableHost;
+    ConsoleHost numberHost;
+
+    ScriptRun(fixture.context(*tableProgram, ScriptWrites::Commit, &tableHost)).call(tableProgram->mainRef, {});
+    ScriptRun(fixture.context(*numberProgram, ScriptWrites::Commit, &numberHost)).call(numberProgram->mainRef, {});
+
+    REQUIRE(tableHost.faults.size() == 1);
+    REQUIRE(numberHost.faults.size() == 1);
+
+    const ScriptFault& tableFault  = tableHost.faults.front();
+    const ScriptFault& numberFault = numberHost.faults.front();
+
+    const std::string tableMessage(tableFault.message.data());
+    const std::string numberMessage(numberFault.message.data());
+
+    CHECK(tableFault.kind == ScriptFaultKind::RuntimeError);
+    CHECK(tableMessage.starts_with("table"));
+    CHECK(numberMessage == "42");
+}
+
+TEST_CASE("a fault message cut to fit ends on a whole character", "[script][console]")
+{
+    const std::size_t asciiLength    = 150;
+    const std::size_t characterWidth = 2;
+    const std::size_t characterCount = 10;
+
+    const std::string asciiCount     = std::to_string(asciiLength);
+    const std::string characterTotal = std::to_string(characterCount);
+
+    const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith("function Traversal.main(self) error(string.rep('a', " + asciiCount + ") .. string.rep('\\195\\182', " + characterTotal + "), 0) end\n"));
+
+    ScriptFixture fixture;
+
+    ConsoleHost host;
+
+    ScriptRun(fixture.context(*program, ScriptWrites::Commit, &host)).call(program->mainRef, {});
+
+    REQUIRE(host.faults.size() == 1);
+
+    const ScriptFault& fault = host.faults.front();
+
+    const std::size_t messageRoom     = fault.message.size() - 1;
+    const std::size_t wholeCharacters = (messageRoom - asciiLength) / characterWidth;
+    const std::size_t expectedLength  = asciiLength + wholeCharacters * characterWidth;
+
+    const std::string message(fault.message.data());
+
+    CHECK(message.size() == expectedLength);
+}
+
 TEST_CASE("a call stopped by its budget reports the line it stopped on", "[script][console]")
 {
     const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(

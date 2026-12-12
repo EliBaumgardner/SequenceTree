@@ -17,8 +17,9 @@
     Each compile starts fresh and gets a number of its own. The header also holds the script a new
     rule starts with.
 
-    It runs on the message thread: TraversalRulesWindow checks the text being edited to show its
-    errors, and AudioSnapshotPublisher compiles the rule that plays.
+    It runs on the message thread: TraversalRulesWindow compiles the text being edited to show
+    every error playback would meet and throws the program away, and AudioSnapshotPublisher
+    compiles the rule that plays.
 */
 
 struct ScriptDiagnostic

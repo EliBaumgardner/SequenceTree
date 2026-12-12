@@ -459,17 +459,20 @@ static void closeLibraries(lua_State* state)
 
     std::size_t bytecodeSize = 0;
 
-    lua_pushnil(state);
-    lua_setglobal(state, "os");
+    for (const char* const library : ScriptBindings::closedLibraries) {
+        lua_pushnil(state);
 
-    lua_pushnil(state);
-    lua_setglobal(state, "coroutine");
+        lua_setglobal(state, library);
+    }
 
     lua_getglobal(state, "math");
-    lua_pushnil(state);
-    lua_setfield(state, -2, "random");
-    lua_pushnil(state);
-    lua_setfield(state, -2, "randomseed");
+
+    for (const char* const function : ScriptBindings::closedMathFunctions) {
+        lua_pushnil(state);
+
+        lua_setfield(state, -2, function);
+    }
+
     lua_pop(state, 1);
 
     const std::unique_ptr<char, decltype(&std::free)> bytecode(luau_compile(countedSort.data(), countedSort.size(), nullptr, &bytecodeSize), &std::free);

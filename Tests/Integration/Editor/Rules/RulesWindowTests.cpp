@@ -94,3 +94,36 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
     CHECK(caret.getLineNumber() == firstError.line - 1);
     CHECK(caret.getIndexInLine() == firstError.column - 1);
 }
+
+TEST_CASE("the rules window reports a rule that fails when it first runs instead of calling it compiled", "[editor][rules]")
+{
+    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+
+    const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
+
+    TraversalRuleState& ruleState = processor->document.traversalRuleState;
+
+    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, processor->projectTerminal);
+
+    const juce::String tablelessSource = "local Walk = {}\nfunction Walk.main(self)\nend\n";
+
+    const int ruleId = ruleState.activeRuleId;
+
+    RulesBottomPanel* bottomPanel = nullptr;
+
+    window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
+
+    ruleState.setRuleSource(ruleId, tablelessSource, nullptr);
+
+    window.openRule(ruleId);
+
+    for (juce::Component* child : window.getChildren()) {
+        if (auto* panel = dynamic_cast<RulesBottomPanel*>(child)) {
+            bottomPanel = panel;
+        }
+    }
+
+    REQUIRE(bottomPanel != nullptr);
+
+    CHECK(bottomPanel->drawer.statusText == "1 error");
+}

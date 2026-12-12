@@ -188,8 +188,10 @@ static std::optional<ScriptDiagnostic> runChunk(ScriptProgram& program, const st
     int status          = LUA_OK;
 
     lua_getref(state, program.environmentRef);
+    lua_getref(state, program.errorHandlerRef);
 
-    const int environment = lua_gettop(state);
+    const int errorHandler = lua_gettop(state);
+    const int environment  = errorHandler - 1;
 
     const std::string loadName = "=" + std::string(chunkName);
 
@@ -198,9 +200,7 @@ static std::optional<ScriptDiagnostic> runChunk(ScriptProgram& program, const st
     }
 
     lua_callbacks(state)->userdata = &chunkSafepoints;
-
-    status = lua_pcall(state, 0, 1, 0);
-
+    status                         = lua_pcall(state, 0, 1, errorHandler);
     lua_callbacks(state)->userdata = nullptr;
 
     if (status != LUA_OK) {

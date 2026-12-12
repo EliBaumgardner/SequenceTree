@@ -3,6 +3,9 @@
 #include "Editor/Rules/BottomPanel/ErrorLogPane.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
+#include <algorithm>
+#include <string_view>
+
 TEST_CASE("the error log lists every compile error of a rule with its place and the rule's name", "[editor][rules][errorlog]")
 {
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
@@ -104,4 +107,19 @@ TEST_CASE("clicking an error log row asks to go to that error's place in its rul
     pane.rowList.onRowClicked(-1);
 
     CHECK(navigations == 1);
+}
+
+TEST_CASE("a fault's message keeps characters outside ASCII", "[editor][rules][errorlog]")
+{
+    const std::string_view messageBytes = "rule:3: gr\xc3\xb6\xc3\x9f";
+
+    const juce::String reason = juce::String::fromUTF8("gr\xc3\xb6\xc3\x9f");
+
+    ScriptFault fault;
+
+    fault.kind = ScriptFaultKind::RuntimeError;
+
+    std::ranges::copy(messageBytes, fault.message.begin());
+
+    CHECK(ErrorLogPane::faultReason(fault) == reason);
 }

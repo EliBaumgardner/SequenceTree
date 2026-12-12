@@ -33,14 +33,7 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
 
     const std::int64_t scriptSafepointAllowance = static_cast<std::int64_t>(scriptSafepointsPerSecond * blockSeconds);
 
-    const bool isHeard     = context.output == NoteOutput::Heard;
-    const bool hasDeadline = ! context.renderedOffline;
-
-    const auto isDueInBlock = [blockLength](const FlagScheduler::PendingStart& pending) { return pending.active && pending.remainingSamples < blockLength; };
-
-    std::int64_t& scriptSafepoints = context.traversalMap.scriptSafepoints;
-
-    scriptSafepoints = 0;
+    context.traversalMap.scriptSafepoints = 0;
 
     if (checkedGraphGeneration != context.graphGeneration) {
         handleOrphanNotes(context);
@@ -48,15 +41,19 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
         checkedGraphGeneration = context.graphGeneration;
     }
 
+    const bool hasDeadline = ! context.renderedOffline;
+
+    const std::int64_t& scriptSafepoints = context.traversalMap.scriptSafepoints;
+
     for (int eventsProcessed = 0; eventsProcessed < maxEventsPerBlock; ++eventsProcessed)
     {
-        if (hasDeadline && scriptSafepoints >= scriptSafepointAllowance) {
-            break;
-        }
-
         const NoteScheduler::ActiveNote* const nextNote = scheduler.nextToExpire();
 
         double expiringTime = blockLength;
+
+        if (hasDeadline && scriptSafepoints >= scriptSafepointAllowance) {
+            break;
+        }
 
         if (nextNote != nullptr) {
             expiringTime = juce::jmin(expiringTime, nextNote->remainingSamples);
@@ -79,8 +76,11 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
         finishExpiredNote(expiredNote, expiryTime, context);
     }
 
+    const auto isDueInBlock = [blockLength](const FlagScheduler::PendingStart& pending) { return pending.active && pending.remainingSamples < blockLength; };
+
     const NoteScheduler::ActiveNote* const deferredNote = scheduler.nextToExpire();
 
+    const bool isHeard       = context.output == NoteOutput::Heard;
     const bool noteDeferred  = deferredNote != nullptr && deferredNote->remainingSamples < blockLength;
     const bool startDeferred = std::ranges::any_of(dispatcher.flagScheduler.pendingStarts, isDueInBlock);
 
@@ -114,7 +114,6 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
         }
 
         scheduler.sendNoteOff(activeNote, context.midiMessages, 0);
-
         scheduler.removeNote(i);
 
         if (orphanedRole == NoteScheduler::NoteRole::ChordVoice || orphanedConnectionTrigger) {

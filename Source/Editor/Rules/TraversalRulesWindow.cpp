@@ -388,7 +388,7 @@ void TraversalRulesWindow::compileViewedPage()
 
     const juce::String source = viewed.page->getDocument().getAllContent();
 
-    ScriptCompileResult result = checkTraversalScript(source.toStdString());
+    ScriptCompileResult result = compileTraversalScript(source.toStdString());
 
     state.setRuleSource(viewed.ruleId, source, nullptr);
 
