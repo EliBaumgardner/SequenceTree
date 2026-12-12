@@ -14,9 +14,9 @@ A polyphonic, generative MIDI sequencer. You draw trees of notes, and traversals
 ![MIT License](https://img.shields.io/badge/MIT_License-1f2328?style=for-the-badge)
 [![tests](https://github.com/EliBaumgardner/SequenceTree/actions/workflows/tests.yml/badge.svg)](https://github.com/EliBaumgardner/SequenceTree/actions/workflows/tests.yml)
 
-<img src="documentation/media/demo.gif" alt="SequenceTree playing a graph: nodes light up as the sequence walks through them" width="800">
+<img src="Documentation/media/demo.gif" alt="SequenceTree playing a graph: nodes light up as the sequence walks through them" width="800">
 
-[Getting started](#getting-started) · [How a traversal unfolds](#how-a-traversal-unfolds) · [Drawing](#drawing-a-graph) · [Node types](#node-types) · [Node values](#node-values) · [Polyphony](#polyphony) · [Ornaments](#ornaments) · [Building](#building) · [Scripting guide](documentation/ScriptingLanguage.md) · [Architecture](documentation/Architecture.md)
+[Getting started](#getting-started) · [How a traversal unfolds](#how-a-traversal-unfolds) · [Drawing](#drawing-a-graph) · [Node types](#node-types) · [Node values](#node-values) · [Polyphony](#polyphony) · [Ornaments](#ornaments) · [Building](#building) · [Scripting guide](Documentation/ScriptingLanguage.md) · [Architecture](Documentation/Architecture.md)
 
 </div>
 
@@ -143,7 +143,7 @@ An **ornament** is a short figure, such as a turn, a trill or a run of grace not
 - **Paint mode.** Paint pitch or velocity across the canvas with a brush, and the nodes under it take on the painted values.
 - **Preview.** The **Note** tool in the bottom bar auditions the sequence from any node you click, optionally on repeat.
 - **Groups.** The **Node Span** tool gathers nodes into a group that collapses to one node and loops as a unit. Right-click a group to expand or collapse it, and dissolve it when you need the parts again.
-- **Scripting.** Replace the built-in choosing rules with your own: a short script decides which child comes next and what each step plays. Errors are marked on the line as you type, and the last working version keeps playing. See the [scripting guide](documentation/ScriptingLanguage.md).
+- **Scripting.** Replace the built-in choosing rules with your own: a short script decides which child comes next and what each step plays. Errors are marked on the line as you type, and the last working version keeps playing. See the [scripting guide](Documentation/ScriptingLanguage.md).
 - **Patches.** A whole graph is saved as a `.sqtree` patch in `~/Music/SequenceTree/Patches`. Open one from the title bar. **Reset** clears the canvas, and first asks whether to save the current patch. Inside a DAW, the graph is also saved with the project.
 - **DAW sync.** In a DAW the plugin follows play, stop and tempo. With **Sync to host playhead** on (the default), jumping anywhere in the song lands the graph in exactly the state it would have reached by playing there, counts and all. Turn it off and the graph ignores jumps and carries on from where it is.
 
@@ -174,7 +174,7 @@ Note traversals, modulators, alternatives and trees that are stepped into all mo
 
 Unit tests in `Tests/Unit/` check how traversals move through a graph and the script language on their own, without the plugin framework. Integration tests in `Tests/Integration/` check the parts working together: how a graph's shape becomes timing and pitch, ornaments, and the audio code staying real-time safe while a graph is played and edited.
 
-The [architecture guide](documentation/Architecture.md) covers the code itself: the threads, how an edit reaches the audio, how the source is laid out, and what each test covers.
+The [architecture guide](Documentation/Architecture.md) covers the code itself: the threads, how an edit reaches the audio, how the source is laid out, and what each test covers.
 
 ## Building
 

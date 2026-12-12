@@ -250,7 +250,7 @@ juce_add_binary_data(SequenceTreeDocs
         HEADER_NAME SequenceTreeDocs.h
         NAMESPACE SequenceTreeDocs
         SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/documentation/ScriptingLanguage.md
+        ${CMAKE_CURRENT_SOURCE_DIR}/Documentation/ScriptingLanguage.md
 )
 
 target_link_libraries(SequenceTree PRIVATE
