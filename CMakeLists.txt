@@ -33,7 +33,7 @@ target_compile_definitions(Luau.VM PUBLIC LUA_USE_LONGJMP=1)
 add_library(SequenceTreeLuauFormat STATIC Source/Core/Script/ScriptTextFormat.cpp)
 target_compile_features(SequenceTreeLuauFormat PRIVATE cxx_std_23)
 set_target_properties(SequenceTreeLuauFormat PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_definitions(Luau.VM PRIVATE vsnprintf=sequenceTreeFormat snprintf=sequenceTreePrint _FORTIFY_SOURCE=0)
+target_compile_definitions(Luau.VM PRIVATE _FORTIFY_SOURCE=0)
 target_link_libraries(Luau.VM PUBLIC SequenceTreeLuauFormat)
 
 # strtod reads the locale's decimal point under the same lock on macOS, and under a host locale
@@ -41,9 +41,10 @@ target_link_libraries(Luau.VM PUBLIC SequenceTreeLuauFormat)
 # parser (number literals) are compiled with strtod pointed at sequenceTreeNumber, which reads in
 # the C locale without the lock.
 if(APPLE)
-    target_compile_definitions(Luau.VM  PRIVATE strtod=sequenceTreeNumber)
+    target_compile_definitions(Luau.VM  PRIVATE strtod=sequenceTreeNumber vsnprintf=sequenceTreeFormat snprintf=sequenceTreePrint)
     target_compile_definitions(Luau.Ast PRIVATE strtod=sequenceTreeNumber)
 else()
+    target_compile_definitions(Luau.VM PRIVATE SEQUENCETREE_LUAU_PRINT)
     set(number_header "${CMAKE_CURRENT_SOURCE_DIR}/Source/Core/Script/ScriptTextFormat.h")
     foreach(target IN ITEMS Luau.VM Luau.Ast)
         target_compile_definitions(${target} PRIVATE SEQUENCETREE_LUAU_NUMBERS)

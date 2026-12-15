@@ -52,5 +52,12 @@ extern "C" double sequenceTreeNumber(const char* text, char** end);
 #if defined(SEQUENCETREE_LUAU_NUMBERS)
 #include <cstdlib>
 #include <stdlib.h>
-#define strtod sequenceTreeNumber
+#define strtod(text, end) sequenceTreeNumber(text, end)
+#endif
+
+#if defined(SEQUENCETREE_LUAU_PRINT)
+#include <cstdio>
+#include <stdio.h>
+#define snprintf(...) sequenceTreePrint(__VA_ARGS__)
+#define vsnprintf(...) sequenceTreeFormat(__VA_ARGS__)
 #endif
