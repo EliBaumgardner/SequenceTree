@@ -52,7 +52,7 @@ enum class ScriptName : std::int16_t
 
 namespace ScriptBindings
 {
-    void install(ScriptProgram& program);
+    bool install(ScriptProgram& program);
 
     void pushNode (lua_State* state, int nodeId) noexcept;
     int  nodeIdAt (lua_State* state, int index)  noexcept;

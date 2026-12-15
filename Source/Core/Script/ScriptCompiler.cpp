@@ -49,10 +49,14 @@ static ScriptDiagnostic runtimeDiagnostic(std::string_view message)
 
     const auto [lineEnd, error] = std::from_chars(digits, messageEnd, diagnostic.line);
 
-    if (error == std::errc() && lineEnd + 1 < messageEnd && *lineEnd == ':') {
+    if (error == std::errc() && lineEnd < messageEnd && *lineEnd == ':') {
         const std::string_view text(lineEnd + 1, messageEnd);
 
-        diagnostic.message = std::string(text.substr(text.find_first_not_of(' ')));
+        const std::size_t firstCharacter = text.find_first_not_of(" \t\r\n");
+
+        if (firstCharacter != std::string_view::npos) {
+            diagnostic.message = std::string(text.substr(firstCharacter));
+        }
     }
 
     return diagnostic;
@@ -257,7 +261,9 @@ ScriptCompileResult checkTraversalScript(const std::string& source)
         result.diagnostics.push_back(diagnosticAt(error.getLocation(), error.what()));
     }
 
-    ScriptTypeChecker(source).check(result.diagnostics);
+    if (parsed.root != nullptr) {
+        ScriptTypeChecker(source).check(*parsed.root, result.diagnostics);
+    }
 
     return result;
 }
@@ -272,7 +278,11 @@ ScriptCompileResult compileTraversalScript(const std::string& source)
 
     std::shared_ptr<ScriptProgram> program = std::make_shared<ScriptProgram>();
 
-    ScriptBindings::install(*program);
+    if (program->state == nullptr || !ScriptBindings::install(*program)) {
+        result.diagnostics.push_back({ "Could not initialise the script runtime" });
+
+        return result;
+    }
 
     std::optional<ScriptDiagnostic> failure = runChunk(*program, result.bytecode);
 
@@ -284,6 +294,12 @@ ScriptCompileResult compileTraversalScript(const std::string& source)
 
     lua_gc(program->state, LUA_GCCOLLECT, 0);
     lua_gc(program->state, LUA_GCSTOP, 0);
+
+    if (program->pool.lockFailed) {
+        result.diagnostics.push_back({ "Script memory could not be locked in RAM. Playback may pause during paging.", 1, 1, 1, ScriptDiagnostic::Severity::Warning });
+    }
+
+    program->pool.cleanupBytes = 0;
 
     program->generation = ++compileCount;
     result.program      = std::move(program);

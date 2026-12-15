@@ -73,6 +73,10 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
 
     std::ranges::sort(replacementNodes, {}, GraphSnapshot::NodeMap::idOf);
 
+    const auto duplicates = std::ranges::unique(replacementNodes, {}, GraphSnapshot::NodeMap::idOf);
+
+    replacementNodes.erase(duplicates.begin(), duplicates.end());
+
     mergeReplacementNodes(*edit, *merged, replacementNodes, replacedGraphIds);
 
     merged->startRootId = findStartRootId(*merged);

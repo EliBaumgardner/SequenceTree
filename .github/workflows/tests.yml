@@ -1,5 +1,8 @@
 name: tests
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -11,6 +14,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install build dependencies and the decimal-comma locale
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build locales libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+          sudo locale-gen de_DE.UTF-8
+
+      - name: Build and run the core tests with GCC
+        run: |
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+          cmake --build build --target SequenceTree_Tests --parallel 2
+          build/SequenceTree_Tests
+
+  sanitizers:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [ 'address,undefined', 'thread' ]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Build with sanitizers
+        run: |
+          flags="-fsanitize=${{ matrix.sanitizer }} -fno-omit-frame-pointer"
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests --parallel 3
+
+      - name: Check concurrent snapshot publication
+        if: matrix.sanitizer == 'thread'
+        run: build/SequenceTree_GraphTests '[publisher]'
+
+      - name: Check memory access and undefined behavior
+        if: matrix.sanitizer == 'address,undefined'
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          build/SequenceTree_Tests
+          build/SequenceTree_GraphTests '~[midiport]~[pty]'
+
   tests:
     runs-on: macos-latest
     steps:
@@ -97,7 +148,8 @@ jobs:
 
       - name: Download pluginval
         run: |
-          curl -sSL -o "$RUNNER_TEMP/pluginval.zip" "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_macOS.zip"
+          curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_macOS.zip"
+          echo "3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f  $RUNNER_TEMP/pluginval.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
 
       - name: Restore the VST3 validator

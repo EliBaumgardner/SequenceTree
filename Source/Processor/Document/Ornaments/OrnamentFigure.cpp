@@ -264,7 +264,7 @@ bool OrnamentFigure::isComplete(const juce::ValueTree& ornament)
 
     const int storedHostId = hostId;
 
-    int totalWeight = 0;
+    double totalWeight = 0.0;
 
     for (const OrnamentInfo::Step& step : steps(figure)) {
         totalWeight += step.durationWeight;
@@ -334,7 +334,7 @@ OrnamentStatus OrnamentFigure::statusOf(const juce::ValueTree& ornament)
 
 void OrnamentFigure::walkChain(juce::ValueTree node, const juce::ValueTree& figure, int hostId, std::vector<OrnamentInfo::Step>& steps)
 {
-    int previousDurationWeight = 0;
+    double previousDurationWeight = 0.0;
 
     for (int visited = 0; node.isValid() && visited < figure.getNumChildren(); ++visited) {
         const juce::ValueTree connection    = node.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);

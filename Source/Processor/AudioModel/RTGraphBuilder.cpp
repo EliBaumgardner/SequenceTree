@@ -276,6 +276,15 @@ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
 
     GraphSnapshot::NodeMap graphNodes = converter.convert(rootNodeValueTree);
 
+    const auto foreignNode = [rootNodeId](const auto& node) { return node->graphID != rootNodeId; };
+
+    if (std::ranges::any_of(graphNodes.sortedById, foreignNode)) {
+        sharedGraphIds.insert(rootNodeId);
+    }
+    else {
+        sharedGraphIds.erase(rootNodeId);
+    }
+
     builtGraphIds.insert(rootNodeId);
 
     queueGraph(rootNodeId, std::move(graphNodes));
@@ -284,6 +293,7 @@ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
 void RTGraphBuilder::discardGraph(int graphId)
 {
     builtGraphIds.erase(graphId);
+    sharedGraphIds.erase(graphId);
 
     queueGraph(graphId, GraphSnapshot::NodeMap{});
 }
@@ -336,6 +346,16 @@ void RTGraphBuilder::publishQueuedGraphs()
 {
     if (queuedGraphs.empty()) {
         return;
+    }
+
+    const auto sharedRoots = sharedGraphIds;
+
+    for (const int rootId : sharedRoots) {
+        const auto queued = [rootId](const GraphUpdate& update) { return update.graphId == rootId; };
+
+        if (std::ranges::none_of(queuedGraphs, queued)) {
+            makeRTGraph(graphState.getNode(rootId));
+        }
     }
 
     std::vector<GraphUpdate> updates;

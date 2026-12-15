@@ -81,6 +81,7 @@ private:
     RTGraphConverter converter;
 
     std::unordered_set<int> builtGraphIds;
+    std::unordered_set<int> sharedGraphIds;
 
     std::vector<GraphUpdate> queuedGraphs;
     std::vector<int>         durationRefreshScratch;

@@ -54,11 +54,11 @@ Any other function you write, local or in the table, is a helper you can call fr
 
 Scripts are plain Luau: numbers, text, booleans, `nil`, tables used as lists and records, functions, `if`, `while`, `for` and `repeat` loops, and the compound assignments `+=` and `-=`. The [Luau documentation](https://luau.org/syntax) describes the language; arithmetic follows Luau, so `7 / 2` is `3.5`, `7 // 2` is `3`, `-7 % 3` is `2`, and dividing by zero gives `inf`.
 
-These libraries are open: `table`, `string`, `math`, `bit32`, `utf8`, `buffer`, `vector`, `debug`, and the basic functions such as `pairs`, `ipairs`, `tostring`, `tonumber`, `type`, `select`, `pcall` and `error`. Three things are closed, because a walk and its replay must make the same choices: the clock (`os`), coroutines, and `math.random`. Use `core.random` and `traversal.random` for randomness; they come from the traversal's own random state, so a replay plays the same walk.
+These libraries are open: `table`, `string`, `math`, `bit32`, `utf8`, `buffer`, `vector`, `debug.traceback` and the basic functions such as `pairs`, `ipairs`, `tostring`, `tonumber`, `type`, `select`, `pcall` and `error`. Three things are closed, because a walk and its replay must make the same choices: the clock (`os`), coroutines, and `math.random`. Use `core.random` and `traversal.random` for randomness; they come from the traversal's own random state, so a replay plays the same walk.
 
 Three rules keep a walk repeatable:
 
-- **`advance` does not change a table stored inside a variable.** To know how long a note lasts, SequenceTree asks your `advance` where it would go next and then throws its changes away. It puts back `self`, `shared` and the counts, but not a table stored inside them, such as `self.history`. Change such tables in `main`.
+- **`advance` does not change a table stored inside a variable.** To know how long a note lasts, SequenceTree asks your `advance` where it would go next and then throws its changes away. It puts back `self`, `shared` and the counts, but not a table stored inside them, such as `self.history`. Change such tables in `main`. Assignments to captured locals also survive trials. The editor warns about direct assignments in `advance`.
 - **Keep order in a list, never in a table keyed by tables.** A table keyed by numbers, text or nodes visits its keys in the same order every time; one keyed by other tables does not.
 - **A step that faults is silent.** If `main` stops with an error before it calls `playNote`, that step plays nothing, and the walk carries on.
 
@@ -113,8 +113,8 @@ Scripts run while audio plays, so each call has fixed limits:
 
 | Limit | Value |
 | --- | --- |
-| Steps per call (loop turns, calls and returns) | 8,192 |
-| Memory one call may take | 256 KB |
+| Steps per outer call, including nested calls, loop turns and returns | 8,192 |
+| Memory shared by an outer call and its nested calls | 256 KB |
 | Memory a script holds in all | 4 MB |
 | Lines printed per call | 16 |
 

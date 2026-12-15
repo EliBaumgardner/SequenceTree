@@ -3,9 +3,18 @@
 #include "Processor/Document/Schema/TypedProperties.h"
 #include "Core/Model/ArrowInfo.h"
 
+#include <algorithm>
+
+juce::File PluginDocument::musicFolder        = juce::File::getSpecialLocation(juce::File::userMusicDirectory);
+juce::File PluginDocument::applicationSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support");
+
+juce::CriticalSection PluginDocument::claimLock;
+
+std::map<const PluginDocument*, juce::File> PluginDocument::destinations;
+
 PluginDocument::PluginDocument()
 {
-    const juce::File applicationSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support");
+    patch.addListener(this);
 
     recentPatches.listFile = applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Recent Patches.txt");
 
@@ -15,6 +24,15 @@ PluginDocument::PluginDocument()
     publishedLibraries.importLegacyLibraries(applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Ornament Libraries"));
 
     watchForChanges();
+}
+
+PluginDocument::~PluginDocument()
+{
+    patch.removeListener(this);
+
+    const juce::ScopedLock lock(claimLock);
+
+    destinations.erase(this);
 }
 
 juce::ValueTree PluginDocument::createState(const juce::ValueTree& parameters) const
@@ -46,18 +64,20 @@ juce::File PluginDocument::claimUntitledPatch() const
 
     juce::File untitledPatch = patchFolder.getChildFile(untitledName).withFileExtension(StateJson::patchExtension);
 
-    static juce::StringArray     claimedPatches;
-    static juce::CriticalSection claimedPatchesLock;
-    const  juce::ScopedLock      claimLock(claimedPatchesLock);
+    const juce::ScopedLock lock(claimLock);
 
-    while (untitledPatch.exists() || claimedPatches.contains(untitledPatch.getFullPathName())) {
+    const auto taken = [&untitledPatch](const auto& destination) {
+        return destination.second == untitledPatch;
+    };
+
+    while (untitledPatch.exists() || std::ranges::any_of(destinations, taken)) {
         ++untitledNumber;
 
         const juce::String numberedName = untitledName + " (" + juce::String(untitledNumber) + ")";
         untitledPatch = patchFolder.getChildFile(numberedName).withFileExtension(StateJson::patchExtension);
     }
 
-    claimedPatches.add(untitledPatch.getFullPathName());
+    destinations[this] = untitledPatch;
 
     return untitledPatch;
 }
@@ -213,9 +233,7 @@ void PluginDocument::restore(const juce::ValueTree& savedTree)
         applyNewPatchSettings(canvasSettings);
     }
 
-    if (restoredPatch.isValid()) {
-        patch.copyPropertiesFrom(restoredPatch, nullptr);
-    }
+    restorePatchFile(restoredPatch);
 
     if (restoredLibraries.isValid()) {
         return;
@@ -234,6 +252,49 @@ void PluginDocument::restore(const juce::ValueTree& savedTree)
             }
         }
     }
+}
+
+void PluginDocument::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
+{
+    if (property != ValueTreeIdentifiers::PatchFile) {
+        return;
+    }
+
+    const juce::String path = tree.getProperty(property).toString();
+
+    const juce::ScopedLock lock(claimLock);
+
+    destinations[this] = juce::File(path);
+}
+
+void PluginDocument::restorePatchFile(const juce::ValueTree& restoredPatch)
+{
+    const juce::String path = restoredPatch.getProperty(ValueTreeIdentifiers::PatchFile).toString();
+
+    juce::File destination;
+
+    if (juce::File::isAbsolutePath(path)) {
+        destination = juce::File(path);
+    }
+
+    const juce::ScopedLock lock(claimLock);
+
+    const auto taken = [this, &destination](const auto& entry) {
+        return entry.first != this && entry.second == destination;
+    };
+
+    if (destination.getParentDirectory() != patchFolder || !destination.hasFileExtension(StateJson::patchExtension)
+        || destination.isSymbolicLink() || patchFolder.isSymbolicLink() || std::ranges::any_of(destinations, taken)) {
+        destination = claimUntitledPatch();
+    }
+
+    const auto name = destination.getFileNameWithoutExtension();
+    const auto file = destination.getFullPathName();
+
+    PatchProperties properties(patch);
+
+    properties.patchFile.setValue(file, nullptr);
+    properties.patchName.setValue(name, nullptr);
 }
 
 void PluginDocument::startUntitledPatch()

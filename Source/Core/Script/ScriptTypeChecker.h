@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Luau/Ast.h"
 #include "Luau/FileResolver.h"
 #include "ScriptCompiler.h"
 
@@ -20,10 +21,11 @@
     they point at a script that does something other than its author meant; the checks that flag
     every unused or reused name are left off, since a short script keeps such names on purpose.
 
-    The compiler runs one on every check, after the grammar has read without errors.
+    It also warns when advance changes a captured local, since a trial call cannot undo that
+    assignment. The compiler runs one on every check, after the grammar has read without errors.
 */
 
-class ScriptTypeChecker : public Luau::FileResolver
+class ScriptTypeChecker : public Luau::FileResolver, private Luau::AstVisitor
 {
 public:
 
@@ -31,9 +33,16 @@ public:
 
     std::optional<Luau::SourceCode> readSource(const Luau::ModuleName& name) override;
 
-    void check(std::vector<ScriptDiagnostic>& diagnostics);
+    void check(const Luau::AstStatBlock& root, std::vector<ScriptDiagnostic>& diagnostics);
 
     static constexpr std::string_view moduleName = "rule";
 
     std::string source;
+
+private:
+
+    bool visit(Luau::AstStatAssign* statement) override;
+    bool visit(Luau::AstStatCompoundAssign* statement) override;
+
+    std::vector<ScriptDiagnostic> capturedWrites;
 };

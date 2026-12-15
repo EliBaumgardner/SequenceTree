@@ -2,5 +2,7 @@
 
 ScriptProgram::~ScriptProgram()
 {
-    lua_close(state);
+    if (state != nullptr) {
+        lua_close(state);
+    }
 }

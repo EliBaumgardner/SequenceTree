@@ -32,8 +32,9 @@ public:
 
     EventManager(AudioUIBridge& bridgeRef, NoteBudget& budget);
 
-    void followTempo  (double tempoMultiplier) noexcept [[clang::nonblocking]];
-    void processEvents(int numSamples, const DispatchContext& context) noexcept [[clang::nonblocking]];
+    void followTempo(double tempoMultiplier) noexcept [[clang::nonblocking]];
+
+    bool processEvents(int numSamples, const DispatchContext& context, double deadlineMs = 0.0) noexcept [[clang::nonblocking]];
 
     AudioUIBridge& bridge;
 

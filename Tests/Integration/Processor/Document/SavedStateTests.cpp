@@ -24,6 +24,39 @@ static juce::String nodeMapState(const juce::String& nodes)
     return "{\"type\":\"PluginState\",\"properties\":{},\"children\":[{\"type\":\"NodeMap\",\"properties\":{},\"children\":[" + nodes + "]}]}";
 }
 
+TEST_CASE("restored patches cannot claim an external file or another open instance's destination", "[graph][state]")
+{
+    SequenceTreeAudioProcessor original;
+    SequenceTreeAudioProcessor restored;
+
+    juce::TemporaryFile external { StateJson::patchExtension };
+
+    juce::MemoryBlock bytes;
+
+    SECTION("the saved path refers outside the patch folder") {
+        const auto path = external.getFile().getFullPathName();
+
+        original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, path, nullptr);
+    }
+
+    SECTION("an existing document owns the path") {
+        REQUIRE(original.savePatchFile());
+    }
+
+    original.getStateInformation(bytes);
+
+    const int size = static_cast<int>(bytes.getSize());
+
+    restored.setStateInformation(bytes.getData(), size);
+
+    const auto path = restored.document.patch.getProperty(ValueTreeIdentifiers::PatchFile).toString();
+
+    CHECK(restored.loadError.isEmpty());
+    CHECK(juce::File(path).getParentDirectory() == restored.document.patchFolder);
+    CHECK(path != original.document.patch.getProperty(ValueTreeIdentifiers::PatchFile).toString());
+    CHECK_FALSE(juce::File(path).exists());
+}
+
 TEST_CASE("the plugin state is saved as JSON text", "[graph]")
 {
     SequenceTreeAudioProcessor original;
@@ -45,6 +78,31 @@ TEST_CASE("the plugin state is saved as JSON text", "[graph]")
 
     CHECK(parsed.getProperty("type", juce::var()).toString() == ValueTreeIdentifiers::PluginState.toString());
     CHECK(parsed.getProperty("children", juce::var()).size() > 0);
+}
+
+TEST_CASE("legacy XML over the depth limit is rejected before restoring the document", "[graph][state]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    juce::MemoryBlock bytes;
+
+    juce::XmlElement root("NodeMap");
+
+    auto* parent = &root;
+
+    for (int level = 0; level <= StateJson::maximumNestingDepth; ++level) {
+        parent = parent->createNewChildElement("NodeData");
+    }
+
+    LegacyStateWriter::write(root, bytes);
+
+    const int size = static_cast<int>(bytes.getSize());
+
+    CHECK_FALSE(StateJson::legacyXmlWithinLimits(bytes.getData(), size));
+
+    processor.setStateInformation(bytes.getData(), size);
+
+    CHECK(processor.loadError.isNotEmpty());
 }
 
 TEST_CASE("a state saved in the old binary format still restores", "[graph]")
@@ -93,13 +151,19 @@ TEST_CASE("processBlock leaves a restore that is still pending for the message t
 
     createRoot(processor.document.graphState, 0, 0);
 
-    processor.pendingRestoreState = juce::ValueTree(ValueTreeIdentifiers::NodeMap);
+    std::thread restore([&processor] { processor.setStateInformation(nullptr, 0); });
+
+    restore.join();
+
     processor.prepareToPlay(sampleRate, blockSize);
     processor.processBlock(buffer, midi);
     processor.releaseResources();
 
-    CHECK(processor.pendingRestoreState.isValid());
     CHECK(processor.document.graphState.nodeMap.getNumChildren() == 1);
+
+    processor.applyRestoredState();
+
+    CHECK(processor.document.graphState.nodeMap.getNumChildren() == 0);
 }
 
 TEST_CASE("a session saved before the schema version existed still restores and is saved with the current version", "[graph][state]")

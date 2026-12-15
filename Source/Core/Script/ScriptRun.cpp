@@ -10,33 +10,17 @@
 ScriptRun::ScriptRun(const ScriptRunContext& runContext) noexcept [[clang::nonblocking]]
     : context(runContext)
 {
-    lua_State* const state = context.program.state;
+    const auto seed = static_cast<unsigned int>(context.randomValue);
 
-    randomState = (static_cast<unsigned int>(context.randomValue) * randomSeedMultiplier ^ randomSeedOffset) | 1u;
-
-    TRUSTED_NONBLOCKING(outer = static_cast<ScriptRun*>(lua_getthreaddata(state)));
-    TRUSTED_NONBLOCKING(lua_setthreaddata(state, this));
-    TRUSTED_NONBLOCKING(lua_callbacks(state)->userdata = &safepointsLeft);
-}
-
-ScriptRun::~ScriptRun() noexcept [[clang::nonblocking]]
-{
-    lua_State* const state = context.program.state;
-
-    int* outerSafepoints = nullptr;
-
-    if (outer != nullptr) {
-        outerSafepoints = &outer->safepointsLeft;
-    }
-
-    TRUSTED_NONBLOCKING(lua_setthreaddata(state, outer));
-    TRUSTED_NONBLOCKING(lua_callbacks(state)->userdata = outerSafepoints);
+    randomState = (seed * randomSeedMultiplier ^ randomSeedOffset) | 1u;
 }
 
 int ScriptRun::call(int ref, std::span<const int> callArguments) noexcept [[clang::nonblocking]]
 {
     lua_State* const  state = context.program.state;
     ScriptMemoryPool& pool  = context.program.pool;
+
+    void* previous = nullptr;
 
     int status   = LUA_OK;
     int stackTop = 0;
@@ -48,25 +32,35 @@ int ScriptRun::call(int ref, std::span<const int> callArguments) noexcept [[clan
     functionRef    = ref;
     arguments      = callArguments;
     result         = -1;
-    safepointsLeft = ScriptProgram::safepointBudget;
 
-    if (outer == nullptr) {
+    const bool startsCall = !pool.capsCall;
+
+    if (startsCall) {
+        safepointsLeft = ScriptProgram::safepointBudget;
+
+        TRUSTED_NONBLOCKING(lua_callbacks(state)->userdata = &safepointsLeft);
+
         pool.callBytes = 0;
         pool.capsCall  = true;
     }
 
+    TRUSTED_NONBLOCKING(previous = lua_getthreaddata(state));
+    TRUSTED_NONBLOCKING(lua_setthreaddata(state, this));
     TRUSTED_NONBLOCKING(stackTop = lua_gettop(state));
 
     TRUSTED_NONBLOCKING(lua_getref(state, context.program.errorHandlerRef));
     TRUSTED_NONBLOCKING(lua_getref(state, context.program.runnerRef));
-    TRUSTED_NONBLOCKING(lua_pushlightuserdata(state, this));
-    TRUSTED_NONBLOCKING(status = lua_pcall(state, 1, 0, stackTop + 1));
+    TRUSTED_NONBLOCKING(status = lua_pcall(state, 0, 0, stackTop + 1));
 
-    if (outer == nullptr) {
+    TRUSTED_NONBLOCKING(safepointsLeft = *static_cast<int*>(lua_callbacks(state)->userdata));
+
+    if (startsCall) {
+        TRUSTED_NONBLOCKING(lua_callbacks(state)->userdata = nullptr);
+
         pool.capsCall = false;
     }
 
-    if (context.safepointsTaken != nullptr) {
+    if (startsCall && context.safepointsTaken != nullptr) {
         *context.safepointsTaken += ScriptProgram::safepointBudget - std::max(safepointsLeft, 0);
     }
 
@@ -75,6 +69,7 @@ int ScriptRun::call(int ref, std::span<const int> callArguments) noexcept [[clan
     }
 
     TRUSTED_NONBLOCKING(lua_settop(state, stackTop));
+    TRUSTED_NONBLOCKING(lua_setthreaddata(state, previous));
 
     return result;
 }
@@ -150,7 +145,13 @@ void ScriptRun::enterEnvironment(lua_State* state, int sharedIndex) const noexce
 
 int ScriptRun::runFunction(lua_State* state)
 {
-    ScriptRun& run = *static_cast<ScriptRun*>(lua_tolightuserdata(state, 1));
+    ScriptRun* const activeRun = static_cast<ScriptRun*>(lua_getthreaddata(state));
+
+    if (activeRun == nullptr || lua_gettop(state) != 0) {
+        luaL_error(state, "invalid script runner call");
+    }
+
+    ScriptRun& run = *activeRun;
 
     const ScriptProgram& program = run.context.program;
 

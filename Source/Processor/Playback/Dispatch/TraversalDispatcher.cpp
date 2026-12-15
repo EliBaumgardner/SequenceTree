@@ -28,6 +28,10 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, c
     }
 
     if (dispatchDepth >= maxDispatchDepth) {
+        bridge.traversalsDropped.store(true);
+
+        context.traversalMap.erase(runId);
+
         return;
     }
 
@@ -170,6 +174,8 @@ TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, int ro
     }
 
     if (instance == nullptr) {
+        bridge.traversalsDropped.store(true);
+
         return nullptr;
     }
 

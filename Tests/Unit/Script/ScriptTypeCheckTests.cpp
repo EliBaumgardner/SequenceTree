@@ -12,6 +12,24 @@
 #include <sstream>
 #include <string>
 
+TEST_CASE("advance warns about captured writes but allows its own locals", "[script][types]")
+{
+    const ScriptCompileResult result = checkTraversalScript(scriptWith(
+        "local count = 0\n"
+        "function Traversal.advance(self)\n"
+        "    local step = 1\n"
+        "    step += 1\n"
+        "    count += step\n"
+        "    count = step\n"
+        "end\n"));
+
+    const auto captured = [](const ScriptDiagnostic& diagnostic) { return diagnostic.message.find("captured variable") != std::string::npos; };
+
+    CHECK(result.succeeded());
+    CHECK(std::ranges::count_if(result.diagnostics, captured) == 2);
+}
+
+
 TEST_CASE("a misspelt node property is a warning on its line, and the script still compiles", "[script][types]")
 {
     const ScriptCompileResult result = compileTraversalScript(scriptWith(

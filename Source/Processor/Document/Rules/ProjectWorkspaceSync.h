@@ -110,8 +110,10 @@ private:
 
     void project          ();
     void claimDirectory   (const juce::File& chosen);
-    void writeManifest    () const;
-    void writeGuide       () const;
+    bool writeManifest() const;
+    bool writeGuide   () const;
+
+    bool isRuleFile(const juce::File& file) const;
     void applyEdit        (const FoundRule& found, const WrittenRule& written);
 
     void compareFoundRules(const std::vector<FoundRule>& foundRules, std::map<juce::String, WrittenRule>& lostRules, std::vector<FoundRule>& newRules);
@@ -156,6 +158,8 @@ private:
 
     juce::uint32 lastChangeMs = 0;
     juce::uint32 lastReadMs   = 0;
+
+    std::unique_ptr<juce::InterProcessLock> workspaceLock;
 
     bool writePending = false;
     bool writeFailed  = false;

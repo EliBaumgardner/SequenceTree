@@ -10,7 +10,7 @@ int ScriptReporter::advance(int) noexcept [[clang::nonblocking]]
     return -1;
 }
 
-int ScriptReporter::noteDuration(int) noexcept [[clang::nonblocking]]
+double ScriptReporter::noteDuration(int) noexcept [[clang::nonblocking]]
 {
     return 0;
 }

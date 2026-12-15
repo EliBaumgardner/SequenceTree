@@ -54,7 +54,7 @@ private:
 
     [[nodiscard]] static GraphSnapshot::Connection& connectionFor(GraphSnapshot::Node& node, int childId);
 
-    static int durationTo(const juce::ValueTree& arrowTree, const juce::ValueTree& fromNode, const juce::ValueTree& toNode);
+    static double durationTo(const juce::ValueTree& arrowTree, const juce::ValueTree& fromNode, const juce::ValueTree& toNode);
 
     static GraphSnapshot::NodeMap freezeNodes(NodeBuildMap& source);
 

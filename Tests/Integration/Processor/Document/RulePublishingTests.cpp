@@ -77,15 +77,13 @@ TEST_CASE("typing in a rule that is not live publishes nothing", "[graph][rules]
     const std::string sourceWithGlobal = markedSource;
 
     const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int pauseWaitMs = 600;
+
 
     const std::uint64_t generationBefore = processor.snapshots.getPublished()->traversalScript->generation;
 
     ruleState.setRuleSource(otherRuleId, sourceWithGlobal, nullptr);
 
-    juce::Thread::sleep(pauseWaitMs);
-
-    juce::Timer::callPendingTimersSynchronously();
+    CHECK_FALSE(processor.snapshots.isTimerRunning());
 
     CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
 }

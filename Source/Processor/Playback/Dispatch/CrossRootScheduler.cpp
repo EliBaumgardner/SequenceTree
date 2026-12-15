@@ -27,7 +27,7 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
     {
         const GraphSnapshot::Node* crossTreeNode = nodes.find(crossTreeRootId);
 
-        int connectionDuration = NodeInfo::defaultNoteDurationMs;
+        double connectionDuration = NodeInfo::defaultNoteDurationMs;
         int progressSourceId   = node.nodeID;
 
         if (crossTreeNode == nullptr) {

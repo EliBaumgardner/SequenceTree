@@ -94,7 +94,7 @@ void Arrow::beginLabelEdit()
     const int durationOverride = arrow.durationOverride;
 
     if (durationOverride == ArrowInfo::noDurationOverride) {
-        const int drawnDuration = getDuration();
+        const int drawnDuration = juce::roundToInt(getDuration());
 
         arrow.durationOverride.setValue(drawnDuration, nullptr);
 
@@ -284,7 +284,7 @@ bool Arrow::isNoteArrow() const
     return startPlaysNotes && timesNote && ! endsAtFlag && ! isGhost;
 }
 
-int Arrow::getDuration() const
+double Arrow::getDuration() const
 {
     if (startNode == nullptr) {
         return 0;
@@ -321,12 +321,12 @@ juce::String Arrow::getLabelText() const
         }
     }
 
-    const int duration = getDuration();
+    const double duration = getDuration();
 
     const NodeInfo::Kind startKind = static_cast<const Node*>(startNode)->nodeType;
 
     if (NodeInfo::kindTraits[static_cast<int>(startKind)].isModulator) {
-        const int durationPercent = duration / millisecondsPerDurationPercent;
+        const double durationPercent = duration / millisecondsPerDurationPercent;
 
         return juce::String(durationPercent) + "%";
     }

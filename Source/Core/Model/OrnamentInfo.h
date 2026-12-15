@@ -23,7 +23,7 @@ struct Step
 
     int offset;
     int velocityPercent;
-    int durationWeight;
+    double durationWeight;
 };
 
 }

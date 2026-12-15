@@ -34,8 +34,9 @@ struct Note {
 
 struct Connection {
 
-    int childId  = 0;
-    int duration = -1;
+    int childId = 0;
+
+    double duration = -1;
 
     double durationRatio = ArrowInfo::defaultDurationRatio;
 
@@ -61,7 +62,8 @@ struct Node {
 
     struct DanglingArrow
     {
-        int duration   = 0;
+        double duration = 0.0;
+
         int countLimit = 1;
 
         std::vector<TraversalInfo::Key> disabledTraversals;
@@ -87,9 +89,9 @@ struct Node {
     int alternativeRootId        = -1;
     int encapsulationEntryId     = -1;
 
-    int alternativeArrowDuration = -1;
     int modulatorPitchOffset     = 0;
 
+    double alternativeArrowDuration      = -1.0;
     double alternativeArrowDurationRatio = ArrowInfo::defaultDurationRatio;
 
     int countLimit       = 0;

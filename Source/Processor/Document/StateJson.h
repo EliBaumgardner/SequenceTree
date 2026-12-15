@@ -23,6 +23,8 @@ public:
 
     static std::unique_ptr<juce::XmlElement> read(const void* data, int sizeInBytes);
 
+    static bool legacyXmlWithinLimits(const void* data, int sizeInBytes);
+
     static constexpr const char* patchExtension = ".sqtree";
 
     static constexpr int maximumNestingDepth = 256;

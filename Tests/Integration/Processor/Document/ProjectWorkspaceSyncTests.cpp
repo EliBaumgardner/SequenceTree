@@ -65,7 +65,8 @@ TEST_CASE("opening a workspace writes every rule under rules/ in its folders, wi
     CHECK(directory.getChildFile(workspace.relativePathOf(activeRuleId)).existsAsFile());
     CHECK(manifest["rules"].size() == 2);
     CHECK(manifest["activeRuleFile"].toString() == workspace.relativePathOf(activeRuleId));
-    CHECK(guideFile.loadFileAsString().contains("SequenceTree workspace: Song"));
+    CHECK_FALSE(guideFile.loadFileAsString().contains("Song"));
+    CHECK(manifest["patch"].toString() == "Song");
     CHECK(guideFile.loadFileAsString().contains("print(value, ...)"));
 }
 
@@ -366,9 +367,9 @@ TEST_CASE("a saved patch keeps its workspace beside the patch file, and saving i
     CHECK(movedRule.loadFileAsString() == ruleState.activeRuleSource());
 }
 
-TEST_CASE("a new document's untitled workspace is in the user's Music folder", "[workspace]")
+TEST_CASE("a new document's untitled workspace stays under the configured music folder", "[workspace]")
 {
-    const juce::File musicFolder = juce::File::getSpecialLocation(juce::File::userMusicDirectory);
+    const juce::File musicFolder = PluginDocument::musicFolder;
 
     std::unique_ptr<PluginDocument> document = std::make_unique<PluginDocument>();
 
@@ -382,6 +383,34 @@ TEST_CASE("a new document's untitled workspace is in the user's Music folder", "
     document.reset();
 
     CHECK_FALSE(directory.exists());
+}
+
+TEST_CASE("dot folders stay below rules and survive a workspace scan", "[workspace]")
+{
+    TraversalRuleState rules;
+
+    juce::UndoManager undo;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { rules, undo, patch, temporary.folder };
+
+    rules.ensureDefaultRule();
+
+    const int folderId = rules.addFolder(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
+    const int ruleId   = rules.addRule(folderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    rules.setFolderName(folderId, "..", nullptr);
+    rules.setRuleName(ruleId, "Walk", nullptr);
+
+    workspace.open();
+    workspace.readRules();
+
+    CHECK(workspace.directory.getChildFile("rules/Untitled/Walk.luau").existsAsFile());
+    CHECK_FALSE(workspace.directory.getChildFile("Walk.luau").exists());
+    CHECK(ruleNamed(rules, "Walk").isValid());
 }
 
 TEST_CASE("a missing rules folder is written out again rather than emptying the patch", "[workspace]")

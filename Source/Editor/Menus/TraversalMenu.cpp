@@ -143,15 +143,6 @@ void TraversalMenu::selectTraversal(int traversalId)
 
     const juce::String colourString = traversal.colour;
 
-    const auto bindWithDefault = [&traversalData](ArsNovaUI::ValueEditor& editor, const juce::Identifier& propertyId,
-                                                  const juce::var& defaultValue) {
-        if (!traversalData.hasProperty(propertyId)) {
-            traversalData.setProperty(propertyId, defaultValue, nullptr);
-        }
-
-        editor.bindEditor(traversalData, propertyId);
-    };
-
     if (!traversalData.isValid()) {
         return;
     }
@@ -166,10 +157,9 @@ void TraversalMenu::selectTraversal(int traversalId)
     repaint();
 
     multiplierField.editor.bindEditor(traversalData, ValueTreeIdentifiers::TempoMultiplier);
-
-    bindWithDefault(channelField.editor,   ValueTreeIdentifiers::TraversalChannel,   TraversalState::defaultChannel);
-    bindWithDefault(transposeField.editor, ValueTreeIdentifiers::TraversalTranspose, TraversalState::defaultTranspose);
-    bindWithDefault(velocityField.editor,  ValueTreeIdentifiers::TraversalVelocity,  TraversalState::defaultVelocity);
+    channelField.editor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalChannel);
+    transposeField.editor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalTranspose);
+    velocityField.editor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalVelocity);
 
     if (colourString.isNotEmpty()) {
         colourSelector.colour = juce::Colour::fromString(colourString);

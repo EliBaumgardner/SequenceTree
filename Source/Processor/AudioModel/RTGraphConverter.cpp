@@ -433,7 +433,7 @@ GraphSnapshot::Connection& RTGraphConverter::connectionFor(GraphSnapshot::Node& 
     return node.connections.back();
 }
 
-int RTGraphConverter::durationTo(const juce::ValueTree& arrowTree, const juce::ValueTree& fromNode, const juce::ValueTree& toNode)
+double RTGraphConverter::durationTo(const juce::ValueTree& arrowTree, const juce::ValueTree& fromNode, const juce::ValueTree& toNode)
 {
     const int fromX = fromNode.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
     const int fromY = fromNode.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);

@@ -23,7 +23,7 @@ public:
     explicit ScriptReporter(AudioUIBridge& audioBridge);
 
     int advance     (int steps)  noexcept [[clang::nonblocking]] override;
-    int noteDuration(int nodeId) noexcept [[clang::nonblocking]] override;
+    double noteDuration(int nodeId) noexcept [[clang::nonblocking]] override;
 
     void playNote   (const ScriptNote& note)          noexcept [[clang::nonblocking]] override;
     void logConsole (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] override;

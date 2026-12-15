@@ -12,13 +12,14 @@ DroppedNotesWarning::DroppedNotesWarning(AudioUIBridge& bridge, const std::atomi
 
 void DroppedNotesWarning::timerCallback()
 {
+    const bool traversalsDropped = bridge.traversalsDropped.exchange(false);
     const bool notesDropped     = bridge.notesDropped    .exchange(false);
     const bool eventsDeferred   = bridge.eventsDeferred  .exchange(false);
     const bool flagStartsRushed = bridge.flagStartsRushed.exchange(false);
 
     const bool playing        = isPlaying.load();
     const bool startedPlaying = playing && !wasPlaying;
-    const bool warningRaised  = notesDropped || eventsDeferred || flagStartsRushed;
+    const bool warningRaised  = notesDropped || eventsDeferred || flagStartsRushed || traversalsDropped;
 
     ArsNovaUI::Dialog dialog;
 
@@ -39,6 +40,10 @@ void DroppedNotesWarning::timerCallback()
 
         dialog.message = "Playback had more notes to send in one moment than the host's MIDI buffer has room for, so the extra notes were "
                          "left out rather than risk a glitch in the audio. Fewer notes sounding together, or chords spread over time, keep every note playing.";
+    }
+    else if (traversalsDropped) {
+        dialog.title   = "Too many traversals";
+        dialog.message = "Some traversals could not start. Reduce the number of simultaneous walks or stagger their starts.";
     }
     else if (eventsDeferred) {
         dialog.title = "Playback fell behind";

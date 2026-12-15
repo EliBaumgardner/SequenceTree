@@ -164,6 +164,147 @@ TEST_CASE("a connection trigger whose target root was deleted is dropped without
     CHECK(stepNotes == expectedStepNotes);
 }
 
+TEST_CASE("a chain of thirty-second notes stays on the 120 BPM grid across blocks", "[playback]")
+{
+    constexpr int pixelsPerStep  = 25;
+    constexpr int samplesPerStep = 3000;
+    constexpr int stepCount      = 32;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    int parentId = createRoot(graph, 0, 0);
+
+    for (int step = 1; step <= stepCount; ++step) {
+        const int x = step * pixelsPerStep;
+
+        parentId = createChild(graph, parentId, x, 0);
+    }
+
+    rebuildAndPublish(processor);
+
+    const auto notes = playProcessor(processor);
+
+    REQUIRE(notes.size() > stepCount);
+
+    for (int step = 0; step <= stepCount; ++step) {
+        CHECK(notes[step].sample == step * samplesPerStep);
+    }
+}
+
+TEST_CASE("host interruptions release audible notes and playback resumes", "[playback]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double bpm        = 120.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    addPlayedChain(processor);
+
+    host.playHead.position.setBpm(bpm);
+    host.playHead.position.setIsPlaying(true);
+
+    processor.setPlayHead(&host.playHead);
+    processor.setNonRealtime(true);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.play(1);
+
+    REQUIRE(host.noteOns == 1);
+
+    SECTION("release followed by prepare") {
+        processor.releaseResources();
+        processor.releaseResources();
+
+        processor.prepareToPlay(sampleRate, playedBlockSize);
+
+        host.play(1);
+
+        CHECK(host.noteOffs == 1);
+        CHECK(host.noteOns == 2);
+    }
+
+    SECTION("bypass sends the outstanding release once") {
+        processor.processBlockBypassed(host.buffer, host.midi);
+
+        REQUIRE(host.midi.getNumEvents() == 1);
+        CHECK((*host.midi.begin()).getMessage().isNoteOff());
+
+        processor.processBlockBypassed(host.buffer, host.midi);
+
+        CHECK(host.midi.isEmpty());
+
+        host.play(1);
+
+        CHECK(host.noteOns == 2);
+    }
+
+    SECTION("jump during playback") {
+        host.ppq = 0.25;
+
+        host.play(1);
+
+        CHECK(host.noteOns == 2);
+        CHECK(host.noteOffs == 1);
+    }
+
+    SECTION("jump while stopped") {
+        host.playHead.position.setIsPlaying(false);
+
+        host.play(1);
+
+        host.ppq = 0.25;
+
+        host.play(1);
+
+        CHECK(host.noteOns == 1);
+
+        host.playHead.position.setIsPlaying(true);
+
+        host.play(1);
+
+        CHECK(host.noteOns == 2);
+    }
+
+    processor.setPlayHead(nullptr);
+}
+
+TEST_CASE("a host count-in starts the first note at beat zero inside the block", "[playback]")
+{
+    constexpr int leadSamples = 128;
+
+    constexpr double sampleRate     = 48000.0;
+    constexpr double samplesPerBeat = 24000.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    addPlayedChain(processor);
+
+    processor.setPlayHead(&host.playHead);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.playHead.position.setBpm(120.0);
+    host.playHead.position.setIsPlaying(true);
+
+    host.ppq = -(playedBlockSize + leadSamples) / samplesPerBeat;
+
+    host.play(1);
+
+    CHECK(host.midi.isEmpty());
+
+    host.play(1);
+
+    REQUIRE(host.noteOns == 1);
+    CHECK((*host.midi.begin()).samplePosition == leadSamples);
+
+    processor.setPlayHead(nullptr);
+}
+
 TEST_CASE("preparing to play again keeps the per-node counts of the walks that carry on through it", "[playback]")
 {
     constexpr int blockSize    = 512;
@@ -202,6 +343,86 @@ TEST_CASE("preparing to play again keeps the per-node counts of the walks that c
 
     CHECK(walk->logic.childSelector.nodeState.get(NodeStateSlot::Count, childId) == countSoFar);
 }
+
+TEST_CASE("overlapping notes of one pitch stay audible until the final holder releases", "[playback]")
+{
+    constexpr int pitch    = 60;
+    constexpr int velocity = 80;
+
+    constexpr int retrigger = 100;
+    constexpr int firstEnd  = 200;
+    constexpr int lastEnd   = 300;
+
+    constexpr double sampleRate = 48000.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphSnapshot::NodeMap nodes;
+
+    juce::MidiBuffer midi;
+
+    DispatchContext context { nodes, processor.playback.traversalSession.traversals, midi, sampleRate };
+
+    auto& scheduler = processor.playback.eventManager.scheduler;
+
+    NoteScheduler::ActiveNote first;
+    NoteScheduler::ActiveNote second;
+
+    first.event.pitch     = pitch;
+    first.event.velocity  = velocity;
+    second.event          = first.event;
+
+    scheduler.sendNoteOn(first, context, 0);
+    scheduler.sendNoteOn(second, context, retrigger);
+
+    midi.clear();
+
+    scheduler.sendNoteOff(first, midi, firstEnd);
+
+    CHECK(midi.isEmpty());
+
+    scheduler.sendNoteOff(second, midi, lastEnd);
+
+    REQUIRE(midi.getNumEvents() == 1);
+    CHECK((*midi.begin()).getMessage().isNoteOff());
+    CHECK((*midi.begin()).samplePosition == lastEnd);
+}
+
+TEST_CASE("a full traversal pool reports a dropped walk and preserves the existing ones", "[playback]")
+{
+    constexpr double sampleRate = 48000.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    juce::MidiBuffer midi;
+
+    auto& session = processor.playback.traversalSession;
+
+    addPlayedChain(processor);
+
+    const auto& nodes = rebuildAndPublish(processor);
+
+    DispatchContext context { nodes, session.traversals, midi, sampleRate };
+
+    const int root = nodes.startRootId;
+
+    const TraversalInfo::Settings settings;
+
+    int acquired = 0;
+
+    while (session.traversals.acquire(session.traversals.nextRunId(), root, settings) != nullptr) {
+        ++acquired;
+    }
+
+    REQUIRE(acquired > 0);
+    REQUIRE_FALSE(processor.bridge.traversalsDropped.load());
+
+    session.startTraversalsFromFirstRoot(context);
+
+    CHECK(processor.bridge.traversalsDropped.load());
+    CHECK(std::ranges::distance(session.traversals.entries()) == acquired);
+}
+
 
 TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes that are", "[playback]")
 {

@@ -17,7 +17,7 @@ public:
         return 2;
     }
 
-    int noteDuration(int nodeId) noexcept override
+    double noteDuration(int nodeId) noexcept override
     {
         return 0;
     }

@@ -4,6 +4,7 @@
 #include "Core/BoundedList.h"
 #include "Core/Model/GraphSnapshot.h"
 #include "DispatchContext.h"
+#include <array>
 #include <cstddef>
 #include <span>
 #include <utility>
@@ -45,7 +46,7 @@ public:
 
     void continueOrnament (ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]];
     void sendNoteOn       (ActiveNote& note, const DispatchContext& context, int sample)                       noexcept [[clang::nonblocking]];
-    void sendNoteOff      (const ActiveNote& note, juce::MidiBuffer& midiMessages, int sample)                 noexcept [[clang::nonblocking]];
+    void sendNoteOff      (ActiveNote& note, juce::MidiBuffer& midiMessages, int sample)                 noexcept [[clang::nonblocking]];
 
     void removeNote(int index)       noexcept [[clang::nonblocking]];
     void clear ()                    noexcept [[clang::nonblocking]];
@@ -61,8 +62,9 @@ public:
     {
         int pitch       = 0;
         int velocity    = 0;
-        int duration    = 0;
         int midiChannel = 1;
+
+        double duration = 0.0;
     };
 
     enum class NoteRole    { Stepping, ChordVoice, Voice };
@@ -72,8 +74,8 @@ public:
     struct NoteTiming
     {
         int runId    = -1;
-        int duration = 0;
 
+        double duration        = 0.0;
         double sample          = 0.0;
         double tempoMultiplier = 1.0;
     };
@@ -99,7 +101,8 @@ public:
 
         double remainingSamples = 0.0;
 
-        bool  isConnectionTrigger = false;
+        bool isConnectionTrigger = false;
+        bool sent                = false;
 
         Sound sound  = Sound::Audible;
 
@@ -145,6 +148,9 @@ struct NoteBudget
     static constexpr int eventHeaderBytes  = static_cast<int>(sizeof(juce::int32) + sizeof(juce::uint16));
     static constexpr int bytesPerNoteEvent = eventHeaderBytes + noteMessageBytes;
 
+    std::array<std::array<int, NodeInfo::maximumMidiPitch + 1>, NodeInfo::maximumMidiChannel + 1> holders {};
+
+    int sampleOffset  = 0;
     int blockBytes    = 0;
     int soundingNotes = 0;
 

@@ -38,7 +38,7 @@ public:
 
     struct ArrowTiming
     {
-        int duration = NodeInfo::defaultNoteDurationMs;
+        double duration = NodeInfo::defaultNoteDurationMs;
 
         double durationRatio = ArrowInfo::defaultDurationRatio;
     };
@@ -49,8 +49,8 @@ public:
     const GraphSnapshot::Node* alternativeNode          = nullptr;
     const GraphSnapshot::Node* alternativeModulatorNode = nullptr;
 
-    int duration         = 0;
-    int soundingDuration = 0;
+    double duration         = 0.0;
+    double soundingDuration = 0.0;
 
     int transpose       = 0;
     int scriptTranspose = 0;

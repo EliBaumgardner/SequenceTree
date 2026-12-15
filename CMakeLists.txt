@@ -43,8 +43,18 @@ target_link_libraries(Luau.VM PUBLIC SequenceTreeLuauFormat)
 if(APPLE)
     target_compile_definitions(Luau.VM  PRIVATE strtod=sequenceTreeNumber)
     target_compile_definitions(Luau.Ast PRIVATE strtod=sequenceTreeNumber)
-    target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
+else()
+    set(number_header "${CMAKE_CURRENT_SOURCE_DIR}/Source/Core/Script/ScriptTextFormat.h")
+    foreach(target IN ITEMS Luau.VM Luau.Ast)
+        target_compile_definitions(${target} PRIVATE SEQUENCETREE_LUAU_NUMBERS)
+        if(MSVC)
+            target_compile_options(${target} PRIVATE "/FI${number_header}")
+        else()
+            target_compile_options(${target} PRIVATE -include "${number_header}")
+        endif()
+    endforeach()
 endif()
+target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 set_target_properties(Luau.Common Luau.Ast Luau.Bytecode Luau.Compiler Luau.VM Luau.Inliner Luau.Config Luau.Analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(tlsf STATIC tlsf/tlsf.c)
@@ -391,6 +401,7 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
 
     add_executable(SequenceTree_RealtimeTests
             Tests/Support/JuceTestMain.cpp
+            Tests/Support/TemporaryFolder.cpp
             Tests/Support/ProcessorHarness.cpp
             Tests/Support/GraphBuilders.cpp
             Tests/Realtime/ProcessBlockRealtimeTests.cpp

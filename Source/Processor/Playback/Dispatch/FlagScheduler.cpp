@@ -45,7 +45,7 @@ void FlagScheduler::dispatchFlags(const GraphSnapshot::Node& node, const Travers
             continue;
         }
 
-        const int delayMs = connection.duration;
+        const double delayMs = connection.duration;
 
         if (delayMs <= 0) {
             startFlagTraversal(flagNode, hostKey, timing.sample, context);
@@ -111,9 +111,7 @@ bool FlagScheduler::startNextDue(double before, const DispatchContext& context) 
         return true;
     }
 
-    const double startSample = juce::jmax(0.0, due.remainingSamples);
-
-    startFlagTraversal(flagNode, due.hostKey, startSample, context);
+    startFlagTraversal(flagNode, due.hostKey, due.remainingSamples, context);
 
     return true;
 }

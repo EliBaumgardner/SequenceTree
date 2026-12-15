@@ -10,7 +10,7 @@
     with the script loaded and its functions found, and a table of variables for each traversal and
     for each pool of traversals. The compiler builds it whole on the message thread; once published
     with the graph snapshot only the audio thread touches it, calling the script and running one
-    step of its memory cleanup after each block, until it is retired with the last snapshot holding
+    or more cleanup steps when it allocates, until it is retired with the last snapshot holding
     it and closed back on the message thread. It also carries the limits a call runs under.
 
     ScriptRun calls into it and ScriptBindings is what the script calls back.

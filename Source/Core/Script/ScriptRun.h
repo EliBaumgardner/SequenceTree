@@ -34,7 +34,9 @@ struct ScriptNote
 
     int nodeId   = -1;
     int pitch    = 0;
-    int duration = 0;
+
+    double duration = 0.0;
+
     int velocity = 0;
 };
 
@@ -57,7 +59,7 @@ public:
     virtual ~ScriptHost() = default;
 
     virtual int  advance     (int steps)                       noexcept [[clang::nonblocking]] = 0;
-    virtual int  noteDuration(int nodeId)                      noexcept [[clang::nonblocking]] = 0;
+    virtual double noteDuration(int nodeId)                      noexcept [[clang::nonblocking]] = 0;
     virtual void playNote    (const ScriptNote& note)          noexcept [[clang::nonblocking]] = 0;
     virtual void logConsole  (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] = 0;
     virtual void reportFault (const ScriptFault& fault)        noexcept [[clang::nonblocking]] = 0;
@@ -100,7 +102,6 @@ class ScriptRun
 public:
 
     explicit ScriptRun(const ScriptRunContext& runContext) noexcept [[clang::nonblocking]];
-    ~ScriptRun ()                                          noexcept [[clang::nonblocking]];
 
     int call(int functionRef, std::span<const int> callArguments) noexcept [[clang::nonblocking]];
 
@@ -145,8 +146,6 @@ public:
     ScriptFault fault;
 
     std::span<const int> arguments;
-
-    ScriptRun* outer = nullptr;
 
     ScriptTable freshTable = ScriptTable::None;
 

@@ -180,6 +180,37 @@ TEST_CASE("a script's pitch and velocity reach a node that holds no notes of its
     CHECK(scheduler.activeNotes.back().event.velocity == scriptVelocity);
 }
 
+TEST_CASE("positive velocity remains audible at the lowest positive master level", "[playback]")
+{
+    constexpr int quietVelocity = 63;
+
+    SequenceTreeAudioProcessor processor;
+
+    juce::MidiBuffer midi;
+
+    GraphSnapshot::NodeMap nodes;
+
+    GraphSnapshot::Node node;
+
+    NoteScheduler::NoteTiming timing;
+
+    NoteScheduler::NoteVoicing voicing;
+
+    const DispatchContext context { nodes, processor.playback.traversalSession.traversals, midi };
+
+    auto& scheduler = processor.playback.eventManager.scheduler;
+
+    voicing.velocityOverride   = quietVelocity;
+    voicing.velocityMultiplier = 1.0 / NodeInfo::maximumMidiVelocity;
+
+    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, context, voicing);
+
+    REQUIRE(midi.getNumEvents() == 1);
+    CHECK((*midi.begin()).getMessage().isNoteOn());
+    CHECK((*midi.begin()).getMessage().getVelocity() == NodeInfo::minimumMidiVelocity);
+}
+
+
 TEST_CASE("a note a script plays at velocity 0 sends no MIDI, neither as it starts nor as it ends", "[playback]")
 {
     constexpr int playedNodeId  = 1;

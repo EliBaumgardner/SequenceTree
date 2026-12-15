@@ -7,6 +7,17 @@
 #include <string>
 #include <vector>
 
+TEST_CASE("an empty top-level error reports its line instead of throwing", "[script]")
+{
+    const ScriptCompileResult result = compileTraversalScript("error('')\n");
+
+    REQUIRE_FALSE(result.succeeded());
+    REQUIRE_FALSE(result.diagnostics.empty());
+
+    CHECK(result.diagnostics.back().line == 1);
+    CHECK_FALSE(result.diagnostics.back().message.empty());
+}
+
 TEST_CASE("the default script compiles to a main and leaves advance built in", "[script]")
 {
     const std::shared_ptr<ScriptProgram> program = compileProgram(defaultTraversalScriptSource());

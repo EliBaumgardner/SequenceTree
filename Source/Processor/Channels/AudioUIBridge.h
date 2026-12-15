@@ -62,6 +62,7 @@ public:
 
     ConsoleTextRing consoleText;
 
+    std::atomic<bool> traversalsDropped { false };
     std::atomic<bool> notesDropped     { false };
     std::atomic<bool> eventsDeferred   { false };
     std::atomic<bool> flagStartsRushed { false };

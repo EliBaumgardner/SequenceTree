@@ -9,8 +9,55 @@
 #include "Support/ProcessorHarness.h"
 #include "Support/GraphBuilders.h"
 
-#include <vector>
 #include <algorithm>
+#include <latch>
+#include <thread>
+#include <vector>
+
+TEST_CASE("a snapshot retired during an audio block survives until the next collection", "[graph][publisher]")
+{
+    TraversalRuleState rules;
+
+    AudioSnapshotPublisher publisher(rules);
+
+    auto original = std::make_shared<Snapshot>();
+
+    const std::weak_ptr<Snapshot> lifetime = original;
+
+    publisher.publish(std::move(original));
+
+    std::latch reading(1);
+    std::latch replaced(1);
+
+    bool stable = false;
+
+    std::thread audio([&]() {
+        const Snapshot* const held = publisher.beginBlock();
+
+        const auto generation = held->generation;
+
+        reading.count_down();
+        replaced.wait();
+
+        stable = !lifetime.expired() && held->generation == generation && held != publisher.getPublished();
+
+        publisher.endBlock();
+    });
+
+    reading.wait();
+
+    publisher.publish(std::make_shared<Snapshot>());
+
+    replaced.count_down();
+
+    audio.join();
+
+    CHECK(stable);
+
+    publisher.publish(std::make_shared<Snapshot>());
+
+    CHECK(lifetime.expired());
+}
 
 TEST_CASE("a chain built through the graph walks in order and loops", "[graph][traversal]")
 {
@@ -126,6 +173,39 @@ TEST_CASE("the published graph starts from its first unlinked root, or its first
     graph.disconnectNodes(firstChildId, secondRootId, nullptr);
 
     CHECK(rebuildAndPublish(processor).startRootId == secondRootId);
+}
+
+TEST_CASE("a child still reachable from a different tree keeps receiving pitch edits", "[graph]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    const int first  = createRoot(graph, 0, 0);
+    const int second = createRoot(graph, 0, 400);
+    const int child  = createChild(graph, second, 100, 400);
+    const int pitch  = 73;
+
+    graph.connectNodes(first, child, nullptr);
+
+    processor.rtGraphBuilder.handleAsyncUpdate();
+
+    CHECK(processor.snapshots.getPublished()->globalNodes->sortedById.size() == 3);
+
+    graph.disconnectNodes(second, child, nullptr);
+
+    processor.rtGraphBuilder.handleAsyncUpdate();
+
+    setNodePitch(graph, child, pitch);
+
+    processor.rtGraphBuilder.handleAsyncUpdate();
+
+    const auto* published = processor.snapshots.getPublished()->globalNodes->find(child);
+
+    REQUIRE(published != nullptr);
+    REQUIRE_FALSE(published->notes.empty());
+
+    CHECK(published->notes.front().pitch == pitch);
 }
 
 TEST_CASE("a cross root arrow keeps each root's nodes in the published graph once, and the arrow still reaches the other root", "[graph]")

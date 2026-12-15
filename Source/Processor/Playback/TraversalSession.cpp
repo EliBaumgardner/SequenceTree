@@ -44,7 +44,7 @@ void TraversalSession::setTraversalScript(ScriptProgram* script) noexcept [[clan
 
 void TraversalSession::silenceAllNotes(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
-    for (const auto& note : eventManager.scheduler.activeNotes) {
+    for (auto& note : eventManager.scheduler.activeNotes) {
         eventManager.scheduler.sendNoteOff(note, midiMessages, 0);
     }
 
@@ -64,7 +64,7 @@ void TraversalSession::suspendActiveNotes(juce::MidiBuffer& midiMessages) noexce
         return;
     }
 
-    for (const auto& note : eventManager.scheduler.activeNotes) {
+    for (auto& note : eventManager.scheduler.activeNotes) {
         eventManager.scheduler.sendNoteOff(note, midiMessages, 0);
     }
 
@@ -77,7 +77,9 @@ void TraversalSession::resumeSuspendedNotes(const DispatchContext& context) noex
 
     for (auto& note : scheduler.activeNotes) {
         if (context.nodes.find(note.nodeId) != nullptr) {
-            scheduler.sendNoteOn(note, context, 0);
+            if (std::round(note.remainingSamples) > 0.0) {
+                scheduler.sendNoteOn(note, context, 0);
+            }
 
             continue;
         }
@@ -136,7 +138,9 @@ void TraversalSession::syncWithGraph(const DispatchContext& context) noexcept [[
 
     removeDeletedTraversals(context.nodes, context.midiMessages);
 
-    startMissingTraversals(context);
+    if (context.graphGeneration != syncedGraphGeneration) {
+        startMissingTraversals(context);
+    }
 
     syncTraversalLoopLimits(context);
 
@@ -273,18 +277,31 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
     const double budgetMs  = NodeInfo::millisecondsPerSecond * replayShareOfBlock * numSamples / context.sampleRate;
     const double startedMs = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
 
-    while (replayRemainingSamples >= 1.0
-           && (renderingOffline || TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes()) - startedMs < budgetMs)) {
+    double deadlineMs = 0.0;
+
+    if (!renderingOffline) {
+        deadlineMs = startedMs + budgetMs;
+    }
+
+    while (replayRemainingSamples >= 1.0) {
         const int chunkSamples = static_cast<int>(juce::jmin(replayRemainingSamples, replayChunkSamples));
 
-        eventManager.processEvents(chunkSamples, replayContext);
+        const bool completed = eventManager.processEvents(chunkSamples, replayContext, deadlineMs);
 
         TRUSTED_NONBLOCKING(replayMidi.clear());
 
         eventManager.scheduler.budget.blockBytes = heardBlockBytes;
 
+        if (!completed) {
+            break;
+        }
+
         replayRemainingSamples -= chunkSamples;
         eventManager.bridge.recordClockMs += NodeInfo::millisecondsPerSecond * chunkSamples / context.sampleRate;
+
+        if (!renderingOffline && TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes()) >= deadlineMs) {
+            break;
+        }
     }
 
     if (replayRemainingSamples >= 1.0) {
@@ -458,6 +475,8 @@ void TraversalSession::startTraversal(const GraphSnapshot::Node& rootNode, const
     TraversalPool::Instance* acquired = traversals.acquire(runId, rootId, traversal);
 
     if (acquired == nullptr) {
+        eventManager.bridge.traversalsDropped.store(true);
+
         return;
     }
 
@@ -539,6 +558,8 @@ void TraversalSession::startPreview(const EditorCommands::Preview& request, cons
     TraversalPool::Instance* const instance = previewTraversals.acquire(runId, hostNode->graphID, traversal);
 
     if (instance == nullptr) {
+        previewEventManager.bridge.traversalsDropped.store(true);
+
         return;
     }
 
@@ -555,7 +576,7 @@ void TraversalSession::stopPreview(juce::MidiBuffer& midiMessages)
 {
     AudioUIBridge& bridge = previewEventManager.bridge;
 
-    for (const auto& note : previewEventManager.scheduler.activeNotes) {
+    for (auto& note : previewEventManager.scheduler.activeNotes) {
         previewEventManager.scheduler.sendNoteOff(note, midiMessages, 0);
 
         bridge.highlightNode(note.nodeId, BridgeCommands::HighlightKind::Hide, note.runId);

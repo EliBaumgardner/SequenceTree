@@ -7,7 +7,7 @@
 
 /*
     The memory a compiled script lives in. It reserves one block when it is made, on the message
-    thread, locks it into RAM so the audio thread never waits on a page coming back, and hands it
+    thread, asks the system to keep it in RAM to avoid page faults, and hands it
     out to the script's Luau state through an allocator made for real-time use, so a script that
     builds tables or text while playback runs never calls the system allocator. It also counts what
     one call takes: past a fixed cap, or when the block is full, it refuses, which Luau turns into a
@@ -32,10 +32,12 @@ public:
     static constexpr std::size_t poolBytes    = 4u << 20;
     static constexpr std::size_t callCapBytes = 256u << 10;
 
-    std::size_t bytesInUse = 0;
-    std::size_t callBytes  = 0;
+    std::size_t bytesInUse   = 0;
+    std::size_t callBytes    = 0;
+    std::size_t cleanupBytes = 0;
 
-    bool capsCall = false;
+    bool capsCall   = false;
+    bool lockFailed = false;
 
 private:
 

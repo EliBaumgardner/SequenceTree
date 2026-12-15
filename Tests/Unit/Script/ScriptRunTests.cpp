@@ -33,7 +33,7 @@ public:
         played.push_back(note);
     }
 
-    int noteDuration(int nodeId) noexcept override
+    double noteDuration(int nodeId) noexcept override
     {
         return 480 + nodeId;
     }
@@ -46,6 +46,66 @@ public:
     std::vector<int>        advancedSteps;
     std::vector<ScriptNote> played;
 };
+
+TEST_CASE("scripts cannot inspect the runner or replace host metatables", "[script]")
+{
+    const auto program = compileProgram(scriptWith(
+        "function Traversal.main(self)\n"
+        "    assert(debug.info == nil and type(debug.traceback()) == 'string')\n"
+        "    assert(getmetatable(current) == false and getmetatable(traversal) == false)\n"
+        "end\n"));
+
+    ScriptFixture fixture;
+
+    ScriptRun run(fixture.context(*program, ScriptWrites::Commit, nullptr));
+
+    run.call(program->mainRef, {});
+
+    CHECK(run.fault.kind == ScriptFaultKind::None);
+}
+
+TEST_CASE("two live script runs dispatch to the host of the call in progress", "[script]")
+{
+    const auto program = compileProgram(scriptWith("function Traversal.main(self) advance(1) end"));
+
+    ScriptFixture fixture;
+
+    RecordingHost first;
+    RecordingHost second;
+
+    ScriptRun one(fixture.context(*program, ScriptWrites::Commit, &first));
+    ScriptRun two(fixture.context(*program, ScriptWrites::Commit, &second));
+
+    one.call(program->mainRef, {});
+
+    CHECK(first.advancedSteps.size() == 1);
+    CHECK(second.advancedSteps.empty());
+
+    two.call(program->mainRef, {});
+
+    CHECK(second.advancedSteps.size() == 1);
+}
+
+
+TEST_CASE("nested advances spend one shared step budget", "[script]")
+{
+    const auto program = compileProgram(scriptWith(
+        "function Traversal.advance(self, steps) while true do end end\n"
+        "function Traversal.main(self) for i = 1, 200 do advance(1) end end\n"));
+
+    ScriptFixture fixture;
+    RecordingHost host;
+
+    host.nestedContext.emplace(fixture.context(*program, ScriptWrites::Commit, nullptr));
+
+    ScriptRun run(fixture.context(*program, ScriptWrites::Commit, &host));
+
+    run.call(program->mainRef, {});
+
+    CHECK(run.fault.kind == ScriptFaultKind::StepBudgetExceeded);
+    CHECK(fixture.safepointsTaken == ScriptProgram::safepointBudget);
+    CHECK(host.advancedSteps.size() == 1);
+}
 
 TEST_CASE("main reads the node advance lands on and hands playNote its values", "[script]")
 {

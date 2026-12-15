@@ -10,7 +10,7 @@ void TraversalDisplay::showStep(const TraversalLogic::StepResult& step, const Gr
     auto highlight = [&](int nodeId, BridgeCommands::HighlightKind kind) {
         const GraphSnapshot::Node* highlightedNode = nodes.find(nodeId);
 
-        jassert(highlightedNode != nullptr);
+        jassert(highlightedNode != nullptr || kind == BridgeCommands::HighlightKind::Hide);
 
         if (highlightedNode != nullptr) {
             bridge.highlightNode(*highlightedNode, kind, runId, typeId);

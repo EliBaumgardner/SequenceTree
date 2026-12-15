@@ -53,6 +53,8 @@ public:
 
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) noexcept [[clang::nonblocking]] override;
 
+    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
     juce::AudioProcessorEditor* createEditor() override;
     bool                        hasEditor   () const override;
 
@@ -75,6 +77,8 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
     void applyRestoredState ();
 
+    [[nodiscard]] juce::String loadPatchData(const juce::MemoryBlock& data);
+
     [[nodiscard]] bool savePatchFile ();
 
     struct BlockScope
@@ -88,10 +92,6 @@ public:
             publisher.endBlock();
         }
     };
-
-    juce::CriticalSection restoreLock;
-
-    juce::ValueTree pendingRestoreState;
 
     std::function<void()> onStateRestored;
 
@@ -149,4 +149,8 @@ private:
     bool readSavedState     (const void* data, int sizeInBytes);
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+    juce::CriticalSection restoreLock;
+
+    juce::ValueTree pendingRestoreState;
 };

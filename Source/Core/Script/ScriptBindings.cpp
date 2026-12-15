@@ -85,8 +85,15 @@ static int playNote(lua_State* state)
 
     const int nodeId   = ScriptBindings::nodeIdAt(state, 1);
     const int pitch    = wholeNumberAt(state, 2);
-    const int duration = wholeNumberAt(state, 3);
     const int velocity = wholeNumberAt(state, 4);
+
+    const double requested = luaL_checknumber(state, 3);
+
+    double duration = 0.0;
+
+    if (std::isfinite(requested)) {
+        duration = requested;
+    }
 
     if (run != nullptr && run->context.host != nullptr) {
         run->context.host->playNote({ ScriptNote::Kind::Played, nodeId, pitch, duration, velocity });
@@ -273,9 +280,9 @@ static int noteValue(const ScriptRun& run, ScriptName name, const GraphSnapshot:
     return velocity;
 }
 
-static int noteDuration(lua_State* state, ScriptRun& run, int nodeId)
+static double noteDuration(lua_State* state, ScriptRun& run, int nodeId)
 {
-    int duration = 0;
+    double duration = 0.0;
 
     if (run.context.host == nullptr) {
         return 0;
@@ -302,7 +309,7 @@ static void pushNodeField(lua_State* state, ScriptRun& run, ScriptName name, con
         case ScriptName::Id:           lua_pushinteger(state, nodeId);                                               return;
         case ScriptName::Pitch:        lua_pushinteger(state, noteValue(run, name, node));                           return;
         case ScriptName::Velocity:     lua_pushinteger(state, noteValue(run, name, node));                           return;
-        case ScriptName::Duration:     lua_pushinteger(state, noteDuration(state, run, nodeId));                     return;
+        case ScriptName::Duration:     lua_pushnumber(state, noteDuration(state, run, nodeId));                     return;
         case ScriptName::Count:        lua_pushinteger(state, run.readState(run.context.countSlot, nodeId));          return;
         case ScriptName::SwitchCount:  lua_pushinteger(state, run.readState(NodeStateSlot::SwitchCount, nodeId));     return;
         case ScriptName::TriggerCount: lua_pushinteger(state, run.readState(NodeStateSlot::Trigger, nodeId));         return;
@@ -450,7 +457,7 @@ static int readTraversalField(lua_State* state)
     }
 }
 
-static void closeLibraries(lua_State* state)
+static bool closeLibraries(lua_State* state)
 {
     static constexpr std::string_view countedSort =
         "local sort = table.sort\n"
@@ -465,6 +472,11 @@ static void closeLibraries(lua_State* state)
         lua_setglobal(state, library);
     }
 
+    lua_getglobal(state, "debug");
+    lua_pushnil(state);
+    lua_setfield(state, -2, "info");
+    lua_pop(state, 1);
+
     lua_getglobal(state, "math");
 
     for (const char* const function : ScriptBindings::closedMathFunctions) {
@@ -477,9 +489,11 @@ static void closeLibraries(lua_State* state)
 
     const std::unique_ptr<char, decltype(&std::free)> bytecode(luau_compile(countedSort.data(), countedSort.size(), nullptr, &bytecodeSize), &std::free);
 
-    luau_load(state, "=sort", bytecode.get(), bytecodeSize, 0);
+    if (bytecode == nullptr || luau_load(state, "=sort", bytecode.get(), bytecodeSize, 0) != LUA_OK) {
+        return false;
+    }
 
-    lua_call(state, 0, 0);
+    return lua_pcall(state, 0, 0, 0) == LUA_OK;
 }
 
 static void registerFunctions(lua_State* state)
@@ -505,6 +519,11 @@ static void registerFunctions(lua_State* state)
     lua_createtable(state, 0, 1);
     lua_pushcfunction(state, &readTraversalField, "traversal");
     lua_setfield(state, -2, "__index");
+
+    lua_pushboolean(state, false);
+    lua_setfield(state, -2, "__metatable");
+    lua_setreadonly(state, -1, true);
+
     lua_setmetatable(state, -2);
     lua_setglobal(state, "traversal");
 }
@@ -523,6 +542,10 @@ static void registerNode(lua_State* state)
 
     lua_pushcfunction(state, &describeNode, "Node.__tostring");
     lua_setfield(state, -2, "__tostring");
+
+    lua_pushboolean(state, false);
+    lua_setfield(state, -2, "__metatable");
+    lua_setreadonly(state, -1, true);
 
     lua_setmetatable(state, -2);
     lua_pop(state, 1);
@@ -566,7 +589,7 @@ static void makeEnvironment(ScriptProgram& program)
     lua_pop(state, 1);
 }
 
-void ScriptBindings::install(ScriptProgram& program)
+bool ScriptBindings::install(ScriptProgram& program)
 {
     lua_State* const state = program.state;
 
@@ -575,13 +598,18 @@ void ScriptBindings::install(ScriptProgram& program)
 
     luaL_openlibs(state);
 
-    closeLibraries(state);
+    if (!closeLibraries(state)) {
+        return false;
+    }
+
     registerFunctions(state);
     registerNode(state);
 
     luaL_sandbox(state);
 
     makeEnvironment(program);
+
+    return true;
 }
 
 void ScriptBindings::pushNode(lua_State* state, int nodeId) noexcept

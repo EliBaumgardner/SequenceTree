@@ -50,8 +50,9 @@ juce::ValueTree GraphState::addChildNode(int parentNodeId, const juce::Identifie
 {
     juce::ValueTree parentNode = getNode(parentNodeId);
 
-    jassert(parentNode.isValid());
-    jassert(parentNode.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).isValid());
+    if (!parentNode.isValid() || !parentNode.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).isValid()) {
+        return {};
+    }
 
     const NodeProperties parentProperties(parentNode);
 
@@ -206,6 +207,10 @@ void GraphState::connectNodes(int parentNodeId, int childNodeId, juce::UndoManag
 {
     juce::ValueTree parentNode = getNode(parentNodeId);
     juce::ValueTree childNode  = getNode(childNodeId);
+
+    if (!parentNode.isValid() || parentNodeId == childNodeId || getConnection(parentNodeId, childNodeId).isValid()) {
+        return;
+    }
 
     const NodeInfo::Kind parentKind = kindOf(parentNode);
 
@@ -386,7 +391,23 @@ void GraphState::replaceState(const juce::ValueTree& restoredNodeMap,
     nodeMap.removeAllChildren(nullptr);
 
     for (int i = 0; i < restoredTraversalMap.getNumChildren(); ++i) {
-        traversals.map.addChild(restoredTraversalMap.getChild(i).createCopy(), -1, nullptr);
+        juce::ValueTree restored = restoredTraversalMap.getChild(i).createCopy();
+
+        const TraversalProperties properties(restored);
+
+        if (properties.channel.isUsingDefault()) {
+            restored.setProperty(ValueTreeIdentifiers::TraversalChannel, TraversalState::defaultChannel, nullptr);
+        }
+
+        if (properties.transpose.isUsingDefault()) {
+            restored.setProperty(ValueTreeIdentifiers::TraversalTranspose, TraversalState::defaultTranspose, nullptr);
+        }
+
+        if (properties.velocity.isUsingDefault()) {
+            restored.setProperty(ValueTreeIdentifiers::TraversalVelocity, TraversalState::defaultVelocity, nullptr);
+        }
+
+        traversals.map.addChild(restored, -1, nullptr);
     }
 
     for (int i = 0; i < restoredNodeMap.getNumChildren(); ++i) {
@@ -441,7 +462,13 @@ bool GraphState::connectsToOtherTreeRoot(int parentNodeId, int childNodeId) cons
 
 int GraphState::allocateNodeId()
 {
-    nodeIdIncrement = nodeIdIncrement + 1;
+    do {
+        if (nodeIdIncrement >= highestNodeId) {
+            nodeIdIncrement = lowestNodeId - 1;
+        }
+
+        ++nodeIdIncrement;
+    } while (nodeIndex.contains(nodeIdIncrement));
 
     return nodeIdIncrement;
 }
@@ -519,6 +546,16 @@ juce::String GraphState::findNodeMapProblem(const juce::ValueTree& restoredNodeM
 
         if (nodeId < lowestNodeId || nodeId > highestNodeId) {
             return "A node has the id " + juce::String(nodeId) + ", but node ids run from " + juce::String(lowestNodeId) + " to " + juce::String(highestNodeId) + ".";
+        }
+
+        std::unordered_set<int> targets;
+
+        for (const auto& arrow : node.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds)) {
+            const int target = arrow.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+            if (!targets.insert(target).second) {
+                return "A node has more than one arrow to the same child.";
+            }
         }
 
         if (! seenIds.insert(nodeId).second) {

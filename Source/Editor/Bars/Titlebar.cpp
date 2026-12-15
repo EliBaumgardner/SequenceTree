@@ -97,9 +97,9 @@ ArsNovaUI::Bar::Layout Titlebar::makeLayout()
 void Titlebar::configureTransportPane()
 {
     playButton = &transportPane.addButton(ArsNovaUI::IconLibrary::get().play, "Play / Pause", [this]() {
-        const bool shouldPlay = !processor.playback.isPlaying.load();
+        const bool shouldPlay = !processor.playback.standalonePlayRequested.load();
 
-        processor.playback.isPlaying.store(shouldPlay);
+        processor.playback.standalonePlayRequested.store(shouldPlay);
 
         applyPlaybackState(shouldPlay);
     });

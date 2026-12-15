@@ -33,6 +33,8 @@ public:
     void parentHierarchyChanged() override;
     void modifierKeysChanged   (const juce::ModifierKeys& modifiers) override;
 
+    std::unique_ptr<juce::PropertiesFile> interfaceSettings;
+
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
     EditorWorkspace              workspace;
 
@@ -49,7 +51,6 @@ private:
 
     SequenceTreeAudioProcessor& audioProcessor;
 
-    std::unique_ptr<juce::PropertiesFile>  interfaceSettings;
     std::unique_ptr<ArsNovaUI::ScaledView> scaledView;
 
     NodeLimitWarning    nodeLimitWarning;

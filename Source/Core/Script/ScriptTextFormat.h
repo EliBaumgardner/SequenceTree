@@ -14,7 +14,7 @@
     the text, and returns the length the whole text would have had.
 
     It also reads numbers for Luau. The C library's strtod asks the process's locale for its
-    decimal point under the same lock, so on macOS the strtod of Luau's VM and of its parser point
+    decimal point under the same lock, so the strtod of Luau's VM and of its parser point
     at a reader fixed to the C locale: it takes no lock, and "1.5" reads the same whatever locale
     the host has set.
 
@@ -48,3 +48,9 @@ extern "C" int sequenceTreeFormat(char* buffer, std::size_t size, const char* fo
 extern "C" int sequenceTreePrint (char* buffer, std::size_t size, const char* format, ...);
 
 extern "C" double sequenceTreeNumber(const char* text, char** end);
+
+#if defined(SEQUENCETREE_LUAU_NUMBERS)
+#include <cstdlib>
+#include <stdlib.h>
+#define strtod sequenceTreeNumber
+#endif

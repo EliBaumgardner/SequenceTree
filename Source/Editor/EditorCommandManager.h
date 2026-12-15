@@ -11,8 +11,8 @@
     the middle of the view otherwise.
 
     It also decides where a key press goes. A command goes to the focused window or component when
-    that one handles it, and here otherwise, so the ornament window's own undo and redo work while it
-    has focus and every other shortcut still reaches the graph.
+    that one handles it. The ornament window keeps its own undo and redo. Graph editing shortcuts
+    only reach the graph while its window has focus.
 
     PluginEditor owns it, builds it after the bars and the canvas it acts on, and attaches its key
     mappings to the window the editor sits in.

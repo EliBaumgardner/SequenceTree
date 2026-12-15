@@ -178,12 +178,14 @@ The [architecture guide](Documentation/Architecture.md) covers the code itself: 
 
 ## Building
 
+[Download the source](https://github.com/EliBaumgardner/SequenceTree) with Git using the commands below. GitHub’s source ZIP omits the five submodules.
+
 **Requirements:** macOS with the Xcode command line tools (`xcode-select --install`), CMake 3.22+, and Git. Windows and Linux are untested (see [Limitations](#limitations)).
 
 ```bash
 git clone https://github.com/EliBaumgardner/SequenceTree.git
 cd SequenceTree
-git submodule update --init   # fetches JUCE, Catch2 and ArsNovaUI
+git submodule update --init   # fetches JUCE, Catch2, ArsNovaUI, Luau and tlsf
 
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build

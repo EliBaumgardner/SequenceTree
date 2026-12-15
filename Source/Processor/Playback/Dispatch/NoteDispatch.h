@@ -24,8 +24,8 @@ struct NoteDispatch
 
     int runId = -1;
 
-    int duration         = 0;
-    int soundingDuration = 0;
+    double duration         = 0.0;
+    double soundingDuration = 0.0;
 
     int wallClockMs = 0;
     int typeId      = -1;

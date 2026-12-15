@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <string_view>
 
 std::unique_ptr<juce::XmlElement> StateJson::read(const void* data, int sizeInBytes)
 {
@@ -22,6 +23,76 @@ std::unique_ptr<juce::XmlElement> StateJson::read(const void* data, int sizeInBy
     }
 
     return toElement(parsed);
+}
+
+bool StateJson::legacyXmlWithinLimits(const void* data, int sizeInBytes)
+{
+    constexpr int headerBytes = 8;
+
+    if (sizeInBytes <= headerBytes) {
+        return false;
+    }
+
+    const char* const bytes = static_cast<const char*>(data);
+
+    const auto declared  = juce::ByteOrder::littleEndianInt(bytes + sizeof(juce::uint32));
+    const auto available = static_cast<juce::uint32>(sizeInBytes - headerBytes);
+    const auto length    = std::min(declared, available);
+
+    const std::string_view xml(bytes + headerBytes, length);
+
+    int depth = 0;
+
+    for (auto start = xml.find('<'); start != xml.npos; start = xml.find('<', start + 1)) {
+        auto end = start + 1;
+
+        char quote = 0;
+
+        for (; end < xml.size(); ++end) {
+            const char character = xml[end];
+
+            if (character == '<') {
+                return false;
+            }
+
+            if (quote != 0) {
+                if (character == quote) {
+                    quote = 0;
+                }
+            }
+            else if (character == '"' || character == '\'') {
+                quote = character;
+            }
+            else if (character == '>') {
+                break;
+            }
+        }
+
+        if (end == xml.size() || xml[start + 1] == '!') {
+            return false;
+        }
+
+        if (xml[start + 1] == '/') {
+            --depth;
+        }
+        else if (xml[start + 1] != '?') {
+            if (depth >= maximumNestingDepth) {
+                return false;
+            }
+
+            if (xml[end - 1] != '/') {
+                ++depth;
+            }
+        }
+
+        start = end;
+
+        if (depth < 0) {
+            return false;
+        }
+    }
+
+    return depth == 0;
 }
 
 juce::var StateJson::toVar(const juce::XmlElement& element)

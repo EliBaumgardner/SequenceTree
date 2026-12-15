@@ -228,7 +228,10 @@ void SequenceTreeAudioProcessorEditor::loadInterfaceSettings()
     interfaceSettingsOptions.filenameSuffix      = ".settings";
     interfaceSettingsOptions.folderName          = JucePlugin_Name;
     interfaceSettingsOptions.osxLibrarySubFolder = "Application Support";
-    interfaceSettings = std::make_unique<juce::PropertiesFile>(interfaceSettingsOptions);
+
+    const auto settingsFile = PluginDocument::applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Interface.settings");
+
+    interfaceSettings = std::make_unique<juce::PropertiesFile>(settingsFile, interfaceSettingsOptions);
 
     if (interfaceSettings->containsKey(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString())) {
         const juce::String savedThemeColour = interfaceSettings->getValue(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString());

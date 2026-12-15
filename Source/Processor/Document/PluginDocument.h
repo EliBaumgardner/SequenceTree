@@ -9,6 +9,7 @@
 #include "Processor/Document/Ornaments/PublishedLibraries.h"
 #include "Processor/Document/Rules/ProjectWorkspaceSync.h"
 #include "RecentPatches.h"
+#include <map>
 #include "StateCopy.h"
 #include "UnsavedChanges.h"
 #include "Processor/Document/Schema/ValueTreeIdentifiers.h"
@@ -31,11 +32,12 @@
     The processor owns it, and it is used on the message thread.
 */
 
-class PluginDocument
+class PluginDocument : private juce::ValueTree::Listener
 {
 public:
 
     PluginDocument();
+    ~PluginDocument() override;
 
     juce::ValueTree createState(const juce::ValueTree& parameters) const;
 
@@ -68,13 +70,24 @@ public:
 
     StateCopy stateCopy;
 
-    juce::File userFolder  { juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile(JucePlugin_Name) };
+    static juce::File musicFolder;
+    static juce::File applicationSupport;
+
+    juce::File userFolder  { musicFolder.getChildFile(JucePlugin_Name) };
     juce::File patchFolder { userFolder.getChildFile("Patches") };
 
     ProjectWorkspaceSync workspaceSync { traversalRuleState, undoManager, patch, userFolder };
 
 private:
 
+    void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property) override;
+
+    void restorePatchFile(const juce::ValueTree& restoredPatch);
+
     void startUntitledPatch();
     void watchForChanges   ();
+
+    static juce::CriticalSection claimLock;
+
+    static std::map<const PluginDocument*, juce::File> destinations;
 };

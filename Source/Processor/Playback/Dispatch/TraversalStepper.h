@@ -31,7 +31,7 @@ public:
     ScriptNote step(TraversalPool::Instance& instance, int stepRunId, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     int advance     (int steps)  noexcept [[clang::nonblocking]] override;
-    int noteDuration(int nodeId) noexcept [[clang::nonblocking]] override;
+    double noteDuration(int nodeId) noexcept [[clang::nonblocking]] override;
 
     void playNote(const ScriptNote& note) noexcept [[clang::nonblocking]] override;
 

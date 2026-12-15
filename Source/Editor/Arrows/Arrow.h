@@ -52,7 +52,7 @@ public:
     bool isSyncArrow          () const;
     bool isNoteArrow          () const;
 
-    int getDuration() const;
+    double getDuration() const;
 
     juce::String getLabelText() const override;
 

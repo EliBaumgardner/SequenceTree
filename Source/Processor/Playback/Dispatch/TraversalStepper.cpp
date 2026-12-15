@@ -78,7 +78,7 @@ int TraversalStepper::advance(int steps) noexcept [[clang::nonblocking]]
     return traversal.primary.target;
 }
 
-int TraversalStepper::noteDuration(int nodeId) noexcept [[clang::nonblocking]]
+double TraversalStepper::noteDuration(int nodeId) noexcept [[clang::nonblocking]]
 {
     if (mainRun.instance == nullptr) {
         return 0;

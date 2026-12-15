@@ -13,6 +13,7 @@
 #include "Support/GraphBuilders.h"
 
 #include <string>
+#include <thread>
 #include <vector>
 
 static juce::ValueTree buildOrnamentedGraph(SequenceTreeAudioProcessor& processor)
@@ -435,7 +436,10 @@ TEST_CASE("processBlock stays realtime-safe while a restored state waits for the
 
     processor.setPlayHead(&playHead);
     processor.prepareToPlay(sampleRate, blockSize);
-    processor.pendingRestoreState = juce::ValueTree(ValueTreeIdentifiers::NodeMap);
+
+    std::thread restore([&processor] { processor.setStateInformation(nullptr, 0); });
+
+    restore.join();
 
     for (int block = 0; block < blockCount; ++block) {
         processor.processBlock(buffer, midi);
@@ -444,7 +448,11 @@ TEST_CASE("processBlock stays realtime-safe while a restored state waits for the
     processor.releaseResources();
     processor.setPlayHead(nullptr);
 
-    REQUIRE(processor.pendingRestoreState.isValid());
+    REQUIRE(processor.document.graphState.nodeMap.getNumChildren() > 0);
+
+    processor.applyRestoredState();
+
+    CHECK(processor.document.graphState.nodeMap.getNumChildren() == 0);
 }
 
 TEST_CASE("processBlock stays realtime-safe while a script prints, is traced step by step, runs past its budget and past its memory cap", "[realtime][script][console]")

@@ -13,6 +13,9 @@
 
 #if defined(__APPLE__)
     #include <xlocale.h>
+#else
+    #include <locale.h>
+    #include <memory>
 #endif
 
 static void putText(FormatOutput& output, std::string_view text)
@@ -513,5 +516,28 @@ extern "C" int sequenceTreePrint(char* buffer, std::size_t size, const char* for
 extern "C" double sequenceTreeNumber(const char* text, char** end)
 {
     return strtod_l(text, end, LC_C_LOCALE);
+}
+#else
+#if defined(_WIN32)
+static const std::unique_ptr<std::remove_pointer_t<_locale_t>, decltype(&_free_locale)> numberLocale(_create_locale(LC_NUMERIC, "C"), &_free_locale);
+#else
+static const std::unique_ptr<std::remove_pointer_t<locale_t>, decltype(&freelocale)> numberLocale(newlocale(LC_NUMERIC_MASK, "C", nullptr), &freelocale);
+#endif
+
+extern "C" double sequenceTreeNumber(const char* text, char** end)
+{
+    if (!numberLocale) {
+        if (end != nullptr) {
+            *end = const_cast<char*>(text);
+        }
+
+        return 0.0;
+    }
+
+#if defined(_WIN32)
+    return _strtod_l(text, end, numberLocale.get());
+#else
+    return strtod_l(text, end, numberLocale.get());
+#endif
 }
 #endif

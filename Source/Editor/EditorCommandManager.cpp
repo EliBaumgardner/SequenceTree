@@ -16,10 +16,14 @@ EditorCommandManager::EditorCommandManager(SequenceTreeAudioProcessor& processor
 
 void EditorCommandManager::getAllCommands(juce::Array<juce::CommandID>& commands)
 {
-    const juce::Array<juce::CommandID> editorCommands { togglePlaybackCommand, toggleNotePreviewCommand,
+    const juce::Array<juce::CommandID> editorCommands { toggleNotePreviewCommand,
         juce::StandardApplicationCommandIDs::del,   juce::StandardApplicationCommandIDs::undo,
         juce::StandardApplicationCommandIDs::redo,  juce::StandardApplicationCommandIDs::copy,
         juce::StandardApplicationCommandIDs::paste, juce::StandardApplicationCommandIDs::selectAll };
+
+    if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone) {
+        commands.add(togglePlaybackCommand);
+    }
 
     commands.addArray(editorCommands);
 }
@@ -97,9 +101,9 @@ bool EditorCommandManager::perform(const InvocationInfo& info)
                 return false;
             }
 
-            const bool shouldPlay = !processor.playback.isPlaying.load();
+            const bool shouldPlay = !processor.playback.standalonePlayRequested.load();
 
-            processor.playback.isPlaying.store(shouldPlay);
+            processor.playback.standalonePlayRequested.store(shouldPlay);
 
             titleBar.applyPlaybackState(shouldPlay);
 
@@ -157,6 +161,13 @@ juce::ApplicationCommandTarget* EditorCommandManager::getFirstCommandTarget(juce
 
     if (focusedTargetHandlesCommand) {
         return focusedTarget;
+    }
+
+    const bool graphEdit = commandID == juce::StandardApplicationCommandIDs::del || commandID == juce::StandardApplicationCommandIDs::copy
+                        || commandID == juce::StandardApplicationCommandIDs::paste || commandID == juce::StandardApplicationCommandIDs::selectAll;
+
+    if (graphEdit && focusedComponent != nullptr && focusedComponent->getTopLevelComponent() != nodeCanvas.getTopLevelComponent()) {
+        return nullptr;
     }
 
     return this;

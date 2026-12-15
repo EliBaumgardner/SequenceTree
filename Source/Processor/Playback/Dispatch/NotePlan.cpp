@@ -58,7 +58,7 @@ NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& conte
     if (scriptKind == ScriptNote::Kind::Played) {
         const double scriptDuration = scriptNote.duration;
 
-        duration = static_cast<int>(juce::jlimit(1.0, NodeInfo::maximumDurationMs, scriptDuration));
+        duration = juce::jlimit(1.0, NodeInfo::maximumDurationMs, scriptDuration);
     }
 
     if (modulatorNode != nullptr && mod.walker.target != -1) {
@@ -67,7 +67,7 @@ NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& conte
 
     const double soundingLength = duration * arrowTiming.durationRatio;
 
-    soundingDuration = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, soundingLength));
+    soundingDuration = juce::jlimit(0.0, NodeInfo::maximumDurationMs, soundingLength);
 
     applyBaseVoicing(voicing, traversalLogic.traversal, context, transpose);
 }
@@ -183,12 +183,12 @@ void NotePlan::scaleByModulator(TraversalLogic& traversalLogic, const GraphSnaps
     modulatorDanglingIndex = TraversalRule::selectDanglingArrow(*modulatorValueNode, modulatorCount, activeKey);
     nextModulatorTarget    = traversalLogic.decideNextModulator(nodes);
 
-    const int modulatorDuration = resolveDuration(*modulatorValueNode, nextModulatorTarget, traversalLogic.mod.walker.last, nodes, modulatorDanglingIndex).duration;
+    const double modulatorDuration = resolveDuration(*modulatorValueNode, nextModulatorTarget, traversalLogic.mod.walker.last, nodes, modulatorDanglingIndex).duration;
 
     const double modulatorScale = modulatorDuration / NodeInfo::millisecondsPerSecond;
     const double scaledDuration = duration * modulatorScale;
 
-    duration   = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, scaledDuration));
+    duration   = juce::jlimit(0.0, NodeInfo::maximumDurationMs, scaledDuration);
     transpose += modulatorValueNode->modulatorPitchOffset;
 }
 

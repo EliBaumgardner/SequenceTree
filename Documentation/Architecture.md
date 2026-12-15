@@ -47,6 +47,8 @@ The document is the state that is saved. All of it is `juce::ValueTree` data, ed
 
 Two more classes write the document. `NodeFactory` is a set of static functions that build new nodes and arrows out of `GraphState` calls and apply the creation defaults. `Clipboard` copies and pastes nodes; `PluginDocument` owns it, so a copy outlives the editor window, and `SelectionGestures` copies and pastes through it. Neither renders anything. The canvas only reacts to the trees they write.
 
+`ProjectWorkspaceSync` mirrors the patch’s rules into a workspace on disk and imports external edits through the document’s undo manager. Its manifest holds patch and rule names. The processor owns `projectTerminal` so the terminal session can survive closing the editor. In a debug build inside a recognized DAW, `hostTestPort` serves status and state requests over loopback on the message thread.
+
 ### 2.2 Audio model
 
 The audio thread cannot read a `ValueTree`. This layer turns the document into plain structs (`GraphSnapshot.h`: `GraphSnapshot::Node`, `Connection`, `NodeMap`, holding each traversal's settings from `TraversalInfo.h` and ornament steps from `OrnamentInfo.h`) and the script source into a `ScriptProgram`, a Luau state the script is loaded into, then publishes both.
@@ -73,14 +75,14 @@ One block, in order:
 2. `PlaybackEngine::processBlock` runs the rest, taking the parameters and the host's play head in a `BlockInfo`; `followHostTransport` reads the host's play state, tempo and position.
 3. Notes are silenced or suspended on stop or reset, and `traversalSession.setTraversalScript` installs the snapshot's script.
 4. `driveWalk` builds a `DispatchContext` (nodes, pool, `MidiBuffer`, tempo, transpose, velocity) for playback and one for preview. It then runs `playPreview`, replays to a new position if the host jumped, calls `syncWithGraph`, starts a walk from the first root if none is running, and calls `eventManager.processEvents`.
-5. The playing script's program runs one step of its memory cleanup, with a fixed amount of work, and Luau's own automatic cleanup is stopped again, so cleanup never runs inside a script's call.
+5. The script pool tracks memory growth. When work is pending, the engine runs cleanup in steps of up to 256 KB and checks the time between steps. It carries unfinished work into the next block and keeps automatic cleanup disabled during script calls.
 6. `virtualMidiOutput.mirrorBlock` copies the block's MIDI out, unless the block is rendered offline.
 
 ### 2.4 Output channels
 
 - **The `MidiBuffer`** goes back to the host. The plugin declares itself a synth, and its audio buffer is always cleared. It does not declare a MIDI output bus (`NEEDS_MIDI_OUTPUT FALSE`), so Live offers only the virtual port as a MIDI source, with all 16 channels.
-- **`VirtualMidiOutput`** copies each block's MIDI into a `CommandFifo`. A sender thread of its own, at realtime priority, sends those messages to a virtual MIDI port every millisecond, so other apps can receive them; it sleeps once nothing has arrived for a second, and the next block that carries MIDI wakes it with `std::atomic`'s `notify_one`, which neither locks nor waits. Each message is stamped with the wall-clock time its block started, not a sample position, so delivery is best effort and does not keep the sample-accurate timing of the host's MIDI output.
-- **`AudioUIBridge`** is the only channel from audio to screen: three `CommandFifo`s (`highlights`, `arrows`, `counts`) of plain command structs. During a replay its `delivery` is `Record`, so commands fold into fixed tables instead and `deliverRecording` sends the net state when the replay ends.
+- **`VirtualMidiOutput`** copies each block's MIDI into a `CommandFifo`. A sender thread of its own, at realtime priority, sends those messages to a virtual MIDI port every millisecond, so other apps can receive them; it sleeps once nothing has arrived for a second, and the next block that carries MIDI wakes it with `std::atomic`'s `notify_one`, which neither locks nor waits. Each timestamp adds the message’s sample offset, converted to milliseconds, to the block start time. Delivery through the virtual port remains best effort.
+- **`AudioUIBridge`** is the only channel from audio to screen: five `CommandFifo`s (`highlights`, `arrows`, `counts`, `console`, `faults`) of plain command structs. During a replay its `delivery` is `Record`, so commands fold into fixed tables instead and `deliverRecording` sends the net state when the replay ends.
 
 ## 3. The editor
 

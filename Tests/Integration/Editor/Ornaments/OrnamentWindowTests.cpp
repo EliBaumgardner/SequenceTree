@@ -8,7 +8,7 @@
 
 #include <memory>
 
-TEST_CASE("a command the ornament window does not list falls through to the editor, and its undo and redo stay with the window", "[editor][commands]")
+TEST_CASE("the ornament window keeps undo and redo without forwarding edits to the main graph", "[editor][commands]")
 {
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
     const std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
@@ -20,8 +20,6 @@ TEST_CASE("a command the ornament window does not list falls through to the edit
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
 
     EditorCommandManager commandManager(*processor, workspace.titleBar, workspace.nodeCanvas, workspace.port, workspace.nodeController.selectionGestures);
-
-    juce::ApplicationCommandTarget* const editorTarget = &commandManager;
 
     OrnamentWindow window(lookAndFeel, processor->document.ornamentLibraries, processor->document.publishedLibraries, processor->document.canvasSettings, processor->document.ornamentUndoManager,
                           commandManager);
@@ -37,8 +35,8 @@ TEST_CASE("a command the ornament window does not list falls through to the edit
 
     CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::undo) == &window);
     CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::redo) == &window);
-    CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::del) == editorTarget);
-    CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::copy) == editorTarget);
-    CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::paste) == editorTarget);
-    CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::selectAll) == editorTarget);
+    CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::del) == nullptr);
+    CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::copy) == nullptr);
+    CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::paste) == nullptr);
+    CHECK(commandManager.getFirstCommandTarget(juce::StandardApplicationCommandIDs::selectAll) == nullptr);
 }

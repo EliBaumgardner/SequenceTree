@@ -64,9 +64,19 @@ TEST_CASE("the note preview tool pauses the live walk, and a plugin synced to th
 
     const std::vector<PlayedNote> uninterrupted = playChainWithPreviewTool(1.0f, 0, 0);
     const std::vector<PlayedNote> paused        = playChainWithPreviewTool(1.0f, toolFromBlock, toolUntilBlock);
-    const std::vector<PlayedNote> expectedAfter = notesFrom(uninterrupted, toolUntil, end, 0);
+    const std::vector<PlayedNote> beforeResume  = notesFrom(uninterrupted, 0, toolUntil, 0);
 
+    std::vector<PlayedNote> expectedAfter = notesFrom(uninterrupted, toolUntil, end, 0);
+
+    REQUIRE_FALSE(beforeResume.empty());
     REQUIRE(expectedAfter.size() > 2);
+    REQUIRE(expectedAfter.front().sample > toolUntil);
+
+    PlayedNote resumed = beforeResume.back();
+
+    resumed.sample = toolUntil;
+
+    expectedAfter.insert(expectedAfter.begin(), resumed);
 
     CHECK(notesFrom(paused, toolFrom, toolUntil, 0).empty());
     CHECK(notesFrom(paused, toolUntil, end, 0) == expectedAfter);

@@ -8,7 +8,7 @@ ScriptMemoryPool::ScriptMemoryPool()
     : memory(std::make_unique<std::byte[]>(poolBytes))
 {
 #if ! defined(_WIN32)
-    mlock(memory.get(), poolBytes);
+    lockFailed = mlock(memory.get(), poolBytes) != 0;
 #endif
 
     allocator = tlsf_create_with_pool(memory.get(), poolBytes);
@@ -17,7 +17,9 @@ ScriptMemoryPool::ScriptMemoryPool()
 ScriptMemoryPool::~ScriptMemoryPool()
 {
 #if ! defined(_WIN32)
-    munlock(memory.get(), poolBytes);
+    if (!lockFailed) {
+        munlock(memory.get(), poolBytes);
+    }
 #endif
 }
 
@@ -29,6 +31,10 @@ void* ScriptMemoryPool::reallocate(void* poolAddress, void* block, std::size_t o
     std::size_t growth        = 0;
 
     void* moved = nullptr;
+
+    if (pool.allocator == nullptr) {
+        return nullptr;
+    }
 
     if (block != nullptr) {
         previousBytes = tlsf_block_size(block);
@@ -57,7 +63,8 @@ void* ScriptMemoryPool::reallocate(void* poolAddress, void* block, std::size_t o
     }
 
     pool.bytesInUse = pool.bytesInUse - previousBytes + tlsf_block_size(moved);
-    pool.callBytes += growth;
+    pool.callBytes    += growth;
+    pool.cleanupBytes += growth;
 
     return moved;
 }

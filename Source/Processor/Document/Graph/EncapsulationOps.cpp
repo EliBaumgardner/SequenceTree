@@ -8,7 +8,19 @@
 
 juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juce::UndoManager* undoManager)
 {
-    jassert(! memberNodeIds.empty());
+    std::unordered_set<int> members;
+
+    if (memberNodeIds.empty()) {
+        return {};
+    }
+
+    for (const int id : memberNodeIds) {
+        const auto node = graphState.getNode(id);
+
+        if (!node.isValid() || !members.insert(id).second || !NodeProperties(node).encapsulatorId.isUsingDefault()) {
+            return {};
+        }
+    }
 
     const juce::ValueTree firstMember = graphState.getNode(memberNodeIds.front());
 
@@ -91,7 +103,7 @@ void EncapsulationOps::insertNodeAfter(int nodeId, int siblingNodeId, juce::Undo
     juce::ValueTree encapsulatedIds =
         graphState.getNode(encapsulatorId).getChildWithName(ValueTreeIdentifiers::EncapsulatedIds);
 
-    if (! node.isValid() || ! encapsulatedIds.isValid()) {
+    if (!node.isValid() || !encapsulatedIds.isValid() || !properties.encapsulatorId.isUsingDefault()) {
         return;
     }
 

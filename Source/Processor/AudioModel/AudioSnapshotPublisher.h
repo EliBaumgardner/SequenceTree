@@ -78,6 +78,8 @@ public:
 
     const Snapshot* getPublished() const { return publishedSnapshot.get(); }
 
+    using juce::Timer::isTimerRunning;
+
     std::function<void(int, const ScriptProgram&)> onScriptPublished;
 
 private:

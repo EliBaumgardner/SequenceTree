@@ -68,7 +68,12 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     const int numSamples = buffer.getNumSamples();
     const int transpose  = juce::roundToInt(transposeParameter.load());
 
-    const float tempo    = tempoParameter.load();
+    float tempo = tempoParameter.load();
+
+    if (juce::approximatelyEqual(tempo, 1.0f)) {
+        tempo = 1.0f;
+    }
+
     const float velocity = velocityParameter.load();
 
     const bool followsHost  = wrapperType != wrapperType_Standalone;
@@ -97,6 +102,45 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 
     if (! offline) {
         virtualMidiOutput.mirrorBlock(midiMessages, numSamples, playback.tempoInfo.currentSampleRate);
+    }
+}
+
+void SequenceTreeAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+{
+    TraversalSession& session = playback.traversalSession;
+
+    buffer.clear();
+    midiMessages.clear();
+
+    if (hostMidiReserveOwed) {
+        midiMessages.swapWith(hostMidiReserve);
+
+        hostMidiReserveOwed = false;
+    }
+
+    playback.noteBudget.sampleOffset = 0;
+    playback.noteBudget.blockBytes   = 0;
+
+    for (const auto& noteOff : playback.pendingNoteOffs) {
+        midiMessages.addEvent(noteOff, 0);
+    }
+
+    playback.pendingNoteOffs.clear();
+
+    session.suspendActiveNotes(midiMessages);
+
+    for (auto& note : playback.previewEventManager.scheduler.activeNotes) {
+        playback.previewEventManager.scheduler.sendNoteOff(note, midiMessages, 0);
+    }
+
+    playback.previewEventManager.scheduler.clear();
+    playback.previewEventManager.dispatcher.flagScheduler.clear();
+    session.previewTraversals.clear();
+
+    playback.tempoInfo.expectedPpq.reset();
+
+    if (!isNonRealtime()) {
+        virtualMidiOutput.mirrorBlock(midiMessages, buffer.getNumSamples(), playback.tempoInfo.currentSampleRate);
     }
 }
 
@@ -208,6 +252,12 @@ void SequenceTreeAudioProcessor::setStateInformation (const void* data, int size
 
     loadError.clear();
 
+    if (sizeInBytes < 0) {
+        loadError = "Invalid saved state size.";
+
+        return;
+    }
+
     if (data == nullptr || sizeInBytes == 0) {
         pendingRestoreState = juce::ValueTree(ValueTreeIdentifiers::NodeMap);
     }
@@ -269,6 +319,21 @@ void SequenceTreeAudioProcessor::applyRestoredState()
     document.unsavedChanges.setHasChanges(false);
 }
 
+juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
+{
+    const juce::ScopedLock lock(restoreLock);
+
+    if (data.isEmpty() || data.getSize() > std::numeric_limits<int>::max()) {
+        return "The patch size is invalid.";
+    }
+
+    const int size = static_cast<int>(data.getSize());
+
+    setStateInformation(data.getData(), size);
+
+    return loadError;
+}
+
 bool SequenceTreeAudioProcessor::savePatchFile()
 {
     const PatchProperties patchProperties(document.patch);
@@ -281,7 +346,10 @@ bool SequenceTreeAudioProcessor::savePatchFile()
 
     getStateInformation(patchState);
 
-    patchFile.getParentDirectory().createDirectory();
+    if (!patchFile.hasFileExtension(StateJson::patchExtension) || patchFile.isSymbolicLink()
+        || patchFile.getParentDirectory().createDirectory().failed()) {
+        return false;
+    }
 
     const bool written = patchFile.replaceWithData(patchState.getData(), patchState.getSize());
 
@@ -374,7 +442,7 @@ bool SequenceTreeAudioProcessor::readSavedState(const void* data, int sizeInByte
 {
     std::unique_ptr<juce::XmlElement> xmlState = StateJson::read(data, sizeInBytes);
 
-    if (xmlState == nullptr) {
+    if (xmlState == nullptr && StateJson::legacyXmlWithinLimits(data, sizeInBytes)) {
         xmlState = getXmlFromBinary(data, sizeInBytes);
     }
 

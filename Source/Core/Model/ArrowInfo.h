@@ -69,7 +69,7 @@ struct Settings {
         return info.xBinding == binding || info.yBinding == binding;
     }
 
-    static int durationFromDelta(const Settings& info, int deltaX, int deltaY)
+    static double durationFromDelta(const Settings& info, int deltaX, int deltaY)
     {
         const double offsetX = deltaX;
         const double offsetY = deltaY;
@@ -77,7 +77,7 @@ struct Settings {
         double milliseconds = 0.0;
 
         if (info.durationOverride != noDurationOverride) {
-            return info.durationOverride;
+            return std::clamp<double>(info.durationOverride, 0.0, NodeInfo::maximumDurationMs);
         }
 
         if (info.xBinding == Binding::DurationBind) {
@@ -90,7 +90,7 @@ struct Settings {
 
         const double durationMs = std::min(milliseconds, NodeInfo::maximumDurationMs);
 
-        return static_cast<int>(durationMs);
+        return durationMs;
     }
 
     static int pitchOffsetFromDelta(const Settings& info, int deltaX, int deltaY)

@@ -279,21 +279,11 @@ void PatchControls::loadPatch(const juce::File& chosen)
 {
     juce::MemoryBlock incomingState;
 
-    juce::String loadError;
-
     if (! chosen.loadFileAsData(incomingState)) {
         return;
     }
 
-    const int stateSize = static_cast<int>(incomingState.getSize());
-
-    processor.setStateInformation(incomingState.getData(), stateSize);
-
-    {
-        const juce::ScopedLock lock(processor.restoreLock);
-
-        loadError = processor.loadError;
-    }
+    const juce::String loadError = processor.loadPatchData(incomingState);
 
     if (loadError.isNotEmpty()) {
         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not open patch", loadError);
@@ -317,13 +307,13 @@ void PatchControls::renamePatch()
     PatchProperties patchProperties(patch);
 
     const juce::String currentPath = patchProperties.patchFile;
-    const juce::String requested   = patchProperties.patchName;
+    const juce::String requested   = juce::File::createLegalFileName(patchProperties.patchName.get()).trim();
 
     const juce::File current = juce::File(currentPath);
 
     juce::File renamed = current.getSiblingFile(requested + StateJson::patchExtension);
 
-    if (requested.isEmpty()) {
+    if (requested.isEmpty() || renamed.getParentDirectory() != current.getParentDirectory() || current.isSymbolicLink()) {
         renamed = current;
     }
     else if (renamed.exists() && renamed != current) {

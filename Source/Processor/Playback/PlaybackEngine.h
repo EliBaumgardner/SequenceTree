@@ -46,6 +46,8 @@ public:
         double currentSampleRate = 44100.0;
         double hostBpm           = 0.0;
 
+        int countInSamples = 0;
+
         bool hostWasPlaying    = false;
         bool hostPositionKnown = false;
 
@@ -70,6 +72,8 @@ public:
 
     TempoInfo tempoInfo;
 
+    std::atomic<bool> standalonePlayRequested { false };
+
     std::atomic<bool> isPlaying            { false };
     std::atomic<bool> resetRequested       { false };
     std::atomic<bool> playbackStateChanged { false };
@@ -90,6 +94,7 @@ private:
 
     struct WalkRequest;
 
+    void cleanScriptPool    (ScriptProgram& script, const BlockInfo& block) const noexcept [[clang::nonblocking]];
     void followHostTransport(const BlockInfo& block, bool previewToolLeft) noexcept [[clang::nonblocking]];
     void driveWalk          (const Snapshot& snap, juce::MidiBuffer& midiMessages, const BlockInfo& block, const WalkRequest& request) noexcept;
 

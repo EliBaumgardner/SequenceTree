@@ -1,4 +1,5 @@
 #include "EventManager.h"
+#include "Core/TrustedNonblocking.h"
 
 #include <algorithm>
 
@@ -26,10 +27,14 @@ void EventManager::followTempo(double tempoMultiplier) noexcept [[clang::nonbloc
     lastTempoMultiplier = tempoMultiplier;
 }
 
-void EventManager::processEvents(int numSamples, const DispatchContext& context) noexcept [[clang::nonblocking]]
+bool EventManager::processEvents(int numSamples, const DispatchContext& context, double deadlineMs) noexcept [[clang::nonblocking]]
 {
     const double blockLength  = static_cast<double>(numSamples);
     const double blockSeconds = blockLength / context.sampleRate;
+
+    constexpr double halfSample = 0.5;
+
+    const double nextBlock = blockLength - halfSample;
 
     const std::int64_t scriptSafepointAllowance = static_cast<std::int64_t>(scriptSafepointsPerSecond * blockSeconds);
 
@@ -49,7 +54,11 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
     {
         const NoteScheduler::ActiveNote* const nextNote = scheduler.nextToExpire();
 
-        double expiringTime = blockLength;
+        double expiringTime = nextBlock;
+
+        if (deadlineMs > 0.0 && eventsProcessed > 0 && TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes()) >= deadlineMs) {
+            return false;
+        }
 
         if (hasDeadline && scriptSafepoints >= scriptSafepointAllowance) {
             break;
@@ -63,25 +72,25 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
             continue;
         }
 
-        if (expiringTime >= blockLength) {
+        if (expiringTime >= nextBlock) {
             break;
         }
 
         const double expiryTime = juce::jmax(0.0, expiringTime);
 
-        const int expirySample = static_cast<int>(expiryTime);
+        const int expirySample = static_cast<int>(std::round(expiryTime));
 
         const NoteScheduler::ActiveNote expiredNote = scheduler.expireNext(context.midiMessages, expirySample);
 
-        finishExpiredNote(expiredNote, expiryTime, context);
+        finishExpiredNote(expiredNote, expiringTime, context);
     }
 
-    const auto isDueInBlock = [blockLength](const FlagScheduler::PendingStart& pending) { return pending.active && pending.remainingSamples < blockLength; };
+    const auto isDueInBlock = [nextBlock](const FlagScheduler::PendingStart& pending) { return pending.active && pending.remainingSamples < nextBlock; };
 
     const NoteScheduler::ActiveNote* const deferredNote = scheduler.nextToExpire();
 
     const bool isHeard       = context.output == NoteOutput::Heard;
-    const bool noteDeferred  = deferredNote != nullptr && deferredNote->remainingSamples < blockLength;
+    const bool noteDeferred  = deferredNote != nullptr && deferredNote->remainingSamples < nextBlock;
     const bool startDeferred = std::ranges::any_of(dispatcher.flagScheduler.pendingStarts, isDueInBlock);
 
     if (isHeard && (noteDeferred || startDeferred)) {
@@ -93,6 +102,8 @@ void EventManager::processEvents(int numSamples, const DispatchContext& context)
     for (auto& note : scheduler.activeNotes) {
         note.remainingSamples -= numSamples;
     }
+
+    return true;
 }
 
 void EventManager::handleOrphanNotes(const DispatchContext& context)
@@ -131,6 +142,8 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
         const GraphSnapshot::Node* rootNode = context.nodes.find(traversal.rootId);
 
         if (rootNode == nullptr) {
+            context.traversalMap.erase(orphanedRunId);
+
             continue;
         }
 

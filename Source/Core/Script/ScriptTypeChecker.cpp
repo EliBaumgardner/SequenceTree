@@ -26,7 +26,12 @@ std::optional<Luau::SourceCode> ScriptTypeChecker::readSource(const Luau::Module
 
 static void removeClosedLibraries(Luau::GlobalTypes& globals)
 {
-    const Luau::TypeId mathType = Luau::getGlobalBinding(globals, "math");
+    const Luau::TypeId mathType  = Luau::getGlobalBinding(globals, "math");
+    const Luau::TypeId debugType = Luau::getGlobalBinding(globals, "debug");
+
+    if (Luau::TableType* const debugTable = Luau::getMutable<Luau::TableType>(debugType)) {
+        debugTable->props.erase("info");
+    }
 
     for (const char* const library : ScriptBindings::closedLibraries) {
         const Luau::AstName libraryName = globals.globalNames.names->get(library);
@@ -61,8 +66,24 @@ static ScriptDiagnostic warningAt(const Luau::Location& location, const std::str
     return warning;
 }
 
-void ScriptTypeChecker::check(std::vector<ScriptDiagnostic>& diagnostics)
+void ScriptTypeChecker::check(const Luau::AstStatBlock& root, std::vector<ScriptDiagnostic>& diagnostics)
 {
+    for (Luau::AstStat* const statement : root.body) {
+        const auto* function = statement->as<Luau::AstStatFunction>();
+
+        if (function == nullptr) {
+            continue;
+        }
+
+        const auto* name = function->name->as<Luau::AstExprIndexName>();
+
+        if (name != nullptr && std::string_view(name->index.value) == "advance") {
+            function->func->body->visit(this);
+        }
+    }
+
+    diagnostics.insert(diagnostics.end(), capturedWrites.begin(), capturedWrites.end());
+
     const std::string declarationsName = "@sequencetree";
     const std::string checkedName      = std::string(moduleName);
 
@@ -105,4 +126,30 @@ void ScriptTypeChecker::check(std::vector<ScriptDiagnostic>& diagnostics)
     catch (const std::exception&) {
         return;
     }
+}
+
+static constexpr const char* capturedWriteWarning = "Trial calls to advance cannot undo writes to a captured variable. Store this value directly on self or shared.";
+
+bool ScriptTypeChecker::visit(Luau::AstStatAssign* statement)
+{
+    for (Luau::AstExpr* const target : statement->vars) {
+        const auto* local = target->as<Luau::AstExprLocal>();
+
+        if (local != nullptr && local->upvalue) {
+            capturedWrites.push_back(warningAt(target->location, capturedWriteWarning));
+        }
+    }
+
+    return true;
+}
+
+bool ScriptTypeChecker::visit(Luau::AstStatCompoundAssign* statement)
+{
+    const auto* local = statement->var->as<Luau::AstExprLocal>();
+
+    if (local != nullptr && local->upvalue) {
+        capturedWrites.push_back(warningAt(statement->var->location, capturedWriteWarning));
+    }
+
+    return true;
 }
