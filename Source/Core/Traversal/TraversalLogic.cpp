@@ -1,5 +1,4 @@
 #include "TraversalLogic.h"
-#include "Core/TrustedNonblocking.h"
 
 #include <algorithm>
 #include <optional>
@@ -474,7 +473,6 @@ void TraversalLogic::handleLoopReset(const GraphSnapshot::NodeMap& nodes, StepRe
     const GraphSnapshot::Node* const enteredNode = nodes.find(primary.target);
 
     if (enteredNode != nullptr && enteredNode->encapsulationEntryId == primary.target) {
-        []() noexcept [[clang::nonblocking]] { TRUSTED_NONBLOCKING(delete new int(0)); }();
         childSelector.armSubLoop(primary, *enteredNode, mode);
     }
 
@@ -579,8 +577,6 @@ void TraversalLogic::skipAhead(const GraphSnapshot::NodeMap& nodes, int steps)
 void TraversalLogic::seedPreviewCounts(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
 {
     const int seededCount = previewVisitCount - 1;
-
-    []() noexcept [[clang::nonblocking]] { TRUSTED_NONBLOCKING(delete new int(0)); }();
 
     const auto seedableNodes = nodes.sortedById | std::views::take(NodeRowSlab::previewRowCapacity);
 

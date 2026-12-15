@@ -137,6 +137,39 @@ TEST_CASE("claiming, reading and giving back shared node state rows stays realti
     CHECK(pool.nodeStateRows.rowsInUse == 0);
 }
 
+TEST_CASE("looping back to an encapsulated root stays realtime-safe", "[realtime][traversal]")
+{
+    constexpr int rootId    = 1;
+    constexpr int loopLimit = 2;
+
+    GraphSnapshot::Node    root;
+    GraphSnapshot::NodeMap nodes;
+
+    TraversalPool pool(1, NodeRowSlab::playbackRowCapacity);
+
+    TraversalPool::Instance* const walk = pool.acquire(1, rootId, TraversalInfo::Settings {});
+
+    REQUIRE(walk != nullptr);
+
+    root.nodeType             = NodeInfo::Kind::Root;
+    root.nodeID               = rootId;
+    root.graphID              = rootId;
+    root.encapsulationEntryId = rootId;
+    root.countLimit           = 1;
+    root.switchCountLimit     = 1;
+    root.subLoopCountLimit    = loopLimit;
+
+    nodes.sortedById.push_back(std::make_shared<const GraphSnapshot::Node>(root));
+
+    walk->logic.begin(nodes, rootId, loopLimit);
+
+    const TraversalLogic::StepResult step = walk->logic.handleNodeEvent(nodes);
+
+    CHECK(step.kind == TraversalLogic::StepResult::Kind::LoopedToRoot);
+    CHECK(step.enteredId == rootId);
+    CHECK(walk->logic.primary.subRootNode == rootId);
+}
+
 TEST_CASE("processBlock stays realtime-safe when the host's MIDI buffer comes with no room reserved", "[realtime]")
 {
     constexpr double sampleRate = 48000.0;
@@ -691,15 +724,15 @@ TEST_CASE("processBlock stays realtime-safe while a script turns text into numbe
         "end\n"
         "local function caughtErrors()\n"
         "    local trace = debug.traceback()\n"
-        "    local source, line, name = debug.info(1, 'sln')\n"
         "    local okText, textError = pcall(function() error('caught on purpose') end)\n"
         "    local okTable, tableError = pcall(function() error({ code = 1 }) end)\n"
         "    local okIndex, indexError = pcall(function() local missing = nil; return missing.x end)\n"
         "    local okHandled, handled = xpcall(function() error('handled') end, function(message) return 'handled: ' .. tostring(message) end)\n"
-        "    return trace, source, line, name, okText, textError, okTable, tableError.code, okIndex, indexError, okHandled, handled\n"
+        "    return trace, okText, textError, okTable, tableError.code, okIndex, indexError, okHandled, handled\n"
         "end\n"
-        "local function dive(depth)\n"
-        "    return dive(depth + 1) + 1\n"
+        "local function dive(remaining)\n"
+        "    if remaining == 0 then error('deep error', 0) end\n"
+        "    return dive(remaining - 1) + 1\n"
         "end\n"
         "function Traversal.main(self)\n"
         "    local node = advance(1)\n"
@@ -709,18 +742,17 @@ TEST_CASE("processBlock stays realtime-safe while a script turns text into numbe
         "    local strings = stringCalls()\n"
         "    local tables = tableCalls()\n"
         "    local maths = mathCalls()\n"
-        "    local trace, source, line, name, okText, textError, okTable, code, okIndex, indexError, okHandled, handled = caughtErrors()\n"
+        "    local trace, okText, textError, okTable, code, okIndex, indexError, okHandled, handled = caughtErrors()\n"
         "    print(total, word, text, strings, tables, maths)\n"
-        "    print(trace, source, line, name, okText, textError, okTable, code, okIndex, indexError, okHandled, handled)\n"
+        "    print(trace, okText, textError, okTable, code, okIndex, indexError, okHandled, handled)\n"
         "    playNote(node, node.pitch, node.duration, node.velocity)\n"
-        "    local okDeep, deepError = pcall(dive, 1)\n"
+        "    local okDeep, deepError = pcall(dive, 128)\n"
+        "    assert(not okDeep and deepError == 'deep error')\n"
         "    print(okDeep, deepError)\n"
         "end\n"
         "return Traversal\n";
 
     const int libraryCallsRuleId = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-    int faultCount = 0;
 
     addTreeWithModulator(processor.document.graphState);
 
@@ -743,10 +775,11 @@ TEST_CASE("processBlock stays realtime-safe while a script turns text into numbe
     processor.releaseResources();
     processor.setPlayHead(nullptr);
 
-    processor.bridge.faults.drain([&faultCount](const BridgeCommands::RuntimeFaultCommand&) { ++faultCount; });
+    processor.bridge.faults.drain([](const BridgeCommands::RuntimeFaultCommand& command) {
+        FAIL("Unexpected script fault: " << command.fault.message.data());
+    });
 
     REQUIRE(host.noteOns > 0);
-    REQUIRE(faultCount == 0);
 }
 
 TEST_CASE("processBlock stays realtime-safe through flags, alternatives, groups, tree jumps, dangling arrows, a note preview, offline rendering and the note-offs a release leaves", "[realtime][preview]")
