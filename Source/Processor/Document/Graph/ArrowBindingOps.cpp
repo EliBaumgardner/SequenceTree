@@ -1,7 +1,7 @@
 #include "ArrowBindingOps.h"
 #include "GraphState.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 #include <algorithm>
@@ -130,6 +130,7 @@ void ArrowBindingOps::setArrowInfo(juce::ValueTree arrowTree, const ArrowInfo::S
     properties.ySemitonesPerSpace   .setValue(arrowInfo.ySemitonesPerSpace,    undoManager);
     properties.isSynced        .setValue(arrowInfo.isSynced,         undoManager);
     properties.durationOverride.setValue(arrowInfo.durationOverride, undoManager);
+    properties.durationRatio   .setValue(arrowInfo.durationRatio,    undoManager);
 }
 
 ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTree)
@@ -174,6 +175,7 @@ ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTr
     arrowInfo.ySemitonesPerSpace    = std::clamp<int>(properties.ySemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
     arrowInfo.isSynced         = properties.isSynced;
     arrowInfo.durationOverride = properties.durationOverride;
+    arrowInfo.durationRatio    = std::max<double>(properties.durationRatio, ArrowInfo::minimumDurationRatio);
 
     return arrowInfo;
 }

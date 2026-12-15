@@ -1,7 +1,7 @@
 #include "ScriptTypeChecker.h"
 
-#include "Core/Traversal/ScriptBindings.h"
-#include "Core/Traversal/ScriptDeclarations.h"
+#include "ScriptBindings.h"
+#include "ScriptDeclarations.h"
 #include "Luau/BuiltinDefinitions.h"
 #include "Luau/ConfigResolver.h"
 #include "Luau/Error.h"

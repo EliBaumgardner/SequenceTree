@@ -2,6 +2,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <span>
+#include <ArsNovaUI/Canvas/EditCanvas.h>
+#include "Editor/Canvas/Tools/CanvasToolHandler.h"
 
 /*
     How groups are drawn on the canvas. A collapsed group is one node standing for its members,
@@ -13,7 +15,6 @@
     NodeCanvas owns it. It changes only what is drawn, never the graph.
 */
 
-class NodeCanvas;
 class Encapsulator;
 class GraphState;
 
@@ -21,8 +22,9 @@ class EncapsulationView
 {
 public:
 
-    EncapsulationView(NodeCanvas& nodeCanvas, GraphState& graphState);
+    EncapsulationView(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState, const CanvasToolHandler::MouseTargets& mouseTargets);
 
+    void clearOutlines    () const;
     void collapse         (int encapsulatorId) const;
     void expand           (int encapsulatorId) const;
     void refreshMembership(int encapsulatorId) const;
@@ -39,6 +41,8 @@ private:
     bool applyCollapsedState(int encapsulatorId) const;
     void repositionAll() const;
 
-    NodeCanvas& nodeCanvas;
-    GraphState& graphState;
+    ArsNovaUI::EditCanvas& nodeCanvas;
+    GraphState&            graphState;
+
+    const CanvasToolHandler::MouseTargets& mouseTargets;
 };

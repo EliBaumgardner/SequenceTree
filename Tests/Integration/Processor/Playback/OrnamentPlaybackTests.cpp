@@ -2,7 +2,7 @@
 
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include "Processor/Document/StateJson.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
@@ -82,6 +82,70 @@ TEST_CASE("an ornamented node plays its figure across its own duration, and the 
         CHECK(ornamented[index].velocity == expected[index].velocity);
         CHECK(std::abs(ornamented[index].sample - expected[index].sample) <= 1);
     }
+}
+
+TEST_CASE("an ornament step at velocity 0 is muted, and the figure's next step still plays", "[playback][ornament]")
+{
+    constexpr int playedNodeId = 1;
+    constexpr int noteDuration = 1000;
+    constexpr int stepOffset   = 2;
+    constexpr int stepWeight   = 1;
+
+    constexpr int mutedPercent = 0;
+    constexpr int fullPercent  = 100;
+
+    constexpr double sampleRate = 48000.0;
+
+    const int secondStepPitch = GraphSnapshot::Note::fallbackValue + stepOffset;
+
+    SequenceTreeAudioProcessor processor;
+
+    NoteScheduler& scheduler = processor.playback.eventManager.scheduler;
+
+    TraversalPool pool(1, 1);
+
+    juce::MidiBuffer midi;
+
+    GraphSnapshot::NodeMap nodes;
+
+    GraphSnapshot::Node node;
+
+    NoteScheduler::NoteTiming timing;
+
+    NoteScheduler::NoteVoicing voicing;
+
+    std::vector<int> noteOnPitches;
+
+    int noteOffs = 0;
+
+    const DispatchContext context { nodes, pool, midi, sampleRate };
+
+    node.nodeID     = playedNodeId;
+    node.ornament   = { { OrnamentInfo::NodeKind::Host, 0, mutedPercent, stepWeight }, { OrnamentInfo::NodeKind::Note, stepOffset, fullPercent, stepWeight } };
+    timing.duration = noteDuration;
+
+    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, context, voicing);
+
+    scheduler.nextToExpire();
+
+    const NoteScheduler::ActiveNote mutedStep = scheduler.expireNext(midi, 0);
+
+    scheduler.continueOrnament(mutedStep, &node, context, 0.0);
+
+    for (const auto event : midi) {
+        const juce::MidiMessage message = event.getMessage();
+
+        if (message.isNoteOn(true)) {
+            noteOnPitches.push_back(message.getNoteNumber());
+        }
+
+        if (message.isNoteOff(false)) {
+            ++noteOffs;
+        }
+    }
+
+    CHECK(noteOnPitches == std::vector<int> { secondStepPitch });
+    CHECK(noteOffs == 0);
 }
 
 TEST_CASE("an edit to an ornament's figure reaches playback without publishing it", "[graph][ornament]")

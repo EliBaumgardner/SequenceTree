@@ -1,0 +1,21 @@
+[
+  ["Editor/Standalone"],
+  ["Editor"],
+  ["Editor/Bars", "Editor/Menus", "Editor/Ornaments", "Editor/Rules"],
+  ["Editor/Canvas/Gestures", "Editor/Ornaments/Builder", "Editor/Ornaments/Library", "Editor/Rules/BottomPanel"],
+  ["Editor/Canvas", "Editor/Ornaments/Bar"],
+  ["Editor/Encapsulation", "Editor/Ornaments/Marks", "Editor/Paint"],
+  ["Editor/Arrows"],
+  ["Editor/Nodes"],
+  ["Editor/Canvas/Tools"],
+  ["Processor"],
+  ["Processor/Document", "Processor/Playback"],
+  ["Processor/AudioModel", "Processor/Playback/Dispatch"],
+  ["Processor/Channels", "Processor/Document/Ornaments", "Processor/Document/Rules"],
+  ["Processor/Document/Graph"],
+  ["Processor/Document/Schema"],
+  ["Core/Traversal"],
+  ["Core/Script"],
+  ["Core", "Core/Traversal/Choice"],
+  ["Core/Model"]
+]

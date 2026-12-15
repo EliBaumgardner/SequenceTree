@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Traversal/ScriptRun.h"
+#include "Core/Script/ScriptRun.h"
 #include "Processor/Channels/AudioUIBridge.h"
 
 /*

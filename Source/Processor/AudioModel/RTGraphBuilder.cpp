@@ -9,8 +9,8 @@
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 RTGraphBuilder::RTGraphBuilder(GraphState& graphState, OrnamentLibraries& ornamentLibraries, AudioSnapshotPublisher& snapshots)
@@ -122,7 +122,7 @@ void RTGraphBuilder::applyValueTreePropertyChange(juce::ValueTree &tree, const j
              || propertyIdentifier == ArsNovaUI::CanvasIdentifiers::ArrowTipY) {
         reshapedNode = tree.getParent().getParent();
     }
-    else if (propertyIdentifier == ValueTreeIdentifiers::ArrowDuration) {
+    else if (propertyIdentifier == ValueTreeIdentifiers::ArrowDuration || propertyIdentifier == ValueTreeIdentifiers::ArrowDurationRatio) {
         pending.durationRefreshNodeIds.push_back(tree.getParent().getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id));
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::ArrowType

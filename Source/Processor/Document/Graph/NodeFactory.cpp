@@ -1,6 +1,6 @@
 #include "NodeFactory.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 #include <utility>
@@ -43,7 +43,7 @@ void NodeFactory::createDanglingArrow(juce::ValueTree nodeTree, const juce::Poin
     arrowTree.setProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
     arrowTree.setProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
 
-    arrowProperties.countLimit.setValue(GraphState::defaultNodeCountLimit, undoManager);
+    arrowProperties.countLimit.setValue(NodePropertyTable::defaultNodeCountLimit, undoManager);
 
     ArrowBindingOps::setArrowInfo(arrowTree, arrowInfo, undoManager);
 
@@ -188,7 +188,7 @@ void NodeFactory::setDefaultNodeNote(int nodeId)
     note.pitch       = NodeInfo::defaultMidiPitch;
     note.velocity    = NodeInfo::defaultMidiVelocity;
     note.duration    = NodeInfo::defaultNoteDurationMs;
-    note.midiChannel = GraphState::defaultMidiChannel;
+    note.midiChannel = NodePropertyTable::defaultMidiChannel;
 
     state.addMidiNote(nodeId, note, undoManager);
 }

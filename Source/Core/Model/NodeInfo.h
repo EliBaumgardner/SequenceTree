@@ -77,11 +77,11 @@ struct KindTraits
 inline constexpr int kindCount = static_cast<int>(Kind::Encapsulator) + 1;
 
 inline constexpr KindTraits kindTraits[] = {
-    { .playsNotes = true, .isAdvanceable = true, .isAudibleChild = true, .isAudible = true },
-    { .playsNotes = true, .isAdvanceable = true, .isAudibleChild = true, .isAudible = true },
+    { .playsNotes = true, .isAdvanceable = true, .isAudible = true, .isAudibleChild = true },
+    { .playsNotes = true, .isAdvanceable = true, .isAudible = true, .isAudibleChild = true },
     { .playsNotes = true, .isAlternative = true, .isAudible = true },
     { },
-    { .isModulator = true, .isAdvanceable = true, .isModulatorChild = true, .isAudible = true },
+    { .isModulator = true, .isModulatorChild = true, .isAdvanceable = true, .isAudible = true },
     { .isModulator = true, .isModulatorChild = true },
     { .isModulator = true, .isAlternative = true, .isAudible = true },
     { .isAudible = true }

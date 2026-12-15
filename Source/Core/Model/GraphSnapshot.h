@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 
+#include "ArrowInfo.h"
 #include "NodeInfo.h"
 #include "OrnamentInfo.h"
 #include "TraversalInfo.h"
@@ -12,7 +13,7 @@
     The copy of the graph that the audio thread plays from. The audio thread cannot read the
     document, so the graph is copied on the message thread into plain structs of numbers and lists:
     each node with its limits, notes, traversals and ornament steps, and each arrow with its
-    duration and whether it jumps to another tree.
+    duration, the share of it the note sounds for, and whether it jumps to another tree.
 
     RTGraphBuilder makes these from the graph store, and AudioSnapshotPublisher hands them to
     playback inside the snapshot it publishes.
@@ -35,6 +36,8 @@ struct Connection {
 
     int childId  = 0;
     int duration = -1;
+
+    double durationRatio = ArrowInfo::defaultDurationRatio;
 
     bool isTreeJump  = false;
     bool isCrossRoot = false;
@@ -62,6 +65,8 @@ struct Node {
         int countLimit = 1;
 
         std::vector<TraversalInfo::Key> disabledTraversals;
+
+        double durationRatio = ArrowInfo::defaultDurationRatio;
     };
 
     struct TraversalFlag
@@ -84,6 +89,8 @@ struct Node {
 
     int alternativeArrowDuration = -1;
     int modulatorPitchOffset     = 0;
+
+    double alternativeArrowDurationRatio = ArrowInfo::defaultDurationRatio;
 
     int countLimit       = 0;
     int switchCountLimit = 0;

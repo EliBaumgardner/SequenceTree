@@ -1,8 +1,8 @@
 #include "NodeCanvas.h"
-#include "Processor/Document/TypedProperties.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Editor/Nodes/Node.h"
-#include "Editor/Nodes/Arrow.h"
+#include "Editor/Arrows/Arrow.h"
 #include "Editor/Encapsulation/Encapsulator.h"
 #include "Editor/Nodes/RootNode.h"
 #include "Editor/Nodes/Modulator.h"
@@ -10,7 +10,7 @@
 #include "GraphDocument.h"
 #include "Processor/Document/Graph/GraphState.h"
 
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 #include "Processor/Channels/AudioUIBridge.h"
@@ -23,10 +23,12 @@ NodeCanvas::NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, Orna
     : NodeArrowCanvas  (graphDocument),
       graphState       (graphDocument.graphState),
       drainer          (*this, bridge, graphState),
-      encapsulationView(*this, graphState),
+      encapsulationView(*this, graphState, mouseTargets),
       ornamentMarks    (*this, ornamentLibraries),
       gridMultiplier   (*this, graphDocument.canvasSettings, ValueTreeIdentifiers::GraphGridMultiplier, ArrowInfo::pixelsPerGridSpace)
 {
+    addChildComponent(durationArrowView);
+
     setWantsKeyboardFocus(true);
 
     setLookAndFeel(&lookAndFeel);
@@ -119,6 +121,22 @@ void NodeCanvas::nodeCreated(ArsNovaUI::CanvasNode& canvasNode)
 
     node.midiNoteData = midiNotes.getChildWithName(ValueTreeIdentifiers::MidiNoteData);
     node.nodeColour   = juce::Colour::fromString(colourText);
+
+    if (node.nodeType == NodeInfo::Kind::TraversalFlag) {
+        node.onHoverChanged = [&node](bool hovered) {
+            for (auto& [childId, arrow] : node.nodeArrows) {
+                if (arrow != nullptr) {
+                    Arrow& flagArrow = static_cast<Arrow&>(*arrow);
+
+                    flagArrow.sourceHovered = hovered;
+
+                    const bool showArrow = hovered || flagArrow.proximityHovered;
+
+                    flagArrow.setHoverFade(showArrow);
+                }
+            }
+        };
+    }
 
     node.bindToTree();
     node.setDisplayMode(displayMode);
@@ -221,7 +239,7 @@ void NodeCanvas::updateApplied(const AsyncUpdate& update)
         ornamentMarks.refresh(*node);
     }
 
-    if (update.property == ValueTreeIdentifiers::ArrowDuration) {
+    if (update.property == ValueTreeIdentifiers::ArrowDuration || update.property == ValueTreeIdentifiers::ArrowDurationRatio) {
         arrowManager.refreshFor(node);
     }
 }
@@ -240,7 +258,7 @@ void NodeCanvas::setActiveTool(CanvasTool tool)
 
     setInterceptsClicks(mouseTargets.nodes, mouseTargets.nodeParts);
 
-    clearOutlines();
+    encapsulationView.clearOutlines();
 
     if (previousToolHandler != nullptr) {
         previousToolHandler->switchTool(*this, CanvasToolHandler::ToolSwitch::Left);
@@ -358,19 +376,6 @@ void NodeCanvas::clearHighlights()
     }
 }
 
-void NodeCanvas::clearOutlines()
-{
-    for (auto& [nodeId, node] : nodeManager.all()) {
-        if (node != nullptr) {
-            Node* const outlinedNode = static_cast<Node*>(node.get());
-
-            outlinedNode->isOutlined = false;
-
-            outlinedNode->repaint();
-        }
-    }
-}
-
 void NodeCanvas::resetAllProgress()
 {
     for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
@@ -469,7 +474,7 @@ std::unique_ptr<ArsNovaUI::CanvasNode> NodeCanvas::makeNode(const juce::ValueTre
         node->arrowPointsToParent = true;
     }
     else if (treeType == ValueTreeIdentifiers::EncapsulatorData) {
-        node = std::make_unique<Encapsulator>(undoManager, graphState, *this);
+        node = std::make_unique<Encapsulator>(undoManager, graphState, nodeManager, encapsulationView);
     }
 
     if (node != nullptr) {

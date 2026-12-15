@@ -1,13 +1,12 @@
 #include "OrnamentMarks.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Editor/Canvas/NodeCanvas.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include "Editor/Nodes/Node.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
-OrnamentMarks::OrnamentMarks(NodeCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries)
+OrnamentMarks::OrnamentMarks(ArsNovaUI::EditCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries)
     : nodeCanvas       (nodeCanvas),
       ornamentLibraries(ornamentLibraries)
 {

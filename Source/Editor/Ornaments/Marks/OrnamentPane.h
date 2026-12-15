@@ -15,17 +15,17 @@
     BottomBar owns it.
 */
 
-class NodeCanvas;
 class OrnamentLibraries;
 
 class OrnamentPane : public ArsNovaUI::ButtonPane, private juce::ValueTree::Listener
 {
 public:
 
-    OrnamentPane(NodeCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries);
+    explicit OrnamentPane(OrnamentLibraries& ornamentLibraries);
 
     ~OrnamentPane() override;
 
+    std::function<void()> onToolRequested;
     std::function<void()> onWindowRequested;
 
     ArsNovaUI::IconButton* button = nullptr;

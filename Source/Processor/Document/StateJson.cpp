@@ -51,10 +51,10 @@ std::unique_ptr<juce::XmlElement> StateJson::toElement(const juce::var& value)
     const juce::String tagName = value.getProperty(typeKey, juce::var()).toString();
 
     const juce::var propertiesValue = value.getProperty(propertiesKey, juce::var());
-    const juce::var children        = value.getProperty(childrenKey, juce::var());
+    const juce::var children        = value.getProperty(childrenKey,   juce::var());
 
     const bool propertiesAreWrongType = ! propertiesValue.isVoid() && ! propertiesValue.isObject();
-    const bool childrenAreWrongType   = ! children.isVoid() && ! children.isArray();
+    const bool childrenAreWrongType   = ! children.isVoid()        && ! children.isArray();
     const bool tagIsInvalid           = ! juce::XmlElement::isValidXmlName(tagName);
 
     if (! value.isObject() || tagIsInvalid || propertiesAreWrongType || childrenAreWrongType) {

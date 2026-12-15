@@ -1,9 +1,7 @@
 #include "Node.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Arrow.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-#include "Editor/Canvas/NodeCanvas.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 Node::Node(juce::UndoManager& undoManager)
     : ArsNovaUI::CanvasNode(undoManager),
@@ -12,8 +10,6 @@ Node::Node(juce::UndoManager& undoManager)
       subLoopLimitEditor   (undoManager)
 {
     configureEditorBehaviour();
-
-    setTooltip("Node");
     configureEditors();
 
     addAndMakeVisible(nodeValueEditor);
@@ -22,6 +18,7 @@ Node::Node(juce::UndoManager& undoManager)
     addAndMakeVisible(subLoopLimitEditor);
 
     addMouseListener(this, true);
+    setTooltip("Node");
 }
 
 void Node::configureEditors()
@@ -67,6 +64,7 @@ void Node::resized()
     const int buttonHeight        = juce::jmax(minimumButtonHeight, scaledButtonHeight);
     const int editorWidth         = static_cast<int>(nodeSquare.getWidth()  * nodeEditorWidthFactor);
     const int editorHeight        = static_cast<int>(nodeSquare.getHeight() * nodeEditorHeightFactor);
+
     const int rightEditorX        = nodeSquare.getRight() - editorWidth;
     const int lowerEditorY        = nodeSquare.getBottom() - editorHeight;
 
@@ -105,16 +103,8 @@ void Node::setHoverVisual(bool isHovered)
 {
     ArsNovaUI::CanvasNode::setHoverVisual(isHovered);
 
-    if (nodeType == NodeInfo::Kind::TraversalFlag) {
-        for (auto& [childId, arrow] : nodeArrows) {
-            if (arrow != nullptr) {
-                Arrow* const flagArrow = static_cast<Arrow*>(arrow);
-
-                flagArrow->sourceHovered = isHovered;
-
-                flagArrow->setHoverFade(flagArrow->sourceHovered || flagArrow->proximityHovered);
-            }
-        }
+    if (onHoverChanged) {
+        onHoverChanged(isHovered);
     }
 }
 

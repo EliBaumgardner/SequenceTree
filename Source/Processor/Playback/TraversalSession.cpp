@@ -73,8 +73,20 @@ void TraversalSession::suspendActiveNotes(juce::MidiBuffer& midiMessages) noexce
 
 void TraversalSession::resumeSuspendedNotes(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    for (auto& note : eventManager.scheduler.activeNotes) {
-        eventManager.scheduler.sendNoteOn(note, context, 0);
+    NoteScheduler& scheduler = eventManager.scheduler;
+
+    for (auto& note : scheduler.activeNotes) {
+        if (context.nodes.find(note.nodeId) != nullptr) {
+            scheduler.sendNoteOn(note, context, 0);
+
+            continue;
+        }
+
+        if (NoteScheduler::isNoteSounding(note)) {
+            --scheduler.budget.soundingNotes;
+        }
+
+        note.sound = NoteScheduler::Sound::Silent;
     }
 
     playback = Playback::Live;
@@ -174,9 +186,10 @@ void TraversalSession::playPreview(const DispatchContext& context, int numSample
     previewEventManager.processEvents(numSamples, context);
 }
 
-void TraversalSession::beginReplay(const DispatchContext& context, double targetSamples) noexcept [[clang::nonblocking]]
+void TraversalSession::beginReplay(const DispatchContext& context, double targetSamples, bool playing) noexcept [[clang::nonblocking]]
 {
-    const bool heardAtOnce = targetSamples < 1.0;
+    const bool heardAtOnce      = targetSamples < 1.0;
+    const bool startsWhenPlayed = heardAtOnce && !playing;
 
     NoteOutput replayOutput = NoteOutput::Discarded;
 
@@ -189,6 +202,14 @@ void TraversalSession::beginReplay(const DispatchContext& context, double target
     clearTraversals();
 
     eventManager.bridge.beginRecording();
+
+    if (startsWhenPlayed) {
+        eventManager.bridge.deliverRecording();
+
+        playback = Playback::Live;
+
+        return;
+    }
 
     playback              = Playback::Replaying;
     replayRemainingSamples = targetSamples;
@@ -458,7 +479,7 @@ void TraversalSession::stopTraversalNotes(int runId, juce::MidiBuffer& midiMessa
 
         const int stoppedNodeId = note.nodeId;
 
-        if (note.runId != runId || note.role != NoteScheduler::NoteRole::Stepping) {
+        if (note.runId != runId || note.role == NoteScheduler::NoteRole::ChordVoice) {
             continue;
         }
 

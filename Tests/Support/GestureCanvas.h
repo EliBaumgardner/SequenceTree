@@ -49,6 +49,6 @@ struct GestureCanvas
     GraphDocument                document    { graph, processor.document.undoManager, processor.document.canvasSettings };
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
     NodeCanvas                   canvas      { document, processor.bridge, processor.document.ornamentLibraries, lookAndFeel };
-    NotePreviewGestures          notePreview { processor.playback.traversalSession, graph.traversals };
-    NodeController               controller  { canvas, document, notePreview, processor.document.ornamentLibraries };
+    NotePreviewGestures          notePreview { canvas, processor.playback.traversalSession, graph.traversals };
+    NodeController               controller  { canvas, document, notePreview, processor.document.ornamentLibraries, processor.document.clipboard };
 };

@@ -6,7 +6,7 @@
 #include "FigureDocument.h"
 #include "OrnamentFigureController.h"
 #include "OrnamentSymbolEditor.h"
-#include "Editor/Ornaments/OrnamentToolBar.h"
+#include "Editor/Ornaments/Bar/OrnamentToolBar.h"
 #include <ArsNovaUI/Canvas/DynamicPort.h>
 #include <ArsNovaUI/Editors/ValueEditor.h>
 

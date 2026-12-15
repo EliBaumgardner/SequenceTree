@@ -1,5 +1,5 @@
 #include "AudioSnapshotPublisher.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
@@ -82,10 +82,6 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
     publish(std::move(edit));
 }
 
-void AudioSnapshotPublisher::releaseRetiredSnapshots()
-{
-    retiredSnapshots.clear();
-}
 
 ScriptCompileResult AudioSnapshotPublisher::publishActiveTraversalRule()
 {

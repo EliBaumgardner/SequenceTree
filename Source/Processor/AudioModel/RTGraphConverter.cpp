@@ -7,8 +7,8 @@
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 RTGraphConverter::RTGraphConverter(const GraphState& graphState, const OrnamentLibraries& ornamentLibraries)
@@ -38,10 +38,12 @@ void RTGraphConverter::fillDurationMap(const juce::ValueTree& nodeValueTree, Gra
                              || nodeValueTree.getType() == ValueTreeIdentifiers::AlternativeModulatorData);
 
     for (GraphSnapshot::Connection& connection : rtNode.connections) {
-        connection.duration = -1;
+        connection.duration      = -1;
+        connection.durationRatio = ArrowInfo::defaultDurationRatio;
     }
 
-    rtNode.alternativeArrowDuration = -1;
+    rtNode.alternativeArrowDuration      = -1;
+    rtNode.alternativeArrowDurationRatio = ArrowInfo::defaultDurationRatio;
 
     rtNode.danglingArrows.clear();
 
@@ -53,7 +55,8 @@ void RTGraphConverter::fillDurationMap(const juce::ValueTree& nodeValueTree, Gra
 
             const juce::ValueTree parentArrow = graphState.getConnection(parentId, rtNode.nodeID);
 
-            rtNode.alternativeArrowDuration = durationTo(parentArrow, nodeValueTree, parent);
+            rtNode.alternativeArrowDuration      = durationTo(parentArrow, nodeValueTree, parent);
+            rtNode.alternativeArrowDurationRatio = ArrowBindingOps::getArrowInfo(parentArrow).durationRatio;
         }
     }
 
@@ -209,7 +212,8 @@ void RTGraphConverter::fillConnectionDurations(const juce::ValueTree& nodeValueT
             GraphSnapshot::Connection& connection = connectionFor(rtNode, childId);
 
             if (childTree.getType() != ValueTreeIdentifiers::AlternativeNodeData && childTree.getType() != ValueTreeIdentifiers::AlternativeModulatorData) {
-                connection.duration = durationTo(childIdTree, nodeValueTree, childTree);
+                connection.duration      = durationTo(childIdTree, nodeValueTree, childTree);
+                connection.durationRatio = ArrowBindingOps::getArrowInfo(childIdTree).durationRatio;
             }
         }
     }
@@ -227,10 +231,13 @@ void RTGraphConverter::fillDanglingArrows(const juce::ValueTree& nodeValueTree, 
 
         const ArrowProperties arrow(arrowTree);
 
+        const ArrowInfo::Settings arrowInfo = ArrowBindingOps::getArrowInfo(arrowTree);
+
         GraphSnapshot::Node::DanglingArrow dangling;
 
-        dangling.duration   = ArrowInfo::Settings::durationFromDelta(ArrowBindingOps::getArrowInfo(arrowTree), tipX, tipY);
-        dangling.countLimit = arrow.countLimit;
+        dangling.duration      = ArrowInfo::Settings::durationFromDelta(arrowInfo, tipX, tipY);
+        dangling.countLimit    = arrow.countLimit;
+        dangling.durationRatio = arrowInfo.durationRatio;
 
         collectDisabledTraversals(arrowTree, dangling.disabledTraversals);
 
@@ -255,7 +262,7 @@ void RTGraphConverter::fillPlaybackSettings(const NodeProperties& properties, Gr
     }
 
     if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isAlternative) {
-        rtNode.subLoopCountLimit = GraphState::defaultSubLoopCountLimit;
+        rtNode.subLoopCountLimit = NodePropertyTable::defaultSubLoopCountLimit;
     }
 
     if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isModulator) {

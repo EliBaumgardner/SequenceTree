@@ -2,7 +2,7 @@
 
 #include "Core/Model/GraphSnapshot.h"
 #include "Core/Script/ScriptProgram.h"
-#include "Core/Traversal/TraversalRule.h"
+#include "Core/Traversal/Choice/TraversalRule.h"
 
 #include <memory>
 #include <vector>

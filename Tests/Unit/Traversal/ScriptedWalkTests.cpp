@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Traversal/ScriptRun.h"
+#include "Core/Script/ScriptRun.h"
 #include "Core/Traversal/TraversalLogic.h"
 #include "Core/Script/ScriptCompiler.h"
 #include "Support/ScriptFixture.h"

@@ -4,7 +4,7 @@
 #include "Editor/PluginEditor.h"
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/Graph/NodeFactory.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include "Support/ProcessorHarness.h"
 #include "Support/GraphBuilders.h"
@@ -13,6 +13,55 @@
 #include <vector>
 #include <memory>
 #include <set>
+#include <thread>
+
+TEST_CASE("restores follow the open editor across a queued host load and a reopen", "[editor][state]")
+{
+    const auto processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
+
+    GraphState& graph = processor->document.graphState;
+
+    juce::MemoryBlock saved;
+
+    const int rootId = createRoot(graph, firstColumn, firstRow);
+
+    processor->getStateInformation(saved);
+    processor->setStateInformation(nullptr, 0);
+
+    const int savedSize = static_cast<int>(saved.getSize());
+
+    auto load = [&]() {
+        processor->setStateInformation(saved.getData(), savedSize);
+    };
+
+    std::thread pending(load);
+
+    pending.join();
+
+    {
+        const std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+        NodeCanvas& canvas = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).workspace.nodeCanvas;
+
+        REQUIRE(canvas.nodeManager.find(rootId) != nullptr);
+
+        processor->setStateInformation(nullptr, 0);
+
+        CHECK(canvas.nodeManager.all().empty());
+
+        std::thread queued(load);
+
+        queued.join();
+    }
+
+    processor->applyRestoredState();
+
+    const std::unique_ptr<juce::AudioProcessorEditor> reopened(processor->createEditor());
+
+    NodeCanvas& canvas = static_cast<SequenceTreeAudioProcessorEditor&>(*reopened).workspace.nodeCanvas;
+
+    CHECK(canvas.nodeManager.find(rootId) != nullptr);
+}
 
 static void addVariedGraph(GraphState& graph, const juce::Point<int>& origin)
 {
@@ -125,13 +174,13 @@ TEST_CASE("nodes, flags, modulators and groups added to the graph show up in the
 
         SequenceTreeAudioProcessorEditor& sequenceTreeEditor = static_cast<SequenceTreeAudioProcessorEditor&>(*editor);
 
-        const juce::Point<int> origin = visibleWorldOrigin(sequenceTreeEditor.nodeCanvas);
+        const juce::Point<int> origin = visibleWorldOrigin(sequenceTreeEditor.workspace.nodeCanvas);
 
         const juce::Image emptyImage = drawEditor(*editor);
 
         addVariedGraph(processor->document.graphState, origin);
 
-        sequenceTreeEditor.nodeCanvas.handleAsyncUpdate();
+        sequenceTreeEditor.workspace.nodeCanvas.handleAsyncUpdate();
 
         const juce::Image graphImage = drawEditor(*editor);
 

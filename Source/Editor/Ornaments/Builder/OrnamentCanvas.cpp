@@ -1,10 +1,10 @@
 #include "OrnamentCanvas.h"
-#include "Editor/Nodes/Arrow.h"
+#include "Editor/Arrows/Arrow.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "FigureDocument.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 OrnamentCanvas::OrnamentCanvas(FigureDocument& document, juce::ValueTree canvasSettings)
     : NodeArrowCanvas(document),

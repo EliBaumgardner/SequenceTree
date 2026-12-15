@@ -1,21 +1,19 @@
 #include "PaintToolSettings.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-#include "Editor/Canvas/NodeCanvas.h"
 
-PaintToolSettings::PaintToolSettings(NodeCanvas& nodeCanvas, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
-    : nodeCanvas    (nodeCanvas),
+PaintToolSettings::PaintToolSettings(ValueField& valueField, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
+    : valueField    (valueField),
       colourSelector(colourPresets, undoManager),
       sizeField     (undoManager),
       flowField     (undoManager)
 {
-    ValueField& valueField = nodeCanvas.valueField;
     const float brushFlow  = juce::jlimit(minBrushFlow, maxBrushFlow, valueField.brushFlow);
 
     colourSelector.shape = ArsNovaUI::ColourSelector::Shape::Square;
 
     colourLabel.setText("colour", juce::dontSendNotification);
 
-    configureValueFields(valueField, brushFlow);
+    configureValueFields(brushFlow);
 
     colourSelector.setTooltip("Brush colour");
 
@@ -51,10 +49,10 @@ void PaintToolSettings::resized()
     const juce::Rectangle<int> sizeRow   = colourRow.translated(0, rowHeight);
     const juce::Rectangle<int> flowRow   = sizeRow.translated(0, rowHeight);
 
-    juce::Rectangle<int> labelArea = colourRow.withTrimmedLeft(MenuFieldRow::labelInset).withTrimmedRight(MenuFieldRow::edgeInset);
+    juce::Rectangle<int> labelArea = colourRow.withTrimmedLeft(ArsNovaUI::MenuFieldRow::labelInset).withTrimmedRight(ArsNovaUI::MenuFieldRow::edgeInset);
 
-    const juce::Rectangle<int> swatchArea   = labelArea.removeFromRight(MenuFieldRow::controlWidth);
-    const juce::Rectangle<int> swatchBounds = swatchArea.withSizeKeepingCentre(MenuFieldRow::controlWidth, MenuFieldRow::controlHeight);
+    const juce::Rectangle<int> swatchArea   = labelArea.removeFromRight(ArsNovaUI::MenuFieldRow::controlWidth);
+    const juce::Rectangle<int> swatchBounds = swatchArea.withSizeKeepingCentre(ArsNovaUI::MenuFieldRow::controlWidth, ArsNovaUI::MenuFieldRow::controlHeight);
 
     colourLabel.setBounds(labelArea);
     colourSelector.setBounds(swatchBounds);
@@ -62,7 +60,8 @@ void PaintToolSettings::resized()
     flowField.setBounds(flowRow);
 }
 
-void PaintToolSettings::configureValueFields(ValueField &valueField, const float brushFlow) {
+void PaintToolSettings::configureValueFields(float brushFlow)
+{
     auto sizeFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, ArsNovaUI::ValueFormat::editableDecimalPlaces);
     auto flowFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, ArsNovaUI::ValueFormat::editableDecimalPlaces);
 
@@ -89,9 +88,9 @@ void PaintToolSettings::setPaintMode(ValueField::PaintLayer layer)
 
     colourSelector.repaint();
 
-    nodeCanvas.valueField.brushColour = savedColour;
+    valueField.brushColour = savedColour;
 
-    nodeCanvas.valueField.setActivePaintLayer(layer);
+    valueField.setActivePaintLayer(layer);
 }
 
 void PaintToolSettings::componentCallBack() {
@@ -99,14 +98,13 @@ void PaintToolSettings::componentCallBack() {
     colourSelector.onColourPicked = [this](juce::Colour colour) {
         paintLayerColour() = colour;
 
-        nodeCanvas.valueField.brushColour = colour;
+        valueField.brushColour = colour;
 
-        nodeCanvas.valueField.refresh();
+        valueField.refresh();
     };
 
     sizeField.editor.onValueChange = [this] {
         const float sliderValue = static_cast<float>(sizeField.editor.boundValue.getValue());
-        ValueField& valueField  = nodeCanvas.valueField;
 
         valueField.brushRadius = juce::jmap(sliderValue, 0.0f, 1.0f, minBrushRadius, maxBrushRadius);
 
@@ -116,7 +114,7 @@ void PaintToolSettings::componentCallBack() {
     flowField.editor.onValueChange = [this] {
         const float sliderValue = static_cast<float>(flowField.editor.boundValue.getValue());
 
-        nodeCanvas.valueField.brushFlow = juce::jmap(sliderValue, 0.0f, 1.0f, minBrushFlow, maxBrushFlow);
+        valueField.brushFlow = juce::jmap(sliderValue, 0.0f, 1.0f, minBrushFlow, maxBrushFlow);
     };
 }
 

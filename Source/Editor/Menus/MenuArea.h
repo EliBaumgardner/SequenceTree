@@ -12,7 +12,7 @@
     the settings. A handle on its inner edge resizes it, and it is drawn as frosted glass over the
     canvas.
 
-    PluginEditor owns it and the two menus inside it.
+    EditorWorkspace owns it and the two menus inside it.
 */
 
 class MenuBar;

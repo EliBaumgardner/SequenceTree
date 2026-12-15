@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Core/Traversal/ScriptRun.h"
+#include "Core/Script/ScriptRun.h"
 #include "Core/Traversal/TraversalPool.h"
-#include "Processor/Playback/DispatchContext.h"
+#include "DispatchContext.h"
 #include "ScriptReporter.h"
 #include "TraversalDisplay.h"
 

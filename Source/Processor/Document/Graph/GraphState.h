@@ -28,6 +28,8 @@ class GraphState : public juce::ValueTree::Listener {
 
 public:
 
+    struct ArrowOwnership;
+
     GraphState();
     ~GraphState() override;
 
@@ -41,6 +43,8 @@ public:
     juce::ValueTree getNodeParent(int nodeId) const;
     juce::ValueTree getMidiNotes (int nodeId) const;
     juce::ValueTree getConnection(int parentNodeId, int childNodeId) const;
+
+    ArrowOwnership ownershipOf(int startNodeId, int endNodeId) const;
 
     void connectNodes   (int parentNodeId, int childNodeId, juce::UndoManager* undoManager);
     void disconnectNodes(int parentNodeId, int childNodeId, juce::UndoManager* undoManager);
@@ -64,6 +68,12 @@ public:
 
     static juce::String findNodeMapProblem(const juce::ValueTree& restoredNodeMap);
 
+    struct ArrowOwnership
+    {
+        int ownerNodeId;
+        int childNodeId;
+    };
+
     juce::ValueTree nodeMap;
 
     EncapsulationOps encapsulation {*this};
@@ -73,15 +83,6 @@ public:
 
     std::unordered_map<int, std::vector<int>> parentIdsOf;
 
-    static constexpr int defaultSwitchCountLimit  {1};
-    static constexpr int defaultNodeCountLimit    {1};
-    static constexpr int defaultTriggerLimit      {0};
-    static constexpr int defaultSubLoopCountLimit {1};
-    static constexpr int defaultRootLoopLimit     {0};
-    static constexpr int defaultRepeatValue       {1};
-    static constexpr int defaultProbability       {100};
-    static constexpr int defaultModAmount         {0};
-    static constexpr int defaultMidiChannel       {1};
     static constexpr int lowestNodeId             {1};
     static constexpr int highestNodeId            {std::numeric_limits<int>::max() - 1};
 

@@ -1,7 +1,7 @@
 #include "OrnamentFigure.h"
 #include "Processor/Document/Graph/ArrowBindingOps.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include "Core/Model/ArrowInfo.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 

@@ -1,21 +1,34 @@
 #include "EncapsulationView.h"
-#include "Processor/Document/TypedProperties.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 
-#include "Editor/Canvas/NodeCanvas.h"
 #include <ArsNovaUI/Canvas/NodeManager.h>
 #include <ArsNovaUI/Canvas/ArrowManager.h>
 #include "Editor/Nodes/Node.h"
 #include "Encapsulator.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 #include <unordered_set>
 
-EncapsulationView::EncapsulationView(NodeCanvas& nodeCanvas, GraphState& graphState)
-    : nodeCanvas(nodeCanvas),
-      graphState(graphState)
+EncapsulationView::EncapsulationView(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState, const CanvasToolHandler::MouseTargets& mouseTargets)
+    : nodeCanvas  (nodeCanvas),
+      graphState  (graphState),
+      mouseTargets(mouseTargets)
 {
+}
+
+void EncapsulationView::clearOutlines() const
+{
+    for (auto& [nodeId, node] : nodeCanvas.nodeManager.all()) {
+        if (node != nullptr) {
+            Node* const outlinedNode = static_cast<Node*>(node.get());
+
+            outlinedNode->isOutlined = false;
+
+            outlinedNode->repaint();
+        }
+    }
 }
 
 void EncapsulationView::collapse(int encapsulatorId) const
@@ -108,7 +121,7 @@ void EncapsulationView::showMembers(std::span<const int> memberNodeIds) const
         member->hasInnerRim           = false;
 
         member->setVisible(true);
-        member->setInterceptsMouseClicks(nodeCanvas.mouseTargets.nodes, nodeCanvas.mouseTargets.nodeParts);
+        member->setInterceptsMouseClicks(mouseTargets.nodes, mouseTargets.nodeParts);
     }
 
     repositionAll();
@@ -231,7 +244,7 @@ bool EncapsulationView::applyCollapsedState(int encapsulatorId) const
     encapsulator->bindToTree();
 
     encapsulator->setVisible(true);
-    encapsulator->setInterceptsMouseClicks(nodeCanvas.mouseTargets.nodes, nodeCanvas.mouseTargets.nodeParts);
+    encapsulator->setInterceptsMouseClicks(mouseTargets.nodes, mouseTargets.nodeParts);
 
     for (const int memberNodeId : encapsulator->memberNodeIds) {
         Node* const member = static_cast<Node*>(nodeCanvas.nodeManager.find(memberNodeId));

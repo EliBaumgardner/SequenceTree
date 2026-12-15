@@ -4,13 +4,50 @@
 #include "Editor/PluginEditor.h"
 #include "Editor/Canvas/NodeCanvas.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include "Editor/Paint/PaintSettingsPane.h"
 #include "Support/ProcessorHarness.h"
 #include "Support/GraphBuilders.h"
 #include "Support/EditorHarness.h"
+#include "Support/GestureCanvas.h"
 
 #include <memory>
+
+TEST_CASE("leaving Paint or closing its controller stops a held brush", "[editor][paint]")
+{
+    GestureCanvas fixture;
+
+    NodeCanvas& canvas = fixture.canvas;
+
+    const juce::Point<float> point { visibleInset, visibleInset };
+
+    {
+        NodeController controller(canvas, fixture.document, fixture.notePreview, fixture.processor.document.ornamentLibraries, fixture.processor.document.clipboard);
+
+        canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+
+        canvas.valueField.paintStroke(point, true);
+
+        REQUIRE(canvas.valueField.isTimerRunning());
+
+        canvas.setActiveTool(NodeCanvas::CanvasTool::None);
+
+        CHECK_FALSE(canvas.valueField.isTimerRunning());
+
+        canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+
+        canvas.valueField.paintStroke(point, true);
+
+        REQUIRE(canvas.valueField.isTimerRunning());
+    }
+
+    CHECK_FALSE(canvas.valueField.isTimerRunning());
+
+    canvas.valueField.image = {};
+    canvas.valueField.refresh();
+
+    CHECK_FALSE(canvas.valueField.image.isValid());
+}
 
 static PaintSettingsPane* findPaintSettingsPane(juce::Component& root)
 {
@@ -42,14 +79,14 @@ TEST_CASE("the brush settings stay open over the canvas only while the paint too
 
     CHECK_FALSE(pane->isVisible());
 
-    sequenceTreeEditor.nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+    sequenceTreeEditor.workspace.nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
 
     CHECK(pane->isVisible());
     CHECK(pane->settings.getParentComponent() == pane);
 
     CHECK_FALSE(pane->getBounds().isEmpty());
 
-    sequenceTreeEditor.nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+    sequenceTreeEditor.workspace.nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
 
     CHECK_FALSE(pane->isVisible());
 }
@@ -63,7 +100,7 @@ TEST_CASE("a brush stroke on the value field is one undo step", "[editor][paint]
 
     REQUIRE(editor != nullptr);
 
-    NodeCanvas& canvas = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).nodeCanvas;
+    NodeCanvas& canvas = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).workspace.nodeCanvas;
     GraphState& graph  = processor->document.graphState;
 
     const juce::Point<int> origin       = visibleWorldOrigin(canvas);
@@ -110,7 +147,7 @@ TEST_CASE("panning the canvas during a brush stroke paints each node from its ow
 
     REQUIRE(editor != nullptr);
 
-    NodeCanvas& canvas = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).nodeCanvas;
+    NodeCanvas& canvas = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).workspace.nodeCanvas;
     GraphState& graph  = processor->document.graphState;
 
     const juce::Point<int> origin       = visibleWorldOrigin(canvas);

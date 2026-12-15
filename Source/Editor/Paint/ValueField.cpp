@@ -1,13 +1,15 @@
 #include "ValueField.h"
-#include "Editor/Canvas/NodeCanvas.h"
 #include "Editor/Nodes/Node.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasDocument.h>
 
-ValueField::ValueField(NodeCanvas& nodeCanvas) : nodeCanvas(nodeCanvas)
+ValueField::ValueField(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState)
+    : nodeCanvas(nodeCanvas),
+      graphState(graphState)
 {
     setFallOff();
+
     mouseTargets = { .nodes = false, .nodeParts = false };
 }
 
@@ -45,9 +47,13 @@ bool ValueField::respondToToolMouse(const juce::MouseEvent& event, MouseAction a
     return true;
 }
 
-void ValueField::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
+void ValueField::switchTool(juce::Component& canvas, ToolSwitch toolSwitch)
 {
-    if (toolSwitch == ToolSwitch::Left) {
+    paintActive = toolSwitch == ToolSwitch::Selected;
+
+    if (! paintActive) {
+        endStroke();
+
         canvas.setMouseCursor(juce::MouseCursor::NormalCursor);
 
         return;
@@ -62,7 +68,7 @@ void ValueField::setActivePaintLayer(PaintLayer layer)
 {
     activePaintLayer = layer;
 
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
+    if (paintActive) {
         render();
     }
 
@@ -71,7 +77,7 @@ void ValueField::setActivePaintLayer(PaintLayer layer)
 
 void ValueField::updateBrushCursor()
 {
-    if (nodeCanvas.activeTool != NodeCanvas::CanvasTool::Paint) {
+    if (! paintActive) {
         return;
     }
 
@@ -93,7 +99,7 @@ void ValueField::refreshAround(int nodeId)
 {
     const ArsNovaUI::CanvasNode* const node = nodeCanvas.nodeManager.find(nodeId);
 
-    if (nodeCanvas.activeTool != NodeCanvas::CanvasTool::Paint || node == nullptr || !image.isValid()) {
+    if (! paintActive || node == nullptr || !image.isValid()) {
         return;
     }
 
@@ -113,7 +119,7 @@ void ValueField::refreshAround(int nodeId)
 
 void ValueField::refresh()
 {
-    if (nodeCanvas.activeTool != NodeCanvas::CanvasTool::Paint) {
+    if (! paintActive) {
         return;
     }
 
@@ -318,7 +324,7 @@ void ValueField::accumulateNodeGlow(juce::Rectangle<int> area)
             continue;
         }
 
-        const juce::ValueTree note = nodeCanvas.graphState.getMidiNotes(nodeId).getChild(0);
+        const juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
 
         if (!note.isValid()) {
             continue;
@@ -494,7 +500,7 @@ void ValueField::applyPaintToNodes(juce::Point<float> from, juce::Point<float> t
         const int roundedValue = static_cast<int>(std::round(scaledValue));
         const int paintedValue = juce::jlimit(0, maximumDataValue, roundedValue);
 
-        juce::ValueTree note = nodeCanvas.graphState.getMidiNotes(nodeId).getChild(0);
+        juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
 
         if (!note.isValid()) {
             continue;
@@ -539,7 +545,7 @@ void ValueField::seedStrokeDensityFromNodes()
             continue;
         }
 
-        const juce::ValueTree note = nodeCanvas.graphState.getMidiNotes(nodeId).getChild(0);
+        const juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
 
         if (!note.isValid()) {
             continue;

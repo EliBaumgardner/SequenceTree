@@ -1,6 +1,6 @@
 #include "ScriptCompiler.h"
 
-#include "Core/Traversal/ScriptBindings.h"
+#include "ScriptBindings.h"
 #include "Luau/Ast.h"
 #include "Luau/BytecodeBuilder.h"
 #include "Luau/Compiler.h"

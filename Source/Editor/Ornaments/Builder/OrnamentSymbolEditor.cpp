@@ -1,6 +1,6 @@
 #include "OrnamentSymbolEditor.h"
 #include <ArsNovaUI/Theme/IconLibrary.h>
-#include "Processor/Document/TypedProperties.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentSymbol.h"

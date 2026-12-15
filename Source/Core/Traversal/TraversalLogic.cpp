@@ -9,16 +9,20 @@ void TraversalLogic::reset(int root, const TraversalInfo::Settings& newTraversal
 {
     childSelector.nodeState.clear();
 
-    primary                    = {};
+    primary = {};
+
     traversal                  = newTraversal;
     childSelector.traversalKey = newTraversal.key;
-    mod                        = {};
-    loop                       = {};
-    rootId                     = root;
-    referenceTargetId          = -1;
-    pendingJumpTargetId        = -1;
-    membersGeneration          = 0;
-    state                      = TraversalState::End;
+
+    mod  = {};
+    loop = {};
+
+    rootId              = root;
+    referenceTargetId   = -1;
+    pendingJumpTargetId = -1;
+
+    membersGeneration   = 0;
+    state               = TraversalState::End;
 
     childSelector.selectionRandom = (static_cast<unsigned int>(root) * seedRootMultiplier
                                      ^ static_cast<unsigned int>(newTraversal.key.typeId) * seedTypeMultiplier
@@ -433,6 +437,7 @@ void TraversalLogic::handleLoopReset(const GraphSnapshot::NodeMap& nodes, StepRe
 
     if (loop.limit > 0 && loop.count >= loop.limit) {
         state                    = TraversalState::End;
+
         result.kind              = StepResult::Kind::Ended;
         result.leftId            = primary.target;
         result.leftAlternativeId = primary.alternativeTarget;
@@ -444,6 +449,7 @@ void TraversalLogic::handleLoopReset(const GraphSnapshot::NodeMap& nodes, StepRe
     result.kind              = StepResult::Kind::LoopedToRoot;
     result.leftId            = primary.target;
     result.leftAlternativeId = primary.alternativeTarget;
+
     primary.target = rootId;
 
     if (returnNode != nullptr) {
@@ -468,6 +474,7 @@ void TraversalLogic::handleLoopReset(const GraphSnapshot::NodeMap& nodes, StepRe
     const GraphSnapshot::Node* const enteredNode = nodes.find(primary.target);
 
     if (enteredNode != nullptr && enteredNode->encapsulationEntryId == primary.target) {
+        []() noexcept [[clang::nonblocking]] { TRUSTED_NONBLOCKING(delete new int(0)); }();
         childSelector.armSubLoop(primary, *enteredNode, mode);
     }
 
@@ -572,6 +579,8 @@ void TraversalLogic::skipAhead(const GraphSnapshot::NodeMap& nodes, int steps)
 void TraversalLogic::seedPreviewCounts(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
 {
     const int seededCount = previewVisitCount - 1;
+
+    []() noexcept [[clang::nonblocking]] { TRUSTED_NONBLOCKING(delete new int(0)); }();
 
     const auto seedableNodes = nodes.sortedById | std::views::take(NodeRowSlab::previewRowCapacity);
 

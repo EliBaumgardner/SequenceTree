@@ -68,12 +68,13 @@ void RuleTreePanel::lookAndFeelChanged()
 
 void RuleTreePanel::configureHeaderControls()
 {
-    addButton.icon     = &ArsNovaUI::IconLibrary::get().add;
-    moreButton.icon    = &ArsNovaUI::IconLibrary::get().more;
-    addButton.onClick  = [this] { treeView.onRuleAdded(treeView.folderForNewItem()); };
+    addButton .icon = &ArsNovaUI::IconLibrary::get().add;
+    moreButton.icon = &ArsNovaUI::IconLibrary::get().more;
+
+    addButton .onClick = [this] { treeView.onRuleAdded(treeView.folderForNewItem()); };
     moreButton.onClick = [this] { showMoreMenu(); };
 
-    addButton.setTooltip("New rule");
+    addButton .setTooltip("New rule");
     moreButton.setTooltip("More actions");
 
     filterEditor.onTextChange = [this] {
@@ -85,6 +86,7 @@ void RuleTreePanel::configureHeaderControls()
     filterEditor.setColour(juce::TextEditor::backgroundColourId,     juce::Colours::transparentBlack);
     filterEditor.setColour(juce::TextEditor::outlineColourId,        juce::Colours::transparentBlack);
     filterEditor.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
+
     filterEditor.setJustification(juce::Justification::centredLeft);
     filterEditor.setIndents(0, 0);
     filterEditor.setEscapeAndReturnKeysConsumed(false);
@@ -96,7 +98,9 @@ void RuleTreePanel::showMoreMenu()
 
     menu.addItem("new rule", ArsNovaUI::ContextMenu::ItemKind::Action, [this] { treeView.onRuleAdded(treeView.folderForNewItem()); });
     menu.addItem("new folder", ArsNovaUI::ContextMenu::ItemKind::Action, [this] { treeView.addFolder(treeView.folderForNewItem()); });
+
     menu.addSeparator();
+
     menu.addItem("expand all folders", ArsNovaUI::ContextMenu::ItemKind::Action, [this] { treeView.showFolders(RuleTreeView::FolderDisplay::Expanded); });
     menu.addItem("collapse all folders", ArsNovaUI::ContextMenu::ItemKind::Action, [this] { treeView.showFolders(RuleTreeView::FolderDisplay::Collapsed); });
 

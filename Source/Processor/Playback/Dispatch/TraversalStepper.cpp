@@ -108,7 +108,7 @@ int TraversalStepper::noteDuration(int nodeId) noexcept [[clang::nonblocking]]
     const int visitCount    = traversal.childSelector.nodeState.get(NodeStateSlot::Count, voiced->nodeID) + 1;
     const int danglingIndex = TraversalRule::selectDanglingArrow(*voiced, visitCount, traversal.traversal.key);
 
-    return NotePlan::resolveDuration(*voiced, nextTarget, traversal.primary.last, nodes, danglingIndex);
+    return NotePlan::resolveDuration(*voiced, nextTarget, traversal.primary.last, nodes, danglingIndex).duration;
 }
 
 void TraversalStepper::playNote(const ScriptNote& note) noexcept [[clang::nonblocking]]

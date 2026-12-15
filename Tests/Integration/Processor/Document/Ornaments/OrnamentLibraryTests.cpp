@@ -3,7 +3,7 @@
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
 #include "Processor/Document/Ornaments/PublishedLibraries.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include "Support/TemporaryFolder.h"
 #include "Support/OrnamentFigures.h"

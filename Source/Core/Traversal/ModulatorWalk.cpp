@@ -1,5 +1,5 @@
 #include "ModulatorWalk.h"
-#include "WeightedPick.h"
+#include "Core/Traversal/Choice/WeightedPick.h"
 
 #include <algorithm>
 

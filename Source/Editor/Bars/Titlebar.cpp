@@ -63,8 +63,6 @@ void Titlebar::applyPlaybackState(bool shouldPlay)
 {
     playButton->setSelected(shouldPlay);
 
-    processor.playback.isPlaying.store(shouldPlay);
-
     nodeCanvas.setPlaybackActive(shouldPlay);
 
     processor.rtGraphBuilder.handleUpdateNowIfNeeded();
@@ -98,8 +96,13 @@ ArsNovaUI::Bar::Layout Titlebar::makeLayout()
 
 void Titlebar::configureTransportPane()
 {
-    playButton = &transportPane.addButton(ArsNovaUI::IconLibrary::get().play, "Play / Pause",
-                                          [this]() { applyPlaybackState(!processor.playback.isPlaying.load()); });
+    playButton = &transportPane.addButton(ArsNovaUI::IconLibrary::get().play, "Play / Pause", [this]() {
+        const bool shouldPlay = !processor.playback.isPlaying.load();
+
+        processor.playback.isPlaying.store(shouldPlay);
+
+        applyPlaybackState(shouldPlay);
+    });
 
     playButton->state.look   = ArsNovaUI::ButtonState::Look::Raised;
     playButton->onRightClick = [this]() { showTransportMenu(); };

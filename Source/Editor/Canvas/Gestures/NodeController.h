@@ -5,18 +5,21 @@
 #include "Editor/Ornaments/Marks/OrnamentApplier.h"
 #include <ArsNovaUI/Canvas/CanvasController.h>
 #include "Editor/Encapsulation/EncapsulationGestures.h"
+#include "Editor/Arrows/DurationArrowGestures.h"
 #include "NotePreviewGestures.h"
-#include "Editor/ArrowSettings/ArrowMenu.h"
+#include "Editor/Arrows/ArrowMenu.h"
 
 /*
     The router for every mouse event on the graph canvas. It decides which feature an event belongs
     to - an option-click first, which on a node turns the note preview tool on and starts a preview
-    from that node, and on the empty canvas turns the tool on or off, then the active tool, then an ornament mark, then a right-click menu, then a box selection - and
+    from that node, and on the empty canvas turns the tool on or off, then a Control press on a
+    note's duration arrow, then the active tool, then an ornament mark, then a right-click menu,
+    then a box selection - and
     hands it to that feature's class; the gestures every canvas shares come from the canvas
     library. A new graph feature is a class of its own that this owns, plus one more branch in its
     routing, so the router stays a router.
 
-    PluginEditor builds it after the canvas.
+    EditorWorkspace builds it after the canvas.
 */
 
 class NodeCanvas;
@@ -35,7 +38,7 @@ class NodeController : public ArsNovaUI::CanvasController
 {
 public:
 
-    NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, OrnamentLibraries& ornamentLibraries);
+    NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, OrnamentLibraries& ornamentLibraries, Clipboard& clipboard);
     ~NodeController() override;
 
     void mouseDown (const juce::MouseEvent& e) override;
@@ -47,6 +50,7 @@ public:
 
     SelectionGestures     selectionGestures;
     EncapsulationGestures encapsulationGestures;
+    DurationArrowGestures durationArrowGestures;
 
     OrnamentApplier ornamentApplier;
     ArrowMenu       arrowMenu;
@@ -55,7 +59,9 @@ public:
 
 private:
 
-    enum class GraphGesture { None, BoxSelecting, ToolToggle };
+    bool respondToOptionClick(const juce::MouseEvent& e);
+
+    enum class GraphGesture { None, BoxSelecting, ToolToggle, DurationDrag };
 
     NodeCanvas& nodeCanvas;
 

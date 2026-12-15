@@ -22,6 +22,9 @@
     the host is stopped its position holds, as a real host's does, unless the test asks for a
     host that keeps moving it, which reaches the processor's handling of a stopped host that
     relocates.
+
+    It also builds the graphs more than one test file plays: a short chain, and one graph that uses
+    every playback mechanic at once, whose ids a test can use to change it further.
 */
 
 constexpr int playedBlockSize  = 512;
@@ -81,6 +84,14 @@ struct PlayedNote
     int sample   = 0;
 };
 
+struct PlaybackMechanicIds
+{
+    int hostId      = -1;
+    int stepId      = -1;
+    int otherRootId = -1;
+    int otherStepId = -1;
+};
+
 const GraphSnapshot::NodeMap& rebuildAndPublish(SequenceTreeAudioProcessor& processor);
 
 std::unique_ptr<SequenceTreeAudioProcessor> makeProcessor(juce::AudioProcessor::WrapperType wrapperType);
@@ -88,3 +99,5 @@ std::unique_ptr<SequenceTreeAudioProcessor> makeProcessor(juce::AudioProcessor::
 std::vector<PlayedNote> playProcessor(SequenceTreeAudioProcessor& processor, int toolFromBlock = 0, int toolUntilBlock = 0);
 
 void addPlayedChain(SequenceTreeAudioProcessor& processor);
+
+PlaybackMechanicIds addEveryPlaybackMechanic(SequenceTreeAudioProcessor& processor);

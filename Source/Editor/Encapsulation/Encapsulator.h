@@ -2,6 +2,7 @@
 
 #include "Editor/Nodes/Node.h"
 #include <juce_data_structures/juce_data_structures.h>
+#include <ArsNovaUI/Canvas/NodeManager.h>
 #include <vector>
 
 /*
@@ -12,13 +13,13 @@
 */
 
 class GraphState;
-class NodeCanvas;
+class EncapsulationView;
 
 class Encapsulator : public Node
 {
 public:
 
-    Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, NodeCanvas& nodeCanvas);
+    Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view);
 
     void bindToTree            () override;
     void bindValueEditorForMode() override;
@@ -32,6 +33,7 @@ public:
 
 private:
 
-    GraphState& graphState;
-    NodeCanvas& nodeCanvas;
+    GraphState&             graphState;
+    ArsNovaUI::NodeManager& nodeManager;
+    EncapsulationView&      view;
 };

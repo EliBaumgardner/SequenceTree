@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

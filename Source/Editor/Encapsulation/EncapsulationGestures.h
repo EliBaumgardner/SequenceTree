@@ -1,7 +1,8 @@
 #pragma once
 
 #include <juce_data_structures/juce_data_structures.h>
-#include "Editor/Canvas/Gestures/CanvasToolHandler.h"
+#include <ArsNovaUI/Canvas/NodeManager.h>
+#include "Editor/Canvas/Tools/CanvasToolHandler.h"
 
 /*
     The grouping features of the canvas. With the span tool, clicking two nodes in one tree groups
@@ -14,19 +15,19 @@
 */
 
 class Node;
-class NodeCanvas;
+class EncapsulationView;
 class GraphState;
 
 class EncapsulationGestures : public CanvasToolHandler
 {
 public:
 
-    EncapsulationGestures(NodeCanvas& nodeCanvas, GraphState& graphState, juce::UndoManager& undoManager);
+    EncapsulationGestures(ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view, GraphState& graphState, juce::UndoManager& undoManager);
 
     bool respondToToolMouse          (const juce::MouseEvent& event, MouseAction action) override;
     bool toggleEncapsulationExpansion(Node& node);
 
-    void switchTool       (NodeCanvas& canvas, ToolSwitch toolSwitch) override;
+    void switchTool       (juce::Component& canvas, ToolSwitch toolSwitch) override;
     void adoptCreatedChild(int parentNodeId, const juce::ValueTree& child);
 
     int spanAnchorNodeId = -1;
@@ -35,9 +36,10 @@ private:
 
     [[nodiscard]] juce::MouseCursor spanCursor() const;
 
-    NodeCanvas&        nodeCanvas;
-    GraphState&        graphState;
-    juce::UndoManager& undoManager;
+    ArsNovaUI::NodeManager& nodeManager;
+    EncapsulationView&      view;
+    GraphState&             graphState;
+    juce::UndoManager&      undoManager;
 
     static constexpr int spanCursorSize = 16;
 };

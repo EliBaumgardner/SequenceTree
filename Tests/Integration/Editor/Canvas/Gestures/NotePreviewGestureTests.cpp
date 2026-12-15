@@ -2,7 +2,7 @@
 
 #include "Editor/Canvas/Gestures/NodeController.h"
 #include "Editor/Canvas/NodeCanvas.h"
-#include "Editor/Nodes/Arrow.h"
+#include "Editor/Arrows/Arrow.h"
 #include "Support/GestureCanvas.h"
 
 #include <vector>
@@ -39,7 +39,7 @@ TEST_CASE("closing the editor while the note preview tool is selected leaves the
     auto recordKind = [&requestKinds](const EditorCommands::Preview& request) { requestKinds.push_back(request.kind); };
 
     {
-        NodeController closingController { fixture.canvas, fixture.document, fixture.notePreview, fixture.processor.document.ornamentLibraries };
+        NodeController closingController { fixture.canvas, fixture.document, fixture.notePreview, fixture.processor.document.ornamentLibraries, fixture.processor.document.clipboard };
 
         fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
 

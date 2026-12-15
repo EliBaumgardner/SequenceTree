@@ -53,24 +53,24 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, c
 
     const double wallClockDuration = plan.duration / plan.tempoMultiplier;
 
-    const int wallClockMs    = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration));
-    const int chordTranspose = plan.transpose + plan.scriptTranspose;
+    const int wallClockMs = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration));
 
     const NoteDispatch dispatch {
-        .node            = node,
-        .traversal       = traversalLogic,
-        .runId           = runId,
-        .duration        = plan.duration,
-        .wallClockMs     = wallClockMs,
-        .typeId          = activeKey.typeId,
-        .sample          = sample,
-        .tempoMultiplier = plan.tempoMultiplier,
-        .source          = trailSource
+        .node             = node,
+        .traversal        = traversalLogic,
+        .runId            = runId,
+        .duration         = plan.duration,
+        .soundingDuration = plan.soundingDuration,
+        .wallClockMs      = wallClockMs,
+        .typeId           = activeKey.typeId,
+        .sample           = sample,
+        .tempoMultiplier  = plan.tempoMultiplier,
+        .source           = trailSource
     };
 
     const NoteScheduler::NoteTiming stepTiming { .runId = runId, .duration = plan.duration, .sample = sample, .tempoMultiplier = plan.tempoMultiplier };
 
-    const bool scheduled = scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, stepTiming, context, plan.voicing);
+    const bool scheduled = scheduleNoteSound(dispatch, plan, stepTiming, context);
 
     if (! scheduled) {
         display.clearWalk(traversalLogic, node.nodeID, runId);
@@ -80,10 +80,6 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, c
         --dispatchDepth;
 
         return;
-    }
-
-    if (plan.voicing.sound == NoteScheduler::Sound::Audible) {
-        chordScheduler.scheduleChord(dispatch, context, plan.nodeCount, chordTranspose);
     }
 
     display.showNoteProgress(dispatch, plan, nodes);
@@ -223,4 +219,39 @@ void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int r
 
         bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
     }
+}
+
+bool TraversalDispatcher::scheduleNoteSound(const NoteDispatch& dispatch, const NotePlan& plan, const NoteScheduler::NoteTiming& stepTiming,
+                                            const DispatchContext& context) noexcept [[clang::nonblocking]]
+{
+    const int chordTranspose = plan.transpose + plan.scriptTranspose;
+
+    const bool isAudible   = plan.voicing.sound == NoteScheduler::Sound::Audible;
+    const bool splitsSound = isAudible && plan.soundingDuration != plan.duration;
+    const bool voiceSounds = splitsSound && plan.soundingDuration > 0;
+    const bool chordSounds = isAudible && (voiceSounds || ! splitsSound);
+
+    NoteScheduler::NoteVoicing stepVoicing = plan.voicing;
+
+    NoteScheduler::NoteTiming voiceTiming = stepTiming;
+
+    voiceTiming.duration = plan.soundingDuration;
+
+    if (splitsSound) {
+        stepVoicing.sound = NoteScheduler::Sound::Silent;
+    }
+
+    if (! scheduler.scheduleNote(dispatch.node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, stepTiming, context, stepVoicing)) {
+        return false;
+    }
+
+    if (voiceSounds) {
+        scheduler.scheduleNote(dispatch.node, NoteScheduler::NoteRole::Voice, NoteScheduler::NoteTrigger::Step, voiceTiming, context, plan.voicing);
+    }
+
+    if (chordSounds) {
+        chordScheduler.scheduleChord(dispatch, context, plan.nodeCount, chordTranspose);
+    }
+
+    return true;
 }

@@ -2,9 +2,9 @@
 
 #include "Core/Model/GraphSnapshot.h"
 #include "Core/Script/ScriptProgram.h"
-#include "Core/Traversal/NodeRowSlab.h"
-#include "Core/Traversal/NodeStateTable.h"
-#include "Core/Traversal/ScriptRun.h"
+#include "Core/Traversal/Choice/NodeRowSlab.h"
+#include "Core/Traversal/Choice/NodeStateTable.h"
+#include "Core/Script/ScriptRun.h"
 
 #include <cstdint>
 #include <memory>

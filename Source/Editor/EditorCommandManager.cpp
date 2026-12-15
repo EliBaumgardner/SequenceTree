@@ -97,7 +97,11 @@ bool EditorCommandManager::perform(const InvocationInfo& info)
                 return false;
             }
 
-            titleBar.applyPlaybackState(!processor.playback.isPlaying.load());
+            const bool shouldPlay = !processor.playback.isPlaying.load();
+
+            processor.playback.isPlaying.store(shouldPlay);
+
+            titleBar.applyPlaybackState(shouldPlay);
 
             return true;
         }

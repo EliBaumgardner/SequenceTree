@@ -6,8 +6,9 @@
 
 /*
     What is fixed about one note once the dispatcher has decided to play it: the node, the walk
-    that plays it, when it starts, how long it lasts in the music and on the clock, and whether the
-    canvas should show it as live playback or as a preview. The parts that sound its chord, start
+    that plays it, when it starts, how long it lasts in the music and on the clock, how long it
+    sounds, which its chord follows, and whether the canvas should show it as live playback or as
+    a preview. The parts that sound its chord, start
     its cross root tree connections and draw its arrows all read the same record, so they agree on
     the note they are working from.
 
@@ -21,8 +22,11 @@ struct NoteDispatch
 
     TraversalLogic& traversal;
 
-    int runId       = -1;
-    int duration    = 0;
+    int runId = -1;
+
+    int duration         = 0;
+    int soundingDuration = 0;
+
     int wallClockMs = 0;
     int typeId      = -1;
 

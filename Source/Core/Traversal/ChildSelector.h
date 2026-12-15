@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Core/Model/GraphSnapshot.h"
-#include "NodeStateTable.h"
-#include "TraversalRule.h"
+#include "Core/Traversal/Choice/NodeStateTable.h"
+#include "Core/Traversal/Choice/TraversalRule.h"
 
 /*
     The counting rules behind each step of a walk: given the node a traversal is on, it picks the

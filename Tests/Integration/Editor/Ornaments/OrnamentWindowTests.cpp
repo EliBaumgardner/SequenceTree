@@ -15,11 +15,11 @@ TEST_CASE("a command the ornament window does not list falls through to the edit
 
     REQUIRE(editor != nullptr);
 
-    SequenceTreeAudioProcessorEditor& sequenceTreeEditor = static_cast<SequenceTreeAudioProcessorEditor&>(*editor);
+    EditorWorkspace& workspace = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).workspace;
 
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
 
-    EditorCommandManager commandManager(*processor, sequenceTreeEditor.titleBar, sequenceTreeEditor.nodeCanvas, sequenceTreeEditor.port, sequenceTreeEditor.nodeController.selectionGestures);
+    EditorCommandManager commandManager(*processor, workspace.titleBar, workspace.nodeCanvas, workspace.port, workspace.nodeController.selectionGestures);
 
     juce::ApplicationCommandTarget* const editorTarget = &commandManager;
 

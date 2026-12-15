@@ -1,7 +1,7 @@
 #include "Clipboard.h"
 #include "NodeFactory.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include "GraphState.h"
 
@@ -356,7 +356,7 @@ juce::ValueTree Clipboard::buildPastedNode(const juce::ValueTree& source, bool p
 
         const NodeProperties sourceProperties(source);
 
-        properties.loopLimit.setValue(GraphState::defaultRootLoopLimit, nullptr);
+        properties.loopLimit.setValue(NodePropertyTable::defaultRootLoopLimit, nullptr);
 
         addRootTraversals(node, sourceProperties.rootNodeId);
     }

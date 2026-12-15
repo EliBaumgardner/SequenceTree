@@ -180,7 +180,7 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
     eventManager.followTempo(context.tempoMultiplier);
 
     if (tempoInfo.pendingRelocationSamples) {
-        traversalSession.beginReplay(context, *tempoInfo.pendingRelocationSamples);
+        traversalSession.beginReplay(context, *tempoInfo.pendingRelocationSamples, request.playing);
 
         tempoInfo.pendingRelocationSamples.reset();
     }

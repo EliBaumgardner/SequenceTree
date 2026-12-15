@@ -1,7 +1,8 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include "Editor/Canvas/Gestures/CanvasToolHandler.h"
+#include "Editor/Canvas/Tools/CanvasToolHandler.h"
+#include <ArsNovaUI/Canvas/EditCanvas.h>
 #include <array>
 #include <optional>
 #include <vector>
@@ -19,7 +20,7 @@
     brush.
 */
 
-class NodeCanvas;
+class GraphState;
 class Node;
 
 class ValueField : public juce::Timer, public CanvasToolHandler
@@ -30,12 +31,12 @@ public:
 
     void setFallOff();
 
-    explicit ValueField(NodeCanvas& nodeCanvas);
+    ValueField(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState);
     ~ValueField() override;
 
     bool respondToToolMouse(const juce::MouseEvent& event, MouseAction action) override;
 
-    void switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch) override;
+    void switchTool(juce::Component& canvas, ToolSwitch toolSwitch) override;
 
     void setActivePaintLayer(PaintLayer layer);
     void updateBrushCursor ();
@@ -109,7 +110,10 @@ private:
         BrushStroke state = BrushStroke::Idle;
     };
 
-    NodeCanvas& nodeCanvas;
+    ArsNovaUI::EditCanvas& nodeCanvas;
+    GraphState&            graphState;
+
+    bool paintActive = false;
 
     std::vector<float> fieldWeightedSum;
     std::vector<float> fieldTotalWeight;

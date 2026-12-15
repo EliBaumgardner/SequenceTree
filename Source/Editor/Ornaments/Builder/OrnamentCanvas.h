@@ -4,7 +4,7 @@
 
 #include "OrnamentNode.h"
 #include "Editor/Canvas/NodeArrowCanvas.h"
-#include "Editor/Canvas/GridMultiplier.h"
+#include <ArsNovaUI/Canvas/GridMultiplier.h>
 
 /*
     The canvas an ornament's figure is drawn on: its notes and arrows over grid lines, with a line
@@ -39,5 +39,5 @@ public:
 
     juce::VBlankAttachment updateFrames;
 
-    GridMultiplier gridMultiplier;
+    ArsNovaUI::GridMultiplier gridMultiplier;
 };

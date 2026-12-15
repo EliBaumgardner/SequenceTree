@@ -1,25 +1,20 @@
 #include "OrnamentPane.h"
 #include <ArsNovaUI/Theme/IconLibrary.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-#include "Editor/Canvas/NodeCanvas.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentSymbol.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 #include <cmath>
 
-OrnamentPane::OrnamentPane(NodeCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries)
+OrnamentPane::OrnamentPane(OrnamentLibraries& ornamentLibraries)
     : ornamentLibraries(ornamentLibraries)
 {
-    button = &addButton("Ornaments", [&nodeCanvas]() {
-        if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Ornament) {
-            nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
-
-            return;
+    button = &addButton("Ornaments", [this]() {
+        if (onToolRequested) {
+            onToolRequested();
         }
-
-        nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Ornament);
     });
 
     button->state.look   = ArsNovaUI::ButtonState::Look::Raised;

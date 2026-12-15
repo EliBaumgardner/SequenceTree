@@ -1,7 +1,7 @@
 #include "TraversalMenu.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Core/Model/NodeInfo.h"
 #include "Editor/Canvas/Gestures/NotePreviewGestures.h"

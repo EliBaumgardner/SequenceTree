@@ -1,15 +1,16 @@
 #include "Encapsulator.h"
 
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Editor/Canvas/NodeCanvas.h"
+#include "EncapsulationView.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
-Encapsulator::Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, NodeCanvas& nodeCanvas)
-    : Node      (undoManager),
-      graphState(graphState),
-      nodeCanvas(nodeCanvas)
+Encapsulator::Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view)
+    : Node       (undoManager),
+      graphState (graphState),
+      nodeManager(nodeManager),
+      view       (view)
 {
     hasInnerRim = true;
 
@@ -75,7 +76,7 @@ void Encapsulator::lookAndFeelChanged()
 {
     Node::lookAndFeelChanged();
 
-    nodeCanvas.encapsulationView.recolourGroup(*this);
+    view.recolourGroup(*this);
 }
 
 void Encapsulator::syncHighlightsFromMembers()
@@ -84,7 +85,7 @@ void Encapsulator::syncHighlightsFromMembers()
     std::vector<int>            endedRunIds;
 
     for (const int memberNodeId : memberNodeIds) {
-        Node* const member = static_cast<Node*>(nodeCanvas.nodeManager.find(memberNodeId));
+        Node* const member = static_cast<Node*>(nodeManager.find(memberNodeId));
 
         if (member == nullptr) {
             continue;

@@ -1,6 +1,6 @@
 #include "PublishedLibraries.h"
 #include "OrnamentFigure.h"
-#include "Processor/Document/TypedProperties.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 
 #include <algorithm>
 #include <vector>

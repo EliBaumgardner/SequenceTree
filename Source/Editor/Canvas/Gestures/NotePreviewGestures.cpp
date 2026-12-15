@@ -4,8 +4,9 @@
 #include "Processor/Document/Graph/TraversalState.h"
 #include "Editor/Nodes/Node.h"
 
-NotePreviewGestures::NotePreviewGestures(TraversalSession& traversalSession, TraversalState& traversalState)
-    : traversalSession(traversalSession),
+NotePreviewGestures::NotePreviewGestures(NodeCanvas& nodeCanvas, TraversalSession& traversalSession, TraversalState& traversalState)
+    : nodeCanvas      (nodeCanvas),
+      traversalSession(traversalSession),
       traversalState  (traversalState)
 {
     keepsStandardEditing = true;
@@ -31,7 +32,7 @@ bool NotePreviewGestures::respondToToolMouse(const juce::MouseEvent& event, Mous
     return true;
 }
 
-void NotePreviewGestures::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
+void NotePreviewGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwitch)
 {
     const bool selected = toolSwitch == ToolSwitch::Selected;
 
@@ -40,8 +41,8 @@ void NotePreviewGestures::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
     if (selected) {
         canvas.setMouseCursor(previewCursor());
 
-        canvas.pauseAllProgress();
-        canvas.hideLiveTrails(true);
+        nodeCanvas.pauseAllProgress();
+        nodeCanvas.hideLiveTrails(true);
 
         return;
     }
@@ -50,10 +51,10 @@ void NotePreviewGestures::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
 
     canvas.setMouseCursor(juce::MouseCursor::NormalCursor);
 
-    canvas.hideLiveTrails(false);
+    nodeCanvas.hideLiveTrails(false);
 
-    if (canvas.playbackActive) {
-        canvas.resumeAllProgress();
+    if (nodeCanvas.playbackActive) {
+        nodeCanvas.resumeAllProgress();
     }
 }
 

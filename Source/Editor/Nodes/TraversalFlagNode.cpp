@@ -1,6 +1,6 @@
 #include "TraversalFlagNode.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "TraversalFlagFormat.h"
 
@@ -18,10 +18,10 @@ TraversalFlagNode::TraversalFlagNode(juce::UndoManager& undoManager, GraphState&
 
     configureNumberEditor();
 
-    countEditor.setVisible(true);
-    switchCountEditor.setVisible(true);
+    countEditor       .setVisible(true);
+    switchCountEditor .setVisible(true);
     subLoopLimitEditor.setVisible(false);
-    nodeValueEditor.setVisible(false);
+    nodeValueEditor   .setVisible(false);
 
     addAndMakeVisible(traversalNumEditor);
 }
@@ -67,17 +67,20 @@ void TraversalFlagNode::resized()
 
     const float centreX         = bounds.getCentreX();
     const float centreY         = bounds.getCentreY();
+
     const float shortSide       = juce::jmin(bounds.getWidth(), bounds.getHeight());
     const float bladeLength     = (shortSide * 0.5f - bladeInset) * bladeLengthRatio;
-    const float numEditorOffset = bladeLength / 3.0f;
     const float bladeAngle      = incomingAngle + juce::MathConstants<float>::halfPi;
+    const float numEditorOffset = bladeLength / 3.0f;
 
     const int numEditorSize  = juce::roundToInt(bladeLength * 0.7f);
     const int editorWidth    = juce::roundToInt(bladeLength * 0.45f);
     const int editorHeight   = juce::roundToInt(bladeLength * 0.30f);
+
     const int triangleRight  = juce::roundToInt(triangleBounds.getRight());
     const int triangleTop    = juce::roundToInt(triangleBounds.getY());
     const int triangleBottom = juce::roundToInt(triangleBounds.getBottom());
+
     const int editorX        = triangleRight - editorWidth;
     const int lowerEditorY   = triangleBottom - editorHeight;
 
@@ -90,8 +93,8 @@ void TraversalFlagNode::resized()
     const juce::Rectangle<int> numEditorBounds = juce::Rectangle<int>(numEditorSize, numEditorSize).withCentre(numEditorCentre.roundToInt());
 
     traversalNumEditor.setBounds(numEditorBounds);
-    countEditor.setBounds(editorX, triangleTop, editorWidth, editorHeight);
-    switchCountEditor.setBounds(editorX, lowerEditorY, editorWidth, editorHeight);
+    countEditor       .setBounds(editorX, triangleTop, editorWidth, editorHeight);
+    switchCountEditor .setBounds(editorX, lowerEditorY, editorWidth, editorHeight);
 }
 
 void TraversalFlagNode::bindToTree()
@@ -167,6 +170,7 @@ juce::Path TraversalFlagNode::buildTrianglePath() const
 
     const float centreX        = bounds.getCentreX();
     const float centreY        = bounds.getCentreY();
+
     const float shortSide      = juce::jmin(bounds.getWidth(), bounds.getHeight());
     const float bladeLength    = (shortSide * 0.5f - bladeInset) * bladeLengthRatio;
     const float baseHalfHeight = bladeLength * 0.5f;

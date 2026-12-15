@@ -11,7 +11,7 @@
 #include "Processor/Channels/VirtualMidiOutput.h"
 #include "Processor/Channels/HostTestPort.h"
 #include "Processor/AudioModel/AudioSnapshotPublisher.h"
-#include "PluginDocument.h"
+#include "Processor/Document/PluginDocument.h"
 
 #include <ArsNovaUI/Terminal/TerminalSession.h>
 
@@ -39,8 +39,6 @@
     told after each one, so its project knows it has something to save. The patch file is written
     only when the user saves.
 */
-
-class SequenceTreeAudioProcessorEditor;
 
 class SequenceTreeAudioProcessor  : public juce::AudioProcessor, private juce::ChangeListener
 {
@@ -94,6 +92,8 @@ public:
     juce::CriticalSection restoreLock;
 
     juce::ValueTree pendingRestoreState;
+
+    std::function<void()> onStateRestored;
 
     juce::String loadError;
 

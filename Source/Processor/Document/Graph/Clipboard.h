@@ -17,7 +17,8 @@
     can be one, and groups are rebuilt around their new members. A paste is centred on a point and
     is one undo step.
 
-    SelectionGestures owns it. It works on the graph only, never on the canvas.
+    PluginDocument owns it, so a copy outlives the editor window, and SelectionGestures copies and
+    pastes through it. It works on the graph only, never on the canvas.
 */
 
 class GraphState;

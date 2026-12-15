@@ -1,9 +1,8 @@
 #include "GraphDocument.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Editor/Nodes/Node.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/Graph/ArrowBindingOps.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include <ArsNovaUI/Theme/Theme.h>
 
@@ -146,7 +145,7 @@ void GraphDocument::connect(int parentNodeId, int childNodeId, ConnectionGesture
 
 void GraphDocument::disconnect(int startNodeId, int endNodeId)
 {
-    const auto [ownerNodeId, childNodeId] = ownershipOf(startNodeId, endNodeId);
+    const auto [ownerNodeId, childNodeId] = graphState.ownershipOf(startNodeId, endNodeId);
 
     if (graphState.getNode(childNodeId).getType() == ValueTreeIdentifiers::TraversalFlagData) {
         graphState.removeNode(childNodeId, &undoManager);
@@ -165,17 +164,6 @@ bool GraphDocument::canConnect(const ArsNovaUI::CanvasNode& startNode, const Ars
     }
 
     return ! (startsOnModulator && endNode.nodeValueTree.getType() == ValueTreeIdentifiers::RootNodeData);
-}
-
-GraphDocument::ArrowOwnership GraphDocument::ownershipOf(int startNodeId, int endNodeId) const
-{
-    const juce::ValueTree startChildren = graphState.getNode(startNodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
-
-    if (startChildren.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, endNodeId).isValid()) {
-        return { startNodeId, endNodeId };
-    }
-
-    return { endNodeId, startNodeId };
 }
 
 void GraphDocument::moveDescendants(juce::ValueTree nodeTree, int deltaX, int deltaY, std::unordered_set<int>& visited, int draggedNodeId)

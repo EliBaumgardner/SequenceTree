@@ -90,7 +90,7 @@ void StandaloneApp::systemRequestedQuit()
         return;
     }
 
-    editor->titleBar.patchControls.leavePatch(quitAfterSaving);
+    editor->workspace.titleBar.patchControls.leavePatch(quitAfterSaving);
 }
 
 JUCE_CREATE_APPLICATION_DEFINE(StandaloneApp)

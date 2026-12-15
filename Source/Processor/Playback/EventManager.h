@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Processor/Channels/AudioUIBridge.h"
-#include "NoteScheduler.h"
+#include "Processor/Playback/Dispatch/NoteScheduler.h"
 #include "Processor/Playback/Dispatch/TraversalDispatcher.h"
 
 #include <cstdint>

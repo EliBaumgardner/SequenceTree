@@ -1,6 +1,6 @@
 #include "NodeArrowCanvas.h"
-#include "Editor/Nodes/Arrow.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Editor/Arrows/Arrow.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/ArrowGestures.h>
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
@@ -23,7 +23,7 @@ void NodeArrowCanvas::treePropertyChanged(const juce::ValueTree& tree, const juc
                                  .nodeId   = tree.getProperty(ArsNovaUI::CanvasIdentifiers::Id),
                                  .property = propertyIdentifier });
     }
-    else if (propertyIdentifier == ValueTreeIdentifiers::ArrowDuration) {
+    else if (propertyIdentifier == ValueTreeIdentifiers::ArrowDuration || propertyIdentifier == ValueTreeIdentifiers::ArrowDurationRatio) {
         asyncUpdates.push_back({ .type     = AsyncUpdateType::PropertyChanged,
                                  .nodeId   = tree.getParent().getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id),
                                  .property = propertyIdentifier });

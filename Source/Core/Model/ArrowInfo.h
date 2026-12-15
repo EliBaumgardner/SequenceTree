@@ -13,7 +13,10 @@
     one cell of the graph grid at 1x. Its duration is the distance along every direction bound to
     duration, capped at an hour, unless the user typed a fixed duration; its pitch change is the
     whole grid spaces along every direction bound to pitch, rising as the arrow points up. The
-    settings also hold the arrow's type and whether an arrow into a modulator is synced.
+    settings also hold the arrow's type, whether an arrow into a modulator is synced, and how long
+    the note the arrow times sounds as a share of that duration: 1 sounds until the next note,
+    less ends it early and more lets it ring over the next one, while the walk keeps the arrow's
+    timing either way.
 
     ArrowBindingOps keeps the settings in the saved graph, and the canvas, the audio model and the
     clipboard use the two conversions.
@@ -38,6 +41,9 @@ inline constexpr int    noDurationOverride    = -1;
 
 inline constexpr double maximumSemitoneOffset = 127.0;
 
+inline constexpr double defaultDurationRatio = 1.0;
+inline constexpr double minimumDurationRatio = 0.0;
+
 inline constexpr float pixelsPerGridSpace = 100.0f;
 
 struct Settings {
@@ -53,6 +59,8 @@ struct Settings {
     int ySemitonesPerSpace = defaultSemitonesPerSpace;
 
     int durationOverride = noDurationOverride;
+
+    double durationRatio = defaultDurationRatio;
 
     bool isSynced = true;
 

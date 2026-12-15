@@ -6,7 +6,7 @@
 
 #include "Core/Script/ScriptCompiler.h"
 #include "Processor/Channels/BridgeCommands.h"
-#include "Processor/Document/ProjectWorkspaceSync.h"
+#include "Processor/Document/Rules/ProjectWorkspaceSync.h"
 #include "RulesDebugSession.h"
 
 #include <cstdint>

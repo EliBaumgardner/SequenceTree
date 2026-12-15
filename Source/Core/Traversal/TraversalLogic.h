@@ -4,7 +4,7 @@
 #include "Core/Model/GraphSnapshot.h"
 #include "ChildSelector.h"
 #include "ModulatorWalk.h"
-#include "ScriptRun.h"
+#include "Core/Script/ScriptRun.h"
 #include <unordered_map>
 #include <vector>
 

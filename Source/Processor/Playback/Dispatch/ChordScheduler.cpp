@@ -12,7 +12,7 @@ void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchC
 {
     const GraphSnapshot::NodeMap& nodes = context.nodes;
 
-    const NoteScheduler::NoteTiming chordTiming { .runId = dispatch.runId, .duration = dispatch.duration, .sample = dispatch.sample,
+    const NoteScheduler::NoteTiming chordTiming { .runId = dispatch.runId, .duration = dispatch.soundingDuration, .sample = dispatch.sample,
                                                   .tempoMultiplier = dispatch.tempoMultiplier };
 
     auto scheduleChordMember = [&](int childId, int chainCount) noexcept [[clang::nonblocking]] {

@@ -1,20 +1,25 @@
 #include "NodeController.h"
 #include "Editor/Canvas/NodeCanvas.h"
 #include "Editor/Nodes/Node.h"
-#include "Editor/Nodes/Arrow.h"
+#include "Editor/Arrows/Arrow.h"
 #include "Processor/Document/Graph/GraphState.h"
 
 #include "Editor/Canvas/GraphDocument.h"
 
-NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, OrnamentLibraries& ornamentLibraries)
+NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, OrnamentLibraries& ornamentLibraries, Clipboard& clipboard)
     : ArsNovaUI::CanvasController(nodeCanvas, graphDocument),
-      selectionGestures          (graphDocument.graphState, graphDocument.undoManager, nodeCanvas),
-      encapsulationGestures      (nodeCanvas, graphDocument.graphState, graphDocument.undoManager),
-      ornamentApplier            (nodeCanvas, ornamentLibraries, graphDocument.undoManager),
-      arrowMenu                  (nodeCanvas, graphDocument),
+      selectionGestures          (graphDocument.graphState, graphDocument.undoManager, nodeCanvas, clipboard),
+      encapsulationGestures      (nodeCanvas.nodeManager, nodeCanvas.encapsulationView, graphDocument.graphState, graphDocument.undoManager),
+      durationArrowGestures      (nodeCanvas.hitTester, nodeCanvas.durationArrowView, graphDocument.undoManager),
+      ornamentApplier            (ornamentLibraries, graphDocument.undoManager),
+      arrowMenu                  (nodeCanvas, graphDocument.graphState, graphDocument.undoManager),
       notePreviewGestures        (notePreviewGestures),
       nodeCanvas                 (nodeCanvas)
 {
+    ornamentApplier.onDismiss = [this]() {
+        this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+    };
+
     nodeGestures.onChildCreated = [this](int parentNodeId, const juce::ValueTree& child) {
         encapsulationGestures.adoptCreatedChild(parentNodeId, child);
     };
@@ -46,20 +51,12 @@ void NodeController::mouseDown(const juce::MouseEvent& e)
     graphGesture      = GraphGesture::None;
     draggingValueNode = nullptr;
 
-    if (e.mods.isAltDown() && e.mods.isLeftButtonDown()) {
-        graphGesture = GraphGesture::ToolToggle;
+    if (respondToOptionClick(e)) {
+        return;
+    }
 
-        if (dynamic_cast<Node*>(e.eventComponent) == nullptr) {
-            nodeCanvas.toggleTool(NodeCanvas::CanvasTool::NotePreview);
-
-            return;
-        }
-
-        if (nodeCanvas.activeTool != NodeCanvas::CanvasTool::NotePreview) {
-            nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
-        }
-
-        notePreviewGestures.respondToToolMouse(e, CanvasToolHandler::MouseAction::Down);
+    if (e.mods.isCtrlDown() && e.mods.isLeftButtonDown() && durationArrowGestures.beginDrag(clickPoint)) {
+        graphGesture = GraphGesture::DurationDrag;
 
         return;
     }
@@ -121,7 +118,7 @@ void NodeController::mouseUp(const juce::MouseEvent& e)
         return;
     }
 
-    if (graphGesture == GraphGesture::ToolToggle) {
+    if (graphGesture == GraphGesture::ToolToggle || graphGesture == GraphGesture::DurationDrag) {
         graphGesture = GraphGesture::None;
 
         return;
@@ -162,11 +159,15 @@ void NodeController::mouseExit(const juce::MouseEvent& e)
 
 void NodeController::mouseMove(const juce::MouseEvent& e)
 {
+    const juce::Point<float> cursor = e.getEventRelativeTo(&nodeCanvas).position.transformedBy(nodeCanvas.modelTransform);
+
     if (! nodeCanvas.mouseTargets.nodes) {
         return;
     }
 
-    nodeCanvas.fadeFlagArrows(e.getEventRelativeTo(&nodeCanvas).position.transformedBy(nodeCanvas.modelTransform));
+    nodeCanvas.fadeFlagArrows(cursor);
+
+    durationArrowGestures.updateHover(cursor, e.mods.isCtrlDown());
 
     ArsNovaUI::CanvasController::mouseMove(e);
 }
@@ -175,7 +176,15 @@ void NodeController::mouseDrag(const juce::MouseEvent& e)
 {
     CanvasToolHandler* const toolHandler = nodeCanvas.activeToolHandler;
 
+    const juce::Point<float> cursor = e.getEventRelativeTo(&nodeCanvas).position.transformedBy(nodeCanvas.modelTransform);
+
     if (graphGesture == GraphGesture::ToolToggle) {
+        return;
+    }
+
+    if (graphGesture == GraphGesture::DurationDrag) {
+        durationArrowGestures.dragTo(cursor);
+
         return;
     }
 
@@ -190,4 +199,27 @@ void NodeController::mouseDrag(const juce::MouseEvent& e)
     }
 
     ArsNovaUI::CanvasController::mouseDrag(e);
+}
+
+bool NodeController::respondToOptionClick(const juce::MouseEvent& e)
+{
+    if (e.mods.isAltDown() && e.mods.isLeftButtonDown()) {
+        graphGesture = GraphGesture::ToolToggle;
+
+        if (dynamic_cast<Node*>(e.eventComponent) == nullptr) {
+            nodeCanvas.toggleTool(NodeCanvas::CanvasTool::NotePreview);
+
+            return true;
+        }
+
+        if (nodeCanvas.activeTool != NodeCanvas::CanvasTool::NotePreview) {
+            nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+        }
+
+        notePreviewGestures.respondToToolMouse(e, CanvasToolHandler::MouseAction::Down);
+
+        return true;
+    }
+
+    return false;
 }

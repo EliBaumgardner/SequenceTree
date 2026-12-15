@@ -1,10 +1,10 @@
 #include "AudioCommandDrainer.h"
-#include "Processor/Document/TypedProperties.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 
 #include "NodeCanvas.h"
 #include "Editor/Nodes/Node.h"
-#include "Editor/Nodes/Arrow.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Editor/Arrows/Arrow.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Channels/AudioUIBridge.h"
 

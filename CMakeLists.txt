@@ -89,15 +89,14 @@ add_library(SequenceTreeCore STATIC
         Source/Core/Script/ScriptTypeChecker.cpp
         Source/Core/Traversal/ChildSelector.cpp
         Source/Core/Traversal/ModulatorWalk.cpp
-        Source/Core/Traversal/NodeRowMap.cpp
-        Source/Core/Traversal/NodeRowSlab.cpp
-        Source/Core/Traversal/NodeStateTable.cpp
-        Source/Core/Traversal/ScriptBindings.cpp
-        Source/Core/Traversal/ScriptRun.cpp
+        Source/Core/Traversal/Choice/NodeRowSlab.cpp
+        Source/Core/Traversal/Choice/NodeStateTable.cpp
+        Source/Core/Script/ScriptBindings.cpp
+        Source/Core/Script/ScriptRun.cpp
         Source/Core/Traversal/TraversalLogic.cpp
         Source/Core/Traversal/TraversalPool.cpp
-        Source/Core/Traversal/TraversalRule.cpp
-        Source/Core/Traversal/WeightedPick.cpp
+        Source/Core/Traversal/Choice/TraversalRule.cpp
+        Source/Core/Traversal/Choice/WeightedPick.cpp
 )
 
 target_compile_features(SequenceTreeCore PUBLIC cxx_std_23)
@@ -121,14 +120,14 @@ target_link_libraries(SequenceTreeCore PRIVATE
 
 set(SEQUENCETREE_SOURCES
         Source/Processor/PluginProcessor.cpp
-        Source/Processor/PluginDocument.cpp
+        Source/Processor/Document/PluginDocument.cpp
         Source/Processor/Document/RecentPatches.cpp
         Source/Processor/Document/UnsavedChanges.cpp
         Source/Processor/Document/StateCopy.cpp
         Source/Processor/Document/StateJson.cpp
-        Source/Processor/Document/TraversalRuleState.cpp
-        Source/Processor/Document/TypedProperties.cpp
-        Source/Processor/Document/ValueTreeIdentifiers.cpp
+        Source/Processor/Document/Rules/TraversalRuleState.cpp
+        Source/Processor/Document/Schema/TypedProperties.cpp
+        Source/Processor/Document/Schema/ValueTreeIdentifiers.cpp
         Source/Processor/Document/Graph/ArrowBindingOps.cpp
         Source/Processor/Document/Graph/Clipboard.cpp
         Source/Processor/Document/Graph/EncapsulationOps.cpp
@@ -146,12 +145,13 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/Playback/Dispatch/ChordScheduler.cpp
         Source/Processor/Playback/Dispatch/CrossRootScheduler.cpp
         Source/Processor/Playback/Dispatch/FlagScheduler.cpp
+        Source/Processor/Playback/Dispatch/NodeRowMap.cpp
         Source/Processor/Playback/Dispatch/NotePlan.cpp
         Source/Processor/Playback/Dispatch/TraversalDispatcher.cpp
         Source/Processor/Playback/Dispatch/TraversalDisplay.cpp
         Source/Processor/Playback/Dispatch/ScriptReporter.cpp
         Source/Processor/Playback/Dispatch/TraversalStepper.cpp
-        Source/Processor/Playback/NoteScheduler.cpp
+        Source/Processor/Playback/Dispatch/NoteScheduler.cpp
         Source/Processor/Playback/PlaybackEngine.cpp
 
         Source/Processor/Playback/TraversalSession.cpp
@@ -160,23 +160,25 @@ set(SEQUENCETREE_SOURCES
         Source/Processor/Channels/VirtualMidiOutput.cpp
         Source/Processor/Channels/HostTestPort.cpp
         Source/Editor/PluginEditor.cpp
+        Source/Editor/EditorWorkspace.cpp
         Source/Editor/EditorCommandManager.cpp
-        Source/Editor/ArrowSettings/AllowedTraversalsMenu.cpp
-        Source/Editor/ArrowSettings/ArrowMenu.cpp
-        Source/Editor/ArrowSettings/BindPane.cpp
+        Source/Editor/Arrows/Arrow.cpp
+        Source/Editor/Arrows/ArrowMenu.cpp
+        Source/Editor/Arrows/ArrowTraversalGate.cpp
+        Source/Editor/Arrows/BindPane.cpp
+        Source/Editor/Arrows/DurationArrowGestures.cpp
+        Source/Editor/Arrows/DurationArrowView.cpp
         Source/Editor/Bars/BottomBar.cpp
-        Source/Editor/Bars/MenuFieldRow.cpp
         Source/Editor/Bars/PatchControls.cpp
 
         Source/Editor/Bars/Titlebar.cpp
         Source/Editor/Canvas/AudioCommandDrainer.cpp
-        Source/Editor/Canvas/CanvasFrame.cpp
+        Source/Editor/Bars/CanvasFrame.cpp
         Source/Editor/Canvas/GraphDocument.cpp
-        Source/Editor/Canvas/GridMultiplier.cpp
         Source/Editor/Canvas/NodeArrowCanvas.cpp
         Source/Editor/Canvas/NodeCanvas.cpp
-        Source/Editor/Canvas/NodeLimitWarning.cpp
-        Source/Editor/Canvas/DroppedNotesWarning.cpp
+        Source/Editor/NodeLimitWarning.cpp
+        Source/Editor/DroppedNotesWarning.cpp
         Source/Editor/Canvas/Gestures/NodeController.cpp
         Source/Editor/Canvas/Gestures/NotePreviewGestures.cpp
         Source/Editor/Canvas/Gestures/SelectionGestures.cpp
@@ -187,7 +189,6 @@ set(SEQUENCETREE_SOURCES
         Source/Editor/Menus/MenuBar.cpp
         Source/Editor/Menus/NodeMenu.cpp
         Source/Editor/Menus/TraversalMenu.cpp
-        Source/Editor/Nodes/Arrow.cpp
         Source/Editor/Nodes/Modulator.cpp
         Source/Editor/Nodes/Node.cpp
         Source/Editor/Nodes/RootNode.cpp
@@ -195,7 +196,7 @@ set(SEQUENCETREE_SOURCES
         Source/Editor/Nodes/TraversalFlagFormat.cpp
         Source/Editor/Nodes/TraversalFlagNode.cpp
         Source/Editor/Ornaments/OrnamentWindow.cpp
-        Source/Editor/Ornaments/OrnamentToolBar.cpp
+        Source/Editor/Ornaments/Bar/OrnamentToolBar.cpp
         Source/Editor/Ornaments/Builder/FigureDocument.cpp
         Source/Editor/Ornaments/Builder/OrnamentBuildPanel.cpp
         Source/Editor/Ornaments/Builder/OrnamentCanvas.cpp
@@ -222,16 +223,8 @@ set(SEQUENCETREE_SOURCES
         Source/Editor/Rules/BottomPanel/RulesDebugSession.cpp
         Source/Editor/Rules/BottomPanel/ScriptConsolePane.cpp
         Source/Editor/Rules/BottomPanel/ProjectTerminalPane.cpp
-        Source/Processor/Document/ProjectWorkspaceSync.cpp
+        Source/Processor/Document/Rules/ProjectWorkspaceSync.cpp
 )
-
-list(APPEND SEQUENCETREE_SOURCES Source/Editor/OwnedWindows.cpp)
-
-if (APPLE)
-    list(APPEND SEQUENCETREE_SOURCES Source/Editor/OwnedWindows.mm)
-else ()
-    list(APPEND SEQUENCETREE_SOURCES Source/Editor/OwnedWindowsOther.cpp)
-endif ()
 
 target_sources(SequenceTree PRIVATE ${SEQUENCETREE_SOURCES})
 
@@ -275,6 +268,17 @@ add_subdirectory(Catch2)
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/Catch2/extras)
 include(Catch)
 enable_testing()
+
+find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+set(layer_dir "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+foreach(layer_file IN ITEMS CheckLayers.py TestLayers.py layers.json)
+    if(NOT EXISTS "${layer_dir}/${layer_file}")
+        message(FATAL_ERROR "Missing layer check input ${layer_dir}/${layer_file}")
+    endif()
+endforeach()
+
+add_test(NAME LayerFixtures COMMAND "${Python3_EXECUTABLE}" "${layer_dir}/TestLayers.py")
+add_test(NAME SourceLayers COMMAND "${Python3_EXECUTABLE}" "${layer_dir}/CheckLayers.py" --check)
 
 add_executable(SequenceTree_Tests
         Tests/Support/TraversalShapes.cpp
@@ -335,6 +339,7 @@ add_executable(SequenceTree_GraphTests
         Tests/Integration/Processor/Document/RulePublishingTests.cpp
         Tests/Integration/Processor/AudioModel/PublishedGraphTests.cpp
         Tests/Integration/Processor/Playback/PlaybackTests.cpp
+        Tests/Integration/Processor/Playback/DurationRatioPlaybackTests.cpp
         Tests/Integration/Processor/Playback/PreviewPlaybackTests.cpp
         Tests/Integration/Processor/Playback/ScriptPlaybackTests.cpp
         Tests/Integration/Processor/Playback/OrnamentPlaybackTests.cpp
@@ -342,6 +347,8 @@ add_executable(SequenceTree_GraphTests
         Tests/Integration/Editor/EditorOpeningTests.cpp
 
         Tests/Integration/Editor/Bars/PatchDialogTests.cpp
+        Tests/Integration/Editor/Arrows/ArrowTraversalGateTests.cpp
+        Tests/Integration/Editor/Arrows/DurationArrowGestureTests.cpp
         Tests/Integration/Editor/Canvas/CanvasTests.cpp
         Tests/Integration/Editor/Canvas/Gestures/NotePreviewGestureTests.cpp
         Tests/Integration/Editor/Canvas/Gestures/SelectionGestureTests.cpp

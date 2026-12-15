@@ -6,7 +6,7 @@
 
 #include "Processor/AudioModel/AudioSnapshotPublisher.h"
 #include "Processor/Channels/AudioUIBridge.h"
-#include "Processor/Document/TraversalRuleState.h"
+#include "Processor/Document/Rules/TraversalRuleState.h"
 #include "ErrorLogPane.h"
 #include "ProjectTerminalPane.h"
 #include "RulesDebugSession.h"

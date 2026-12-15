@@ -4,7 +4,7 @@
 #include "Editor/PluginEditor.h"
 #include "Editor/Canvas/NodeCanvas.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include "Support/ProcessorHarness.h"
 #include "Support/GraphBuilders.h"
 #include "Support/EditorHarness.h"
@@ -37,11 +37,11 @@ TEST_CASE("a traversal colour picked in the traversal menu is one undo step", "[
     SequenceTreeAudioProcessorEditor& sequenceTreeEditor = static_cast<SequenceTreeAudioProcessorEditor&>(*editor);
     GraphState&                       graph              = processor->document.graphState;
 
-    const juce::Point<int> origin = visibleWorldOrigin(sequenceTreeEditor.nodeCanvas);
+    const juce::Point<int> origin = visibleWorldOrigin(sequenceTreeEditor.workspace.nodeCanvas);
 
     createRoot(graph, origin.x, origin.y);
 
-    sequenceTreeEditor.nodeCanvas.handleAsyncUpdate();
+    sequenceTreeEditor.workspace.nodeCanvas.handleAsyncUpdate();
 
     TraversalMenu* const traversalMenu = findComponentOfType<TraversalMenu>(*editor);
 
@@ -77,12 +77,12 @@ TEST_CASE("a node menu stops listening for node selection when it is destroyed",
 
     REQUIRE(editor != nullptr);
 
-    NodeCanvas& canvas = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).nodeCanvas;
+    NodeCanvas& canvas = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).workspace.nodeCanvas;
 
     const auto listenersBefore = canvas.nodeManager.nodeSelectedListeners.size();
 
     {
-        NodeMenu nodeMenu(canvas, processor->document.graphState, processor->document.colourPresets, processor->document.undoManager);
+        NodeMenu nodeMenu(canvas.nodeManager, processor->document.graphState, processor->document.colourPresets, processor->document.undoManager);
 
         CHECK(canvas.nodeManager.nodeSelectedListeners.size() == listenersBefore + 1);
     }

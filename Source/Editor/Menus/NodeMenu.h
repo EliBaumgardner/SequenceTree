@@ -3,7 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <array>
 #include <ArsNovaUI/Editors/LabeledEditor.h>
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include "Core/Model/NodeInfo.h"
 #include <ArsNovaUI/Menus/ColourSelector.h>
 #include <ArsNovaUI/Canvas/NodeManager.h>
@@ -15,18 +15,17 @@
     selected node has - no note settings for a node without a note, no sub-loop limit for an
     alternative - and a hint when nothing is selected. Every edit is an undo step on the graph.
 
-    PluginEditor owns it, and MenuArea shows it.
+    EditorWorkspace owns it, and MenuArea shows it.
 */
 
 class Node;
-class NodeCanvas;
 class GraphState;
 
 class NodeMenu : public juce::Component, private ArsNovaUI::NodeManager::Listener
 {
 public:
 
-    NodeMenu(NodeCanvas& nodeCanvas, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager);
+    NodeMenu(ArsNovaUI::NodeManager& nodeManager, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager);
     ~NodeMenu() override;
 
     void paint(juce::Graphics& graphics) override;

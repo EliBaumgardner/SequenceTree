@@ -1,6 +1,6 @@
 #include "BottomBar.h"
 #include <ArsNovaUI/Theme/IconLibrary.h>
-#include "Processor/Document/TypedProperties.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Editor/Canvas/NodeCanvas.h"
 
@@ -8,17 +8,21 @@
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Editor/Canvas/GraphDocument.h"
 
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 BottomBar::BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce::ValueTree colourPresets, OrnamentLibraries& ornamentLibraries)
     : ArsNovaUI::Bar(nodeCanvas, Orientation::Horizontal, 0.0f),
-      ornamentPane  (nodeCanvas, ornamentLibraries),
+      ornamentPane  (ornamentLibraries),
       paintSettings (paintPanel),
       nodeCanvas    (nodeCanvas),
-      paintPanel    (nodeCanvas, colourPresets, graphDocument.undoManager),
+      paintPanel    (nodeCanvas.valueField, colourPresets, graphDocument.undoManager),
       bindPane      (graphDocument.canvasSettings, graphDocument.undoManager)
 {
     configureComponents();
+
+    ornamentPane.onToolRequested = [this]() {
+        this->nodeCanvas.toggleTool(NodeCanvas::CanvasTool::Ornament);
+    };
 
     addAndMakeVisible(paintPane);
     addAndMakeVisible(toolPane);

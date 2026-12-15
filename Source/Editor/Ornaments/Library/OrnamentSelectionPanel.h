@@ -3,7 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "OrnamentLibrarySection.h"
-#include "Editor/Ornaments/OrnamentToolBar.h"
+#include "Editor/Ornaments/Bar/OrnamentToolBar.h"
 #include <ArsNovaUI/PanelResizer.h>
 
 #include <memory>

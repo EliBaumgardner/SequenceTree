@@ -1,6 +1,6 @@
 #include "GraphState.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 #include <algorithm>
@@ -35,7 +35,7 @@ juce::ValueTree GraphState::addRootNode(juce::UndoManager* undoManager)
 
     setNodeLimitProperties(rootNode, undoManager);
 
-    properties.loopLimit .setValue(defaultRootLoopLimit, undoManager);
+    properties.loopLimit .setValue(NodePropertyTable::defaultRootLoopLimit, undoManager);
     properties.rootNodeId.setValue(rootId,               undoManager);
 
     rootNode.setProperty(ArsNovaUI::CanvasIdentifiers::Id, rootId, undoManager);
@@ -189,6 +189,17 @@ juce::ValueTree GraphState::getConnection(int parentNodeId, int childNodeId) con
     juce::ValueTree nodeChildrenIds = getNode(parentNodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
 
     return nodeChildrenIds.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, childNodeId);
+}
+
+GraphState::ArrowOwnership GraphState::ownershipOf(int startNodeId, int endNodeId) const
+{
+    const juce::ValueTree startChildren = getNode(startNodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+
+    if (startChildren.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, endNodeId).isValid()) {
+        return { startNodeId, endNodeId };
+    }
+
+    return { endNodeId, startNodeId };
 }
 
 void GraphState::connectNodes(int parentNodeId, int childNodeId, juce::UndoManager* undoManager)
@@ -643,7 +654,7 @@ juce::ValueTree GraphState::addModulatorNode(juce::ValueTree parentNode, NodeInf
     setNodeLimitProperties(modulatorNode, undoManager);
 
     properties.rootNodeId.setValue(rootId,           undoManager);
-    properties.modAmount .setValue(defaultModAmount, undoManager);
+    properties.modAmount .setValue(NodePropertyTable::defaultModAmount, undoManager);
 
     modulatorNode.setProperty(ArsNovaUI::CanvasIdentifiers::Id, newNodeId, undoManager);
 

@@ -1,16 +1,14 @@
 #include "OrnamentApplier.h"
 #include "OrnamentMarkView.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Editor/Canvas/NodeCanvas.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include <ArsNovaUI/Menus/ContextMenu.h>
 #include "Editor/Nodes/Node.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
-OrnamentApplier::OrnamentApplier(NodeCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
-    : nodeCanvas       (nodeCanvas),
-      ornamentLibraries(ornamentLibraries),
+OrnamentApplier::OrnamentApplier(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
+    : ornamentLibraries(ornamentLibraries),
       undoManager      (undoManager)
 {
 }
@@ -30,7 +28,9 @@ bool OrnamentApplier::respondToToolMouse(const juce::MouseEvent& event, MouseAct
     }
 
     if (clickedNode == nullptr) {
-        nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+        if (onDismiss) {
+            onDismiss();
+        }
 
         return true;
     }
@@ -50,7 +50,7 @@ bool OrnamentApplier::respondToToolMouse(const juce::MouseEvent& event, MouseAct
     return true;
 }
 
-void OrnamentApplier::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
+void OrnamentApplier::switchTool(juce::Component& canvas, ToolSwitch toolSwitch)
 {
     juce::MouseCursor toolCursor = juce::MouseCursor::CrosshairCursor;
 

@@ -3,7 +3,7 @@
 #include "Editor/Rules/BottomPanel/RulesBottomPanel.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include "Processor/Playback/Dispatch/ScriptReporter.h"
 #include "Support/TemporaryFolder.h"
 

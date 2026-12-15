@@ -13,7 +13,7 @@
     the chosen traversal is also the one note preview plays with. The list follows the graph as
     traversals are added and removed, and a hint shows until one exists.
 
-    PluginEditor owns it, and MenuArea shows it.
+    EditorWorkspace owns it, and MenuArea shows it.
 */
 
 class NotePreviewGestures;

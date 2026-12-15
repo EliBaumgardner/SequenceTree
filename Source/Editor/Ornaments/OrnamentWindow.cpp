@@ -11,7 +11,7 @@ OrnamentWindow::OrnamentWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, Orname
     setLookAndFeel(&lookAndFeel);
     setWantsKeyboardFocus(true);
 
-    selectionPanelWidth = selectionPanel.narrowestSize().x;
+    selectionPanelWidth = selectionPanel.retractedWidth();
 
     selectionPanel.resizer.onWidthDragged = [this](int newWidth) {
         selectionPanelWidth = newWidth;

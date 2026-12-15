@@ -3,7 +3,7 @@
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/Graph/GraphState.h"
 #include "Processor/Document/Graph/NodeFactory.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include "Editor/Canvas/GraphDocument.h"
 #include "Editor/Canvas/NodeArrowCanvas.h"

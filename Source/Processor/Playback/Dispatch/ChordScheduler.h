@@ -1,10 +1,10 @@
 #pragma once
 
 #include "Core/BoundedList.h"
-#include "Core/Traversal/NodeRowMap.h"
+#include "NodeRowMap.h"
 #include "Processor/Channels/AudioUIBridge.h"
-#include "Processor/Playback/DispatchContext.h"
-#include "Processor/Playback/NoteScheduler.h"
+#include "DispatchContext.h"
+#include "NoteScheduler.h"
 #include "NoteDispatch.h"
 
 #include <utility>

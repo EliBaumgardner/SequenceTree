@@ -14,8 +14,7 @@
     removed rather than left unattached when its arrow goes. What a drag creates (node, modulator or
     traversal flag) and the settings new arrows start with are chosen in the bars.
 
-    PluginEditor owns it; the canvas, the gesture classes and the bars hold it. It runs on the
-    message thread.
+    EditorWorkspace owns it. The canvas, gesture classes and bars use it on the message thread.
 */
 
 class GraphState;
@@ -23,8 +22,6 @@ class GraphState;
 class GraphDocument : public ArsNovaUI::CanvasDocument
 {
 public:
-
-    struct ArrowOwnership;
 
     GraphDocument(GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree canvasSettings);
 
@@ -45,14 +42,6 @@ public:
     void disconnect(int startNodeId, int endNodeId) override;
 
     bool canConnect(const ArsNovaUI::CanvasNode& startNode, const ArsNovaUI::CanvasNode& endNode) const override;
-
-    ArrowOwnership ownershipOf(int startNodeId, int endNodeId) const;
-
-    struct ArrowOwnership
-    {
-        int ownerNodeId;
-        int childNodeId;
-    };
 
     NodeCreationMode creationMode = NodeCreationMode::Node;
 

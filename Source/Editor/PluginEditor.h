@@ -3,36 +3,20 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Processor/PluginProcessor.h"
-#include "Editor/Canvas/NodeCanvas.h"
-#include "Editor/Canvas/CanvasFrame.h"
-#include "Editor/Canvas/NodeLimitWarning.h"
-#include "Editor/Canvas/DroppedNotesWarning.h"
-#include "Editor/Canvas/Gestures/NodeController.h"
-#include "Editor/Canvas/Gestures/NotePreviewGestures.h"
-#include "Editor/Canvas/GraphDocument.h"
-#include "Editor/Nodes/Node.h"
-#include "Editor/Bars/Titlebar.h"
-#include "Editor/Bars/BottomBar.h"
-#include "Editor/Menus/MenuArea.h"
-#include "Editor/Menus/TraversalMenu.h"
-#include "Editor/Menus/NodeMenu.h"
+#include "EditorWorkspace.h"
+#include "NodeLimitWarning.h"
+#include "DroppedNotesWarning.h"
 #include "EditorCommandManager.h"
-#include <ArsNovaUI/Canvas/DynamicPort.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include <ArsNovaUI/PopupWindow.h>
 #include <ArsNovaUI/ScaledView.h>
 
 /*
-    The plugin's window, which exists only while it is open. It builds every part of the interface -
-    the canvas and its mouse routing, the bars, the side menus and the frame - gives each the parts
-    of the processor it uses, and owns the rules, settings and ornament windows, which it opens
-    through OwnedWindows so they stay in front of the window it sits in. Once per display
-    frame it shows playback on the canvas and follows play and stop. Its keyboard shortcuts belong to
-    EditorCommandManager, whose key mappings it attaches to whichever window it sits in.
-
-    Every part is declared after the parts it holds on to, so the parts are built in that order and
-    taken down in the reverse order. It holds only views and input: the processor owns everything the
-    sound needs, so closing the window does not affect playback.
+    The plugin window hosts the graph workspace in a scaled view. It restores the graph when
+    the host loads a patch, follows playback on each display frame and attaches keyboard commands
+    to the enclosing window. It opens the rules, settings and ornament windows and releases them
+    before the workspace and its look-and-feel go away. The processor owns everything playback
+    needs while the editor is closed.
 */
 
 class SequenceTreeAudioProcessorEditor  : public juce::AudioProcessorEditor
@@ -47,22 +31,10 @@ public:
     void resized() override;
 
     void parentHierarchyChanged() override;
+    void modifierKeysChanged   (const juce::ModifierKeys& modifiers) override;
 
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
-    juce::Component              workspace;
-    GraphDocument                graphDocument;
-    NotePreviewGestures          notePreviewGestures;
-    NodeCanvas                   nodeCanvas;
-    NodeController               nodeController;
-    ArsNovaUI::DynamicPort       port;
-
-    TraversalMenu traversalMenu;
-    NodeMenu      nodeMenu;
-
-    MenuArea    menuArea;
-    Titlebar    titleBar;
-    BottomBar   bottomBar;
-    CanvasFrame canvasFrame;
+    EditorWorkspace              workspace;
 
 private:
 
@@ -91,15 +63,10 @@ private:
 
     juce::Component::SafePointer<juce::Component> keyListenerTarget;
 
-    int menuWidth = 0;
-
-    const int minimumMenuWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * (MenuArea::menuBarWidthRatio + MenuArea::resizerWidthRatio));
-
     static constexpr int seedWidth  = 682;
     static constexpr int seedHeight = 500;
 
     static constexpr int maximumWindowSide = 8192;
-    static constexpr int barCanvasGap      = ArsNovaUI::Theme::windowGutter;
 
     static constexpr int horizontalGutterCount = 3;
     static constexpr int verticalGutterCount   = 2;

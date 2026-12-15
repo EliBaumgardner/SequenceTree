@@ -121,7 +121,7 @@ static DragScene makeDragScene(int treeNodes)
 
     editor.setSize(editorWidth, editorHeight);
 
-    const juce::Point<int> treeOrigin       = visibleWorldOrigin(editor.nodeCanvas);
+    const juce::Point<int> treeOrigin       = visibleWorldOrigin(editor.workspace.nodeCanvas);
     const int              treeRows         = treeNodes / gridColumns + 1;
     const int              treeWidth        = gridColumns * gridSpacing;
     const int              treeHeight       = treeRows * gridSpacing;
@@ -149,12 +149,12 @@ static DragScene makeDragScene(int treeNodes)
     }
 
     for (std::size_t index = crossRootEvery - 1; index < scene.treeIds.size(); index += crossRootEvery) {
-        editor.graphDocument.connect(scene.treeIds[index], scene.neighbourIds.front(), ArsNovaUI::CanvasDocument::ConnectionGesture::NodeOntoRoot);
+        editor.workspace.graphDocument.connect(scene.treeIds[index], scene.neighbourIds.front(), ArsNovaUI::CanvasDocument::ConnectionGesture::NodeOntoRoot);
     }
 
     rebuildAndPublish(*scene.processor);
 
-    editor.nodeCanvas.handleAsyncUpdate();
+    editor.workspace.nodeCanvas.handleAsyncUpdate();
 
     scene.processor->document.undoManager.clearUndoHistory();
 
@@ -204,7 +204,7 @@ static DragFrameTime timeDragFrame(SequenceTreeAudioProcessorEditor& editor, Dra
 
     const double frameStart = juce::Time::getMillisecondCounterHiRes();
 
-    editor.nodeController.mouseDrag(drag);
+    editor.workspace.nodeController.mouseDrag(drag);
 
     const double gestureEnd = juce::Time::getMillisecondCounterHiRes();
 
@@ -216,7 +216,7 @@ static DragFrameTime timeDragFrame(SequenceTreeAudioProcessorEditor& editor, Dra
 
     const double audioEnd = juce::Time::getMillisecondCounterHiRes();
 
-    editor.nodeCanvas.handleAsyncUpdate();
+    editor.workspace.nodeCanvas.handleAsyncUpdate();
 
     const double canvasUpdateEnd = juce::Time::getMillisecondCounterHiRes();
 
@@ -236,7 +236,7 @@ static DragPhaseTimes dragAcrossFrames(DragScene& scene, bool playing)
     SequenceTreeAudioProcessor&       processor = *scene.processor;
     SequenceTreeAudioProcessorEditor& editor    = dynamic_cast<SequenceTreeAudioProcessorEditor&>(*scene.openedEditor);
 
-    ArsNovaUI::CanvasNode* const rootNode = editor.nodeCanvas.nodeManager.find(scene.treeIds.front());
+    ArsNovaUI::CanvasNode* const rootNode = editor.workspace.nodeCanvas.nodeManager.find(scene.treeIds.front());
 
     REQUIRE(rootNode != nullptr);
 
@@ -259,7 +259,7 @@ static DragPhaseTimes dragAcrossFrames(DragScene& scene, bool playing)
 
     rig.playback.play(warmupBlocks);
 
-    editor.nodeCanvas.handleAsyncUpdate();
+    editor.workspace.nodeCanvas.handleAsyncUpdate();
 
     for (int frame = 0; frame < warmupFrames + stillFrames; ++frame) {
         const double stillPaint = timeEditorPaint(editor, rig.frameImage);
@@ -269,7 +269,7 @@ static DragPhaseTimes dragAcrossFrames(DragScene& scene, bool playing)
         }
     }
 
-    editor.nodeController.mouseDown(dragEventOn(*rootNode, pressPoint, pressPoint));
+    editor.workspace.nodeController.mouseDown(dragEventOn(*rootNode, pressPoint, pressPoint));
 
     for (int frame = 0; frame < warmupFrames + measuredFrames; ++frame) {
         float step = -dragStepPixels;
@@ -299,7 +299,7 @@ static DragPhaseTimes dragAcrossFrames(DragScene& scene, bool playing)
 
     const juce::Point<float> releasePoint = pressPoint + juce::Point<float>(cursorOffset, 0.0f);
 
-    editor.nodeController.mouseUp(dragEventOn(*rootNode, releasePoint, pressPoint));
+    editor.workspace.nodeController.mouseUp(dragEventOn(*rootNode, releasePoint, pressPoint));
 
     processor.releaseResources();
     processor.setPlayHead(nullptr);

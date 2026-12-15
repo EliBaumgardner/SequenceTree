@@ -2,7 +2,7 @@
 
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
 #include "Processor/Document/StateJson.h"
 #include "Support/GraphBuilders.h"

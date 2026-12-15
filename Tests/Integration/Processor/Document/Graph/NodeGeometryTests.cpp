@@ -2,8 +2,8 @@
 
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include "Core/Traversal/TraversalLogic.h"
 #include "Processor/Document/Graph/NodeFactory.h"

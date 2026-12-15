@@ -1,9 +1,9 @@
 #include "TraversalRulesWindow.h"
 #include <ArsNovaUI/Theme/IconLibrary.h>
-#include "Processor/PluginDocument.h"
-#include "Processor/Document/TraversalRuleState.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/PluginDocument.h"
+#include "Processor/Document/Rules/TraversalRuleState.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 

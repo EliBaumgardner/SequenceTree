@@ -5,7 +5,7 @@
 #include <ArsNovaUI/Buttons/ButtonPane.h>
 #include <ArsNovaUI/Terminal/TerminalView.h>
 
-#include "Processor/Document/ProjectWorkspaceSync.h"
+#include "Processor/Document/Rules/ProjectWorkspaceSync.h"
 
 #include <functional>
 

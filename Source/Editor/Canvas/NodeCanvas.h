@@ -8,12 +8,13 @@
 
 #include "Editor/Nodes/Node.h"
 #include "NodeArrowCanvas.h"
-#include "Editor/Canvas/Gestures/CanvasToolHandler.h"
+#include "Editor/Canvas/Tools/CanvasToolHandler.h"
 #include "Editor/Paint/ValueField.h"
 #include "AudioCommandDrainer.h"
 #include "Editor/Encapsulation/EncapsulationView.h"
+#include "Editor/Arrows/DurationArrowView.h"
 #include "Editor/Ornaments/Marks/OrnamentMarks.h"
-#include "GridMultiplier.h"
+#include <ArsNovaUI/Canvas/GridMultiplier.h>
 #include "Core/Model/ArrowInfo.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
@@ -24,9 +25,9 @@
     when it is left so the tool can set its own cursor. It is
     also where playback becomes visible: it applies the audio thread's commands, lighting nodes and
     running the progress along arrows, and pauses that progress when playback stops. The grid, the
-    paint glow, the group view and the ornament marks are parts it owns.
+    paint glow, the group view, the duration arrow and the ornament marks are parts it owns.
 
-    NodeController routes the mouse to it; the editor and the bars hold it by reference.
+    EditorWorkspace owns it. NodeController routes mouse input to it and the bars hold it by reference.
 */
 
 class RootNode;
@@ -68,7 +69,6 @@ public:
     void resetTrail         (int trailId);
     void fadeFlagArrows     (juce::Point<float> cursor);
     void clearHighlights    ();
-    void clearOutlines      ();
 
     void resetAllProgress ();
     void pauseAllProgress ();
@@ -102,10 +102,13 @@ public:
 
     static constexpr float flagProximityRadius = 28.0f;
 
-    ValueField valueField { *this };
+    ValueField valueField { *this, graphState };
 
     AudioCommandDrainer drainer;
-    EncapsulationView   encapsulationView;
-    OrnamentMarks       ornamentMarks;
-    GridMultiplier      gridMultiplier;
+
+    EncapsulationView encapsulationView;
+    DurationArrowView durationArrowView;
+
+    OrnamentMarks  ornamentMarks;
+    ArsNovaUI::GridMultiplier gridMultiplier;
 };

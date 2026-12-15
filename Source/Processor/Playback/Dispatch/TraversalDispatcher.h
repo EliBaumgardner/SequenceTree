@@ -2,11 +2,13 @@
 
 #include "Core/Traversal/TraversalPool.h"
 #include "Processor/Channels/AudioUIBridge.h"
-#include "Processor/Playback/DispatchContext.h"
-#include "Processor/Playback/NoteScheduler.h"
+#include "DispatchContext.h"
+#include "NoteScheduler.h"
 #include "ChordScheduler.h"
 #include "CrossRootScheduler.h"
 #include "FlagScheduler.h"
+#include "NoteDispatch.h"
+#include "NotePlan.h"
 #include "TraversalDisplay.h"
 #include "TraversalStepper.h"
 
@@ -44,6 +46,8 @@ public:
 private:
 
     void stepTraversal(TraversalPool::Instance& instance, int runId, const DispatchContext& context, double expiryTime);
+
+    bool scheduleNoteSound(const NoteDispatch& dispatch, const NotePlan& plan, const NoteScheduler::NoteTiming& stepTiming, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     static constexpr int maxDispatchDepth = 32;
     int dispatchDepth = 0;

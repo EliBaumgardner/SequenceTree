@@ -2,7 +2,7 @@
 
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include "Core/Traversal/TraversalLogic.h"
 #include "Core/Traversal/TraversalPool.h"
@@ -12,44 +12,6 @@
 
 #include <vector>
 #include <algorithm>
-
-static void addEveryPlaybackMechanic(SequenceTreeAudioProcessor& processor)
-{
-    constexpr int flagTraversalType = 2;
-
-    GraphState& graph = processor.document.graphState;
-
-    NodeFactory factory(graph, nullptr);
-
-    const int rootId      = createRoot(graph, 0, 0);
-    const int hostId      = createChild(graph, rootId, 200, 0);
-    const int stepId      = createChild(graph, hostId, 440, 0);
-    const int chordId     = createChild(graph, hostId, 200, 160);
-    const int otherRootId = createRoot(graph, 0, 1200);
-    const int otherStepId = createChild(graph, otherRootId, 240, 1200);
-
-    const juce::ValueTree alternative   = factory.createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 300, 25 });
-    const juce::ValueTree flag          = factory.createTraversalFlagNode(stepId, NodeInfo::Position { 600, 0, 25 });
-    const juce::ValueTree modulatorRoot = factory.createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 400, 25 });
-
-    const int alternativeId   = alternative.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
-    factory.createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 200, 400, 25 });
-    factory.createDanglingArrow(graph.getNode(stepId), { 200, 0 }, ArrowInfo::Settings {});
-
-    graph.connectNodes(stepId, otherRootId, nullptr);
-
-    juce::ValueTree(flag).setProperty(ValueTreeIdentifiers::TraversalFlagValue, flagTraversalType, nullptr);
-
-    setNodePitch(graph, hostId, 62);
-    setNodePitch(graph, stepId, 64);
-    setNodePitch(graph, chordId, 67);
-    setNodePitch(graph, alternativeId, 69);
-    setNodePitch(graph, otherStepId, 71);
-
-    rebuildAndPublish(processor);
-}
 
 TEST_CASE("a graph with a chord, an alternative, a modulator, a flag, a dangling arrow and a cross root tree connection plays the notes it played before the dispatcher was split", "[graph][playback][parity]")
 {
@@ -268,7 +230,7 @@ TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes 
     context.graphGeneration  = snapshot->generation;
     budget.blockBytes        = 0;
     session.renderingOffline = true;
-    session.beginReplay(context, replaySamples);
+    session.beginReplay(context, replaySamples, true);
     session.continueReplay(context, blockSize, true);
 
     REQUIRE(session.playback == TraversalSession::Playback::Live);
@@ -328,6 +290,109 @@ TEST_CASE("starting the host after a replay made while it was stopped plays on f
 
     CHECK(session.playback == TraversalSession::Playback::Live);
     CHECK(resumedRunIds == replayedRunIds);
+}
+
+TEST_CASE("starting the host after it was stopped and moved back to the start plays the first root's note at once", "[playback]")
+{
+    constexpr int blockSize    = 512;
+    constexpr int playedBlocks = 100;
+
+    constexpr double sampleRate = 48000.0;
+    constexpr double hostBpm    = 120.0;
+    constexpr double startPpq   = 0.0;
+
+    constexpr float syncedToHost = 1.0f;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, blockSize);
+
+    std::vector<int> pitchesAtStart;
+
+    addPlayedChain(processor);
+
+    const GraphSnapshot::NodeMap& nodes = *processor.snapshots.getPublished()->globalNodes;
+
+    const int rootPitch = nodes.find(nodes.startRootId)->notes.front().pitch;
+
+    processor.hostSyncParameter.store(syncedToHost);
+
+    host.playHead.position.setIsPlaying(true);
+    host.playHead.position.setBpm(hostBpm);
+
+    processor.setPlayHead(&host.playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    host.midi.ensureSize(NoteBudget::hostReserveBytes);
+
+    host.play(playedBlocks);
+
+    host.playHead.position.setIsPlaying(false);
+
+    host.play(1);
+
+    host.ppq = startPpq;
+
+    host.play(1);
+
+    host.playHead.position.setIsPlaying(true);
+
+    host.play(1);
+
+    for (const auto event : host.midi) {
+        const juce::MidiMessage message = event.getMessage();
+
+        if (message.isNoteOn() && event.samplePosition == 0) {
+            pitchesAtStart.push_back(message.getNoteNumber());
+        }
+    }
+
+    processor.setPlayHead(nullptr);
+
+    CHECK(pitchesAtStart == std::vector<int> { rootPitch });
+}
+
+TEST_CASE("resuming after a pause sends nothing for a note whose node was deleted while paused", "[playback]")
+{
+    constexpr int deletedNodeId = 1;
+    constexpr int noteDuration  = 1000;
+    constexpr int blockSize     = 512;
+
+    constexpr double sampleRate = 48000.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    TraversalSession& session      = processor.playback.traversalSession;
+    EventManager&     eventManager = processor.playback.eventManager;
+
+    TraversalPool pool(1, 1);
+
+    juce::MidiBuffer midi;
+
+    GraphSnapshot::NodeMap nodesAfterDelete;
+
+    GraphSnapshot::Node deletedNode;
+
+    NoteScheduler::NoteTiming timing;
+
+    NoteScheduler::NoteVoicing voicing;
+
+    const DispatchContext resumedBlock { nodesAfterDelete, pool, midi, sampleRate };
+
+    deletedNode.nodeID = deletedNodeId;
+    timing.duration    = noteDuration;
+
+    eventManager.scheduler.scheduleNote(deletedNode, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, resumedBlock, voicing);
+
+    session.suspendActiveNotes(midi);
+
+    midi.clear();
+
+    session.resumeSuspendedNotes(resumedBlock);
+
+    eventManager.processEvents(blockSize, resumedBlock);
+
+    CHECK(midi.getNumEvents() == 0);
 }
 
 TEST_CASE("a note whose node is deleted after its first block is ended by the first block that plays the changed graph", "[audio]")

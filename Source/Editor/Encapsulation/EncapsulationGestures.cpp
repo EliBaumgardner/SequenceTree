@@ -1,15 +1,16 @@
 #include "EncapsulationGestures.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Editor/Canvas/NodeCanvas.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "EncapsulationView.h"
 #include "Editor/Nodes/Node.h"
 #include "Encapsulator.h"
 #include "Processor/Document/Graph/NodeFactory.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
-EncapsulationGestures::EncapsulationGestures(NodeCanvas& nodeCanvas, GraphState& graphState, juce::UndoManager& undoManager)
-    : nodeCanvas (nodeCanvas),
+EncapsulationGestures::EncapsulationGestures(ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view, GraphState& graphState, juce::UndoManager& undoManager)
+    : nodeManager(nodeManager),
+      view       (view),
       graphState (graphState),
       undoManager(undoManager)
 {
@@ -33,7 +34,7 @@ bool EncapsulationGestures::respondToToolMouse(const juce::MouseEvent& event, Mo
     const bool playsNotes = NodeInfo::kindTraits[static_cast<int>(clickedNode->nodeType)].playsNotes;
 
     if (clickedNode->nodeType == NodeInfo::Kind::Encapsulator) {
-        nodeCanvas.clearOutlines();
+        view.clearOutlines();
 
         spanAnchorNodeId = -1;
 
@@ -55,7 +56,7 @@ bool EncapsulationGestures::respondToToolMouse(const juce::MouseEvent& event, Mo
     const int anchorRootId = anchor.rootNodeId;
 
     if (spanAnchorNodeId < 0 || anchorRootId != nodeRootId) {
-        nodeCanvas.clearOutlines();
+        view.clearOutlines();
 
         spanAnchorNodeId        = nodeId;
         clickedNode->isOutlined = true;
@@ -73,7 +74,7 @@ bool EncapsulationGestures::respondToToolMouse(const juce::MouseEvent& event, Mo
         return true;
     }
 
-    nodeCanvas.clearOutlines();
+    view.clearOutlines();
 
     undoManager.beginNewTransaction();
 
@@ -87,7 +88,7 @@ bool EncapsulationGestures::toggleEncapsulationExpansion(Node& node)
     const int nodeId = node.nodeId;
 
     if (node.nodeType == NodeInfo::Kind::Encapsulator) {
-        nodeCanvas.encapsulationView.expand(nodeId);
+        view.expand(nodeId);
         return true;
     }
 
@@ -95,7 +96,7 @@ bool EncapsulationGestures::toggleEncapsulationExpansion(Node& node)
 
     const int owningEncapsulatorId = properties.encapsulatorId;
 
-    auto* const owningEncapsulator = dynamic_cast<Encapsulator*>(nodeCanvas.nodeManager.find(owningEncapsulatorId));
+    auto* const owningEncapsulator = dynamic_cast<Encapsulator*>(nodeManager.find(owningEncapsulatorId));
 
     if (owningEncapsulator == nullptr || ! owningEncapsulator->isExpanded || owningEncapsulator->memberNodeIds.empty()) {
         return false;
@@ -108,11 +109,11 @@ bool EncapsulationGestures::toggleEncapsulationExpansion(Node& node)
         return false;
     }
 
-    nodeCanvas.encapsulationView.collapse(owningEncapsulatorId);
+    view.collapse(owningEncapsulatorId);
     return true;
 }
 
-void EncapsulationGestures::switchTool(NodeCanvas& canvas, ToolSwitch toolSwitch)
+void EncapsulationGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwitch)
 {
     if (toolSwitch == ToolSwitch::Left) {
         spanAnchorNodeId = -1;
@@ -131,7 +132,7 @@ void EncapsulationGestures::adoptCreatedChild(int parentNodeId, const juce::Valu
 
     const int owningEncapsulatorId = parent.encapsulatorId;
 
-    auto* const owningEncapsulator = dynamic_cast<Encapsulator*>(nodeCanvas.nodeManager.find(owningEncapsulatorId));
+    auto* const owningEncapsulator = dynamic_cast<Encapsulator*>(nodeManager.find(owningEncapsulatorId));
 
     if (owningEncapsulator == nullptr || ! owningEncapsulator->isExpanded || owningEncapsulator->memberNodeIds.empty()) {
         return;

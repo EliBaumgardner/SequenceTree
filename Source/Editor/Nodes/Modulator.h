@@ -9,8 +9,6 @@
     and arrows stop at the edge of the square. NodeManager creates it for every kind of modulator.
 */
 
-class NodeCanvas;
-
 class Modulator : public Node
 {
 public:

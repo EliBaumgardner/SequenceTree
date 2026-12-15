@@ -1,8 +1,8 @@
 #include "RuleTreeView.h"
 #include <ArsNovaUI/Theme/IconLibrary.h>
-#include "Processor/Document/TraversalRuleState.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Rules/TraversalRuleState.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include <ArsNovaUI/Menus/ContextMenu.h>
 #include <ArsNovaUI/Menus/Dialog.h>
@@ -424,17 +424,17 @@ void RuleTreeView::showRowMenu(int itemIndex)
     }
 
     if (itemIndex >= 0 && item.kind == RuleItemKind::Rule) {
-        menu.addItem("open", ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { onRuleOpened(item.id); });
+        menu.addItem("open",      ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { onRuleOpened(item.id); });
         menu.addItem("make live", ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { onRuleMadeLive(item.id); }, item.id != liveRuleId);
         menu.addSeparator();
     }
 
-    menu.addItem("new rule", ArsNovaUI::ContextMenu::ItemKind::Action, [this, targetFolder] { onRuleAdded(targetFolder); });
+    menu.addItem("new rule",   ArsNovaUI::ContextMenu::ItemKind::Action, [this, targetFolder] { onRuleAdded(targetFolder); });
     menu.addItem("new folder", ArsNovaUI::ContextMenu::ItemKind::Action, [this, targetFolder] { addFolder(targetFolder); });
 
     if (itemIndex >= 0) {
         menu.addSeparator();
-        menu.addItem("rename", ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { beginRename(item.kind, item.id); });
+        menu.addItem("rename",    ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { beginRename(item.kind, item.id); });
         menu.addItem("delete...", ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { confirmRemoval(item); });
     }
 
@@ -453,8 +453,7 @@ void RuleTreeView::confirmRemoval(const RuleTreeItem& item)
 
     const bool holdsLiveRule = kind == RuleItemKind::Folder && traversalRuleState.isInsideFolder(traversalRuleState.folderOfRule(liveRuleId), id);
 
-    const RuleProperties rule(traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, id));
-
+    const RuleProperties   rule  (traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, id));
     const FolderProperties folder(traversalRuleState.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, id));
 
     juce::String name = rule.ruleName;

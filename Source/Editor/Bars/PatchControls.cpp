@@ -1,12 +1,12 @@
 #include "PatchControls.h"
 #include <ArsNovaUI/Theme/IconLibrary.h>
-#include "Processor/Document/TypedProperties.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include <ArsNovaUI/Menus/ContextMenu.h>
 #include <ArsNovaUI/Menus/Dialog.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/StateJson.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueTree patch, const juce::File& patchFolder)
     : processor  (processor),

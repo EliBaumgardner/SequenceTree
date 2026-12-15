@@ -2,15 +2,18 @@
 
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
+#include "Processor/Document/Graph/ArrowBindingOps.h"
 #include "Processor/Document/Graph/NodeFactory.h"
 #include "Processor/Document/Ornaments/OrnamentLibraries.h"
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
 #include "Core/Traversal/TraversalPool.h"
 #include "Support/ProcessorHarness.h"
+#include "Support/GraphBuilders.h"
 
 #include <string>
+#include <vector>
 
 static juce::ValueTree buildOrnamentedGraph(SequenceTreeAudioProcessor& processor)
 {
@@ -736,4 +739,85 @@ TEST_CASE("processBlock stays realtime-safe while a script turns text into numbe
 
     REQUIRE(host.noteOns > 0);
     REQUIRE(faultCount == 0);
+}
+
+TEST_CASE("processBlock stays realtime-safe through flags, alternatives, groups, tree jumps, dangling arrows, a note preview, offline rendering and the note-offs a release leaves", "[realtime][preview]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double hostBpm    = 120.0;
+    constexpr double jumpedPpq  = 32.0;
+
+    constexpr int blockSize     = 512;
+    constexpr int playedBlocks  = 200;
+    constexpr int previewVisits = 3;
+
+    constexpr int groupedX   = 360;
+    constexpr int groupedY   = 1200;
+    constexpr int groupLoops = 3;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, blockSize);
+
+    GraphState&       graph   = processor.document.graphState;
+    TraversalSession& session = processor.playback.traversalSession;
+
+    const PlaybackMechanicIds mechanics = addEveryPlaybackMechanic(processor);
+
+    const juce::ValueTree jumpArrow = graph.getConnection(mechanics.stepId, mechanics.otherRootId);
+
+    const int groupedId = createChild(graph, mechanics.otherStepId, groupedX, groupedY);
+
+    const std::vector<int> groupMembers { mechanics.otherStepId, groupedId };
+
+    ArrowInfo::Settings jumpInfo = ArrowBindingOps::getArrowInfo(jumpArrow);
+
+    jumpInfo.type = ArrowInfo::Type::Traversal;
+
+    ArrowBindingOps::setArrowInfo(jumpArrow, jumpInfo, nullptr);
+
+    NodeFactory(graph, nullptr).createEncapsulator(groupMembers);
+
+    graph.getNode(mechanics.otherStepId).setProperty(ValueTreeIdentifiers::SubLoopCountLimit, groupLoops, nullptr);
+
+    processor.rtGraphBuilder.rebuildAllGraphs();
+
+    host.playHead.position.setIsPlaying(true);
+    host.playHead.position.setBpm(hostBpm);
+
+    processor.setPlayHead(&host.playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    host.midi.ensureSize(NoteBudget::hostReserveBytes);
+
+    host.play(playedBlocks);
+
+    session.previewToolActive.store(true);
+
+    session.previewRequests.push({ EditorCommands::Preview::Kind::Start, mechanics.hostId, previewVisits, TraversalInfo::Settings {}, false });
+
+    host.play(playedBlocks);
+
+    session.previewToolActive.store(false);
+
+    session.previewRequests.push({ .kind = EditorCommands::Preview::Kind::Stop });
+
+    host.play(playedBlocks);
+
+    processor.setNonRealtime(true);
+
+    host.ppq = jumpedPpq;
+
+    host.play(playedBlocks);
+
+    processor.setNonRealtime(false);
+    processor.releaseResources();
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    host.play(playedBlocks);
+
+    processor.releaseResources();
+    processor.setPlayHead(nullptr);
+
+    REQUIRE(host.noteOns > 0);
 }

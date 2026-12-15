@@ -3,7 +3,7 @@
 #include <ArsNovaUI/Editors/FilePage.h>
 #include "Editor/Rules/TraversalRulesWindow.h"
 #include "Editor/Rules/BottomPanel/RulesBottomPanel.h"
-#include "Processor/Document/TraversalRuleState.h"
+#include "Processor/Document/Rules/TraversalRuleState.h"
 #include "Processor/PluginProcessor.h"
 #include "Support/ProcessorHarness.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>

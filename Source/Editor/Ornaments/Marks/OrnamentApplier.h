@@ -1,7 +1,8 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include "Editor/Canvas/Gestures/CanvasToolHandler.h"
+#include <functional>
+#include "Editor/Canvas/Tools/CanvasToolHandler.h"
 
 /*
     The ornament tool on the graph canvas: a click on a node puts the active ornament on it, unless
@@ -12,7 +13,6 @@
     NodeController routes to it.
 */
 
-class NodeCanvas;
 class OrnamentLibraries;
 class OrnamentMarkView;
 
@@ -20,16 +20,17 @@ class OrnamentApplier : public CanvasToolHandler
 {
 public:
 
-    OrnamentApplier(NodeCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager);
+    OrnamentApplier(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager);
 
     bool respondToToolMouse(const juce::MouseEvent& event, MouseAction action) override;
 
-    void switchTool        (NodeCanvas& canvas, ToolSwitch toolSwitch) override;
+    void switchTool        (juce::Component& canvas, ToolSwitch toolSwitch) override;
     void respondToMarkClick(const juce::MouseEvent& event, OrnamentMarkView& markView);
+
+    std::function<void()> onDismiss;
 
 private:
 
-    NodeCanvas&        nodeCanvas;
     OrnamentLibraries& ornamentLibraries;
     juce::UndoManager& undoManager;
 };

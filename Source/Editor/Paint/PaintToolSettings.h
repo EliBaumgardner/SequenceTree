@@ -3,7 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <ArsNovaUI/Menus/ColourSelector.h>
 #include <ArsNovaUI/Editors/CaptionLabel.h>
-#include "Editor/Bars/MenuFieldRow.h"
+#include <ArsNovaUI/Menus/MenuFieldRow.h>
 #include "ValueField.h"
 
 /*
@@ -12,18 +12,17 @@
     BottomBar owns it and opens it from a right-click on the paint button.
 */
 
-class NodeCanvas;
 
 class PaintToolSettings : public juce::Component
 {
 public:
 
-    PaintToolSettings(NodeCanvas& nodeCanvas, juce::ValueTree colourPresets, juce::UndoManager& undoManager);
+    PaintToolSettings(ValueField& valueField, juce::ValueTree colourPresets, juce::UndoManager& undoManager);
 
     void paint(juce::Graphics& graphics) override;
     void resized () override;
 
-    void configureValueFields(ValueField& valueField, float brushFlow);
+    void configureValueFields(float brushFlow);
     void setPaintMode        (ValueField::PaintLayer layer);
     void componentCallBack   ();
 
@@ -39,7 +38,7 @@ public:
     static constexpr int rowCount   = 3;
     static constexpr int menuHeight = rowCount * ArsNovaUI::Theme::popupMenuItemHeight;
 
-    NodeCanvas& nodeCanvas;
+    ValueField& valueField;
 
     juce::Colour pitchColour    = juce::Colours::red;
     juce::Colour velocityColour = juce::Colours::green;
@@ -50,6 +49,6 @@ public:
     ArsNovaUI::CaptionLabel   colourLabel;
     ArsNovaUI::ColourSelector colourSelector;
 
-    MenuFieldRow sizeField;
-    MenuFieldRow flowField;
+    ArsNovaUI::MenuFieldRow sizeField;
+    ArsNovaUI::MenuFieldRow flowField;
 };

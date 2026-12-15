@@ -2,7 +2,7 @@
 
 #include "Processor/PluginProcessor.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include "Core/Traversal/TraversalLogic.h"
 #include "Core/Traversal/TraversalPool.h"
@@ -178,6 +178,45 @@ TEST_CASE("a script's pitch and velocity reach a node that holds no notes of its
 
     CHECK(scheduler.activeNotes.back().event.pitch == scriptPitch);
     CHECK(scheduler.activeNotes.back().event.velocity == scriptVelocity);
+}
+
+TEST_CASE("a note a script plays at velocity 0 sends no MIDI, neither as it starts nor as it ends", "[playback]")
+{
+    constexpr int playedNodeId  = 1;
+    constexpr int mutedVelocity = 0;
+    constexpr int noteDuration  = 1000;
+
+    constexpr double sampleRate = 48000.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    NoteScheduler& scheduler = processor.playback.eventManager.scheduler;
+
+    TraversalPool pool(1, 1);
+
+    juce::MidiBuffer midi;
+
+    GraphSnapshot::NodeMap nodes;
+
+    GraphSnapshot::Node node;
+
+    NoteScheduler::NoteTiming timing;
+
+    NoteScheduler::NoteVoicing voicing;
+
+    const DispatchContext context { nodes, pool, midi, sampleRate };
+
+    node.nodeID              = playedNodeId;
+    timing.duration          = noteDuration;
+    voicing.velocityOverride = mutedVelocity;
+
+    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, context, voicing);
+
+    scheduler.nextToExpire();
+
+    scheduler.expireNext(midi, 0);
+
+    CHECK(midi.getNumEvents() == 0);
 }
 
 TEST_CASE("a note a script played on another node repeats that node, not the node the walk stands on", "[playback]")

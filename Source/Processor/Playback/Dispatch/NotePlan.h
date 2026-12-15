@@ -1,10 +1,10 @@
 #pragma once
 
 #include "Core/Model/GraphSnapshot.h"
-#include "Core/Traversal/ScriptRun.h"
+#include "Core/Script/ScriptRun.h"
 #include "Core/Traversal/TraversalLogic.h"
-#include "Processor/Playback/DispatchContext.h"
-#include "Processor/Playback/NoteScheduler.h"
+#include "DispatchContext.h"
+#include "NoteScheduler.h"
 
 /*
     The worked-out shape of one note before it is played: how long it lasts, how far it is
@@ -15,7 +15,9 @@
 
     The duration a node plays for and the channel, transpose and velocity a traversal gives a note
     are worked out here too, because chords, cross root tree connections and scripts that ask how
-    long a node lasts need the same answer the walk itself plays.
+    long a node lasts need the same answer the walk itself plays. The arrow that gives the duration
+    also gives the share of it the note sounds for, so the note can end before the walk moves on,
+    or ring past it, while the walk keeps the full duration.
 
     TraversalDispatcher makes one for each note it plays, on the audio thread. Making one may let
     the walk decide its next modulator step, so it is made once per note and never to look ahead.
@@ -25,12 +27,21 @@ class NotePlan
 {
 public:
 
+    struct ArrowTiming;
+
     NotePlan(const GraphSnapshot::Node& node, const DispatchContext& context, TraversalLogic& traversalLogic, const ScriptNote& scriptNote) noexcept [[clang::nonblocking]];
 
-    static int resolveDuration(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget, int lastTargetId, const GraphSnapshot::NodeMap& nodes,
-                               int danglingIndex) noexcept [[clang::nonblocking]];
+    static ArrowTiming resolveDuration(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget, int lastTargetId, const GraphSnapshot::NodeMap& nodes,
+                                       int danglingIndex) noexcept [[clang::nonblocking]];
 
     static void applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, const TraversalInfo::Settings& traversal, const DispatchContext& context, int transpose) noexcept [[clang::nonblocking]];
+
+    struct ArrowTiming
+    {
+        int duration = NodeInfo::defaultNoteDurationMs;
+
+        double durationRatio = ArrowInfo::defaultDurationRatio;
+    };
 
     const GraphSnapshot::Node* modulatorNode            = nullptr;
     const GraphSnapshot::Node* nextTarget               = nullptr;
@@ -38,10 +49,14 @@ public:
     const GraphSnapshot::Node* alternativeNode          = nullptr;
     const GraphSnapshot::Node* alternativeModulatorNode = nullptr;
 
-    int duration                 = 0;
-    int transpose                = 0;
-    int scriptTranspose          = 0;
-    int nodeCount                = 1;
+    int duration         = 0;
+    int soundingDuration = 0;
+
+    int transpose       = 0;
+    int scriptTranspose = 0;
+
+    int nodeCount = 1;
+
     int danglingIndex            = -1;
     int alternativeDanglingIndex = -1;
     int modulatorDanglingIndex   = -1;
@@ -57,4 +72,6 @@ private:
     void scaleByModulator(TraversalLogic& traversalLogic, const GraphSnapshot::NodeMap& nodes);
 
     static double traversalTempoMultiplier(const TraversalLogic& traversalLogic, const DispatchContext& context);
+
+    static void fillTimingToNext(const GraphSnapshot::Node& node, ArrowTiming& connectionTiming, const GraphSnapshot::Node* nextTarget) noexcept [[clang::nonblocking]];
 };

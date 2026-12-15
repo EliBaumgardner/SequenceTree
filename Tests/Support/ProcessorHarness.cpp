@@ -4,6 +4,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Processor/AudioModel/RTGraphBuilder.h"
+#include "Processor/Document/Graph/NodeFactory.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
+#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 juce::Optional<juce::AudioPlayHead::PositionInfo> HostPlayHead::getPosition() const
 {
@@ -128,4 +131,44 @@ void addPlayedChain(SequenceTreeAudioProcessor& processor)
     createChild(graph, firstId, 220, 0);
 
     rebuildAndPublish(processor);
+}
+
+PlaybackMechanicIds addEveryPlaybackMechanic(SequenceTreeAudioProcessor& processor)
+{
+    constexpr int flagTraversalType = 2;
+
+    GraphState& graph = processor.document.graphState;
+
+    NodeFactory factory(graph, nullptr);
+
+    const int rootId      = createRoot(graph, 0, 0);
+    const int hostId      = createChild(graph, rootId, 200, 0);
+    const int stepId      = createChild(graph, hostId, 440, 0);
+    const int chordId     = createChild(graph, hostId, 200, 160);
+    const int otherRootId = createRoot(graph, 0, 1200);
+    const int otherStepId = createChild(graph, otherRootId, 240, 1200);
+
+    const juce::ValueTree alternative   = factory.createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 300, 25 });
+    const juce::ValueTree flag          = factory.createTraversalFlagNode(stepId, NodeInfo::Position { 600, 0, 25 });
+    const juce::ValueTree modulatorRoot = factory.createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 400, 25 });
+
+    const int alternativeId   = alternative.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    factory.createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 200, 400, 25 });
+    factory.createDanglingArrow(graph.getNode(stepId), { 200, 0 }, ArrowInfo::Settings {});
+
+    graph.connectNodes(stepId, otherRootId, nullptr);
+
+    juce::ValueTree(flag).setProperty(ValueTreeIdentifiers::TraversalFlagValue, flagTraversalType, nullptr);
+
+    setNodePitch(graph, hostId, 62);
+    setNodePitch(graph, stepId, 64);
+    setNodePitch(graph, chordId, 67);
+    setNodePitch(graph, alternativeId, 69);
+    setNodePitch(graph, otherStepId, 71);
+
+    rebuildAndPublish(processor);
+
+    return { .hostId = hostId, .stepId = stepId, .otherRootId = otherRootId, .otherStepId = otherStepId };
 }

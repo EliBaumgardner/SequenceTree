@@ -1,9 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Core/Script/ScriptCompiler.h"
-#include "Core/Traversal/ScriptBindings.h"
-#include "Core/Traversal/ScriptDeclarations.h"
-#include "Core/Traversal/ScriptRun.h"
+#include "Core/Script/ScriptBindings.h"
+#include "Core/Script/ScriptDeclarations.h"
+#include "Core/Script/ScriptRun.h"
 #include "Support/ScriptFixture.h"
 
 #include <algorithm>

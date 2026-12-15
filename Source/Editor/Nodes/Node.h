@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <functional>
 #include <map>
 #include <set>
 
@@ -19,8 +20,6 @@
     Root nodes, modulators, traversal flags and groups are variations of it. NodeManager creates
     every node, and NodeController routes the mouse to it.
 */
-
-class NodeCanvas;
 
 class Node : public ArsNovaUI::CanvasNode, public juce::SettableTooltipClient
 {
@@ -62,6 +61,8 @@ public:
     static constexpr float nodeValueTextInsetRatio     = 0.167f;
 
     static constexpr int editorAreaBoundsReduction = 3;
+
+    std::function<void(bool)> onHoverChanged;
 
     juce::ValueTree midiNoteData;
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <ArsNovaUI/Canvas/EditCanvas.h>
 #include <map>
 #include <memory>
 
@@ -16,7 +17,6 @@
     NodeCanvas owns it.
 */
 
-class NodeCanvas;
 class Node;
 class OrnamentLibraries;
 
@@ -24,7 +24,7 @@ class OrnamentMarks : private juce::ValueTree::Listener, private juce::Component
 {
 public:
 
-    OrnamentMarks(NodeCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries);
+    OrnamentMarks(ArsNovaUI::EditCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries);
     ~OrnamentMarks() override;
 
     void refresh(Node& node);
@@ -44,8 +44,8 @@ private:
     void place     (Node& node);
     void refreshAll();
 
-    NodeCanvas&        nodeCanvas;
-    OrnamentLibraries& ornamentLibraries;
+    ArsNovaUI::EditCanvas& nodeCanvas;
+    OrnamentLibraries&     ornamentLibraries;
 
     std::map<juce::Component*, std::unique_ptr<OrnamentMarkView>> views;
 };

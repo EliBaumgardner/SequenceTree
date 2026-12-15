@@ -3,7 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 
 juce::ValueTree buildLowerGrace(OrnamentLibraries& libraries, const juce::ValueTree& library)

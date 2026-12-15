@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Traversal/WeightedPick.h"
+#include "Core/Traversal/Choice/WeightedPick.h"
 #include "Support/TraversalShapes.h"
 #include "Support/TraversalWalks.h"
 

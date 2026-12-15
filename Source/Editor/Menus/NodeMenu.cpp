@@ -1,14 +1,13 @@
 #include "NodeMenu.h"
 #include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
-#include "Editor/Canvas/NodeCanvas.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "Editor/Nodes/Node.h"
 
-NodeMenu::NodeMenu(NodeCanvas& nodeCanvas, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
+NodeMenu::NodeMenu(ArsNovaUI::NodeManager& nodeManager, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
     : graphState    (graphState),
       undoManager   (undoManager),
-      nodeManager   (nodeCanvas.nodeManager),
+      nodeManager   (nodeManager),
       colourSelector(colourPresets, undoManager)
 {
     configureMenuControls();

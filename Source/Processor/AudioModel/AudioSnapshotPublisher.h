@@ -3,7 +3,7 @@
 #include "Core/Model/GraphSnapshot.h"
 #include "Core/Script/ScriptCompiler.h"
 #include "Core/Script/ScriptProgram.h"
-#include "Processor/Document/TraversalRuleState.h"
+#include "Processor/Document/Rules/TraversalRuleState.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -71,8 +71,6 @@ public:
     void publish      (std::shared_ptr<Snapshot> snapshot);
     void publishScript(std::shared_ptr<ScriptProgram> script);
     void publishGraphs(std::vector<GraphUpdate> updates);
-
-    void releaseRetiredSnapshots();
 
     ScriptCompileResult publishActiveTraversalRule();
 

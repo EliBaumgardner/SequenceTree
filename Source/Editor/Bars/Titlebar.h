@@ -6,7 +6,7 @@
 #include <ArsNovaUI/Menus/ItemSelector.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include "PatchControls.h"
-#include "MenuFieldRow.h"
+#include <ArsNovaUI/Menus/MenuFieldRow.h>
 #include "Editor/Canvas/Gestures/NodeController.h"
 #include "Editor/Nodes/Node.h"
 
@@ -20,7 +20,7 @@
     sets the tempo multiplier, and right-clicking the note preview tool sets how many notes a
     preview plays and whether it repeats.
 
-    It is drawn as frosted glass over the canvas. PluginEditor owns it.
+    It is drawn as frosted glass over the canvas. EditorWorkspace owns it.
 */
 
 class NodeCanvas;
@@ -79,8 +79,8 @@ private:
 
     ArsNovaUI::ItemSelector displaySelector;
 
-    MenuFieldRow countField;
-    MenuFieldRow tempoField;
+    ArsNovaUI::MenuFieldRow countField;
+    ArsNovaUI::MenuFieldRow tempoField;
 
     ArsNovaUI::IconButton* playButton = nullptr;
     ArsNovaUI::IconButton* syncButton = nullptr;

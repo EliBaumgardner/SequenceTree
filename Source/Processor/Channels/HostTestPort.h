@@ -8,8 +8,8 @@
 
 /*
     A local network port that lets a test script ask the plugin how its host is running it, while
-    the plugin sits inside a DAW. It exists only in debug builds loaded by a DAW JUCE recognises,
-    so the standalone app, the test programs and release builds never open it.
+    the plugin sits inside a DAW. It exists only in debug builds loaded by a DAW JUCE recognises
+    (no standalone apps or release builds)
 
     On construction it listens on the loopback address on a port the system picks, and writes a
     small file naming the plugin, its process and that port into JuceLoader's ports folder, where

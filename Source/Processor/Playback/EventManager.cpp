@@ -116,7 +116,7 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
         scheduler.sendNoteOff(activeNote, context.midiMessages, 0);
         scheduler.removeNote(i);
 
-        if (orphanedRole == NoteScheduler::NoteRole::ChordVoice || orphanedConnectionTrigger) {
+        if (orphanedRole != NoteScheduler::NoteRole::Stepping || orphanedConnectionTrigger) {
             continue;
         }
 
@@ -158,6 +158,10 @@ void EventManager::finishExpiredNote(const NoteScheduler::ActiveNote& expiredNot
             bridge.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, expiredNote.runId);
         }
 
+        return;
+    }
+
+    if (expiredNote.role == NoteScheduler::NoteRole::Voice) {
         return;
     }
 

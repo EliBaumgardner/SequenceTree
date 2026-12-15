@@ -7,7 +7,7 @@
 #include <ArsNovaUI/Editors/ValueEditor.h>
 #include "Editor/Paint/PaintToolSettings.h"
 #include "Editor/Paint/PaintSettingsPane.h"
-#include "Editor/ArrowSettings/BindPane.h"
+#include "Editor/Arrows/BindPane.h"
 #include "Editor/Ornaments/Marks/OrnamentPane.h"
 #include "Editor/Canvas/NodeCanvas.h"
 #include <ArsNovaUI/Buttons/ValueSlider.h>
@@ -17,7 +17,7 @@
 
 #include "Core/Model/ArrowInfo.h"
 #include "Editor/Nodes/Node.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 #include <array>
 
@@ -30,7 +30,7 @@
     multiplier for each bind button. While the
     paint tool is active, its brush settings stay open in a pane above its button instead.
 
-    It is drawn as frosted glass over the canvas. PluginEditor owns it, and the bar adds its brush
+    It is drawn as frosted glass over the canvas. EditorWorkspace owns it, and the bar adds its brush
     pane to its own parent, so the pane can stand above the bar.
 */
 

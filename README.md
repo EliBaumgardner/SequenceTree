@@ -71,7 +71,7 @@ What Shift-drag creates is set by the mode buttons in the title bar: **Node**, *
 | Drag an arrow head | Move the node it points to |
 | Click an arrow's length label | Type an exact length |
 | Ctrl-drag on a node's value | Scrub the value up or down |
-| Right-click an arrow | Arrow menu: allowed traversals, traversal arrow, sync |
+| Right-click an arrow | Arrow menu: allowed traversals, sync |
 | Right-click the canvas | Copy, paste, delete |
 | Shift+right-click | Delete the node or arrow under the cursor |
 | Shift-drag the canvas (arrow mode) | Box-select nodes |

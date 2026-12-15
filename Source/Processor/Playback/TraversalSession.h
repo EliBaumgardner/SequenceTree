@@ -5,7 +5,7 @@
 #include "Core/Traversal/TraversalPool.h"
 #include "Processor/Channels/CommandFifo.h"
 #include "Processor/Channels/EditorCommands.h"
-#include "DispatchContext.h"
+#include "Processor/Playback/Dispatch/DispatchContext.h"
 #include "Processor/Playback/Dispatch/TraversalDispatcher.h"
 #include "Core/Model/GraphSnapshot.h"
 #include "Core/Script/ScriptProgram.h"
@@ -18,7 +18,8 @@
     playback stops and resumes. When the host jumps to a new position, it runs the walks forward silently
     to that point, a share of each  block at a time (all at once when rendering offline), before playing live again.
     A jump made while the host is stopped leaves the walks waiting at the new point, so starting the host plays
-    on from there. The notes of a silent run never count against the room the host's MIDI buffer has.
+    on from there; a jump back to the very start clears them instead, so starting the host begins the walks
+    afresh and their first notes are heard. The notes of a silent run never count against the room the host's MIDI buffer has.
     Note preview runs beside it in a set of traversals of its own, and while the preview tool is in use the live
     traversals stand still, so only the previewed part is heard.
 
@@ -46,8 +47,8 @@ public:
     void restartActiveTraversals(const DispatchContext& context) noexcept [[clang::nonblocking]];
     void syncWithGraph          (const DispatchContext& context) noexcept [[clang::nonblocking]];
 
-    void playPreview(const DispatchContext& context, int numSamples)       noexcept [[clang::nonblocking]];
-    void beginReplay(const DispatchContext& context, double targetSamples) noexcept [[clang::nonblocking]];
+    void playPreview(const DispatchContext& context, int numSamples)                     noexcept [[clang::nonblocking]];
+    void beginReplay(const DispatchContext& context, double targetSamples, bool playing) noexcept [[clang::nonblocking]];
 
     bool startTraversalsFromFirstRoot(const DispatchContext& context)      noexcept [[clang::nonblocking]];
 

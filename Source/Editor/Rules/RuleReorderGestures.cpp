@@ -1,5 +1,5 @@
 #include "RuleReorderGestures.h"
-#include "Processor/Document/TraversalRuleState.h"
+#include "Processor/Document/Rules/TraversalRuleState.h"
 
 RuleReorderGestures::RuleReorderGestures(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : traversalRuleState(traversalRuleState),

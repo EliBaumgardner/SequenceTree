@@ -1,9 +1,8 @@
 #include "PluginProcessor.h"
-#include "Editor/PluginEditor.h"
 
-#include "Processor/Document/TypedProperties.h"
+#include "Processor/Document/Schema/TypedProperties.h"
 #include "Processor/Document/StateJson.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include "Core/Model/ArrowInfo.h"
 #include "Core/Model/NodeInfo.h"
 #include "Core/TrustedNonblocking.h"
@@ -48,8 +47,6 @@ void SequenceTreeAudioProcessor::prepareToPlay (double sampleRate, int samplesPe
 void SequenceTreeAudioProcessor::releaseResources()
 {
     playback.releaseNotes();
-
-    snapshots.releaseRetiredSnapshots();
 }
 
 bool SequenceTreeAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -101,11 +98,6 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     if (! offline) {
         virtualMidiOutput.mirrorBlock(midiMessages, numSamples, playback.tempoInfo.currentSampleRate);
     }
-}
-
-juce::AudioProcessorEditor* SequenceTreeAudioProcessor::createEditor()
-{
-    return new SequenceTreeAudioProcessorEditor (*this);
 }
 
 bool SequenceTreeAudioProcessor::hasEditor() const
@@ -201,6 +193,10 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
 
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
 
+    if (xml == nullptr) {
+        return;
+    }
+
     const juce::String stateText = juce::JSON::toString(StateJson::toVar(*xml));
 
     destData.replaceAll(stateText.toRawUTF8(), stateText.getNumBytesAsUTF8());
@@ -266,8 +262,8 @@ void SequenceTreeAudioProcessor::applyRestoredState()
         }
     }
 
-    if (auto* editor = dynamic_cast<SequenceTreeAudioProcessorEditor*>(getActiveEditor())) {
-        editor->nodeCanvas.rebuildFromNodeMap(document.graphState.nodeMap);
+    if (onStateRestored) {
+        onStateRestored();
     }
 
     document.unsavedChanges.setHasChanges(false);

@@ -1,9 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/Document/ProjectWorkspaceSync.h"
-#include "Processor/PluginDocument.h"
-#include "Processor/Document/TypedProperties.h"
-#include "Processor/Document/ValueTreeIdentifiers.h"
+#include "Processor/Document/Rules/ProjectWorkspaceSync.h"
+#include "Processor/Document/PluginDocument.h"
+#include "Processor/Document/Schema/TypedProperties.h"
+#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include "Support/TemporaryFolder.h"
 
