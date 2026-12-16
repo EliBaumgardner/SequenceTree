@@ -11,12 +11,9 @@
 #include <vector>
 
 /*
-    One library in the ornament list: its editable name, a button that folds it away, and a grid of
-    cards for its ornaments ending with one that adds a new ornament. Right-clicking the name
-    reveals the library's folder on disk, or removes the library from the patch after asking; its
-    folder on disk stays.
-
-    OrnamentSelectionPanel owns one for each library.
+    OrnamentLibrarySection displays one library in OrnamentSelectionPanel. Each OrnamentTile
+    represents an ornament in the patch. Removing a library through
+    OrnamentLibrarySection::confirmRemove leaves the published library on disk.
 */
 
 class OrnamentLibraries;

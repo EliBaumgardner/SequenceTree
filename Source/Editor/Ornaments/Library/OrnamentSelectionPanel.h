@@ -10,19 +10,13 @@
 #include <vector>
 
 /*
-    The scrolling list of the patch's ornament libraries in the ornament window, with a bar down its
-    inner side that holds the buttons of the whole ornament window: the button adding to the patch
-    (a whole library saved on disk or one of its ornaments, a new empty library, or a library
-    imported from a file) and the build tools wired by OrnamentBuildPanel. The libraries on disk are
-    read again each time the add menu opens. A handle on the bar's outer edge, set in from the
-    panel's edge by the window gutter as the main window's handle is, resizes the panel and can
-    drag it shut until only the handle and the bar show, with the window gutter still left beside
-    the window's edge; the list's frame, rounded corners and all, narrows with the panel and ends
-    at the bar, while the list inside keeps its narrowest width and is covered from the side of
-    the bar like a curtain, rather than squeezed. It follows the patch's ornaments and rebuilds
-    its sections when a library or ornament is added or removed, keeping those still there.
+    OrnamentSelectionPanel displays the patch's libraries in OrnamentWindow. Each
+    OrnamentLibrarySection contains the tiles used to select an ornament to edit or attach to a
+    node.
 
-    OrnamentWindow owns it.
+    OrnamentSelectionPanel::showAddMenu reads the published libraries from disk so the user can
+    add a whole library or an individual ornament. Collapsing the list keeps OrnamentToolBar
+    available.
 */
 
 class OrnamentLibraries;

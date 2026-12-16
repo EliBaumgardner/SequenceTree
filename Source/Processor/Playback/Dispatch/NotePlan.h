@@ -7,20 +7,13 @@
 #include "NoteScheduler.h"
 
 /*
-    The worked-out shape of one note before it is played: how long it lasts, how far it is
-    transposed, the pitch and velocity it sounds at, and which nodes its arrows lead to next. It
-    starts from the node's own note and arrows, lets an active alternative take over the voicing,
-    lets a script's played note override pitch, velocity and length, and lets the modulator under
-    the walk stretch the length and shift the pitch.
+    NotePlan calculates the pitch, velocity and timing of a note before TraversalDispatcher plays
+    it. The selected node supplies the starting values. An alternative node, a script or a
+    modulator can change the result.
 
-    The duration a node plays for and the channel, transpose and velocity a traversal gives a note
-    are worked out here too, because chords, cross root tree connections and scripts that ask how
-    long a node lasts need the same answer the walk itself plays. The arrow that gives the duration
-    also gives the share of it the note sounds for, so the note can end before the walk moves on,
-    or ring past it, while the walk keeps the full duration.
-
-    TraversalDispatcher makes one for each note it plays, on the audio thread. Making one may let
-    the walk decide its next modulator step, so it is made once per note and never to look ahead.
+    The time until the next step and the time the note sounds can differ.
+    NotePlan::resolveDuration uses the arrow's timing so a short or overlapping note can leave the
+    traversal's pace unchanged.
 */
 
 class NotePlan

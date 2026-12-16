@@ -3,9 +3,9 @@
 #include "Editor/Nodes/Node.h"
 
 /*
-    One note of an ornament's figure: it shows the note's pitch offset from the note the ornament is
-    played on, and its velocity as a percentage in a badge. It has none of a graph node's limits.
-    OrnamentCanvas creates one for each note of the figure.
+    OrnamentNode represents one note on OrnamentCanvas. Its editable pitch is an offset from the
+    decorated note's pitch. The velocity badge shows how loud the step plays as a percentage of
+    the decorated note's MIDI velocity.
 */
 
 class OrnamentNode : public Node

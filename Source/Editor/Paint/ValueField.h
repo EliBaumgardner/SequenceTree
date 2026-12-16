@@ -8,16 +8,13 @@
 #include <vector>
 
 /*
-    The paint mode of the canvas: a coloured glow that shows one value of every node - pitch,
-    duration or velocity - as brightness around it, and a brush that changes those values by
-    painting. The brush raises (or, erasing, lowers) a density laid over the canvas, and each node
-    it touches takes the highest (or lowest) density under it as its value; each stroke is one undo
-    step. Holding the brush still keeps painting, and when the view pans or zooms during a stroke
-    the brush carries on from where the nodes now are on screen. The glow is drawn over the graph rather than the screen,
-    so panning and zooming redraw nothing.
+    ValueField lets the user paint pitch, duration or velocity across nodes on NodeCanvas. The
+    brightness around a node represents its current value. NodeController routes brush gestures to
+    ValueField, and PaintToolSettings supplies the brush settings.
 
-    NodeCanvas owns it, NodeController feeds it the brush strokes, and PaintToolSettings sets the
-    brush.
+    ValueField::paintStroke changes the intensity under the brush. ValueField::densityUnderNode
+    selects the highest intensity inside a node when painting and the lowest when erasing. That
+    intensity determines the new value. One stroke is one undo step.
 */
 
 class GraphState;

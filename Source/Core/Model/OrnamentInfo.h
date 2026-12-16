@@ -1,13 +1,12 @@
 #pragma once
 
 /*
-    An ornament as playback reads it: the steps a figure plays in place of the note it decorates,
-    each one a note of the figure or the decorated note itself, with how far its pitch sits from
-    that note, how loud it is as a share of the note's velocity, and its share of the note's length.
-    A row of the figure canvas at 1x is one semitone, its own spacing rather than the graph's grid
-    space.
+    OrnamentInfo::Step describes one note in a sequence that replaces a decorated note during
+    playback. Each step identifies the original note or a note in the ornament and expresses
+    pitch, velocity and duration relative to the decorated note.
 
-    OrnamentFigure turns a saved figure into these steps, and NoteScheduler plays them.
+    OrnamentFigure converts the drawing into steps. NoteScheduler applies the steps to the note
+    being played.
 */
 
 namespace OrnamentInfo

@@ -9,16 +9,13 @@
 #include <vector>
 
 /*
-    The copy-and-paste buffer for nodes. Copying records the chosen nodes with their notes and
-    arrows, and any group whose members were all copied. Pasting is most of the work: each node gets
-    a new id, its arrows are reconnected to the new ids and it keeps its own colour, a node none of
-    whose parents was copied becomes a root (or is left out when it cannot be one or was part of a
-    chord), copied nodes that no root reaches get one of their own or are left out when none of them
-    can be one, and groups are rebuilt around their new members. A paste is centred on a point and
-    is one undo step.
+    Clipboard keeps a copy of selected nodes in PluginDocument so the user can paste after
+    reopening the editor. SelectionGestures supplies the selection and the destination on the
+    canvas.
 
-    PluginDocument owns it, so a copy outlives the editor window, and SelectionGestures copies and
-    pastes through it. It works on the graph only, never on the canvas.
+    Clipboard::pasteAt assigns new node identifiers and reconnects the copies to one another. A
+    copied group is restored only when the selection included all of its members. The entire paste
+    can be undone in one step.
 */
 
 class GraphState;

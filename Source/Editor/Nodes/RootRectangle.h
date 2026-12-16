@@ -4,8 +4,9 @@
 #include <ArsNovaUI/Editors/ValueEditor.h>
 
 /*
-    The raised box on a root node where its traversals are typed: digits, spaces, commas and
-    instance letters, up to 24 characters. RootNode owns it.
+    RootRectangle is the text field beside a RootNode. The user enters the traversal numbers and
+    instance letters that identify which walks start at that root. RootNode interprets the list
+    using TraversalFlagFormat.
 */
 
 class RootRectangle : public juce::Component

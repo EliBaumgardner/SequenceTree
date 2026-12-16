@@ -4,13 +4,10 @@
 #include <atomic>
 
 /*
-    The warning the editor shows when playback could not play every note as written: some were
-    left out because a block's MIDI had no room for them, some started late because more were due
-    at once than a block may work through, or a traversal flag started its traversal at once
-    because too many delayed starts were already waiting. It checks the flags playback raises on
-    the bridge a few times a second and shows one dialog per run of playback.
-
-    The editor owns it, and it shows its dialog over the component it is given.
+    DroppedNotesWarning tells the user when playback has omitted or delayed notes, or started a
+    traversal earlier than requested. The audio thread records these conditions in AudioUIBridge.
+    DroppedNotesWarning::timerCallback reads the flags on the message thread and shows at most one
+    dialog per playback run.
 */
 
 class AudioUIBridge;

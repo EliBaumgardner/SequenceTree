@@ -9,23 +9,13 @@
 #include <vector>
 
 /*
-    A single traversal: the state of one walk through the graph and the step that moves it from node
-    to node. The state is the root it started from, the node it is on and its counts. Each time the
-    current note ends, the step decides which node comes next, by the script when one is set and by
-    the built-in rule otherwise, and reports whether the walk went back to its root, jumped to
-    another tree or ended. The note walk and the modulator walk under it follow the same rules and
-    keep separate counts. It can also say where it would go next without moving, and it runs note
-    preview as well as playback.
+    TraversalLogic tracks one traversal, a walk from a root node through the graph.
+    TraversalLogic::advance uses the active script or the built-in TraversalRule to decide where
+    the walk goes next. TraversalDispatcher turns the resulting step into playback and canvas
+    updates.
 
-    The scripts it runs on its own - the script's advance, its modulator's choice and the setup of
-    its variables - report what they print and the faults that stop them to the host it is given
-    for that, which may not move the walk or play. Its script variables live in the program, in the
-    slot the pool gave it, and start again whenever the program it last ran differs.
-
-    It only decides the path: TraversalDispatcher turns each step into MIDI and canvas updates. It
-    uses no JUCE, so the tests run it on its own, and apart from what a script takes from its own
-    pool it never allocates on the audio thread.
-    TraversalPool holds them, and TraversalSession starts and stops them.
+    TraversalLogic::peekNextTarget lets playback ask where a step would lead without moving the
+    traversal.
 */
 
 class TraversalLogic {

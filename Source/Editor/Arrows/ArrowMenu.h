@@ -5,12 +5,10 @@
 #include "Core/Model/ArrowInfo.h"
 
 /*
-    The right-click menu of an arrow on the graph canvas. It opens the arrow's traversal gate, the
-    window that decides which traversals may follow the arrow, and, on an arrow into a modulator
-    root, turns sync on or off. Each change is one undo step on the arrow's settings, which are
-    stored on whichever end of the arrow lists the other as its child.
-
-    NodeController owns it and opens it on a right-click near an arrow.
+    ArrowMenu opens when the user right-clicks an arrow on the graph canvas. NodeController passes
+    the selected arrow to ArrowMenu::showArrowContextMenu. The menu opens ArrowTraversalGate to
+    choose which traversals can follow the arrow and offers synchronization for arrows leading to
+    a modulator root.
 */
 
 class Arrow;

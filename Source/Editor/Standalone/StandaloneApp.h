@@ -5,10 +5,9 @@
 #include <memory>
 
 /*
-    The application the standalone build runs, in place of JUCE's default one, so that quitting
-    behaves like closing a document. It opens one window holding the plugin and keeps the app's
-    settings. When the user quits it first closes any open dialog, then asks to save the patch if it
-    has unsaved changes, and only then saves the plugin's state and quits.
+    StandaloneApp runs SequenceTree without a plugin host. The application opens a
+    StandaloneWindow for the processor and editor. StandaloneApp::systemRequestedQuit handles open
+    dialogs and gives the user a chance to save an edited patch before the application exits.
 */
 
 class StandaloneApp : public juce::JUCEApplication

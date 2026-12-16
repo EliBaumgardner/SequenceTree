@@ -4,12 +4,9 @@
 #include "RootRectangle.h"
 
 /*
-    The node at the root of a tree, where a walk starts, drawn as a circle with a box on its left
-    that lists the traversals it starts, such as "1 2b, 3". Typing in the box sets which traversals
-    the root starts, creating settings for any new one, as one undo step, and the box always shows
-    what the root holds, after an undo too. Its sub-loop badge is the root's loop limit.
-
-    NodeManager creates it.
+    RootNode marks the starting point of a tree on NodeCanvas. The field to the left of the node
+    names the traversals that start there. RootNode::equipTraversals applies the edited list to
+    the graph and creates settings for newly named traversals.
 */
 
 class GraphState;

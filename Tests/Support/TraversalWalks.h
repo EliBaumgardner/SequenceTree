@@ -8,12 +8,9 @@
 #include <vector>
 
 /*
-    The walks the JUCE-free traversal tests run over a hand-built node map: a node traversal, a
-    modulator walk and a note preview, each stepped a given number of times and returned as the
-    ids it landed on, so a test compares two walks or checks one against the sequence it expects.
-
-    Each walk gets its own row table of a fixed size, the way a traversal gets its rows from the
-    pool, and may follow a compiled script in place of the built-in rule.
+    Traversal tests use walkPrimary, walkModulator and walkPreview to collect the node identifiers
+    visited in a fixed number of steps. Each walk starts with independent counts, so tests can
+    compare paths through the same graph under the built-in rule or a compiled script.
 */
 
 constexpr int ownRowCapacity  = 1024;

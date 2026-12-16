@@ -10,13 +10,12 @@
 #include "TraversalInfo.h"
 
 /*
-    The copy of the graph that the audio thread plays from. The audio thread cannot read the
-    document, so the graph is copied on the message thread into plain structs of numbers and lists:
-    each node with its limits, notes, traversals and ornament steps, and each arrow with its
-    duration, the share of it the note sounds for, and whether it jumps to another tree.
+    GraphSnapshot describes the nodes and connections that playback can read without accessing the
+    editable document. Each connection already contains the timing information needed to follow
+    the arrow.
 
-    RTGraphBuilder makes these from the graph store, and AudioSnapshotPublisher hands them to
-    playback inside the snapshot it publishes.
+    RTGraphBuilder builds the graph on the message thread. AudioSnapshotPublisher publishes the
+    graph with the traversal script so the audio thread can read both together.
 */
 
 namespace GraphSnapshot

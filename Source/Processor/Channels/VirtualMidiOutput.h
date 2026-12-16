@@ -7,34 +7,22 @@
 #include <memory>
 
 /*
-    A virtual MIDI output port named after the plugin. It sends out a copy of the MIDI each block
-    produces, in addition to what the plugin returns to the host, so any other app that reads MIDI
-    ports can receive the notes. The processor leaves out the blocks of an offline render, whose
-    notes are not played in real time.
+    VirtualMidiOutput creates a virtual MIDI port through which other
+    applications can receive notes played or previewed in SequenceTree.
 
-    At the end of every processBlock, mirrorBlock copies the block's MIDI, with the time each
-    message should play, into a CommandFifo, without locking or allocating. A sender thread of its
-    own, running at realtime priority, takes those messages every millisecond, keeps each one until
-    its time has come and then sends it to the port. Sending from that thread is what keeps a note
-    on time while the machine is busy, when an ordinary thread would be kept waiting. The
-    constructor picks a port name no other device is using, and the destructor turns off every note
-    on every channel.
+    Each call to SequenceTreeAudioProcessor::processBlock covers a short
+    interval of audio called an audio block. During playback and note
+    previews, processBlock passes the MIDI messages for the current
+    audio block to VirtualMidiOutput::mirrorBlock.
 
-    The sender only runs while there is MIDI to send. Once nothing is waiting and nothing has
-    arrived for a second it sleeps and uses no processor time, and the next block that carries MIDI
-    wakes it. Waking it is the one call into the system the audio thread makes here: it neither
-    locks nor waits, and it is made only when the sender is asleep, so a passage that keeps playing
-    never makes it.
+    MIDI messages within the same audio block can occur at different
+    times. VirtualMidiOutput calculates when to send each MIDI message
+    from its position within the audio block.
 
-    A block's notes are timed from the clock at the moment the host hands the block over. A host
-    sometimes hands one stretch of audio over as several calls back to back, as Ableton Live does
-    where its loop wraps. A call that arrives before half of the previous block could have played
-    is taken as the next piece of that stretch and timed from where the previous block ended, so
-    its notes are not sent early. A block is never placed further ahead of the clock than one large
-    device buffer lasts, which keeps a host that renders faster than real time from running the
-    port's times away from the clock.
-
-    If the port can't be created, it does nothing.
+    VirtualMidiOutput runs a dedicated sender thread that sends each
+    MIDI message at its scheduled time through SequenceTree's virtual
+    MIDI port to applications that have selected the virtual MIDI port
+    as a MIDI input.
 */
 
 class VirtualMidiOutput : private juce::Thread

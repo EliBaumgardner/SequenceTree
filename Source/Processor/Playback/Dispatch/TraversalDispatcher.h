@@ -13,18 +13,12 @@
 #include "TraversalStepper.h"
 
 /*
-    The part of playback that carries out what a traversal decides. The traversal only works out
-    which node comes next; this plays it - its note, its chord, its cross root tree connections and
-    its flags - and shows it on the canvas. When a note ends it repeats the node, moves the walk on,
-    or removes a traversal a flag marked.
+    TraversalDispatcher turns the node chosen by a traversal into notes and visual updates.
+    TraversalDispatcher::pushNote starts the note and coordinates the chord, traversal flags and
+    connections to other trees triggered by the same node.
 
-    Every walk's notes start here, including those of walks that flags and cross root tree
-    connections start, so a chain of notes setting each other off is cut short at a fixed depth
-    rather than running away. The parts that sound chords, follow cross root tree connections, fire
-    flags, step the walk and draw on the canvas are its own, and it hands each note to them in turn.
-
-    Each EventManager owns one, on the audio thread. TraversalSession hands its stepper's reporter to
-    the walks it starts, so what their own scripts print reaches the rules window.
+    When the note's step ends, EventManager calls TraversalDispatcher::handleExpiredNote to repeat
+    the node, advance the traversal or remove a traversal marked for removal.
 */
 
 class TraversalDispatcher

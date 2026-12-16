@@ -15,19 +15,12 @@
 #include "Core/Script/ScriptCompiler.h"
 
 /*
-    The window for writing traversal rule scripts, laid out like a code editor: the rules in their
-    folders down the side, open rules as tabs, a path bar showing where the caret is, the editor, and
-    along the bottom a drawer whose bar shows the compile status and the caret's line and column,
-    with a Console of what the playing script prints and an Errors pane listing every compile error
-    and runtime fault, each taking the editor to its place when clicked.
-    Adding, renaming, moving and deleting rules and folders are undo steps on the document, while
-    each page keeps its own undo history for typing. Shortly after typing stops, the text is
-    checked to mark errors, list type warnings and show how large it compiles to.
+    TraversalRulesWindow lets the user write and test the Luau rules that choose a path through
+    the graph. A tab can show a different rule from the one selected for playback.
 
-    The window never sends a rule to playback; AudioSnapshotPublisher does that on its own, so
-    playback follows the rules whether or not the window is open. The window follows changes made
-    elsewhere, such as a loaded patch. PluginEditor opens it from the terminal icon, and, having no
-    parent, it sets its own look-and-feel.
+    TraversalRulesWindow::compileViewedPage checks the text in the selected tab and reports
+    errors in the editor. AudioSnapshotPublisher independently compiles the rule selected for
+    playback, even with the window closed.
 */
 
 class TraversalRuleState;

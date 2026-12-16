@@ -6,14 +6,12 @@
 #include <vector>
 
 /*
-    A list for the audio thread, which may not allocate: its room is reserved once, when it is
-    made, and adding an item when that room is used up is refused instead of growing the list.
-    Everything else reads as an ordinary list: walking it, indexing it, taking from the end and
-    clearing it all keep the room it has. It cannot be copied, because a copy would start without
-    the reserved room.
+    BoundedList reserves storage before playback so the audio thread can add items without
+    allocating memory. Playback uses these lists to keep track of sounding notes and temporary
+    results.
 
-    Playback keeps its sounding notes and its per-block scratch lists in one. Whoever adds decides
-    what a refusal means: a note that finds no room is reported, a scratch entry is left out.
+    When the list is full, BoundedList::push returns false. The caller decides how to handle the
+    missing item. Clearing the list keeps the storage available for reuse.
 */
 
 template <typename Item>

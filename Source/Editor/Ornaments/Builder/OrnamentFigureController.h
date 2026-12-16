@@ -5,12 +5,10 @@
 #include <ArsNovaUI/Canvas/CanvasController.h>
 
 /*
-    The mouse handling of the ornament canvas. Most of it is the gestures every canvas shares:
-    Shift-dragging out of the last note adds the next one, dragging moves notes, dragging the loose
-    tip sets the last note's length, and a Shift right-click removes. What it adds is placing the
-    first note, and a mode in which the next click picks the host note.
-
-    OrnamentBuildPanel owns it and shows its modes on the title bar.
+    OrnamentFigureController translates mouse gestures on OrnamentCanvas into edits to the
+    ornament's sequence of notes. OrnamentFigureController::mouseDown distinguishes placing the
+    first note from choosing the host, the step that plays the original decorated note.
+    FigureDocument enforces the order of the notes.
 */
 
 class OrnamentCanvas;

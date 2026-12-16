@@ -9,16 +9,11 @@
 #include <array>
 
 /*
-    The two bind buttons on the bottom bar, X and Y, which set what the length of each new arrow
-    means. Clicking a button turns its direction's binding on or off; right-clicking it opens a menu
-    that stays open while it chooses whether that direction sets pitch or duration, and shows one
-    field for what a grid square along it means: milliseconds when it sets duration, whole semitones
-    when it sets pitch, switching as the choice changes. Each direction
-    keeps both values, so switching between pitch and duration loses neither. The choices are kept
-    in the canvas settings that every new arrow starts from, so they are saved with the patch, and
-    the buttons show the stored state whenever it changes.
+    BindPane sets how new arrows translate horizontal and vertical distance into music. The X and
+    Y buttons on BottomBar control the two directions independently.
 
-    BottomBar owns it.
+    BindPane::showAxisMenu lets the user assign milliseconds or semitones to one grid space. The
+    patch retains both values when the user switches between duration and pitch.
 */
 
 class BindPane : public ArsNovaUI::ButtonPane, private juce::ValueTree::Listener

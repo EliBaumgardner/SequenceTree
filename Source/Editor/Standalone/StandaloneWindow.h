@@ -8,8 +8,10 @@
 #include <memory>
 
 /*
-    The standalone app's window: JUCE's standalone plugin window, except that its close button quits
-    through StandaloneApp, so closing the window asks to save the patch just as quitting does.
+    StandaloneWindow hosts the SequenceTree plugin in the standalone application.
+    StandaloneWindow::closeButtonPressed sends the close request to
+    StandaloneApp::systemRequestedQuit so closing the window and quitting the application use the
+    same prompt for unsaved edits.
 */
 
 class StandaloneWindow : public juce::StandaloneFilterWindow

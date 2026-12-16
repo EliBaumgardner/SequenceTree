@@ -10,15 +10,12 @@
 #include <utility>
 
 /*
-    The scheduler for chords: the nodes that sound together with the node a walk plays because the
-    arrow to them has no length. From the played node it follows every such arrow, and from each
-    node it reaches follows theirs in turn, sounding and lighting each one whose count comes round,
-    so a chord can spread across several levels of the graph. A node is sounded at most once per
-    chord, however many arrows reach it.
+    ChordScheduler plays notes connected by arrows of zero duration at the same time as the note
+    that started the chord. TraversalDispatcher calls ChordScheduler::scheduleChord to follow
+    those connections through successive levels of the graph.
 
-    TraversalDispatcher owns it, on the audio thread. The nodes waiting to be followed are held in
-    room reserved when it is made, and a chord that reaches more nodes than that room holds stops
-    spreading rather than growing it.
+    NodeRowMap records the nodes already reached so that two paths to the same note cannot sound
+    it twice in one chord.
 */
 
 class ChordScheduler

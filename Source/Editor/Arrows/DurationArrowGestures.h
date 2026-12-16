@@ -6,19 +6,12 @@
 #include <ArsNovaUI/Canvas/CanvasHitTester.h>
 
 /*
-    Setting how long a note sounds by dragging its duration arrow. While Control is held over an
-    arrow that leaves a note node, the duration arrow is shown over it; the arrow first hovered
-    with Control held keeps the duration arrow until Control is released anywhere in the window or
-    a Control click lands off every arrow, so moving over other arrows does not move it. A Control
-    press on the duration arrow grabs it, and dragging moves its end along the arrow:
-    the note's sounding length becomes that share of the arrow's timing, with no upper limit, and
-    it snaps back to the whole arrow near the arrow's own end. Only the arrow's duration ratio
-    changes, so the walk's timing, the arrow's length and its connections are left alone, and one
-    drag is one undo step.
+    DurationArrowGestures lets the user hold Control and drag a second arrow to set how long a
+    note sounds. NodeController routes the drag to DurationArrowGestures::dragTo, which changes
+    the fraction of the arrow's time for which the note sounds.
 
-    NodeController owns it and routes Control moves and presses to it, the editor tells it when
-    Control is lifted over any part of the window, and the view it shows is NodeCanvas's
-    durationArrowView.
+    The next note starts at the same time as before the drag. Extending the duration past the
+    arrowhead lets the notes overlap.
 */
 
 class DurationArrowView;

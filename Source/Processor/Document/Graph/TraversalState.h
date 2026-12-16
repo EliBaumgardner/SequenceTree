@@ -7,14 +7,12 @@
 #include <vector>
 
 /*
-    The settings of every traversal. A traversal is a walk through the graph that plays the notes it
-    reaches; one traversal can be started several times, each instance walking on its own but all
-    sharing one tempo multiplier, colour, MIDI channel, transpose and velocity. It creates the
-    settings when a traversal is first named, and can list every traversal and instance the graph
-    uses, so a new instance gets the lowest free number.
+    TraversalState stores the playback settings for each traversal in GraphState. A traversal
+    follows a path through the graph and plays the notes it reaches. Several instances of the same
+    traversal can follow different paths while sharing the same musical settings.
 
-    GraphState owns it and saves it with the graph. The traversal menus edit it, and the audio model
-    copies it for playback.
+    TraversalMenu edits the settings. TraversalState::settingsFor supplies the values used for
+    playback and note previews.
 */
 
 class GraphState;

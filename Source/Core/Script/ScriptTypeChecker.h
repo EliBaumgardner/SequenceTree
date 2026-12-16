@@ -10,19 +10,12 @@
 #include <vector>
 
 /*
-    Luau's type checker run over one traversal script, in strict mode, with the types of
-    everything the bindings offer loaded from the declarations file, so a misspelt node property
-    or a value of the wrong kind is found while the script is written. What it finds comes back as
-    warnings: they are shown where the script is edited but never stop a script from playing, since
-    strict checking also questions scripts that play correctly. It hands the checker the script's
-    text itself, as the only file the checker can read. The libraries the bindings take away are
-    taken from the checker too, so a script that reaches for one is warned before it plays. Two of
-    Luau's lint checks run beside it, a condition tested twice and code that can never run, because
-    they point at a script that does something other than its author meant; the checks that flag
-    every unused or reused name are left off, since a short script keeps such names on purpose.
+    ScriptTypeChecker checks a traversal script against the Luau types declared in
+    scriptDeclarations. The rule editor can warn about a misspelled node property or an argument
+    of the wrong type before the user starts playback.
 
-    It also warns when advance changes a captured local, since a trial call cannot undo that
-    assignment. The compiler runs one on every check, after the grammar has read without errors.
+    checkTraversalScript reports these findings as warnings. A type warning alone does not prevent
+    playback.
 */
 
 class ScriptTypeChecker : public Luau::FileResolver, private Luau::AstVisitor

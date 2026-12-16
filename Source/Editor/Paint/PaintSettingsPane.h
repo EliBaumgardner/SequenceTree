@@ -5,14 +5,9 @@
 #include "PaintToolSettings.h"
 
 /*
-    The paint tool's brush settings shown as a pane that floats over the canvas while the paint tool
-    is active, so the colour, size and rate can be changed between strokes without reopening a menu.
-    It is drawn like the popup menus, but it is not one: painting on the canvas leaves it open, and
-    it goes away when the paint tool is turned off.
-
-    BottomBar owns it and places it above the paint button; the editor adds it to the window above
-    the bars. The settings inside it are the same ones the paint button's right-click menu shows,
-    so they move into this pane each time it is shown.
+    PaintSettingsPane keeps the brush controls above the canvas while the paint tool is active.
+    BottomBar uses PaintSettingsPane::setShown to move the same PaintToolSettings controls between
+    the floating pane and the paint button's menu. Painting leaves the pane open.
 */
 
 class PaintSettingsPane : public juce::Component

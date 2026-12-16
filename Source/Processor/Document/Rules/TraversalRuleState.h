@@ -3,15 +3,12 @@
 #include <juce_data_structures/juce_data_structures.h>
 
 /*
-    The store of traversal rule scripts. A rule is a script that chooses which child a traversal
-    moves to next. Rules sit in nested folders in the order the user arranged them, and one of them
-    is the rule playback uses. It adds, renames, edits, moves and removes rules and folders while
-    keeping one rule playing: removing the playing rule makes another play, and removing a folder
-    moves the playing rule out of it rather than deleting it. It can also make sure at least one
-    rule exists.
+    TraversalRuleState stores the patch's Luau rules and their folder hierarchy.
+    TraversalRulesWindow edits the rules. AudioSnapshotPublisher compiles the rule identified by
+    activeRuleId for playback.
 
-    The processor owns it and saves it beside the graph; the rules window edits it, and
-    AudioSnapshotPublisher compiles the playing rule for the audio thread.
+    Removing the active rule selects a replacement. Removing a folder preserves the active rule by
+    moving it outside the folder.
 */
 
 class TraversalRuleState {

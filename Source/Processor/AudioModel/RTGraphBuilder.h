@@ -10,15 +10,12 @@
 #include <vector>
 
 /*
-    Keeps the copy of the graph the audio thread plays in step with the saved graph, so playback
-    follows every edit. It listens to the graph, the traversals and the ornaments, notes which
-    trees each change touches, has its converter rebuild those trees once the edit is done, and
-    publishes them together in one snapshot. A change that only moves a node or an arrow tip, or
-    sets an arrow's duration, patches the durations in the published nodes instead of rebuilding
-    their tree.
+    RTGraphBuilder listens for edits to GraphState, traversal settings and ornament libraries on
+    the message thread. RTGraphBuilder::handleAsyncUpdate collects the affected trees so
+    RTGraphConverter can rebuild the playback data for those trees together.
 
-    The processor owns it, so edits reach playback with no editor open. It reads the document and
-    never writes it.
+    AudioSnapshotPublisher publishes the changes for the audio thread. An edit that affects only
+    arrow timing can update durations without rebuilding every node.
 */
 
 class AudioSnapshotPublisher;

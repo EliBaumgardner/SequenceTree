@@ -8,16 +8,12 @@
 #include <utility>
 
 /*
-    What a traversal script can call and read beyond the Luau language: moving the walk, playing a
-    note, a node's children and properties, printing to the rules window, a random spread and which
-    traversal is running. A node reaches the script as its id in a tagged value, so passing nodes
-    takes no memory and a table keyed by nodes plays back in the same order every time.
+    ScriptBindings::install makes SequenceTree's node properties and playback commands available
+    to Luau traversal scripts. Each node passed to a script carries its identifier in the graph.
 
-    Each function finds the run calling the script through the Luau state and asks that run's host
-    for anything with an effect outside the script. Errors leave a function by jumping out of it, so
-    none holds anything that needs cleaning up. The compiler installs them into every program it
-    builds, with the environment the script reads its globals from, and takes away the clock,
-    coroutines and the library's own random numbers.
+    When the rule's main function calls playNote, ScriptBindings uses the current ScriptRun to
+    find the ScriptHost handling the call. During playback, TraversalStepper records which note
+    the script chose.
 */
 
 enum class ScriptName : std::int16_t

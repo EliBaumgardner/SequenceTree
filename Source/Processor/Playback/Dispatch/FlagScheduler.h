@@ -7,14 +7,13 @@
 #include <array>
 
 /*
-    The handler for traversal flags, the nodes that start or stop another traversal when a walk
-    passes them. It decides whether each flag fires - when the node's count reaches a multiple of
-    the flag's limit - and holds the starts that wait for their arrow's duration until they are due,
-    which may be in a later block. A removing flag ends its traversal with the current note. A fixed
-    number of starts can wait at once; one that finds no room is made at once instead of after its
-    delay, and a flag on the bridge tells the editor.
+    FlagScheduler acts on traversal flags, graph nodes that start or remove another traversal.
+    When the visit count triggers a start, the connecting arrow determines the delay. EventManager
+    calls FlagScheduler::startNextDue when the delay expires, even if playback has moved into a
+    later audio block.
 
-    TraversalDispatcher owns it, and EventManager starts the due ones between notes.
+    If the queue of delayed starts is full, FlagScheduler starts the traversal immediately and
+    reports the timing change through AudioUIBridge.
 */
 
 class AudioUIBridge;

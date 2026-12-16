@@ -9,13 +9,10 @@
 #include <vector>
 
 /*
-    What the rules window remembers about the scripts playback has run, so a fault that comes back
-    from the audio thread can be placed in the rule it came from: a fault names only the number of
-    the script that ran and, for each call it was in, the function and the line. It keeps that
-    number with its rule for the last few published scripts, because faults of a script already
-    replaced may still be on their way.
-
-    RulesBottomPanel owns it, fills it each time a script is published and lends it to the panes.
+    RulesDebugSession associates each recently published script's generation number with its
+    traversal rule. A fault can reach the editor after another script has replaced the one that
+    failed. ErrorLogPane uses RulesDebugSession to locate the original rule and the source lines
+    involved in the fault.
 */
 
 class RulesDebugSession

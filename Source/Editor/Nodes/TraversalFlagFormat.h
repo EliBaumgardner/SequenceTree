@@ -4,10 +4,10 @@
 #include "Core/Model/TraversalInfo.h"
 
 /*
-    How a traversal is written as text. A traversal flag reads like "+3b": a sign that starts (+) or
-    removes (-) the traversal, its number, and a letter for the instance (a for the first, b for the
-    second). A list such as "1 2b, 3" names several. The flag, the root's box and the
-    allowed-traversals list all read and write through it, so the format is the same everywhere.
+    TraversalFlagFormat converts between traversal identifiers and the text used by RootNode,
+    TraversalFlagNode and ArrowTraversalGate. In a flag such as "+3b", the number names traversal
+    3 and the letter selects its second instance. A plus sign starts that instance and a minus
+    sign removes it.
 */
 
 class TraversalFlagFormat : public ArsNovaUI::NumberFormat

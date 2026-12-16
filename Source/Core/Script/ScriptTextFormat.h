@@ -4,21 +4,12 @@
 #include <cstddef>
 
 /*
-    A printf-style formatter that never takes a lock or allocates, for Luau's VM. Luau writes every
-    error message, lua_pushfstring and string.format with the C library's vsnprintf and snprintf,
-    which on macOS lock the process's locale on every call, so a script that faults or formats text
-    during playback would lock on the audio thread. The VM library alone is compiled with those two
-    names pointed here (see CMakeLists.txt); Luau's own source is unchanged. It reads the same
-    flags, widths, precisions and length modifiers, writes numbers through std::to_chars, which
-    knows no locale, and keeps snprintf's contract: it never writes past the buffer, always ends
-    the text, and returns the length the whole text would have had.
+    SequenceTree supplies Luau with functions for formatting text and reading numbers during
+    playback. The standard C functions can lock while consulting the system's regional settings.
+    Waiting for that lock could delay the audio thread.
 
-    It also reads numbers for Luau. The C library's strtod asks the process's locale for its
-    decimal point under the same lock, so the strtod of Luau's VM and of its parser point
-    at a reader fixed to the C locale: it takes no lock, and "1.5" reads the same whatever locale
-    the host has set.
-
-    Only Luau calls it; nothing in SequenceTree calls it directly.
+    CMakeLists.txt redirects Luau's calls to sequenceTreeFormat, sequenceTreePrint and
+    sequenceTreeNumber. The number reader always treats a period as the decimal point.
 */
 
 struct FormatSpec

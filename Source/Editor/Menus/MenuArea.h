@@ -6,13 +6,9 @@
 #include <ArsNovaUI/PanelResizer.h>
 
 /*
-    The panel down the side of the editor: the bar of icons and the node and traversal menus they
-    open. Choosing the node or traversal icon shows that menu and hides the other, and choosing it
-    again hides it; the terminal icon opens and closes the rules window, and the settings icon opens
-    the settings. A handle on its inner edge resizes it, and it is drawn as frosted glass over the
-    canvas.
-
-    EditorWorkspace owns it and the two menus inside it.
+    MenuArea manages the side panel of EditorWorkspace. MenuArea::togglePanel shows the node or
+    traversal settings selected on MenuBar. Selecting the open panel again hides it. The terminal
+    button opens the separate TraversalRulesWindow.
 */
 
 class MenuBar;

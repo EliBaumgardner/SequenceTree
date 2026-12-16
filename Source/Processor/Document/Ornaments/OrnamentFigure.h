@@ -8,16 +8,13 @@
 #include <vector>
 
 /*
-    The editing rules of an ornament's figure, as functions on the ornament's saved tree. They add,
-    move and remove the figure's notes, mark the host note and set the loose arrow that gives the
-    last note its length. A figure is complete once it has a host, more than one note and some
-    length, and only a complete figure plays or can be published. They also turn a figure into the
-    steps playback plays, by following the chain from its first note, and say whether an ornament
-    is a draft never published, matches the copy last published or taken from its library, or has
-    changed since.
+    OrnamentFigure edits the chain of notes that replaces a decorated note. One step, called the
+    host, represents the decorated note itself. The arrows divide the available duration among the
+    steps.
 
-    The ornament editor calls them, each change going to the caller's undo history, and the audio
-    model reads the steps.
+    OrnamentFigure::isComplete checks that a figure has a host, more than one note and a positive
+    total duration. OrnamentFigure::steps converts the figure to the relative pitches, velocities
+    and durations used by playback.
 */
 
 enum class OrnamentStatus { Draft, Published, ChangesPending };

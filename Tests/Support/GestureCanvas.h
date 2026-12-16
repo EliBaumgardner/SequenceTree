@@ -12,12 +12,9 @@
 #include <vector>
 
 /*
-    A canvas with its gesture router, built over a real processor's document without opening the
-    editor, so a gesture test can add nodes, send the mouse events a user's clicks and drags would
-    send, and read back what the canvas and the document did with them.
-
-    The canvas listens to the document's node tree for as long as the fixture lives, so every node
-    the test adds appears on the canvas as it would in the editor.
+    GestureCanvas connects NodeCanvas and NodeController to a real processor document without
+    opening the full editor. A test uses GestureCanvas::mouseEventOn to reproduce a pointer action
+    and can inspect both the displayed components and the saved graph after the gesture.
 */
 
 struct GestureCanvas

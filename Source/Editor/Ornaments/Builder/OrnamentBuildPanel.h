@@ -11,16 +11,11 @@
 #include <ArsNovaUI/Editors/ValueEditor.h>
 
 /*
-    The editing side of the ornament window, for the ornament chosen in the library. It shows either
-    the figure - the canvas where the ornament's notes are built, with tools to place notes and to
-    pick the host note, which stands for the note the ornament is played on - or the editor for its
-    symbol. Its tools - undo, redo, switching views, publish, and the host and node tools - are
-    buttons in the tool bar beside the list panel, which it is given and wires; publish writes the
-    ornament into its library on disk and is enabled once the figure is complete and differs from
-    the copy last published or taken from disk. It follows the chosen ornament and reloads both
-    views when that changes or its figure is replaced.
+    OrnamentBuildPanel edits the ornament selected in OrnamentSelectionPanel. The figure
+    determines which notes play. The symbol identifies the ornament on the graph.
+    OrnamentBuildPanel::showActiveOrnament loads both views when the selection changes.
 
-    OrnamentWindow owns it.
+    OrnamentBuildPanel::publishOrnament saves the completed ornament to its library on disk.
 */
 
 class OrnamentLibraries;

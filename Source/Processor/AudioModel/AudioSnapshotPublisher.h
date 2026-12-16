@@ -14,24 +14,14 @@
 #include <vector>
 
 /*
-    The hand-off of everything the audio thread reads - the graph and the compiled traversal script
-    - from the message thread that builds it. Playback reads one unchanging snapshot per block; to
-    change what it sees, the message thread copies the snapshot, replaces a part and publishes the
-    copy. It also decides which root playback starts from.
+    AudioSnapshotPublisher gives playback a consistent view of the graph and the compiled
+    traversal rule for each audio block, the interval processed by one call to
+    SequenceTreeAudioProcessor::processBlock. The message thread publishes a new Snapshot when the
+    graph or active rule changes.
 
-    It watches the traversal rules itself, so a rule made live, deleted or restored by undo reaches
-    playback whether or not the rules window is open. It republishes only when the playing rule or
-    its text has actually changed - at once, or shortly after typing pauses - so editing other rules
-    never resets the playing script's variables. Each script it publishes is announced, with the
-    rule it came from, to whoever listens, which is how the rules window learns which rule the
-    prints and faults of the playing script belong to.
-
-    The compiled script is a Luau program the audio thread changes as it runs, so a snapshot holds
-    it by shared pointer and every snapshot published until the next compile holds the same one.
-    The audio thread must never free memory, so a replaced snapshot is freed only when no block is
-    running, and is kept until a later publish otherwise; a program is closed when the last
-    snapshot holding it is freed. The processor owns it, and publishing happens on the message
-    thread only.
+    AudioSnapshotPublisher::beginBlock gives the audio thread a pointer that remains valid until
+    endBlock. The message thread retains any replaced snapshot that playback might still be using,
+    keeping memory cleanup off the audio thread.
 */
 
 struct GraphUpdate {

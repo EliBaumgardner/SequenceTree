@@ -6,20 +6,12 @@
 #include "NodeInfo.h"
 
 /*
-    The settings of one arrow as a plain value, and the two rules that turn an arrow's length into
-    music. An arrow's horizontal and vertical extent can each be bound to pitch, to duration or to
-    nothing, and each direction holds what one grid space means: a number of milliseconds when it
-    is bound to duration and a whole number of semitones when it is bound to pitch. A grid space is
-    one cell of the graph grid at 1x. Its duration is the distance along every direction bound to
-    duration, capped at an hour, unless the user typed a fixed duration; its pitch change is the
-    whole grid spaces along every direction bound to pitch, rising as the arrow points up. The
-    settings also hold the arrow's type, whether an arrow into a modulator is synced, and how long
-    the note the arrow times sounds as a share of that duration: 1 sounds until the next note,
-    less ends it early and more lets it ring over the next one, while the walk keeps the arrow's
-    timing either way.
+    ArrowInfo::Settings describes how an arrow changes the pitch and timing of notes. The user can
+    assign the horizontal and vertical distances between nodes to pitch or duration independently.
 
-    ArrowBindingOps keeps the settings in the saved graph, and the canvas, the audio model and the
-    clipboard use the two conversions.
+    pitchOffsetFromDelta converts signed distances to semitones. durationFromDelta uses absolute
+    distances unless the user specified a fixed duration. The fraction of that duration for which
+    a note sounds can change without moving the next note.
 */
 
 namespace ArrowInfo

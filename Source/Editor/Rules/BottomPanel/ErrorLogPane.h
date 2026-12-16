@@ -14,19 +14,12 @@
 #include <vector>
 
 /*
-    The Errors pane of the rules window's bottom drawer, in two parts. First every error the
-    compiler found in the rule being edited and every warning the type checker gave about it, one
-    row each, with the message, where in the text it is and the rule's name; that part replaces
-    itself each time the rule is compiled. Then the
-    faults that stopped the playing script: why it stopped, then the function and line it was in
-    and each caller out to main. The same fault again only raises its count, and faults of a script
-    that has since been replaced are cleared. Clicking any row asks the owner to take the editor to
-    that place. It also words every problem, by the workspace file each is in, as a structured
-    report for the workspace's diagnostics file, with the compile errors and the checker's warnings
-    in lists of their own.
+    ErrorLogPane shows problems in traversal rules. RulesBottomPanel supplies compiler errors and
+    warnings for the current edit and faults from scripts that ran during playback.
+    RulesDebugSession identifies the rule and source lines responsible for each fault.
 
-    RulesBottomPanel owns it and hands it compile results and faults, with the debug session that
-    places a fault's functions and lines in the rule its script came from.
+    Selecting an entry asks TraversalRulesWindow::goToLocation to show the relevant line in the
+    rule editor.
 */
 
 class ErrorLogPane : public juce::Component

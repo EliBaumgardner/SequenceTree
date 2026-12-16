@@ -9,20 +9,12 @@
 #include <vector>
 
 /*
-    A copy of the plugin's saved state, for a host that asks for the state on a thread of its own.
-    The document may only be read on the message thread, so that thread builds the whole state
-    there and a reader on any other thread takes the latest finished copy under the lock instead
-    of touching the document. A copy is never changed once it is published, so it can be read after
-    the lock is let go; a reader that needs to change it copies it first.
+    StateCopy lets a plugin host request a save from a thread that cannot read the editable
+    PluginDocument. The message thread builds a complete copy after edits pause. Other threads can
+    read that copy without accessing the live document.
 
-    Building the state copies the whole document, so it is not done on every edit. Each change to a
-    watched tree is only counted; the copy is built again once the changes have stopped for a
-    moment, and at once when a reader that finds it behind asks for it, which the reader then waits
-    a short while for. If the message thread cannot answer in that time the reader takes the copy
-    it has, which is at most the last moment of editing behind.
-
-    PluginDocument owns it and has it watch every tree a save writes. The processor supplies how a
-    state is built, and reads the copy when the host saves off the message thread.
+    When the copy is behind, the requesting thread can wait briefly for a refresh. If the message
+    thread cannot finish in time, the host receives the last complete copy.
 */
 
 class StateCopy : public juce::AsyncUpdater, private juce::ValueTree::Listener, private juce::Timer

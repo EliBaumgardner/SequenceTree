@@ -290,6 +290,8 @@ endforeach()
 
 add_test(NAME LayerFixtures COMMAND "${Python3_EXECUTABLE}" "${layer_dir}/TestLayers.py")
 add_test(NAME SourceLayers COMMAND "${Python3_EXECUTABLE}" "${layer_dir}/CheckLayers.py" --check)
+add_test(NAME HeaderOverviews COMMAND "${Python3_EXECUTABLE}" "${layer_dir}/CheckHeaderOverviews.py")
+add_test(NAME HeaderOverviewFixtures COMMAND "${Python3_EXECUTABLE}" "${layer_dir}/TestHeaderOverviews.py")
 
 add_executable(SequenceTree_Tests
         Tests/Support/TraversalShapes.cpp

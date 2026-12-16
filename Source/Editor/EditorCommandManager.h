@@ -5,17 +5,12 @@
 #include <ArsNovaUI/Canvas/DynamicPort.h>
 
 /*
-    The editor's keyboard commands: which window-wide shortcuts exist, their default keys, and what
-    each one does. Space plays and pauses in the standalone app; Q turns the note preview tool on and
-    off; delete, undo, redo, copy, paste and select all act on the graph, and a paste lands under the mouse when it is over the canvas and in
-    the middle of the view otherwise.
+    EditorCommandManager routes keyboard shortcuts to the focused editor or component.
+    EditorCommandManager::perform applies graph commands when the graph window has focus. The
+    ornament window can handle its own undo and redo without changing the graph.
 
-    It also decides where a key press goes. A command goes to the focused window or component when
-    that one handles it. The ornament window keeps its own undo and redo. Graph editing shortcuts
-    only reach the graph while its window has focus.
-
-    PluginEditor owns it, builds it after the bars and the canvas it acts on, and attaches its key
-    mappings to the window the editor sits in.
+    For a paste, pastePositionOnCanvas chooses the pointer position over the canvas or the middle
+    of the visible area when the pointer is elsewhere.
 */
 
 class SequenceTreeAudioProcessor;

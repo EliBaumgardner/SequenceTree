@@ -8,18 +8,12 @@
 #include "ScriptProgram.h"
 
 /*
-    The way into traversal scripts, which are written in Luau. Checking a script reports every
-    grammar error with the line, column and length it concerns, outlines the script's table - its
-    functions and the variables its init functions set - even while it has errors, compiles it, and
-    type-checks it; what the type checker finds is a warning that never stops a script from playing.
-    Compiling a script checks it and then builds the program the audio thread runs, running the
-    script once to find its functions; an error in that first run is reported like a grammar error.
-    Each compile starts fresh and gets a number of its own. The header also holds the script a new
-    rule starts with.
+    SequenceTree uses two stages to turn a Luau traversal rule into a playable script.
+    checkTraversalScript produces an outline and diagnostics for the rule editor. Type warnings
+    allow compilation to continue.
 
-    It runs on the message thread: TraversalRulesWindow compiles the text being edited to show
-    every error playback would meet and throws the program away, and AudioSnapshotPublisher
-    compiles the rule that plays.
+    compileTraversalScript also runs the top level of the script to find the rule's functions. If
+    that succeeds, AudioSnapshotPublisher can publish the resulting ScriptProgram for playback.
 */
 
 struct ScriptDiagnostic

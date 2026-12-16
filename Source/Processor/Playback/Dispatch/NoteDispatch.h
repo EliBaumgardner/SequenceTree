@@ -5,15 +5,13 @@
 #include "Processor/Channels/BridgeCommands.h"
 
 /*
-    What is fixed about one note once the dispatcher has decided to play it: the node, the walk
-    that plays it, when it starts, how long it lasts in the music and on the clock, how long it
-    sounds, which its chord follows, and whether the canvas should show it as live playback or as
-    a preview. The parts that sound its chord, start
-    its cross root tree connections and draw its arrows all read the same record, so they agree on
-    the note they are working from.
+    NoteDispatch describes one note as TraversalDispatcher starts it. ChordScheduler uses the
+    sounding duration to time the other notes in the chord. CrossRootScheduler uses the starting
+    sample to time connections to other trees. TraversalDisplay uses the duration in milliseconds
+    to animate the arrow on the canvas.
 
-    It refers to the node and the walk rather than copying them, so it lives only while the
-    dispatcher plays that note, on the audio thread.
+    NoteDispatch holds references to the current node and traversal for the duration of the
+    dispatcher's call.
 */
 
 struct NoteDispatch

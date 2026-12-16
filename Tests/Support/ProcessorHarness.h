@@ -8,23 +8,12 @@
 #include <vector>
 
 /*
-    How the integration tests drive a real processor the way a host would: build it under a given
-    plugin format, publish its graph to the audio side, and play it block by block behind a
-    playhead the test controls, collecting every note it sends out with the sample it starts on.
+    HostedPlayback lets a test drive SequenceTreeAudioProcessor as a plugin host would.
+    HostPlayHead supplies the tempo and position. A test can move the playhead or edit the graph
+    between calls to HostedPlayback::play and inspect how many MIDI notes started and stopped.
 
-    Playing runs at a fixed sample rate, block size and tempo for a fixed number of blocks, so two
-    runs of the same graph give the same notes at the same samples and can be compared directly.
-
-    A test that steers the host itself between stretches of playing - changing tempo, stopping,
-    jumping the position, editing the graph - holds the playhead, buffers and running counts in
-    one place and plays as many blocks at a time as it wants, moving the host's position on by
-    each block's length, so it reads as the sequence of things the host and the user do. While
-    the host is stopped its position holds, as a real host's does, unless the test asks for a
-    host that keeps moving it, which reaches the processor's handling of a stopped host that
-    relocates.
-
-    It also builds the graphs more than one test file plays: a short chain, and one graph that uses
-    every playback mechanic at once, whose ids a test can use to change it further.
+    For tests that compare exact timing, playProcessor returns each note's pitch, velocity and
+    starting sample.
 */
 
 constexpr int playedBlockSize  = 512;

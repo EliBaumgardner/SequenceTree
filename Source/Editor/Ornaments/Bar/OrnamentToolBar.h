@@ -5,14 +5,9 @@
 #include <vector>
 
 /*
-    The vertical bar of tools down the inner side of the ornament window's list panel, drawn like
-    the application's other bars: flat button panes with a line between neighbouring groups.
-    The library and history buttons (add to the library, undo and redo) stack from the top, and
-    the ornament tools (the host and node tools, switching to the symbol view, publish) stack
-    from the bottom. It only holds the button panes and places the shown ones, while
-    OrnamentBuildPanel and OrnamentSelectionPanel decide what each button does.
-
-    OrnamentSelectionPanel owns it so it stays beside the resizer when the panel is dragged shut.
+    OrnamentToolBar arranges the library and editing controls beside the ornament list.
+    OrnamentSelectionPanel keeps the bar visible when the list is collapsed.
+    OrnamentSelectionPanel and OrnamentBuildPanel assign the actions for their respective buttons.
 */
 
 class OrnamentToolBar : public ArsNovaUI::Bar

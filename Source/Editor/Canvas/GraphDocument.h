@@ -7,14 +7,12 @@
 #include "Processor/Document/Graph/NodeFactory.h"
 
 /*
-    The graph as the canvas edits it: the graph's side of the canvas library's document, so every
-    move, growth, connection and deletion the canvas makes is carried out on the saved graph under
-    the graph's own rules. A node moves together with the nodes below it, a second arrow between the
-    same two nodes or an arrow from a modulator into a root is refused, and a traversal flag is
-    removed rather than left unattached when its arrow goes. What a drag creates (node, modulator or
-    traversal flag) and the settings new arrows start with are chosen in the bars.
+    GraphDocument translates canvas edits into changes to the saved GraphState. The graph editor
+    and the shared canvas library use GraphDocument to apply the same rules when creating, moving
+    or connecting nodes.
 
-    EditorWorkspace owns it. The canvas, gesture classes and bars use it on the message thread.
+    GraphDocument::canConnect checks whether a proposed arrow is allowed. For example, the graph
+    cannot contain a second arrow between the same two nodes.
 */
 
 class GraphState;

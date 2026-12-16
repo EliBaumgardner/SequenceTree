@@ -3,13 +3,10 @@
 #include "Core/Model/TraversalInfo.h"
 
 /*
-    The messages the editor sends to the audio thread, as plain structs: start a note preview from
-    a node with one traversal's settings and a visit count, stop it, or turn its repeat on or off.
-    They travel through a lock-free queue that playback empties once per audio block, so the editor
-    never waits on the audio thread.
-
-    NotePreviewGestures sends them and TraversalSession acts on them. BridgeCommands holds the
-    messages that go the other way.
+    EditorCommands::Preview describes a request to start or stop a note preview or change whether
+    the preview repeats. NotePreviewGestures writes the request to
+    TraversalSession::previewRequests on the message thread. TraversalSession reads the queue on
+    the audio thread and applies the request to the preview traversal.
 */
 
 namespace EditorCommands

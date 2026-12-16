@@ -10,21 +10,13 @@
 #include <ArsNovaUI/Theme/Visuals.h>
 
 /*
-    One arrow on the canvas. the arrow works out its duration, or the
-    pitch it adds, from where its ends are and shows that as its label, unless the user typed a
-    fixed duration into it. A dangling arrow, one with a loose tip, also has a count limit.
+    Arrow draws a connection between nodes or an arrow with a free end. ArrowInfo::Settings
+    determines how the distance between the endpoints affects the pitch or duration shown on the
+    canvas.
 
-    An arrow leaving a note node also says how long that note sounds, as a share of its duration.
-    It can trace that share along itself, ending short of its head or running on past it, and when
-    the share is not the whole arrow it keeps a faint mark of it in the accent colour.
-
-    It also draws playback: each traversal walking along it leaves a trail that runs from start to
-    end over the note's length, from playing audio or from note preview, and the trails stand still
-    while playback is paused. Trails from playing audio are not drawn while they are hidden, which
-    the canvas asks for while the note preview tool is in use. Arrows leaving a traversal flag fade in only when the flag or the
-    cursor is near.
-
-    The canvas creates every arrow, and AudioCommandDrainer starts its trails.
+    During playback and note previews, AudioCommandDrainer calls Arrow::startProgress to show a
+    traversal moving along the arrow. The note can stop sounding before or after the traversal
+    reaches the arrowhead.
 */
 
 class Arrow : public ArsNovaUI::CanvasArrow

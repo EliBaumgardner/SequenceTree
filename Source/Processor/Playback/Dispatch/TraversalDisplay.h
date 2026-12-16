@@ -7,14 +7,11 @@
 #include "NotePlan.h"
 
 /*
-    The sender of what a walk looks like on the canvas while it plays: which nodes are lit, which
-    arrows the walk and its modulator are moving along and for how long, and the count shown on a
-    node's children. Each step lights the node entered and dims the one left, preferring the
-    alternative that stands in for a node when one is active; when a walk ends, everything it lit
-    is dimmed and its trails are cleared.
+    TraversalDisplay translates traversal steps into commands for AudioUIBridge. As playback moves
+    between nodes, TraversalDisplay::showStep updates which nodes should be highlighted. Arrow
+    commands describe the progress of the note and its modulator.
 
-    It decides nothing about the walk itself and only turns what TraversalDispatcher and
-    TraversalStepper have worked out into commands for AudioUIBridge, on the audio thread.
+    AudioCommandDrainer reads those commands on the message thread and applies them to NodeCanvas.
 */
 
 class TraversalDisplay

@@ -8,13 +8,9 @@
 #include "OrnamentMarkView.h"
 
 /*
-    The marks on the canvas for the nodes that carry an ornament: one for each such node, on its top
-    edge, following it as it moves, resizes, hides or is deleted. A mark shows the ornament's
-    symbol, or a missing marker when the patch does not hold the ornament or its figure is not
-    complete, so that it plays nothing. The marks are refreshed whenever the patch's ornaments
-    change.
-
-    NodeCanvas owns it.
+    OrnamentMarks keeps an OrnamentMarkView aligned with each ornamented node on NodeCanvas.
+    OrnamentMarks::refresh looks up the ornament in the patch and shows a missing ornament
+    indicator if the ornament is absent or the sequence of notes is incomplete.
 */
 
 class Node;

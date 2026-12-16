@@ -16,13 +16,12 @@
 #include "Editor/Bars/CanvasFrame.h"
 
 /*
-    The part of the plugin window where the graph is edited. It lays the bars and menus over
-    the canvas, keeps their controls in step with the active tool and display mode, and applies
-    the view transform as the user pans and zooms. The editor asks it to lay out its children
-    after scaling the view or changing the menu width, even when the window size stays the same.
+    EditorWorkspace assembles the graph editor inside SequenceTreeAudioProcessorEditor.
+    EditorWorkspace::layout positions the canvas, bars and menus and applies the current pan and
+    zoom.
 
-    It builds the canvas and note preview before the controller so both are still alive when
-    the controller leaves the active tool as the window closes.
+    EditorWorkspace owns NodeCanvas and NotePreviewGestures for as long as NodeController can use
+    them, including when the controller leaves the active tool as the window closes.
 */
 
 class SequenceTreeAudioProcessor;

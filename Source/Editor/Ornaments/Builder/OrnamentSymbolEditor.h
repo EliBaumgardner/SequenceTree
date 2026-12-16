@@ -10,12 +10,9 @@
 #include "Processor/Document/Ornaments/OrnamentSymbol.h"
 
 /*
-    The drawing area for an ornament's symbol, the small picture shown on the canvas where the
-    ornament is applied. A pencil draws strokes and an eraser removes them, both at a chosen size,
-    and a button clears the symbol. Strokes are stored relative to the square, so the symbol scales
-    to any size, and each edit is an undo step.
-
-    OrnamentBuildPanel shows it in place of the figure.
+    OrnamentSymbolEditor lets the user draw the symbol that identifies an ornament above a graph
+    node. The editor stores strokes relative to the drawing area so the symbol scales to the size
+    of an OrnamentMarkView. OrnamentBuildPanel switches between the symbol and the musical figure.
 */
 
 class OrnamentSymbolEditor : public juce::Component

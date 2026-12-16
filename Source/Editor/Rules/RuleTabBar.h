@@ -7,9 +7,8 @@
 #include <ArsNovaUI/Buttons/ButtonPane.h>
 
 /*
-    The bar across the top of the rules window: the tabs of the open rules on the left and the play,
-    undo and redo buttons on the right, with a border along its bottom edge. It only lays these out;
-    TraversalRulesWindow fills and wires them.
+    RuleTabBar lays out the open rule tabs and the playback and editing controls above the script
+    editor. TraversalRulesWindow supplies the tabs and handles the actions the user selects.
 */
 
 class RuleTabBar : public ArsNovaUI::Bar

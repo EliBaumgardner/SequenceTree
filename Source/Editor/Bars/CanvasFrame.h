@@ -3,9 +3,9 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 /*
-    The border around the canvas: a rounded outline, with the space between it and the bars filled
-    with frosted glass over the canvas. It ignores the mouse. EditorWorkspace lays it over the canvas
-    and below the bars, and tells it where the canvas sits whenever the window is laid out.
+    CanvasFrame draws the outline around NodeCanvas and fills the gap between the canvas and the
+    editor bars. EditorWorkspace places the frame above the canvas. Mouse events pass through the
+    frame to the canvas beneath it.
 */
 
 class NodeCanvas;

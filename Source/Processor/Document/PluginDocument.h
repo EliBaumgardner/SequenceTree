@@ -15,21 +15,14 @@
 #include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 
 /*
-    The saved document of the plugin: the graph, its traversals, the traversal rules, colour
-    presets, canvas settings, the patch's own ornament libraries and the patch's name and file,
-    which a save writes as one tree, together with the ornament libraries on disk that the patch
-    adds from and publishes to, the undo histories for the graph and for ornaments, the record of
-    unsaved changes, and a copy of the saved state that a host may read from another thread. It
-    sets up a new document with a fresh "Untitled" patch, no ornaments, a default rule and the
-    canvas defaults, builds the tree a save writes, and restores the document from a loaded one,
-    which may be a full saved state or an older bare graph. A state saved before patches kept
-    their ornaments gets each ornament its nodes use from the libraries on disk. It also knows the
-    folders that patches and ornament libraries are kept in, under the user's Music folder. It
-    owns the folder on disk that mirrors the rules for a terminal in the rules window, which stays
-    unwritten until that terminal first starts. It holds the clipboard of copied nodes as well, so
-    what was copied is still there to paste after the editor window is closed and opened again.
+    PluginDocument owns the editable state of a SequenceTree patch on the message thread.
+    SequenceTreeAudioProcessor keeps the document alive when the editor closes, so the graph,
+    traversal rules, ornament libraries and undo histories remain available when the editor
+    reopens.
 
-    The processor owns it, and it is used on the message thread.
+    PluginDocument::createState collects the data needed to save a patch. PluginDocument::restore
+    rebuilds the document from that saved state and can also load an older patch containing only a
+    graph.
 */
 
 class PluginDocument : private juce::ValueTree::Listener

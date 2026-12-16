@@ -7,37 +7,21 @@
 #include <array>
 #include <atomic>
 
-enum class CommandDelivery { Deliver, Record };
-
 /*
-    The one-way channel from the audio thread to the canvas, which is how playback is shown on
-    screen. The audio thread may not change a component, lock or allocate, so it puts plain commands
-    - light a node, move along an arrow, show a count - into fixed-size queues that the canvas
-    empties on the message thread once per display frame.
+    AudioUIBridge carries playback information from the audio thread to the editor. The audio
+    thread writes commands to fixed-size queues so playback can continue without waiting for the
+    message thread to redraw the graph.
 
-    Commands are normally sent as they happen. While playback catches up silently to a new host
-    position they are recorded instead: each command replaces the earlier one for the same node or
-    arrow, and when the catch-up ends the canvas is cleared and sent only the final picture. With no
-    editor open the queues fill and overflow, and the canvas starts again from a clean state when it
-    next reads them.
+    AudioCommandDrainer reads node highlights, arrow progress and visit counts for NodeCanvas.
+    RulesBottomPanel reads script output and faults for the rules window. DroppedNotesWarning
+    checks the flags that report playback problems.
 
-    When a block has to leave notes out because its MIDI would not fit, has more notes due than it
-    may work through and plays the rest late, or starts a flag's traversal at once because no more
-    delayed starts could wait, playback raises a flag here that the editor turns into a warning,
-    and a second copy of each flag that the rules window's Console reads.
-
-    Two more queues are open to every reader, since the rules window is their only one: what
-    scripts print, with the steps of each walk while the window asks to follow playback, and the
-    faults that stop a script. Following costs the audio thread one flag check while it is off.
-    Every print, step and fault carries the next number of one count kept on the audio thread, so
-    the window can show the two queues in the order things happened. The text of each printed line
-    goes into a ring of bytes beside the print queue, and a line that finds the ring full is sent as
-    a note that lines were left out.
-    Prints are not sent during a silent catch-up.
-
-    It is the only way the audio thread reaches the UI, and only the classes that send and read
-    commands can use it.
+    When playback reconstructs the sequence at a new host position, AudioUIBridge::beginRecording
+    collects the resulting display changes. AudioUIBridge::deliverRecording sends the final state
+    so the canvas can skip the intermediate steps.
 */
+
+enum class CommandDelivery { Deliver, Record };
 
 class AudioUIBridge
 {

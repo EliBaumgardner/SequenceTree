@@ -6,17 +6,13 @@
 #include "Core/Model/NodeInfo.h"
 
 /*
-    The note preview tool: option-clicking a node with it plays a walk from that node with the
-    traversal chosen in the traversal menu and the count and repeat set from the bottom bar; repeat
-    starts on. While the tool is on, the graph can still be edited as usual (nodes added, moved and
-    changed), so a change can be heard in the previewed part straight away. Playback's own
-    traversals still stand still so only the preview is heard, and their trails are hidden so only
-    the preview's trails show; they come back and run on from where they stopped when the tool is
-    left. It only tells the audio thread that the tool is in use and sends start, stop and repeat
-    requests through a queue; the walk itself runs in playback's separate preview traversals.
+    NotePreviewGestures lets the user hear a sequence starting at a chosen node while editing the
+    graph. On an Option-click, NotePreviewGestures::respondToToolMouse places the node identifier,
+    traversal settings, visit count and repeat choice in TraversalSession::previewRequests.
 
-    EditorWorkspace owns it so Titlebar and TraversalMenu can configure it while NodeController
-    routes clicks to it.
+    TraversalSession::playPreview reads the requests on the audio thread and runs the preview
+    while normal playback is paused. Leaving the tool requests a stop so normal playback can
+    resume.
 */
 
 class NodeCanvas;

@@ -12,17 +12,16 @@
 #include <vector>
 
 /*
-    The playback of one audio block: it takes the current snapshot of the graph, the host's
-    transport and the plugin's parameters, and runs the walks. It follows the host's play state and
-    tempo, turns a jump in the host's position into a silent catch-up, sends the note-offs left over
-    from the previous block, and silences, suspends or resumes notes when playback is reset, stopped
-    or started, before driving the block's traversals and the note preview beside them. While the
-    preview tool is in use the live traversals are suspended as if stopped; when it is left they
-    resume where they were, or, synced to the host, catch up silently to the host's position.
+    PlaybackEngine converts the current graph, traversal rule and playback position into MIDI for
+    the host. SequenceTreeAudioProcessor calls PlaybackEngine::processBlock once for each interval
+    of audio the host requests.
 
-    It owns the running traversals and two event managers, one for playback and one for preview. The
-    processor owns it and calls it from its audio callback; the editor starts, stops and resets
-    playback through flags it reads at the start of each block.
+    TraversalSession tracks the running walks. Separate EventManager instances handle playback and
+    note previews. Selecting the preview tool suspends the normal walks so the user hears the
+    chosen passage in isolation.
+
+    When playback follows the host and the host jumps to a new position, the engine can advance
+    the walks silently to reconstruct the notes due there.
 */
 
 class PlaybackEngine

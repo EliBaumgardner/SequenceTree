@@ -6,13 +6,9 @@
 #include <vector>
 
 /*
-    The hand-built node maps the JUCE-free traversal tests walk. Each shape is the smallest tree
-    that shows one traversal mechanic, built straight as the published snapshot so a test needs no
-    document, and any node tree can be mirrored into the same shape of modulators so the node walk
-    and the modulator walk can be compared step by step.
-
-    A hand-built node takes a sub-loop and a switch count limit of 1, as the document gives every
-    new node; a node left at zero would arm a sub-loop on every visit.
+    Traversal tests use these small GraphSnapshot::NodeMap examples to exercise one path choice at
+    a time without constructing a plugin document. The mirrorAsModulators function builds the same
+    connections with modulator nodes so a test can compare the two walks step by step.
 */
 
 GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds);

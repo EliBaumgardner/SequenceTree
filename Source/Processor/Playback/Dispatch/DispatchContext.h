@@ -8,13 +8,13 @@
 #include <cstdint>
 
 /*
-    The configuration for one block of playback, passed between the playback classes as one
-    argument: which graph and traversals are played and which published version of the graph it
-    is, where the MIDI is written and whether it is heard, the sample rate, tempo, transpose and
-    velocity scale that decide how it sounds, and whether the host is rendering offline, when a
-    block has no deadline to meet. It refers to that block's own data, so a new one is made every
-    block - one for playback, one for note preview, and one for the silent catch-up after the host
-    jumps.
+    DispatchContext gives the playback schedulers the graph, running traversals, timing settings
+    and MIDI destination for one audio block. Each call to PlaybackEngine::processBlock handles
+    one such interval of audio.
+
+    PlaybackEngine::blockContext supplies references to the data for that interval. NoteOutput
+    distinguishes notes sent to the host from notes processed silently to reconstruct playback
+    after a change in position.
 */
 
 enum class NoteOutput { Heard, Discarded };

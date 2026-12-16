@@ -10,21 +10,16 @@
 #include <utility>
 
 /*
-    The list of notes that are sounding, and the sender of their MIDI: a note-on when a note starts
-    and a note-off when its time runs out, which can be several blocks later. A note can be
-    transposed, rescaled, overridden or silenced as it starts, and a note with an ornament plays the
-    figure's steps in turn within its length. A note or an ornament step whose velocity comes to 0
-    is muted: it keeps its time and sends no MIDI, and the figure's later steps still play.
-    Modulators, flags, jumps and silent notes take up time but send no MIDI. A note that sounds for
-    longer or shorter than its step is two notes: a silent one that keeps the walk's time and a
-    voice that sounds for its own length and moves nothing on. Notes that end on the same sample
-    end voices and chords before the step that moves the walk, so a repeated pitch is not cut off
-    by the note before it. Room for the notes is reserved in advance, and a note past that limit is
-    dropped. A block's MIDI must also fit the room the host reserves for it, so a note-on goes out
-    only while that room still holds it and a note-off for every note already sounding; a note past
-    that keeps its time but plays silently, and the block is marked so the editor can warn.
+    NoteScheduler tracks sounding notes and writes MIDI note-on and note-off messages into the
+    host's buffer. TraversalDispatcher schedules notes and EventManager asks NoteScheduler to
+    finish each note when its time expires.
 
-    TraversalDispatcher starts notes and EventManager ends them, on the audio thread.
+    A note can stop sounding before or after the traversal advances. NoteScheduler tracks the
+    sounding voice separately in that case. A muted ornament step still consumes time so later
+    steps start in the right place.
+
+    NoteScheduler reserves room for outstanding note-off messages before allowing another note to
+    sound. If a note cannot fit, playback can report the omission through AudioUIBridge.
 */
 
 struct NoteBudget;

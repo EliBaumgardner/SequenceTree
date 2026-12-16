@@ -6,16 +6,12 @@
 #include <vector>
 
 /*
-    The memory the traversals of one pool share for what they remember about nodes: a row of counts
-    for each node a traversal has written to, taken from a block sized when it is made, so handing
-    rows out and taking them back never allocates while audio plays. A row is found by the traversal
-    that holds it and the node it belongs to, so any node id works and one traversal can hold as
-    many nodes as the block has rows. Each traversal's rows are chained together, so all of them go
-    back at once when it is removed, and a row handed out again starts from the defaults. Once every
-    row is taken, nothing more is handed out.
+    NodeRowSlab reserves storage for the node counts of all traversals in one TraversalPool. Each
+    row belongs to one traversal and one node. NodeStateTable requests a row the first time that
+    traversal updates a count for the node.
 
-    TraversalPool owns one, sizes it when it is made and binds each of its NodeStateTables to it;
-    they read and write through it on the audio thread.
+    Removing a traversal returns its rows for reuse. The pool can start another traversal without
+    allocating memory on the audio thread.
 */
 
 enum class NodeStateSlot

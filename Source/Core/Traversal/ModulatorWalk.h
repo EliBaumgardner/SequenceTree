@@ -5,16 +5,12 @@
 #include <optional>
 
 /*
-    The modulator walk that runs under a traversal's note walk. When the note walk reaches a node
-    with modulator roots below it, one of them is picked by count limit and probability, as children
-    are, and the modulator walk starts there and steps through the modulator nodes while the note
-    walk stays on that host node or below it; leaving them ends it. It steps each time the note walk
-    moves on below the host and, when its arrow is not synced, each time the note walk comes back to
-    the host, and it waits out the repeat value of the modulator node it is on. It decides its next
-    node ahead of time, from a script when one chooses, and reports whether a step started, stopped,
-    advanced or restarted the walk.
+    ModulatorWalk follows a sequence of changes to the notes played by TraversalLogic. When the
+    main traversal reaches a node with eligible modulators, ModulatorWalk chooses a starting
+    modulator and tracks its position separately from the note being played.
 
-    TraversalLogic owns one per traversal and uses that traversal's ChildSelector for the counts.
+    The modulator sequence can continue while the traversal visits descendants of the starting
+    note. Leaving that part of the graph ends the sequence.
 */
 
 class ModulatorWalk

@@ -5,16 +5,12 @@
 #include <cstdint>
 
 /*
-    The messages the audio thread sends to the canvas, as plain structs: light or clear a node, move
-    a traversal along an arrow or erase its trail, and show a node's count. Each traversal draws one
-    trail for its notes and one for its modulators, and a trail is marked as coming from playback or
-    from note preview so the arrow can draw the two differently. They have a header of their own so
-    Arrow can use them without the whole bridge.
+    BridgeCommands defines the messages that playback sends through AudioUIBridge.
+    AudioCommandDrainer uses the node and arrow messages to display progress on NodeCanvas. The
+    source of each trail distinguishes normal playback from a note preview.
 
-    Two more go to the rules window: a line a script printed, or a step of the walk when the window
-    asks to follow playback, and a script fault with the lines that were running. A printed line's
-    text travels in the bridge's text ring, and the command says where in the ring it starts and
-    how long it is.
+    RulesBottomPanel receives script output and faults. A ConsoleCommand identifies where to read
+    the text of a printed line in ConsoleTextRing.
 */
 
 namespace BridgeCommands

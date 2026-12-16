@@ -12,11 +12,12 @@
 #include <ArsNovaUI/ScaledView.h>
 
 /*
-    The plugin window hosts the graph workspace in a scaled view. It restores the graph when
-    the host loads a patch, follows playback on each display frame and attaches keyboard commands
-    to the enclosing window. It opens the rules, settings and ornament windows and releases them
-    before the workspace and its look-and-feel go away. The processor owns everything playback
-    needs while the editor is closed.
+    SequenceTreeAudioProcessorEditor manages the graph editor and its auxiliary windows.
+    EditorWorkspace contains the canvas and editing controls. SequenceTreeAudioProcessor calls
+    onStateRestored after loading a document so the editor can rebuild the graph.
+
+    Closing the editor releases the workspace and auxiliary windows. The processor retains the
+    document and playback state so the sequence can continue with the window closed.
 */
 
 class SequenceTreeAudioProcessorEditor  : public juce::AudioProcessorEditor

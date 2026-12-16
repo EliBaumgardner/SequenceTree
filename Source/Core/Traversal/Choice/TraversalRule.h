@@ -4,16 +4,13 @@
 #include "NodeStateTable.h"
 
 /*
-    The built-in choice of where a traversal goes next: given a node, which child the walk moves
-    to, and which dangling arrow it follows. A script that makes the choice instead chooses from
-    the same children. Before a child can be chosen, arrows into another tree's root are ruled out,
-    and so are jumps to another tree unless allowed, arrows of zero length, children whose limit is
-    used up, the wrong kind of node for this walk, and arrows switched off for this traversal.
+    TraversalRule chooses the next child when a traversal script leaves the choice to
+    SequenceTree. ChildSelector supplies the current node and the counts for this traversal.
 
-    The choice keeps the children whose count limit divides evenly into the parent's count, takes
-    those with the highest limit and picks one at random, weighted by probability; if their
-    probabilities add up to less than 100 it may pick none. A walk's ChildSelector asks for it at
-    every step unless a script makes the choice.
+    TraversalRule::selectChild checks which arrows are available on this visit. For example, a
+    child with a count limit of three can be selected every third visit to the parent. Of the
+    eligible children, those with the highest count limit enter the random draw. WeightedPick uses
+    their probabilities to choose among them.
 */
 
 using ChildPredicate = bool (*)(NodeInfo::Kind) noexcept [[clang::nonblocking]];

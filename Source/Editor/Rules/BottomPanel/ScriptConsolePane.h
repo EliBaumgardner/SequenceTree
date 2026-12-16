@@ -10,17 +10,11 @@
 #include <functional>
 
 /*
-    The Console pane of the rules window's bottom drawer: what scripts print while they play, the
-    start, steps and end of each walk when asked to follow playback, and what the window and
-    playback report - a script published or failing to compile, playback starting and stopping,
-    notes dropped or late, a fault. Each print arrives as one whole line of text, or as a note that
-    the lines past a call's limit were left out. A slim row along the top holds a dot toggle
-    for each of the three streams, which chooses whether it is kept, and on the right a pause button
-    that stops new lines until pressed again (it shows play while paused) and a reset button that
-    clears the pane. A fault's line can be clicked to ask for the Errors pane.
+    ScriptConsolePane displays messages in the rules window. RulesBottomPanel supplies printed
+    script text, playback events and reports about the editor or the running rule. The user can
+    choose which streams to keep or pause incoming messages.
 
-    RulesBottomPanel owns it, hands it each command from the audio thread with the text the command
-    carried, and turns its requests into drawer changes; the pane knows no other pane.
+    Selecting a fault asks RulesBottomPanel to open the Errors pane for that fault.
 */
 
 class ScriptConsolePane : public juce::Component

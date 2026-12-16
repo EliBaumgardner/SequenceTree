@@ -7,9 +7,9 @@
 #include "ValueField.h"
 
 /*
-    The settings menu of the paint tool: the brush's colour, size and rate. It keeps a colour for
-    each value the brush can paint (pitch, velocity or duration) and shows the one being painted.
-    BottomBar owns it and opens it from a right-click on the paint button.
+    PaintToolSettings controls the size, rate and colour of the brush that edits values on
+    NodeCanvas. Each value the user can paint has its own colour. PaintToolSettings::setPaintMode
+    selects the colour for the current pitch, velocity or duration layer.
 */
 
 

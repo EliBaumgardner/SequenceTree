@@ -7,19 +7,12 @@
 #include "TraversalDisplay.h"
 
 /*
-    The part of playback that moves a walk on by one note. When the walk's script has a main
-    function, the script decides: it may step the walk any number of times, ask how long a node
-    lasts and choose the note to play, and a main that chooses none leaves the next note silent.
-    Without one, the walk takes one ordinary step. Each step shows on the canvas as it is taken,
-    and a step that jumps to another tree takes on that tree's loop limit. What the script prints
-    and the faults that stop it go to the rules window, and while the window follows playback each
-    walk's start and end, and each step, chosen note and jump between them, goes there too.
+    TraversalStepper decides which note TraversalDispatcher should play for the next step. Without
+    a script main function, TraversalStepper::step advances the walk once.
 
-    It is what a script calls back into while its main runs, so it remembers which walk is being
-    stepped only for the length of that call, and tags what the script reports with that walk. The
-    reporter it keeps beside it carries the same tag for the scripts the walk runs on its own, which
-    report but never step or play; TraversalSession gives that reporter to each walk it starts.
-    TraversalDispatcher owns it and plays the note it returns, on the audio thread.
+    When a script defines main, TraversalStepper handles the script's requests to advance through
+    nodes and choose a note. The script can advance several times before choosing a note or leave
+    the step silent.
 */
 
 class TraversalStepper : public ScriptReporter

@@ -7,16 +7,12 @@
 #include <vector>
 
 /*
-    Whether the open patch differs from its file. It watches the graph, rules, colour presets,
-    canvas settings and the patch's ornament libraries, turns on at any change to them, and tells
-    its listeners whenever it turns on or off, which is how the save button greys out, and again
-    after each further change while it is on, which is how the processor tells the host that its
-    project has something new to save. Loading and saving turn it off. Choosing which ornament to
-    edit is not a change. The patch's own name and file are not watched, since renaming moves the
-    file at once, and nor are the host parameters, which the audio thread may change while a
-    change message would allocate.
+    UnsavedChanges watches the parts of PluginDocument that are written to a patch file. The first
+    edit enables saving in PatchControls. Further edits still notify SequenceTreeAudioProcessor so
+    the host knows the state has changed again.
 
-    PluginDocument owns it.
+    Saving or loading clears the flag. Choosing which ornament to edit leaves the saved content
+    unchanged.
 */
 
 class UnsavedChanges : public juce::ValueTree::Listener, public juce::ChangeBroadcaster

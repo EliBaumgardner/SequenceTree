@@ -13,15 +13,12 @@
 #include <vector>
 
 /*
-    The owner of the graph: the saved document that the canvas, the audio model and the patch file
-    are all built from. It holds every node (root, node, alternative, modulator, traversal flag or
-    group) with its position, limits and notes, and each node's arrows to its children. Every edit
-    to the graph goes through it or the parts it owns (groups, arrows, traversals), so ids and
-    parent links stay consistent, and moving a node also updates the arrows the move affects. It
-    keeps an index of nodes and their parents, which undo, redo and paste keep current, and checks a
-    saved graph before it is loaded.
+    GraphState stores the editable graph in the plugin document. GraphDocument uses GraphState to
+    apply canvas edits on the message thread. RTGraphBuilder reads the saved nodes and connections
+    to build the separate graph used for playback.
 
-    The processor owns it, and it is used on the message thread only.
+    GraphState keeps node identifiers and parent links consistent as connections change, including
+    when the user pastes nodes or undoes an edit.
 */
 
 class GraphState : public juce::ValueTree::Listener {

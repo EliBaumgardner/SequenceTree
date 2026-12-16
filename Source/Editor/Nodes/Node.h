@@ -12,13 +12,12 @@
 #include <ArsNovaUI/Theme/Visuals.h>
 
 /*
-    One node of the graph on the canvas, drawn as a circle. It shows the value the display mode
-    picks (pitch, velocity, count limit and so on) in a field the user can edit, with small badges
-    for its limits, and shows how the node stands right now: selected, outlined, in a group, or lit
-    in the colour of each traversal playing it, with a pulse as a highlight begins.
+    Node represents an editable graph node on NodeCanvas. Node::setDisplayMode chooses which
+    musical value the user can edit directly on the node. Separate visual indicators show
+    selection, group membership and the traversals currently playing the node.
 
-    Root nodes, modulators, traversal flags and groups are variations of it. NodeManager creates
-    every node, and NodeController routes the mouse to it.
+    RootNode, Modulator, TraversalFlagNode and Encapsulator specialize this component for
+    different roles in the graph.
 */
 
 class Node : public ArsNovaUI::CanvasNode, public juce::SettableTooltipClient

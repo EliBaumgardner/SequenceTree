@@ -3,13 +3,12 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 /*
-    A one-time warning that the graph has more nodes than playback keeps counts for. It recounts the
-    nodes, leaving out groups, whenever one is added or removed, and the first time the count passes
-    the limit of the counts table it shows a dialog explaining that some counts can stop advancing
-    and the branches waiting on them will not play. It warns again only after the count has dropped
-    back under the limit.
+    NodeLimitWarning alerts the user when the graph contains more playable nodes than NodeRowSlab
+    can track. Playback may then stop updating some visit counts, so branches that depend on those
+    counts may never play.
 
-    PluginEditor owns it.
+    NodeLimitWarning::handleAsyncUpdate counts nodes after graph changes and warns again only
+    after the count has returned below the warning threshold.
 */
 
 class GraphState;

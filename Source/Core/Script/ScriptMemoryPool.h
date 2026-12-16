@@ -6,15 +6,12 @@
 #include <memory>
 
 /*
-    The memory a compiled script lives in. It reserves one block when it is made, on the message
-    thread, asks the system to keep it in RAM to avoid page faults, and hands it
-    out to the script's Luau state through an allocator made for real-time use, so a script that
-    builds tables or text while playback runs never calls the system allocator. It also counts what
-    one call takes: past a fixed cap, or when the block is full, it refuses, which Luau turns into a
-    memory fault, so a single call can neither take the whole block nor leave the next one short.
+    ScriptMemoryPool supplies the memory for one ScriptProgram. The compiler reserves the storage
+    before playback so the Luau interpreter can create tables and strings without asking the
+    operating system for memory on the audio thread.
 
-    ScriptProgram owns one and builds its Luau state on it; ScriptRun opens and closes the count
-    around each call.
+    ScriptRun limits how much memory each call may request. Exhausting either the call allowance
+    or the pool causes a script memory error.
 */
 
 class ScriptMemoryPool

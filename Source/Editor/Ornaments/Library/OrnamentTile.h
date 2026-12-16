@@ -5,12 +5,10 @@
 #include <ArsNovaUI/Editors/ValueEditor.h>
 
 /*
-    The card for one ornament in a library: its symbol, its editable name, and a note when it is a
-    draft or has unpublished changes. Clicking it makes it the active ornament, the one being edited
-    and the one the ornament tool applies; right-clicking duplicates it or removes it from the
-    patch, asking first, which leaves any copy published to its library on disk.
-
-    OrnamentLibrarySection owns one for each ornament.
+    OrnamentTile represents one ornament in an OrnamentLibrarySection. Clicking the tile selects
+    the ornament for both OrnamentBuildPanel and the graph's ornament tool. The tile shows whether
+    the ornament has unpublished changes. Removing the ornament from the patch leaves any
+    published copy on disk.
 */
 
 class OrnamentLibraries;

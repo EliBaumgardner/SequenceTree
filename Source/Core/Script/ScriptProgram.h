@@ -6,14 +6,13 @@
 #include <cstdint>
 
 /*
-    A compiled traversal script as the audio thread runs it: a Luau state in its own memory pool,
-    with the script loaded and its functions found, and a table of variables for each traversal and
-    for each pool of traversals. The compiler builds it whole on the message thread; once published
-    with the graph snapshot only the audio thread touches it, calling the script and running one
-    or more cleanup steps when it allocates, until it is retired with the last snapshot holding
-    it and closed back on the message thread. It also carries the limits a call runs under.
+    ScriptProgram holds a compiled Luau traversal rule and the variables that survive between
+    calls. Each traversal has private variables and can also share variables with other traversals
+    in the same TraversalPool.
 
-    ScriptRun calls into it and ScriptBindings is what the script calls back.
+    After AudioSnapshotPublisher publishes the program, ScriptRun executes the rule on the audio
+    thread. The message thread releases the program after the last snapshot that holds the program
+    is retired.
 */
 
 class ScriptProgram

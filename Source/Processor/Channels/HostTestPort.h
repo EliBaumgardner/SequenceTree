@@ -7,21 +7,13 @@
 #include <vector>
 
 /*
-    A local network port that lets a test script ask the plugin how its host is running it, while
-    the plugin sits inside a DAW. It exists only in debug builds loaded by a DAW JUCE recognises
-    (no standalone apps or release builds)
+    HostTestPort lets a local test program inspect a debug build of SequenceTree running inside a
+    supported plugin host. HostTestPort::writePortFile tells the test program which local port to
+    connect to.
 
-    On construction it listens on the loopback address on a port the system picks, and writes a
-    small file naming the plugin, its process and that port into JuceLoader's ports folder, where
-    run-plugin test finds it; the file is deleted again when the plugin closes. Each request is
-    one JSON object in JUCE's interprocess message framing and gets one JSON object back: the
-    plugin's status (host, wrapper, sample rate, block sizes, blocks played, whether the host is
-    playing and its tempo), its saved state, or a state to load in place of the current one.
-
-    Requests are answered on the message thread. What the audio thread knows reaches it only
-    through the atomics in Readings, which the processor writes in prepareToPlay and processBlock.
-    Connections are made on the server's own thread, so the list that owns them is locked, and a
-    finished connection is deleted when the next one arrives rather than from its own callback.
+    HostTestPort::answer handles requests for playback status and requests to read or replace the
+    saved state on the message thread. The processor supplies audio measurements through the
+    atomic values in Readings.
 */
 
 class HostTestPort : private juce::InterprocessConnectionServer

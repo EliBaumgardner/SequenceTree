@@ -11,12 +11,10 @@
 #include <string>
 
 /*
-    What a script test runs a compiled script against: a two-node graph, and the row table and
-    state a traversal would own, so a test can call one of the script's functions directly, as the
-    traversal it names, and read what it did.
-
-    A script body under test is wrapped in the table every traversal script returns, so a test
-    writes only the functions it is about, as Traversal.name.
+    ScriptFixture supplies a small graph and the traversal state needed to call a compiled Luau
+    rule directly. The scriptWith function wraps the functions under test in a traversal rule.
+    ScriptFixture::context supplies the state that ScriptRun would normally receive during
+    playback.
 */
 
 constexpr int testRowCapacity = 1024;

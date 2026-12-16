@@ -7,14 +7,12 @@
 #include <span>
 
 /*
-    The functions that create nodes and arrows with the values they start with, so every gesture,
-    paste and test creates them the same way. A new root starts with a default note and traversal; a
-    new child copies its parent's limits and notes. What a drag makes depends on the creation mode
-    and on the parent. A new arrow takes the bottom bar's settings, becoming a traversal arrow only
-    between two trees and dropping pitch when it leads to an alternative.
+    NodeFactory creates nodes and arrows in GraphState for canvas gestures and paste operations.
+    NodeFactory::createRootNode gives a new root its initial note and traversal. A new child can
+    inherit its parent's notes and limits.
 
-    GraphDocument, EncapsulationGestures, Clipboard and the tests use it, each inside its caller's
-    undo step. It writes only the graph; the canvas and the audio model react to the changes.
+    The selected creation mode and the parent determine what a drag creates. The caller groups the
+    resulting graph changes into an undo step.
 */
 
 enum class NodeCreationMode { Node, Modulator, TraversalFlag };

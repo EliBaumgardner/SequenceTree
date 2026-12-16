@@ -10,16 +10,12 @@
 #include "Editor/Arrows/ArrowMenu.h"
 
 /*
-    The router for every mouse event on the graph canvas. It decides which feature an event belongs
-    to - an option-click first, which on a node turns the note preview tool on and starts a preview
-    from that node, and on the empty canvas turns the tool on or off, then a Control press on a
-    note's duration arrow, then the active tool, then an ornament mark, then a right-click menu,
-    then a box selection - and
-    hands it to that feature's class; the gestures every canvas shares come from the canvas
-    library. A new graph feature is a class of its own that this owns, plus one more branch in its
-    routing, so the router stays a router.
+    NodeController decides which graph editing action receives a mouse event on NodeCanvas.
+    NodeController::mouseDown checks the modifier keys, active tool and object under the pointer
+    before passing the event to the matching gesture handler.
 
-    EditorWorkspace builds it after the canvas.
+    For example, an Option-click on a node starts a note preview through NotePreviewGestures.
+    Ordinary canvas gestures use ArsNovaUI::CanvasController.
 */
 
 class NodeCanvas;

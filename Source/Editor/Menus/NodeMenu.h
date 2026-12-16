@@ -10,12 +10,9 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The panel that edits the node selected on the canvas: its colour, its limits, probability and
-    repeat value, and its MIDI note's velocity, pitch and channel. It shows only the settings the
-    selected node has - no note settings for a node without a note, no sub-loop limit for an
-    alternative - and a hint when nothing is selected. Every edit is an undo step on the graph.
-
-    EditorWorkspace owns it, and MenuArea shows it.
+    NodeMenu edits the graph node selected on NodeCanvas. NodeMenu::bindToNode connects the
+    controls to the selected node's properties in GraphState and hides settings that do not apply
+    to that kind of node. Each edit can be undone.
 */
 
 class Node;

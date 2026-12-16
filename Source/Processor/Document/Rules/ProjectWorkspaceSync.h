@@ -12,32 +12,14 @@
 #include <vector>
 
 /*
-    A folder on disk that mirrors the patch's traversal rules, so a command-line tool such as
-    Claude Code, run in the rules window's terminal, can read and edit them as files. Each rule is
-    a .luau file under rules/, in folders named like the rules window's folders, beside a
-    manifest of which file holds which rule and which rule is playing, and a CLAUDE.md that tells
-    such a tool what the folder is and how the scripting language works. The rules window's drawer
-    gives it the current problems and Console lines to write under .sequencetree/.
+    ProjectWorkspaceSync lets the user edit a patch's traversal rules as .luau files. When the
+    rules window first opens a terminal, ProjectWorkspaceSync::open creates a working folder for
+    the patch.
 
-    Nothing is written until the folder is first opened. From then on it keeps both sides in step
-    on the message thread: a change in the app is written out once edits pause, and the folder is
-    read twice a second, so an edited file changes its rule, a new file adds a rule, a renamed or
-    moved file renames or moves its rule, and a deleted one removes its rule, each as a step the
-    user can undo. Only files whose time or size changed are read again. The last rule is never
-    removed, and when the rules folder or every file in it is gone the folder is written out again
-    rather than emptying the patch. It remembers what it last wrote or read for each file, and a
-    write that fails is not remembered and is tried again, so its own writes are never read back as
-    edits and a failed one never undoes the user's work. Two files whose names differ only in case
-    are kept apart, as the disk may not tell them apart.
-
-    A saved patch keeps its folder beside the patch file, unless another plugin instance already
-    holds that folder; an unsaved patch, or that second instance, keeps a folder of this instance's
-    own in the user folder, named after the patch, which is removed when the instance closes. Saving
-    or renaming the patch moves the folder and removes the one left in the user folder.
-
-    PluginDocument owns it, the rules window's drawer opens it when its terminal starts, and the
-    processor tells it when a save has written the patch file.
-
+    ProjectWorkspaceSync::writeRules copies changes from TraversalRuleState to disk.
+    ProjectWorkspaceSync::readRules applies external edits to the document as undoable changes. If
+    the entire rules folder disappears, the synchronizer recreates the files from the patch so the
+    rules survive.
 */
 
 class ProjectWorkspaceSync : private juce::ValueTree::Listener,

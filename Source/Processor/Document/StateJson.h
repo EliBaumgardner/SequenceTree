@@ -6,13 +6,11 @@
 #include <memory>
 
 /*
-    The conversion between the plugin's saved state and JSON text. The state is written through its
-    XML form, so every value keeps exactly the text it had, as nested objects each with a type,
-    properties and children. Reading refuses text that is not JSON (which includes the binary form
-    older versions saved, so the caller falls back to reading that), text nested too deeply to parse
-    safely, and malformed objects.
+    StateJson converts the XML representation of a SequenceTree document to and from the JSON
+    stored in patch files. Each object preserves the tree's type, properties and children.
 
-    The processor uses it to save and load its state and patch files.
+    StateJson::read rejects malformed or excessively nested input. SequenceTreeAudioProcessor can
+    also check for the older binary format when the input is not JSON.
 */
 
 class StateJson

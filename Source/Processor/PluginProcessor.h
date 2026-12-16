@@ -16,28 +16,18 @@
 #include <ArsNovaUI/Terminal/TerminalSession.h>
 
 /*
-    The plugin as the host sees it, and the owner of everything the sound depends on: the saved
-    document (graph, rules, ornaments, undo history, patch and canvas settings, beside the host
-    parameters), the copy of it the audio thread plays, playback itself, and the outputs to the
-    canvas and to a virtual MIDI port. It also owns the shell that runs in the rules window's
-    terminal, so the shell and its screen outlive the window, and, in a debug build inside a DAW,
-    a test port that tells a test script how the host is running it. The editor window is separate and
-    optional, so closing it loses nothing.
+    SequenceTreeAudioProcessor is the plugin instance the host creates. The processor owns
+    PluginDocument and the playback engine, so the sequence can continue playing after the user
+    closes the editor.
 
-    Each audio block it outputs only MIDI: it reads the current snapshot, the parameters and the
-    host's transport, follows the host's play state, tempo and position (catching up silently after
-    a jump), plays, and copies the block's MIDI to the virtual port unless the block is rendered
-    offline. The first block after the host prepares it gives the host's MIDI buffer the room
-    playback counts on, so a host that hands over a buffer with none does not make it grow there.
+    Each call to SequenceTreeAudioProcessor::processBlock covers one interval of audio. The
+    processor reads the graph and traversal rule published by AudioSnapshotPublisher and asks
+    PlaybackEngine to fill the host's MIDI buffer for that interval.
 
-    It saves and loads the whole document as one state, refusing a state from a newer version, one
-    it cannot read, or one with a broken graph, and says why in words. Parameters are restored at
-    once on the host's thread; the rest is applied on the message thread, which rebuilds playback
-    and the open canvas. A save the host asks for on another thread is written from a copy of the
-    state that the message thread keeps, which the save first asks it to bring up to date, so the
-    document is only read on its own thread. While the document has unsaved changes the host is
-    told after each one, so its project knows it has something to save. The patch file is written
-    only when the user saves.
+    During playback and note previews, VirtualMidiOutput also sends the notes to applications
+    listening to SequenceTree's virtual MIDI port. When a host exports a song to a file, the host
+    can process the song faster than listeners would hear it. When the host signals this mode
+    through isNonRealtime, processBlock skips the virtual port.
 */
 
 class SequenceTreeAudioProcessor  : public juce::AudioProcessor, private juce::ChangeListener

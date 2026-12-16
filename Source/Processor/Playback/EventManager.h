@@ -8,22 +8,13 @@
 #include <optional>
 
 /*
-    The part of playback that starts and ends notes over time. Each block it works through
-    everything due inside the block, in order: a note whose length runs out is ended at its exact
-    sample, and then its ornament moves on, a chord voice ends, or the traversal plays its next
-    node; traversals that flags delayed are started. When the graph has changed, a note whose node
-    was deleted while it sounds is ended and its traversal restarts from its root. When the tempo
-    changes, everything waiting is rescaled so it still lands at the same point in the music.
+    EventManager processes the notes and delayed traversal starts due during one audio block, the
+    interval covered by a call to PlaybackEngine::processBlock. EventManager::processEvents works
+    in time order so a note can end and the next note can begin at the same sample.
 
-    A block works through a fixed number of these at most, and stops sooner once the scripts run
-    for them have used the block's allowance of script safepoints, which is set by the block's
-    length, so neither a graph with far more due at once nor a slow script can hold up the audio
-    thread; whatever is still due then plays at the start of the next block, and a flag tells the
-    editor that notes ran late. A block rendered offline has no deadline, so the allowance of
-    safepoints is not applied to it.
-
-    PlaybackEngine has two, one for playback and one for note preview, each with its own list of
-    notes and its own dispatcher, run on the audio thread.
+    Playback limits the number of events processed in one block. When the limit leaves events
+    pending, EventManager carries them into the next block and reports the delay through
+    AudioUIBridge.
 */
 
 class EventManager

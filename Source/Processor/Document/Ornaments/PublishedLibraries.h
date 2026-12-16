@@ -8,17 +8,11 @@
 #include <memory>
 
 /*
-    The ornament libraries saved on disk, which a patch adds its libraries and ornaments from. Each
-    library is a folder in the user's ornament folder holding one file per ornament, and every
-    instance of the plugin reads the same folders. The disk changes only when an ornament is
-    published or a library imported: publishing writes the patch's copy of one ornament into its
-    library's folder, making the folder when the library was started in the patch and renaming it
-    when the library was renamed, and records on the patch's copy what was published. A rescan,
-    run before each publish and whenever the libraries are offered, rereads the folders another
-    instance changed. Files written by older versions, which kept an unpublished draft beside the
-    published figure, are read as their published figure.
+    PublishedLibraries manages the ornament files shared by plugin instances. Each library
+    occupies a folder on disk. OrnamentLibraries holds the copies edited within one patch.
 
-    PluginDocument owns it, and it is used on the message thread.
+    PublishedLibraries::publish writes the selected ornament to disk and records which version the
+    patch published. PublishedLibraries::rescan finds changes made by other instances.
 */
 
 class PublishedLibraries

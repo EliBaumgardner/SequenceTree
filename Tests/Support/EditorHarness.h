@@ -7,13 +7,9 @@
 #include <array>
 
 /*
-    What the editor tests share to open the plugin's editor and look at it: the plugin formats it
-    is opened under, where on the visible canvas a test places its graph, and how the whole editor
-    is drawn into an image that a test can inspect.
-
-    Opening the editor is the costly, stateful part of the plugin, so a test creates it under the
-    format it names, draws it, and destroys it explicitly rather than treating it as a passing
-    object.
+    Editor tests use EditorFormat to choose the plugin format and visibleWorldOrigin to place test
+    nodes within the visible part of NodeCanvas. The drawEditor function renders the open editor
+    into a juce::Image so the test can inspect the result.
 */
 
 struct EditorFormat

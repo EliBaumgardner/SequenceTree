@@ -3,11 +3,10 @@
 #include <juce_data_structures/juce_data_structures.h>
 
 /*
-    The names used in the saved document: every tree type and property name the graph, traversals,
-    rules, ornaments and patch are saved under, spelled in one place so code never types them as
-    strings. The names the canvas library reads, such as a node's id and position, are the library's
-    own. These strings are written into every saved state and ornament file, so renaming one makes
-    older saves load without that value.
+    ValueTreeIdentifiers defines the names used to store tree types and properties in patches and
+    ornament files. The property types in TypedProperties.h use these names to find saved values.
+    Changing a stored name requires a way to read the old name or older patches will lose that
+    value on load.
 */
 
 class ValueTreeIdentifiers {

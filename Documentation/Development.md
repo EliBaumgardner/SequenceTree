@@ -2,6 +2,10 @@
 
 Build, test and code-layout notes for contributors. The [architecture overview](Architecture.md) covers the model; this file covers the build and the directory layout.
 
+## Header documentation
+
+Follow [Writing C++ header overviews](HeaderOverviews.md) when creating a header or changing the behavior it explains. The guide includes the review commands. CTest checks the presence and placement of overviews in both source and test headers.
+
 ## Build Commands
 
 ```bash

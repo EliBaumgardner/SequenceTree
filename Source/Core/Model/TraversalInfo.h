@@ -3,13 +3,11 @@
 #include <compare>
 
 /*
-    The plain values that name a traversal and set how it plays, shared by the document, the editor
-    and playback: which traversal, and which of its instances, a node or arrow refers to, and the
-    settings every instance of one traversal shares, with the ranges its tempo and transpose may
-    take.
+    TraversalInfo::Key identifies both a traversal and one running instance of that traversal. Two
+    instances can follow different paths through the graph while using the same musical settings.
 
-    TraversalState keeps the settings in the saved graph and copies them out for playback and for
-    note preview.
+    TraversalState reads the shared tempo, pitch, velocity and MIDI channel from the document into
+    TraversalInfo::Settings for playback and note previews.
 */
 
 namespace TraversalInfo

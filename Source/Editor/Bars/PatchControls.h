@@ -8,14 +8,12 @@
 #include <memory>
 
 /*
-    The controls for the patch, the file the plugin's state is saved in: its name, a menu of patches
-    and a save button. A patch is written only when the user saves it, so the save button is enabled
-    only while the patch has unsaved changes. Renaming the patch renames its file, adding a number
-    if the name is taken. The menu lists recent patches and offers to open another, save as, or
-    start a new one; leaving a patch with unsaved changes first asks whether to save, not save, or
-    save as, and closing that prompt stays on the patch.
+    PatchControls lets the user name, save and switch patches from Titlebar. A patch is a file
+    containing the state of a SequenceTree document. SequenceTreeAudioProcessor performs the file
+    operations.
 
-    Titlebar owns it. Loading and saving go through the processor, on the message thread.
+    PatchControls::leavePatch checks for unsaved edits before switching documents. Dismissing the
+    save prompt keeps the current patch open.
 */
 
 class SequenceTreeAudioProcessor;

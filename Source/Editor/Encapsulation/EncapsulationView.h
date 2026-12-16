@@ -6,13 +6,12 @@
 #include "Editor/Canvas/Tools/CanvasToolHandler.h"
 
 /*
-    How groups are drawn on the canvas. A collapsed group is one node standing for its members,
-    which are hidden with the arrows between them, except the last member's outgoing arrows; an
-    expanded group shows its members, each ringed in the group's colour. It switches groups between
-    the two, closes the gap a collapsed group leaves before the nodes after it, and lets a collapsed
-    group light up when playback reaches one of its members.
+    EncapsulationView changes how a group appears on NodeCanvas. Collapsing the group hides the
+    member nodes and their internal arrows behind one Encapsulator. Expanding the group reveals
+    the members and outlines them in the group colour.
 
-    NodeCanvas owns it. It changes only what is drawn, never the graph.
+    EncapsulationView::syncHighlights shows playback on the collapsed group when a member is
+    playing. The saved connections remain unchanged.
 */
 
 class Encapsulator;

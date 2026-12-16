@@ -22,16 +22,12 @@
 #include <array>
 
 /*
-    The bar along the bottom of the editor, holding the canvas tools - paint, span and ornament -
-    and two buttons that bind the length of new arrows, across and up the canvas, to pitch or
-    duration. Choosing a tool makes it the canvas's active tool, and the bar shows whichever tool is
-    active. Right-clicking a button opens its settings: the brush for paint, the ornament window for
-    the ornament tool, whose button shows the active ornament, and pitch or duration with a
-    multiplier for each bind button. While the
-    paint tool is active, its brush settings stay open in a pane above its button instead.
+    BottomBar lets the user select a graph editing tool and set how new arrows affect pitch and
+    duration. The bar reflects the active tool on NodeCanvas, including changes made outside the
+    bar.
 
-    It is drawn as frosted glass over the canvas. EditorWorkspace owns it, and the bar adds its brush
-    pane to its own parent, so the pane can stand above the bar.
+    BottomBar::applyActiveTool keeps the paint settings visible while the user paints. BindPane
+    manages the horizontal and vertical arrow settings independently of the active tool.
 */
 
 class GraphDocument;

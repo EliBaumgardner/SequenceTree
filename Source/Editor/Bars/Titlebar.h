@@ -11,16 +11,11 @@
 #include "Editor/Nodes/Node.h"
 
 /*
-    The bar along the top of the editor, for playback, editing and what new nodes are: play and
-    reset (and, in a plugin host, host sync) beside the note preview tool, the patch controls with
-    undo and redo, three buttons that choose whether a drag creates a node, a modulator or a
-    traversal flag, and a selector for which value nodes display. Play starts the roots' traversals
-    and the arrows' progress, and makes sure the audio thread has the traversals before the next
-    block; in a plugin host it follows the host's transport instead. Right-clicking the play button
-    sets the tempo multiplier, and right-clicking the note preview tool sets how many notes a
-    preview plays and whether it repeats.
+    Titlebar connects the controls above the graph to playback and editing. The user can start or
+    reset playback, choose what a drag creates and select the value shown on each node.
 
-    It is drawn as frosted glass over the canvas. EditorWorkspace owns it.
+    Titlebar::applyPlaybackState keeps the transport controls in step with playback. The note
+    preview controls configure NotePreviewGestures so the user can listen from a chosen node.
 */
 
 class NodeCanvas;

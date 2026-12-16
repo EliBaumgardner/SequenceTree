@@ -19,15 +19,12 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The canvas the graph is drawn and edited on. It builds the right component for each node and
-    keeps it in step with the graph and the display mode, collapses and draws groups, and holds the
-    active tool (paint, span, note preview or ornament), telling each tool when it is chosen and
-    when it is left so the tool can set its own cursor. It is
-    also where playback becomes visible: it applies the audio thread's commands, lighting nodes and
-    running the progress along arrows, and pauses that progress when playback stops. The grid, the
-    paint glow, the group view, the duration arrow and the ornament marks are parts it owns.
+    NodeCanvas draws the editable graph and displays playback on the same nodes and arrows.
+    NodeCanvas::rebuildFromNodeMap creates the components for the current graph. GraphDocument
+    applies edits and NodeController routes mouse events to the active tool or gesture handler.
 
-    EditorWorkspace owns it. NodeController routes mouse input to it and the bars hold it by reference.
+    AudioCommandDrainer updates node highlights and arrow progress on the message thread as
+    playback advances.
 */
 
 class RootNode;

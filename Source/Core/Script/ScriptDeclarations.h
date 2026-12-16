@@ -3,13 +3,10 @@
 #include <string_view>
 
 /*
-    The types of what ScriptBindings offers a traversal script, written as a Luau definitions file
-    so the compiler's type checker knows them: the properties of a node, the values a script reads
-    as globals, and the functions it calls. A property is quoted where its name is a word of the
-    language. It has to name exactly what ScriptBindings installs, and a test compares the two, so
-    something new for a script to call is one line here beside its binding.
-
-    The compiler loads it into the checker on every check.
+    scriptDeclarations describes the node properties, functions and global values available to a
+    Luau traversal script. ScriptTypeChecker loads these declarations to check scripts before
+    playback. The declarations must match the names and types that ScriptBindings installs when a
+    script runs.
 */
 
 constexpr std::string_view scriptDeclarations = R"luau(

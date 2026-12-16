@@ -10,21 +10,12 @@
 #include <functional>
 
 /*
-    The Terminal pane of the rules window's bottom drawer: the user's own login shell, started in
-    the folder that mirrors the patch's rules, so Claude Code or any other command-line tool run
-    there reads and edits the rules as files and finds the current problems and Console lines
-    beside them. The shell starts the first time the pane is shown, which is also when the folder
-    is first written, and it is told where the folder is, the patch's name and the playing rule's
-    file. The shell belongs to the processor and outlives the pane: a pane made while it runs shows
-    it as it is.
+    ProjectTerminalPane displays a command shell in the rules window. When the user first opens
+    the Terminal tab, ProjectTerminalPane::startShell starts the shell in the folder where
+    ProjectWorkspaceSync keeps editable copies of the patch's rules.
 
-    A strip across the top appears when the shell is not running in the current folder: when a
-    host refuses to start it, when it has ended, or when saving or loading a patch moved the folder
-    while it ran. Its button starts the shell again in the current folder.
-
-    RulesBottomPanel owns it and starts it when its tab is shown, and hears whether a shell is
-    running so the tab can show activity. It listens to the shell's status while it exists and
-    stops listening when it goes.
+    The processor owns the shell, so closing the rules window leaves the session running. The pane
+    offers a restart if the patch's workspace moves.
 */
 
 class ProjectTerminalPane : public juce::Component

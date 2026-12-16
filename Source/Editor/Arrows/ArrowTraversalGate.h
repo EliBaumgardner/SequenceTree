@@ -11,13 +11,10 @@
 #include <ArsNovaUI/Menus/MenuFieldRow.h>
 
 /*
-    The list of switches that decides which traversals may follow one arrow: a row for every
-    traversal in the graph, each switched on unless the arrow is marked as closed to it. Each switch
-    is its own undo step, and the audio model copies the closed traversals into the arrow that
-    playback reads.
-
-    It opens in a pop-up from the arrow's right-click menu. Having no parent, it sets its own
-    look-and-feel.
+    ArrowTraversalGate lets the user choose which traversals can follow one arrow. ArrowMenu opens
+    the list of switches for that connection. Turning a switch off adds the traversal to the
+    connection's disabled list in the saved graph. Playback treats an unlisted traversal as
+    enabled.
 */
 
 class GraphState;

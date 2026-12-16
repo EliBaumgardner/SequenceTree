@@ -8,12 +8,9 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The panel that edits one traversal's settings: pick a traversal from the list, then set its
-    tempo multiplier, MIDI channel, transpose, velocity and colour. Every edit is an undo step, and
-    the chosen traversal is also the one note preview plays with. The list follows the graph as
-    traversals are added and removed, and a hint shows until one exists.
-
-    EditorWorkspace owns it, and MenuArea shows it.
+    TraversalMenu lets the user choose a traversal and edit how the traversal plays.
+    TraversalMenu::selectTraversal connects the controls to the selected traversal's settings in
+    the graph. NotePreviewGestures uses the same selection when the user previews a sequence.
 */
 
 class NotePreviewGestures;

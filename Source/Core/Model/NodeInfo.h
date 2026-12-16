@@ -1,15 +1,12 @@
 #pragma once
 
-/*
-    The plain values that describe a node, shared by the document, playback and the editor: where it
-    sits on the canvas, a MIDI note it plays and how long notes may last, the kinds of node there
-    are, and the lowest and highest value each editable setting may take.
-
-    The graph store reads and writes positions and notes through these types, and the editors and
-    menus keep what the user types inside the limits.
-*/
-
 #include <iterator>
+
+/*
+    NodeInfo defines the positions, notes and node kinds shared by the graph editor and playback.
+    GraphState uses these types to read and write the saved graph. The limits in NodeInfo give the
+    editor and playback a common range for each editable value.
+*/
 
 namespace NodeInfo
 {

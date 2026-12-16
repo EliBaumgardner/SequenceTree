@@ -2,17 +2,12 @@
 #pragma once
 
 /*
-    A way to tell the compiler "this call is safe on the audio thread, take my word for it". Audio
-    thread functions are marked nonblocking, and with the realtime sanitizer build the compiler
-    refuses any call inside them that it cannot prove never allocates, locks or waits. JUCE and the
-    standard library mark almost nothing that way, so calls that are in fact safe, such as clearing
-    a buffer or taking a slot in a lock-free queue, would stop the build.
+    TRUSTED_NONBLOCKING suppresses Clang's -Wfunction-effects warning around a call that the
+    compiler cannot verify as safe for the audio thread. The macro leaves the call itself
+    unchanged.
 
-    Wrapping one call turns that check off for that call alone and back on straight after it, so
-    the rest of the function is still checked. It proves nothing: the compiler trusts the wrapper,
-    so a wrapped call MUST be one known not to allocate or lock, or one guarded so it never does,
-    such as a push into a vector that is first checked to have room. Other compilers have no such
-    check and get the call unchanged.
+    Use the macro only after checking that the call cannot allocate memory, take a lock or wait on
+    this path. For example, BoundedList::push checks the reserved capacity before adding an item.
 */
 
 #if defined(__clang__)

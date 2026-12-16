@@ -7,13 +7,14 @@
 #include <concepts>
 
 /*
-    A fixed-size queue that one thread fills and another empties, in order, without either side
-    locking or allocating, so the audio thread can sit at either end without waiting. When the queue
-    is full a new item is dropped and the queue remembers that it overflowed, so the reader knows it
-    missed something and has to catch up another way.
+    CommandFifo stores commands from one thread so a second thread can
+    read them in the order they arrived. Each queue supports one writer
+    and one reader. For example, VirtualMidiOutput uses a CommandFifo to
+    pass MIDI messages and their scheduled times from the audio thread
+    to the thread that sends the messages through the virtual MIDI port.
 
-    It carries every message across the audio boundary: playback commands to the canvas, note
-    preview requests to the audio thread, and MIDI to the virtual output port.
+    When the queue is full, CommandFifo drops the incoming command and
+    sets the overflowed flag so the reader can detect a lost command.
 */
 
 template <typename Command, int Capacity = 512>

@@ -7,12 +7,12 @@
 #include <ArsNovaUI/Canvas/GridMultiplier.h>
 
 /*
-    The canvas an ornament's figure is drawn on: its notes and arrows over grid lines, with a line
-    at zero that pitch offsets are counted from, and the host note marked with an inner rim. It
-    updates itself once per display frame rather than waiting for an owner to drive it, so nothing
-    is built before the window has its look-and-feel.
+    OrnamentCanvas displays an ornament as a chain of notes connected by arrows. The horizontal
+    line at zero marks the pitch of the note being decorated. An inner ring marks the step that
+    plays the decorated note itself.
 
-    OrnamentBuildPanel owns it, and OrnamentFigureController routes the mouse on it.
+    OrnamentFigureController interprets mouse input and FigureDocument applies the edits to the
+    ornament.
 */
 
 class FigureDocument;

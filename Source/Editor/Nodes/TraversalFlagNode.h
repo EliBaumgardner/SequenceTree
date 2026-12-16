@@ -3,10 +3,9 @@
 #include "Node.h"
 
 /*
-    The node for a traversal flag, drawn as a triangle pointing along the arrow that reaches it.
-    Typing "+2" makes it start traversal 2 and "-2" makes it remove it, with a letter after the
-    number for the instance, and naming a new traversal creates its settings. It shows the count
-    limit badges, and the arrows leaving it fade in only while it is hovered.
+    TraversalFlagNode draws a triangular marker that tells playback to start or remove a traversal
+    when the marker is reached. The user edits the instruction on the marker. TraversalFlagFormat
+    interprets the sign, traversal number and optional instance letter.
 */
 
 class GraphState;

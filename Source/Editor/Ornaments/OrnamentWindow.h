@@ -7,15 +7,11 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 /*
-    The window for editing the patch's ornaments: the build panel for the chosen ornament on the
-    left with no bar of its own, and the list of the patch's libraries on the right, whose width
-    is set by dragging its edge and which can be dragged shut until only the bar of tools beside
-    its resizer shows. It opens with the list dragged shut. Undo and redo inside it act
-    on the ornaments' own history. Graph editing shortcuts stay inactive while this window has
-    focus. Escape leaves the build panel's modes.
+    OrnamentWindow lets the user manage the patch's ornament libraries and edit individual
+    ornaments. OrnamentSelectionPanel chooses the ornament that OrnamentBuildPanel displays.
 
-    It opens in a pop-up when the bottom bar's ornament button asks, and, having no parent, sets its
-    own look-and-feel.
+    While this window has focus, undo and redo apply to the ornament editing history. Graph
+    editing shortcuts remain inactive.
 */
 
 class OrnamentLibraries;

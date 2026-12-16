@@ -5,12 +5,10 @@
 #include "Editor/Canvas/Tools/CanvasToolHandler.h"
 
 /*
-    The ornament tool on the graph canvas: a click on a node puts the active ornament on it, unless
-    the ornament's figure is not complete, and a click anywhere else turns the tool off. A
-    right-click on an ornament's mark takes the ornament off, at once with Shift or from a menu
-    otherwise. Each change is one undo step.
-
-    NodeController routes to it.
+    OrnamentApplier handles clicks made with the ornament tool on NodeCanvas. A click on a node
+    attaches the selected ornament if its sequence of notes is complete. A right-click on the
+    node's OrnamentMarkView lets the user remove the attachment without deleting the ornament from
+    the library.
 */
 
 class OrnamentLibraries;

@@ -7,10 +7,10 @@
 #include <vector>
 
 /*
-    Turns one tree of the saved graph - a root and every node reachable from it - into the plain
-    nodes the audio thread plays, with each arrow's duration worked out from its length. It reads
-    the graph and the ornament libraries and keeps no state of its own, so the same tree always
-    gives the same nodes.
+    RTGraphConverter::convert turns a root and the nodes reachable from that root into a
+    GraphSnapshot::NodeMap for playback. The converter reads the saved graph and ornament
+    libraries and calculates arrow durations before RTGraphBuilder submits the tree for
+    publication.
 */
 
 class GraphState;

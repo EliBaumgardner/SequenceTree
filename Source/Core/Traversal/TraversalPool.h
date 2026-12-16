@@ -9,20 +9,11 @@
 #include <vector>
 
 /*
-    A container for the traversals that are running, with a fixed number of slots sized when it is
-    made so a traversal can start during playback without allocating. Each traversal is filed under
-    a run id, beside a record of whether a traversal flag or a jump from another tree started it,
-    where it came from, and whether it is waiting to be removed. A counter that changes whenever a
-    traversal starts or stops lets the session skip its work when nothing changed, and the pool
-    keeps the slot of the script variables its traversals share, the count of script safepoints its
-    traversals have taken, and the host their own scripts report what they print to. Each
-    traversal gets a script slot of its own, counted from a base the pool is given, so two pools
-    running one script never share a traversal's variables. Its traversals also share one block of
-    memory, sized when it is made, for what each remembers about the nodes it passes: a traversal's part is
-    given back when it is removed or the pool is cleared, while one that has ended keeps it, since
-    it can resume with its counts.
+    TraversalPool holds a fixed number of traversals so playback can start a walk without
+    allocating memory. A run identifier distinguishes each walk, including walks started by a
+    traversal flag or a jump from another tree.
 
-    TraversalSession owns two, one for playback and one for note preview.
+    TraversalSession keeps separate pools for playback and note previews.
 */
 
 struct TraversalRuntime

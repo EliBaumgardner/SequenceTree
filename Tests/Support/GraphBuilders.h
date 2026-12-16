@@ -3,12 +3,9 @@
 #include "Processor/Document/Graph/GraphState.h"
 
 /*
-    How the integration tests put nodes into a graph: through the same factory the canvas uses, so
-    a created node takes the defaults, inheritance and arrow a user's click would give it, and a
-    test can then set the pitch the node plays.
-
-    Positions are canvas coordinates; arrow length on the canvas becomes the connection's duration
-    once the graph is published.
+    Graph integration tests use createRoot and createChild to build nodes through the same
+    NodeFactory as the graph editor. The coordinates determine arrow lengths, so the positions a
+    test chooses also affect playback timing when an arrow controls duration.
 */
 
 constexpr int nodeRadius = 25;

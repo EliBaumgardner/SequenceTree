@@ -3,14 +3,12 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 /*
-    The reader, on the message thread, of what the audio thread wants shown: it empties the queues
-    AudioUIBridge fills and applies each command to the canvas, lighting or clearing nodes, moving
-    progress along arrows and showing visit counts. If a queue overflowed, the commands that did
-    arrive no longer describe the state, so it throws them away and resets the highlights and
-    progress instead; when it is created it does the same with whatever piled up while there was no
-    canvas.
+    AudioCommandDrainer applies playback updates to NodeCanvas on the message thread. Each display
+    frame, AudioCommandDrainer::drainAll reads the node highlights, arrow progress and visit
+    counts that the audio thread placed in AudioUIBridge.
 
-    NodeCanvas runs it each time it applies updates, once per display frame.
+    After a queue overflows, the remaining commands can describe an incomplete picture. The
+    drainer clears stale playback indicators so the canvas can display subsequent updates.
 */
 
 class NodeCanvas;

@@ -6,12 +6,12 @@
 #include <vector>
 
 /*
-    The selection features of the graph canvas: choosing nodes, and copying, pasting and deleting
-    the chosen ones from the keyboard or a right-click menu. A delete removes every selected node in
-    one undo step, and a paste selects what it pasted. The clipboard it copies to is the document's,
-    so a copy survives closing the window; the box selection itself comes from the canvas library.
+    SelectionGestures applies graph editing commands to the nodes selected on NodeCanvas.
+    NodeController opens the selection menu and EditorCommandManager routes keyboard shortcuts to
+    the same operations.
 
-    NodeController routes the mouse to it, and the editor's keys call it.
+    The document owns the Clipboard, so copied nodes survive closing the editor.
+    SelectionGestures::pasteAt selects the newly created nodes.
 */
 
 class Node;

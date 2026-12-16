@@ -5,12 +5,10 @@
 #include <vector>
 
 /*
-    A set of node ids sized when it is made, so adding to it never allocates while audio plays.
-    ChordScheduler uses it to remember which nodes one chord has reached.
-
-    Each member has a row number: the first id added is row 0, the next new id is row 1, and so on,
-    up to 1024 rows. An id already in the set keeps its row, nothing more is added once all 1024
-    rows are taken, and emptying the set starts the numbering again from row 0.
+    NodeRowMap lets ChordScheduler record which nodes a chord has already reached.
+    NodeRowMap::claim gives the same row number to repeated visits to one node until the map is
+    cleared. A full map refuses new identifiers so the audio thread never needs to grow the
+    storage.
 */
 
 class NodeRowMap

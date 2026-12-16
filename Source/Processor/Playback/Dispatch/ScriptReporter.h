@@ -4,16 +4,13 @@
 #include "Processor/Channels/AudioUIBridge.h"
 
 /*
-    What a running script reaches when only its reports should leave it: what it prints goes to the
-    rules window's Console and a fault that stops it goes to the Errors pane, each tagged with the
-    walk that ran it, while moving the walk, asking a node's duration and playing a note answer as
-    they do when the script has no host at all, so the script still sounds exactly as it did.
+    ScriptReporter sends a traversal script's printed text and faults through AudioUIBridge to the
+    Console and Errors panes of the rules window. Each report identifies the traversal that ran
+    the script.
 
-    TraversalStepper is one and moves the walk as well. It also keeps a second one, tagged like
-    itself, that TraversalSession gives every walk it starts for the scripts the walk runs on its
-    own - its advance, its modulator's choice and the setup of its variables - so their prints and faults
-    reach the window too. It runs on the audio thread and only pushes to the bridge's lock-free
-    queues.
+    TraversalSession uses ScriptReporter for calls that may report results but cannot advance
+    playback or play a note. TraversalStepper provides those additional operations while running a
+    script's main function.
 */
 
 class ScriptReporter : public ScriptHost

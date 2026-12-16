@@ -4,13 +4,11 @@
 #include <cstdint>
 
 /*
-    What a script run sends back besides its choices: the fault that stopped it and the kind of line
-    it printed. A fault says why the run stopped, the error's own words and, from the function that
-    faulted out through each caller, the function's name and the line it was on, in fixed-size
-    fields so it can be filled on the audio thread and sent through a lock-free queue without
-    allocating.
+    ScriptFault records why a traversal script stopped and which functions and source lines led to
+    the error. ScriptRun fills this fixed-size record on the audio thread so ScriptReporter can
+    forward the fault to ErrorLogPane through AudioUIBridge without allocating memory.
 
-    ScriptRun fills them, the playback reporter sends them on, and the rules window shows them.
+    ScriptPrintKind distinguishes the kinds of output a script can send to the console.
 */
 
 enum class ScriptFaultKind

@@ -5,13 +5,12 @@
 #include "Editor/Canvas/Tools/CanvasToolHandler.h"
 
 /*
-    The grouping features of the canvas. With the span tool, clicking two nodes in one tree groups
-    the nodes between them, and clicking a group dissolves it. A right-click expands a collapsed
-    group, or collapses an expanded one from its first or last member. A child dragged out of a
-    member of an expanded group joins the group directly after its parent, unless the parent is the
-    last member. Each change is one undo step.
+    EncapsulationGestures handles grouping on NodeCanvas. With the span tool active, the user
+    selects two nodes in one tree to group the path between them. Clicking the group with the span
+    tool dissolves it.
 
-    NodeController routes to it, and EncapsulationView draws the result.
+    NodeController also routes requests to expand or collapse a group here. EncapsulationView
+    changes which members are visible while preserving the group.
 */
 
 class Node;

@@ -5,13 +5,12 @@
 #include <span>
 
 /*
-    Dragging rules and folders to reorder them in the rules list. While an item is dragged over the
-    list it works out where the item would land - before or after another item, inside a folder, or
-    at the end - and refuses a folder dropped into itself or into a folder inside it; on release it
-    moves the item there as one undo step. The header also holds the flat list of rows the rules
-    list is drawn from, each a rule or a folder with its depth.
+    RuleReorderGestures moves rules and folders in RuleTreeView. Each RuleTreeItem records a
+    visible row and its depth in the folder hierarchy. RuleReorderGestures::updateDrop uses those
+    rows to determine the destination and rejects moves into the dragged folder or its
+    descendants.
 
-    RuleTreeView owns it.
+    Releasing the mouse applies the move as one undoable change to TraversalRuleState.
 */
 
 class TraversalRuleState;

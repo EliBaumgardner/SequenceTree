@@ -10,17 +10,12 @@
 #include "Core/Traversal/Choice/TraversalRule.h"
 
 /*
-    One call of a compiled traversal script on the audio thread, for one traversal. It runs one of
-    the script's functions with the traversal's own variables as self and its pool's as shared, and
-    returns where the script sends the walk; a call stops after a fixed number of steps and takes its
-    memory from the program's pool under a cap, so a script can neither hang nor starve playback.
-    A trial run works on copies and logs its count changes, so playback can ask where a walk would
-    go without moving it, and prints and reports nothing. A run that faults tells its host why and
-    on which line of which function, out through each caller.
+    ScriptRun executes one function of a compiled traversal rule. The script sees the current
+    traversal's variables as self and the traversal pool's variables as shared. ScriptHost handles
+    requests such as advancing the traversal or playing a note.
 
-    TraversalLogic gathers what the script may see into a run, ScriptBindings finds the run through
-    the Luau state when the script calls back, and TraversalStepper is the host that steps the walk
-    or plays a note.
+    TraversalLogic can also try a choice without committing the traversal's count changes. A trial
+    call suppresses console output and fault reports.
 */
 
 enum class ScriptWrites { Commit, Trial };

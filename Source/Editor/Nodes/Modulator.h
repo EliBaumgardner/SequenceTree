@@ -4,9 +4,9 @@
 #include "Node.h"
 
 /*
-    The node for a modulator, drawn as a square with the same area as a node's circle. In pitch
-    display it shows the modulator's amount, a signed offset of up to 48, instead of a note's pitch,
-    and arrows stop at the edge of the square. NodeManager creates it for every kind of modulator.
+    Modulator draws and edits a modulation node on NodeCanvas. In pitch mode the field shows a
+    signed change to a note's pitch. The square outline distinguishes a modulator from a note and
+    determines where connecting arrows end.
 */
 
 class Modulator : public Node

@@ -4,13 +4,12 @@
 #include <ArsNovaUI/Canvas/CanvasNode.h>
 
 /*
-    An ornament's figure as the figure canvas edits it. A figure is one chain of notes, each
-    pointing at the next, so only the last note can grow a new one or carry the loose arrow whose
-    tip sets the last note's length. Moving a note carries the notes after it and changes its pitch
-    by the rows it moved, and the user cannot draw arrows between notes of their choosing. Changes
-    go to the ornament store.
+    FigureDocument applies edits from OrnamentCanvas to the sequence of notes that defines an
+    ornament. The notes form a single chain. Only the last note can gain a successor or an arrow
+    with a free end that sets the last note's duration.
 
-    OrnamentBuildPanel owns it.
+    FigureDocument::moveNode moves the following notes with the selected note and converts
+    vertical movement into a pitch change.
 */
 
 class OrnamentLibraries;

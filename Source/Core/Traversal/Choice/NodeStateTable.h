@@ -7,21 +7,13 @@
 #include <limits>
 
 /*
-    Everything one traversal remembers about the nodes it has passed through: for each node, how
-    many times the walk has left it, its switch, sub-loop, modulator and trigger counts, which
-    alternative is playing and which child it chose last. Those counts decide which children the
-    traversal may take next, so each traversal keeps its own table and clears it when it restarts.
+    NodeStateTable stores the visit counts and previous choices that determine which nodes one
+    traversal may visit next. TraversalPool reserves the storage in a NodeRowSlab. Each traversal
+    has a separate row for each node whose state it changes.
 
-    The values sit in rows of a block of memory sized when its pool is made, a row per node and a
-    column per kind of count, so reading and writing never allocates. The block belongs to the pool
-    the traversal runs in and is shared by all its traversals, so one traversal can remember as
-    many nodes as the pool has rows. A node never written reads as none or zero, and clearing the
-    table gives its rows back. Writes
-    made once every row is taken are dropped, and from then until the table is cleared a count it
-    holds no row for reads as having reached its limit, so a loop that counts still ends. A table
-    is never copied, since a copy would share the original's rows.
-
-    TraversalLogic owns one. The built-in rule and scripts read it, and scripts can change it.
+    If NodeStateTable cannot reserve another row, the table discards updates that need new rows.
+    Until the table is cleared, NodeStateTable::get treats unrecorded counts as having reached
+    their limits so loops can still end.
 */
 
 class NodeStateTable

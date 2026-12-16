@@ -6,12 +6,12 @@
 #include <vector>
 
 /*
-    The functions that create, change and remove groups of nodes. A group is a node of its own that
-    lists its members in order, and each member names its group; every change here updates both
-    sides together, so the two always agree. Removing a group can keep its members in the graph or
-    delete them with it, and a group that loses its last member is dissolved.
+    EncapsulationOps manages groups in GraphState. Each group records its members in order and
+    each member identifies its group. EncapsulationOps updates both records together when
+    membership changes.
 
-    GraphState owns it and uses it whenever a group or one of its members is removed.
+    Dissolving a group keeps its nodes in the graph. Removing the last member also removes the
+    empty group.
 */
 
 class GraphState;

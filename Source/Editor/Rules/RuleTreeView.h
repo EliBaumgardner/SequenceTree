@@ -10,15 +10,12 @@
 #include "RuleReorderGestures.h"
 
 /*
-    The list of traversal rules in their folders, as the rules window's side panel shows it. Folders
-    fold open and closed, a click opens a rule, a double click renames, dragging moves rules and
-    folders, and a right-click offers open, make live, new rule, new folder, rename and delete,
-    asking before anything is deleted. The rule open in the editor and the rule that plays are both
-    marked. While a filter is typed, only the matching rules and the folders that hold them show,
-    and dragging is off.
+    RuleTreeView displays the folders and traversal rules stored in TraversalRuleState. The list
+    distinguishes the rule open for editing from the rule currently controlling playback. Opening
+    a rule and choosing it for playback are separate actions.
 
-    It changes the rules store through undo steps and tells the rules window when a rule is opened,
-    added, removed or made live. RuleTreePanel owns it.
+    RuleReorderGestures handles moves in the full list. Filtering by name temporarily disables
+    dragging because the list hides some destinations.
 */
 
 class RuleTreeView : public ArsNovaUI::RowList

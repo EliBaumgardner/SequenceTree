@@ -1,11 +1,12 @@
 #pragma once
 
 /*
-    The weighted random choice that the built-in rule and the modulator walk both make. Only the
-    candidates with the highest count limit take part; each weighs as much as its probability, and a
-    random draw over the total, or over 100 when the weights add up to less, picks one, so weights
-    under 100 leave a chance that nothing is picked. It is filled in two passes over the same
-    candidates: one to total the weights, and one to find the candidate the draw landed on.
+    WeightedPick selects a child for TraversalRule or a modulator for ModulatorWalk. Only
+    candidates with the highest eligible count limit enter the draw. Each candidate's probability
+    determines its share of the draw.
+
+    If those probabilities add up to less than 100 percent, the remaining probability is the
+    chance of selecting nothing.
 */
 
 struct WeightedPick

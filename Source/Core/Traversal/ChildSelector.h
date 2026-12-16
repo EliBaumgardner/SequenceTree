@@ -5,17 +5,12 @@
 #include "Core/Traversal/Choice/TraversalRule.h"
 
 /*
-    The counting rules behind each step of a walk: given the node a traversal is on, it picks the
-    child the walk moves to next and keeps every count that choice depends on. Besides asking the
-    traversal rule for a child, it carries the graph's repeat structures: a chosen child kept for as
-    many visits as its switch limit, an alternative that plays in place of its host, a sub-loop node
-    the walk returns to instead of the root for as many times as its limit, a group the walk goes
-    round again before it leaves, children that may be chosen only a limited number of times, and
-    the choice of which other tree to jump to. A Walker is the position of one walk: the node it is
-    on, the one before, the sub-loop it is in and the alternative playing.
+    ChildSelector decides which node a traversal visits next. The Walker records the current
+    position. NodeStateTable supplies the counts that determine whether the traversal repeats a
+    choice, returns to part of the graph or selects another child.
 
-    TraversalLogic owns one per traversal, holding that traversal's counts, and ModulatorWalk steps
-    the modulator walk through the same one. It runs on the audio thread and never allocates.
+    TraversalLogic and ModulatorWalk use ChildSelector to apply these rules as they move through
+    the graph.
 */
 
 struct Walker

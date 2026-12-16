@@ -6,10 +6,10 @@
 #include <ArsNovaUI/Canvas/CanvasArrow.h>
 
 /*
-    The canvas of nodes and arrows that the graph and the ornament figure editor share. It makes
-    every connection an Arrow and redraws whatever a change to a node or arrow affects - size,
-    pitch, velocity, colour, ornament, duration or arrow settings - which the generic canvas library
-    does not know about. Which kind of node each tree becomes is left to each of the two canvases.
+    NodeArrowCanvas provides the drawing behavior shared by NodeCanvas and OrnamentCanvas. Both
+    editors use Arrow for connections. NodeArrowCanvas::treePropertyChanged updates the drawing
+    when a musical property such as pitch or duration changes. Each editor chooses the node
+    components for its own document.
 */
 
 class NodeArrowCanvas : public ArsNovaUI::EditCanvas, public juce::TooltipClient

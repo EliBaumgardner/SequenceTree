@@ -13,18 +13,13 @@
 #include <cstdint>
 
 /*
-    The owner of which traversals are running. It starts traversals from the graph's roots, removes
-    those whose root or assignment was deleted, and silences, suspends or resumes their notes as
-    playback stops and resumes. When the host jumps to a new position, it runs the walks forward silently
-    to that point, a share of each  block at a time (all at once when rendering offline), before playing live again.
-    A jump made while the host is stopped leaves the walks waiting at the new point, so starting the host plays
-    on from there; a jump back to the very start clears them instead, so starting the host begins the walks
-    afresh and their first notes are heard. The notes of a silent run never count against the room the host's MIDI buffer has.
-    Note preview runs beside it in a set of traversals of its own, and while the preview tool is in use the live
-    traversals stand still, so only the previewed part is heard.
+    TraversalSession manages the walks that PlaybackEngine runs through the graph.
+    TraversalSession::syncWithGraph starts or removes traversals as the roots and their
+    assignments change. NotePreviewGestures sends requests to a separate set of preview traversals
+    through previewRequests.
 
-    PlaybackEngine owns it and drives it on the audio thread, and note preview requests reach it
-    through a queue.
+    After a change in host position, TraversalSession::beginReplay reconstructs playback without
+    sending the intervening notes to the host.
 */
 
 class EventManager;

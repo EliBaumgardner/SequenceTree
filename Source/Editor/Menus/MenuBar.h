@@ -4,9 +4,8 @@
 #include <ArsNovaUI/Buttons/IconButton.h>
 
 /*
-    The vertical bar of icons at the side of the editor: settings, then node, traversal and terminal
-    (the rules), with a marker beside the icon whose panel is open. It only holds and lays out the
-    buttons; MenuArea decides what each one does.
+    MenuBar arranges the buttons along the side of the graph editor and marks the open panel.
+    MenuArea handles button clicks and decides which panel or window to show.
 */
 
 class NodeCanvas;
