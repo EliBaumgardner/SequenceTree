@@ -1,10 +1,30 @@
+<div align="center">
+
 # SequenceTree
 
-SequenceTree is a MIDI sequencer for macOS. Draw a melody as a tree of notes, then let playback follow different branches on successive passes. You can layer independent voices and write custom playback rules in Luau.
+**Draw a graph. Hear a sequence.**
 
-SequenceTree runs as a standalone app, an Audio Unit (AU) or a VST3 instrument. A connected synthesizer or sampler produces the sound.
+A polyphonic, generative MIDI sequencer. You draw trees of notes, and traversals walk them: counting their visits, branching, looping, spawning one another, and playing many voices at once.
 
-<img src="Documentation/media/demo.gif" alt="Nodes light up as SequenceTree plays successive branches of a graph" width="800">
+![C++23](https://img.shields.io/badge/C%2B%2B23-1f2328?style=for-the-badge&logo=cplusplus&logoColor=white)
+![JUCE 8](https://img.shields.io/badge/JUCE_8-1f2328?style=for-the-badge&logo=juce&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-1f2328?style=for-the-badge&logo=cmake&logoColor=white)
+![Catch2](https://img.shields.io/badge/Catch2-1f2328?style=for-the-badge)
+![AU · VST3 · Standalone](https://img.shields.io/badge/AU_·_VST3_·_Standalone-1f2328?style=for-the-badge)
+![MIT License](https://img.shields.io/badge/MIT_License-1f2328?style=for-the-badge)
+[![tests](https://github.com/EliBaumgardner/SequenceTree/actions/workflows/tests.yml/badge.svg)](https://github.com/EliBaumgardner/SequenceTree/actions/workflows/tests.yml)
+
+<img src="Documentation/media/demo.gif" alt="SequenceTree playing a graph: nodes light up as the sequence walks through them" width="800">
+
+[Getting started](#getting-started) · [How a traversal unfolds](Documentation/UserGuide.md#how-a-traversal-unfolds) · [Drawing](Documentation/UserGuide.md#drawing-a-graph) · [Node types](Documentation/UserGuide.md#node-types) · [Node values](Documentation/UserGuide.md#node-values) · [Polyphony](Documentation/UserGuide.md#polyphony) · [Ornaments](Documentation/UserGuide.md#ornaments) · [Building](#building) · [Scripting guide](Documentation/ScriptingLanguage.md) · [Architecture](Documentation/Architecture.md)
+
+</div>
+
+---
+
+## What it is
+
+A music sequencer is a device which generates and modifies a musical pattern (sequence) over time. SequenceTree displays musical information on an editable graph which allows the user to create complex sequences.
 
 ## Getting started
 
