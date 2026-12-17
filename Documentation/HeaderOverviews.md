@@ -77,6 +77,13 @@ For each problem, identify the exact phrase and the missing fact, competing inte
 
 ## Run the review
 
-Run `python3 cmake/CheckHeaderOverviews.py` to check the structure of all headers under `Source` and `Tests`. A list of files limits the check. A changed implementation selects the matching header when present. Include any other header whose explanation depends on the changed behavior.
+From the repository root, run the first command for all headers under `Source/` and `Tests/`. The second command checks just the header responsible for sending virtual MIDI.
+
+```bash
+python3 cmake/CheckHeaderOverviews.py
+python3 cmake/CheckHeaderOverviews.py Source/Processor/Channels/VirtualMidiOutput.h
+```
+
+You can also pass a directory or a `.cpp` file. The checker selects the matching header beside the implementation when one exists. Include any other header whose explanation depends on the changed behavior.
 
 The structural check cannot tell whether the prose is clear or accurate. For an independent review, give a reader the overview alone and ask the questions above. If the reader has to guess, identify the missing information and verify the answer in the code before revising the overview.

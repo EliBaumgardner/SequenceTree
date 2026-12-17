@@ -1,33 +1,27 @@
-# SequenceTree Scripting Language
+# SequenceTree scripting language
 
-A traversal script decides how SequenceTree walks your graph and what each step plays. You write it in the Traversal Rules window, in [Luau](https://luau.org), and it runs every time a note ends.
+A traversal is one voice moving through a graph of notes. A traversal rule is a [Luau](https://luau.org) script that chooses where the voice goes and what it plays. One rule is live at a time. Each traversal can keep its own position and variables.
 
-Without a script, the walk follows the built-in rules: count limits, switch counts and sub-loops pick the next node, and that node plays its own pitch, velocity and arrow length. A script can keep all of that and change only what is played, or take over the walk entirely.
+## Try a rule
 
-The editor checks your script 250 ms after you stop typing. Errors are marked on the line they occur on, and the status bar shows how large the script compiled to. While a script has errors, the last version that compiled keeps playing. Rule files in a project's workspace folder end in `.luau`, so outside editors colour them as Luau.
+1. Open **Traversal rules** from the menu bar. Right-click in the rules list and choose **new rule**.
+2. Replace the rule's text with the [first script](#script-structure). Wait for the status bar to show the compiled size.
+3. Click **Make this the live traversal rule** in the rules window. Start playback in the standalone app or your DAW.
+4. Change `node.pitch` in the call to `playNote` to `node.pitch + 12`. After the live rule compiles, listen for the same path an octave higher. Use a note near the middle of the keyboard so the result stays in MIDI range.
 
-- [Script structure](#script-structure)
-- [Language](#language)
-- [Built-ins](#built-ins)
-- [Node properties](#node-properties)
-- [Limits and errors](#limits-and-errors)
-- [Examples](#examples)
+Opening another rule lets you edit it while the live rule keeps playing. The editor checks the text after a short pause in typing. If an edit fails to compile, the last successfully published program keeps playing.
 
+[Script structure](#script-structure) | [Language](#language) | [Built-ins](#built-ins) | [Node properties](#node-properties) | [Limits and errors](#limits-and-errors) | [Examples](#examples)
 
 ## Script structure
 
-A script makes one table, gives it functions, and returns it. The table's name is yours to choose.
+Return a table containing the functions you want SequenceTree to call. This rule uses the built-in choice of child and plays the note it finds.
 
 ```lua
 local Traversal = {}
 
-function Traversal.init(self)
-    self.steps = 0
-end
-
 function Traversal.main(self)
     local node = advance(1)
-
     if node == nil then
         return
     end
@@ -38,45 +32,56 @@ end
 return Traversal
 ```
 
-Four function names are special, and each is optional:
+The table name is up to you. SequenceTree recognizes four optional functions.
 
-- `main(self)` runs each time a note ends. It moves the walk with `advance` and chooses what is heard with `playNote`. If a step never calls `playNote`, that step is silent but still keeps time, and the walk carries on. Without `main`, the walk moves one node and plays it as written.
-- `advance(self, numSteps)` replaces how the walk moves. Yours then owns counting, switch counts and sub-loops, and returns the node to land on, or `nil` to end the walk. Without it, the built-in walk is used. Your `advance` chooses where the walk goes; calling `advance` or `playNote` inside it does nothing.
-- `init(self)` sets up a traversal's own variables. It runs when the traversal starts, when it is reset, and when the script recompiles.
-- `initShared(shared)` sets up the variables every traversal shares. It runs when the script recompiles and when playback clears its traversals.
+| Function | When SequenceTree calls it |
+|---|---|
+| `main(self)` | When a traversal needs its next step. Call `advance` to move, then `playNote` to sound a note. Without `main`, SequenceTree advances one step and uses the graph's note. |
+| `advance(self, numSteps)` | When the traversal needs a destination, including during look-ahead. Return a node or `nil` for the end of a branch. Without this function, SequenceTree uses the built-in selection rule. |
+| `init(self)` | When initializing a traversal's private state, including after a reset or a change of program. |
+| `initShared(shared)` | When initializing state for a group of traversals, including after the group is cleared or a new program takes effect. |
 
-**Variables.** `self` is the traversal's own table: what a traversal stores in it is kept from one step to the next, and every traversal has its own. `shared` is one table that every traversal playing the script sees. Give both their starting values in `init` and `initShared`, so a value that is itself a table is made fresh for each traversal. A script cannot set a global variable while it plays; keep values in `self`, `shared` or `local` variables.
+The global function `advance(1)` asks SequenceTree to move. If you supply `Traversal.advance`, SequenceTree asks that function to choose the destination. Inside `Traversal.advance`, return the node directly. Calls to the global `advance` and `playNote` there cannot move the traversal or schedule a note.
 
-Any other function you write, local or in the table, is a helper you can call from `main` or `advance`.
+### Choosing where to keep a value
 
+Use `local` for a value you need during one call. Use `self` for a value that one traversal needs on its next step, such as the counter in [Octave jump every fourth note](#octave-jump-every-fourth-note). Use `shared` for values that several traversals need to see. Playback and note previews have separate groups of traversals, each with its own `shared` table. Scripts cannot assign new global variables during playback.
+
+### How look-ahead affects your rule
+
+SequenceTree sometimes calls `Traversal.advance` to find the interval before the next note. It tries the choice before the voice actually moves. During this trial, the function sees its own counter changes. SequenceTree discards the counter changes, console output and fault reports when the trial ends.
+
+The trial makes **shallow copies** of `self` and `shared`. Assigning `self.steps += 1` changes only the copy. If `self.history` holds a table, the copy still points to that same table. Appending to `self.history` during look-ahead can record a visit twice. Update nested tables in `main`.
+
+Changes to variables defined outside `advance` can also survive a trial. The editor warns about direct assignments to those variables. Store a counter directly on `self` or `shared` when its updates should take effect only on an actual move.
 
 ## Language
 
-Scripts are plain Luau: numbers, text, booleans, `nil`, tables used as lists and records, functions, `if`, `while`, `for` and `repeat` loops, and the compound assignments `+=` and `-=`. The [Luau documentation](https://luau.org/syntax) describes the language; arithmetic follows Luau, so `7 / 2` is `3.5`, `7 // 2` is `3`, `-7 % 3` is `2`, and dividing by zero gives `inf`.
+Use [Luau syntax](https://luau.org/syntax) for functions, tables, loops and expressions. For example, `7 / 2` gives `3.5` and `7 // 2` gives `3`. You can use compound assignments such as `self.steps += 1`.
 
-These libraries are open: `table`, `string`, `math`, `bit32`, `utf8`, `buffer`, `vector`, `debug.traceback` and the basic functions such as `pairs`, `ipairs`, `tostring`, `tonumber`, `type`, `select`, `pcall` and `error`. Three things are closed, because a walk and its replay must make the same choices: the clock (`os`), coroutines, and `math.random`. Use `core.random` and `traversal.random` for randomness; they come from the traversal's own random state, so a replay plays the same walk.
+Available libraries include `table`, `string`, `math`, `bit32`, `utf8`, `buffer` and `vector`. You can also use `debug.traceback` and basic functions such as `pairs`, `ipairs`, `tonumber`, `tostring`, `pcall` and `error`.
 
-Three rules keep a walk repeatable:
-
-- **`advance` does not change a table stored inside a variable.** To know how long a note lasts, SequenceTree asks your `advance` where it would go next and then throws its changes away. It puts back `self`, `shared` and the counts, but not a table stored inside them, such as `self.history`. Change such tables in `main`. Assignments to captured locals also survive trials. The editor warns about direct assignments in `advance`.
-- **Keep order in a list, never in a table keyed by tables.** A table keyed by numbers, text or nodes visits its keys in the same order every time; one keyed by other tables does not.
-- **A step that faults is silent.** If `main` stops with an error before it calls `playNote`, that step plays nothing, and the walk carries on.
-
+When the host moves to another point in a song, SequenceTree may replay earlier choices to reconstruct the sequence. The clock, coroutines and independent random generators could change those choices. SequenceTree disables `os`, `coroutine`, `math.random` and `math.randomseed`. Use the traversal's random values below. Use an ordered list when the order of choices matters.
 
 ## Built-ins
 
-| Name | What it does |
-| --- | --- |
-| `advance(numSteps)` | Moves the walk `numSteps` nodes and returns the node it lands on, or `nil` when the walk has ended. Nodes it passes over are skipped entirely and are not counted. A `numSteps` above 64 counts as 64, and one below 1 leaves the walk on the current node. Call it from `main`. |
-| `playNote(node, pitch, duration, velocity)` | Plays the next note on `node`. Pitch and velocity are MIDI values, clamped to 0–127. Duration is in milliseconds and sets how long this note lasts. A step plays one note: if `main` calls `playNote` more than once, the last call replaces the earlier ones. Call it from `main`. |
-| `current` | The node the walk is on. Move the walk with `advance`. |
-| `children(node)` | The arrows leaving `node`, walked with `for index, child in children(current) do ... end`. A child the walk cannot take right now (its count limit, trigger limit or traversal rules rule it out) reads as `nil`, and the loop carries on past it. |
-| `traversal.id` | Which traversal this is. Every traversal runs its own copy of the script, so this is the traversal whose walk the script is moving. |
-| `traversal.instance` | Which running copy of that traversal this is. |
-| `traversal.random` | A large non-negative whole number, new on every step. Use `%` to bring it into range, as in `traversal.random % 4`. |
-| `core.random(value, spread)` | A decimal spread evenly around `value`: `core.random(50, 0.5)` is anywhere from 25 to 75. |
-| `print(value, ...)` | Writes one line to the Console in the rules window, its values separated by spaces; a node is written as `node #` and its id. One run of `main` or `advance` prints at most 16 lines; the Console notes when more were left out. |
+| Name | How to use it |
+|---|---|
+| `advance(numSteps)` | Move from `main` and return the destination node, or `nil` if the traversal ends. The maximum request is 64 steps. A value below 1 leaves an active traversal in place. The built-in walk skips intermediate nodes without counting their departures. |
+| `playNote(node, pitch, duration, velocity)` | Specify the note for this step. Use MIDI pitch and velocity values from 0 to 127 and an interval in milliseconds. The last call in a step wins. If you advance without calling `playNote`, the step takes time but is silent. |
+| `current` | Read the current node. A call to `advance` updates it. Check the return value before reading properties. |
+| `children(node)` | Iterate with `for index, child in children(current) do ... end`. An unavailable child yields an index and `nil`. The loop continues to the next connection. |
+| `traversal.id` | Identify the traversal whose rule is running. |
+| `traversal.instance` | Distinguish running copies of the same traversal. |
+| `traversal.random` | Read the step's non-negative random integer. Use `traversal.random % 4` for a value from 0 to 3. |
+| `core.random(value, spread)` | Vary a number by a fraction of its value. For example, `core.random(50, 0.5)` gives a number between 25 and 75. |
+| `print(value, ...)` | Write a line to the **Console** in the rules window. Spaces separate the values. A printed node includes its ID. |
 
+### Choosing a child yourself
+
+`children` filters out connections disabled for this traversal, exhausted trigger limits and children whose count limit is zero. It also skips ordinary zero-time chord connections by returning `nil` for them.
+
+If you replace the built-in choice, you decide when a positive count limit qualifies. For example, increment `current.count` once and test `current.count % child.countLimit == 0` for each non-nil child. The built-in rule chooses the highest qualifying limit and uses probability weights to break ties. A custom choice must implement any switch holds and sub-loops it needs.
 
 ## Node properties
 
@@ -87,7 +92,7 @@ Read a property with a dot, as in `current.pitch` or `child.parent.id`. Only the
 | `id` | No | The node's id |
 | `pitch` | No | The node's MIDI pitch |
 | `velocity` | No | The node's MIDI velocity |
-| `duration` | No | How long the node lasts in milliseconds, from the length of the arrow leaving it |
+| `duration` | No | The interval in milliseconds that the graph supplies for this step. The duration arrow can change when the note stops sounding. |
 | `count` | Yes | How many times the walk has left this node |
 | `switchCount` | Yes | Visits held on this node by its switch count |
 | `triggerCount` | Yes | How many times this node has triggered |
@@ -98,30 +103,37 @@ Read a property with a dot, as in `current.pitch` or `child.parent.id`. Only the
 | `subLoopLimit` | No | The node's sub-loop limit |
 | `["repeat"]` | No | The node's repeat value |
 | `probability` | No | The node's probability setting |
-| `childCount` | No | How many arrows leave the node |
-| `eligible` | No | 1 for any child reached through `children`; children the walk cannot take already read as `nil` |
+| `childCount` | No | Number of connections, including ones that yield `nil` in `children` |
+| `eligible` | No | Always 1 on a node. Check for `nil` before reading a child. |
 | `lastChild` | No | The child the walk last chose from this node, or `nil` |
 | `parent` | No | The node this one hangs from, or `nil` for a root |
-| `traversalId` | No | The id of the traversal that advanced and landed on the node, the same number as `traversal.id`. Use it to give each traversal its own rules, as in `if node.traversalId == 2 then ... end` |
+| `traversalId` | No | The running traversal’s ID, equal to `traversal.id` |
 
 Reading a property that does not exist is an error. Nodes can be compared with `==` and used as table keys.
 
 
 ## Limits and errors
 
-Scripts run while audio plays, so each call has fixed limits:
+SequenceTree runs a rule's top-level code when it compiles the rule. That code must return the function table within 8,192 execution checks. During playback, an outer call and its nested calls share the execution and memory allowances below.
 
-| Limit | Value |
-| --- | --- |
-| Steps per outer call, including nested calls, loop turns and returns | 8,192 |
-| Memory shared by an outer call and its nested calls | 256 KB |
-| Memory a script holds in all | 4 MB |
+| Resource | Limit |
+|---|---|
+| Execution checks per outer call | 8,192 |
+| Memory growth during an outer playback call and its nested calls | 256 KiB |
+| Memory pool for the whole program | 4 MiB |
 | Lines printed per call | 16 |
 
-A call that goes over its steps or its memory stops where it is; if `main` had not called `playNote` yet, that step is silent. `table.sort` counts its comparisons as steps, so a long list sorts only within the limit. Every fault is reported in the Errors pane of the rules window with the reason, the function and line it stopped in, and the calls that led there.
+An execution check is a point where Luau can interrupt a script, such as a loop iteration. Comparisons in `table.sort` also count. The limit measures work in the interpreter, so one line of code can use many checks.
 
-The editor reports grammar errors with the line and column they occur on, every one at once, and an error the script hits when it first runs, such as indexing `nil` at the top of the file, on its line. A script with errors is never played: the last version that compiled keeps running until the errors are fixed. The editor also checks types in strict mode against the built-ins above, so a misspelt node property is caught as you write it. What it finds is shown as a warning and never stops a script from playing. Two of Luau's lint checks run as well: a condition tested twice in one `if` chain, and code after a `return` that can never run. The checks that flag every unused or reused name are off, because a short script often keeps such names on purpose. A comment on the first line, `--!nolint DuplicateCondition` or `--!nolint UnreachableCode`, turns one of them off for that rule. Two common shapes draw a warning until the script says what it means: arithmetic on a variable of `self` wants `self` given a type, as in `function Traversal.main(self: { steps: number })`, and an `advance` that returns `nil` on one path and a node on another wants its result declared, as in `function Traversal.advance(self, numSteps): Node?`.
+- **Compile errors** prevent the new program from going live. Check the indicated line and column. Errors while running the top level, including exceeding a limit, also prevent publication.
+- **Warnings** let the program run. The strict type checker can catch a misspelt property. Declare a counter with `function Traversal.main(self: { steps: number })` and an optional node result with `function Traversal.advance(self, numSteps): Node?`. The editor also flags duplicate conditions and unreachable code. A first-line comment such as `--!nolint DuplicateCondition` or `--!nolint UnreachableCode` suppresses that lint check.
+- **Runtime faults** interrupt a call in a running program. Check **Errors** for the reason, function, line and call history. If `main` stops before requesting a note, that step is silent. A runtime fault does not reinstate an older program.
 
+## Editing rule files
+
+Open the terminal in the rules window to create the patch's workspace. Edit the `.luau` files under `rules/` in an external editor. Saving a file updates the patch as an undoable edit. Save the patch to keep the change with the rest of the graph.
+
+Read `manifest.json` to identify the active file, `.sequencetree/diagnostics.json` for errors and warnings, and `.sequencetree/console.log` for recent output. SequenceTree regenerates these files. Make changes in the rule files themselves.
 
 ## Examples
 
@@ -151,7 +163,7 @@ return Traversal
 
 ### Octave jump every fourth note
 
-A variable in `self` keeps counting across steps, so every fourth note is raised an octave.
+Each traversal counts its own steps in `self.steps`. The fourth, eighth and subsequent multiples of four sound an octave higher.
 
 ```lua
 local Traversal = {}
@@ -163,11 +175,11 @@ end
 function Traversal.main(self: { steps: number })
     local next = advance(1)
 
-    self.steps += 1
-
     if next == nil then
         return
     end
+
+    self.steps += 1
 
     local pitch = next.pitch
 
@@ -201,15 +213,13 @@ return Traversal
 
 ### A rule for one traversal
 
-Every traversal runs the same script, so `traversalId` lets each one behave differently. Here traversal 2 plays an octave down and every other traversal plays as written.
+Use `node.traversalId` to lower traversal 2 by an octave. Other traversals keep the original pitch.
 
 ```lua
 local Traversal = {}
 
 function Traversal.main(self)
-    self.selectedNode = advance(1)
-
-    local node = self.selectedNode
+    local node = advance(1)
 
     if node == nil then
         return
@@ -229,7 +239,7 @@ return Traversal
 
 ### Random walk
 
-Replaces the built-in walk: from each node, it moves to a random child the walk is allowed to take, and ends when there is none.
+Choose uniformly among the children that pass the eligibility checks. This rule ignores probability weights and the usual count-limit schedule. It takes one step per call, even if the caller requests more. Returning `nil` ends the branch. The root’s loop limit still controls whether another pass begins.
 
 ```lua
 local Traversal = {}

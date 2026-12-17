@@ -1,194 +1,128 @@
 # SequenceTree architecture
 
-This is the technical companion to the [README](../README.md). It goes through the program from the top down. First come the two objects everything hangs from, then the layers inside each, then the classes inside each layer. The last sections cover how the parts talk across threads and which folders may depend on which. Build commands and contributor notes are in the [development guide](Development.md), and the language is in the [scripting guide](ScriptingLanguage.md).
+When you drag a note, the editor moves a shape on the canvas and playback changes the music. Both results come from the same edit to the graph. The editor reads the editable graph directly. Playback reads a **snapshot**, a version of the graph and its traversal rule that stays available for one complete audio block.
+
+This guide follows that edit from the canvas to a receiving instrument. For gestures, see [Drawing a graph](UserGuide.md#drawing-a-graph) in the user guide. For build commands and file placement, see the [development guide](Development.md).
 
 ## 1. The two roots
 
-Every object in the program is owned, directly or through a chain of members, by one of two classes, the processor in `Source/Processor/` and the editor in `Source/Editor/`:
+The processor owns what a plugin instance needs to keep playing with its window closed. The editor owns what the user sees and interacts with while the window is open.
 
-| Root | Created by | Lifetime | Owns |
-|---|---|---|---|
-| `SequenceTreeAudioProcessor` | the host (or the standalone wrapper) | the whole plugin instance | everything the sound depends on: the document, the audio model, playback and the output channels |
-| `SequenceTreeAudioProcessorEditor` | `SequenceTreeAudioProcessor::createEditor` | only while the window is open | views and input: the canvas, the gesture router, the bars and menus |
+In `Source/Processor/PluginProcessor.cpp`, `createPluginFilter` creates a `SequenceTreeAudioProcessor`. When the host needs a window, it calls `SequenceTreeAudioProcessor::createEditor`. The implementation lives in `Source/Editor/PluginEditor.cpp`, where it can construct a `SequenceTreeAudioProcessorEditor` without introducing an editor include in the processor directory.
 
-<img src="media/architecture-ownership.svg" alt="Ownership tree: the processor owns four layers (document, audio model, playback, output channels); the editor owns the canvas, the gesture router, the bars and the window plumbing" width="100%">
+The processor also owns `projectTerminal`. Each editor can open the rules window on the same terminal session. Closing the editor releases the views while the processor retains the document, undo history, terminal session and playback state.
 
-*Figure 1. What owns what. A box inside a box is a member its container owns.*
-
-The split follows lifetime. Closing the window destroys the editor and nothing else, so the processor must hold whatever playback, saving and undo need. This is why `undoManager` and `RTGraphBuilder` are processor members even though only the UI edits the graph: undo history survives a closed window, and an edit (a restored state, for example) still reaches the audio with no editor open.
-
-The editor takes references to the processor objects it uses. `PluginEditor.cpp` defines the processor’s JUCE `createEditor` override, so processor code needs no editor headers. The processor publishes a restore notification on the message thread through the optional `onStateRestored` callback.
+![The processor retains the document, playback and output channels. The editor owns the workspace and auxiliary windows.](media/architecture-ownership.svg)
 
 ## 2. The processor
 
-`SequenceTreeAudioProcessor`'s members fall into four layers. Each layer reads the one above it and is read by the one below it.
-
-| Layer | Members | Folder | Thread |
-|---|---|---|---|
-| 1. Document | `valueTreeState`, and `document` (a `PluginDocument`) holding `graphState`, `traversalRuleState`, `ornamentLibraries`, `publishedLibraries`, `undoManager`, `ornamentUndoManager`, `patch`, `colourPresets`, `canvasSettings` | `Source/Processor/Document/`, including `Graph/`, `Schema/`, `Rules/` and `Ornaments/` | message |
-| 2. Audio model | `rtGraphBuilder`, `snapshots` (`AudioSnapshotPublisher`) | `Source/Processor/AudioModel/`, with the structs in `Source/Core/Model/` | built on message, read on audio |
-| 3. Playback | `playback` (`PlaybackEngine`), holding `traversalSession`, `eventManager`, `previewEventManager` and the transport atomics | `Source/Processor/Playback/`, with the walk in `Source/Core/Traversal/` | audio |
-| 4. Output channels | `bridge` (`AudioUIBridge`), `virtualMidiOutput` | `Source/Processor/Channels/` | written on audio, read elsewhere |
-
 ### 2.1 Document
 
-The document is the state that is saved. All of it is `juce::ValueTree` data, edited on the message thread through undoable transactions.
+The **message thread** handles user input and edits. `PluginDocument` holds the patch and the undo history. Its `GraphState` stores nodes and their connections in `nodeMap`, a JUCE `ValueTree`. A `ValueTree` represents data as named properties and child trees. When a property changes, registered listeners can react to it.
 
-- **`GraphState`** owns `nodeMap`, the graph: one child tree per node with its position, limits, MIDI notes, and the list of arrows to its children. Every edit to the graph goes through `GraphState` or one of the three parts it owns, which callers reach as members (`graphState.encapsulation.dissolve(...)`):
-  - `EncapsulationOps encapsulation`: group membership.
-  - `ArrowBindingOps arrows`: arrow settings and pitch bindings.
-  - `TraversalState traversals`: the traversal map.
+For example, moving a child changes its position. `ArrowBindingOps::syncPitchBindings` updates pitches that depend on the movement. `TraversalState` supplies the settings of the voices assigned to roots. `EncapsulationOps` tracks which nodes belong to a group. The document owns the clipboard, so copied nodes remain available after the editor closes.
 
-  `GraphState` also listens to its own `nodeMap` to keep an id index (`getNode`, `getNodeParent`, `parentIdsOf`), so undo, redo and paste keep the index current without any extra code.
-- **`TraversalRuleState`** holds the traversal-rule scripts, the folders they are sorted into, and which script is active. It is a separate document from the graph and shares only the save file.
-- **`OrnamentLibraries`** holds the patch's own ornaments, grouped into libraries, and is saved with the patch. A new patch has none. Playback plays each ornament as it is edited, once its figure is complete. Each ornament taken from disk keeps a `PublishedOrnament` copy of the disk version, and `OrnamentFigure::statusOf` compares against it (draft, published, changes pending). Adding a library again (`addPublished`) takes the disk version of every ornament the patch has not edited and keeps the ones it edited.
-- **`PublishedLibraries`** holds the ornament libraries saved on disk, one folder per library and one file per ornament, which every instance reads. Only publishing an ornament or importing a library writes to disk, and a publish writes that one ornament's file. A patch saved before patches kept their ornaments gets the ornaments its nodes use from here when it loads.
-- **`valueTreeState`** (`AudioProcessorValueTreeState`) holds the host-automatable parameters: tempo multiplier, velocity, transpose and host sync.
+Two other parts of the patch affect what a node plays.
 
-Two more classes write the document. `NodeFactory` is a set of static functions that build new nodes and arrows out of `GraphState` calls and apply the creation defaults. `Clipboard` copies and pastes nodes; `PluginDocument` owns it, so a copy outlives the editor window, and `SelectionGestures` copies and pastes through it. Neither renders anything. The canvas only reacts to the trees they write.
+- `TraversalRuleState` stores rule source, folders and the active rule ID. `ProjectWorkspaceSync` writes the rules to a workspace and imports external edits as undoable changes.
+- `OrnamentLibraries` stores the patch's figures. The playback graph can use a completed figure as soon as the user edits it. `PublishedLibraries` reads the separate copies on disk and writes a chosen figure when the user publishes it.
 
-`ProjectWorkspaceSync` mirrors the patch’s rules into a workspace on disk and imports external edits through the document’s undo manager. Its manifest holds patch and rule names. The processor owns `projectTerminal` so the terminal session can survive closing the editor. In a debug build inside a recognized DAW, `hostTestPort` serves status and state requests over loopback on the message thread.
+The processor keeps host parameters such as transpose and tempo in `valueTreeState`. `PluginDocument::createState` combines the patch data and parameter state for saving. `StateJson` converts the tree's XML representation to the JSON stored in a `.sqtree` file.
+
+A host can request a save on a different thread. `StateCopy` builds a complete copy on the message thread after edits pause. If the copy is stale, the requesting thread can wait briefly for a refresh. If that wait expires, the host receives the last complete copy.
 
 ### 2.2 Audio model
 
-The audio thread cannot read a `ValueTree`. This layer turns the document into plain structs (`GraphSnapshot.h`: `GraphSnapshot::Node`, `Connection`, `NodeMap`, holding each traversal's settings from `TraversalInfo.h` and ornament steps from `OrnamentInfo.h`) and the script source into a `ScriptProgram`, a Luau state the script is loaded into, then publishes both.
+The **audio thread** has a deadline for each call to `SequenceTreeAudioProcessor::processBlock`. The short interval covered by one call is an **audio block**. Converting the editable document on the message thread lets playback work with prepared data for that interval.
 
-- **`RTGraphBuilder`** is a `ValueTree::Listener` on `nodeMap`, the traversal map and the ornament libraries. It collects what each change touched into `PendingChanges`. Its `handleAsyncUpdate` rebuilds each affected tree with `makeRTGraph` (or `discardGraph` for a deleted root), freezes it into a sorted `NodeMap` (`freezeNodes`) and hands it to the publisher. Arrow durations are computed here from arrow geometry (`fillDurationMap`). It reads the document and never writes to it.
-- **`AudioSnapshotPublisher`** owns everything the audio thread reads: one immutable `Snapshot { globalNodes, traversalScript, generation }` behind an atomic pointer. Every change copies the current snapshot (`beginEdit`), replaces one member and calls `publish`. `publishGraph` merges a rebuilt tree into the nodes. `publishScript` and `publishActiveTraversalRule` publish a compiled rule. Old snapshots are freed only once `blockEpoch` shows that no block can still be reading them (see 2.3).
-- **The script compiler** (`Source/Core/Script/`) turns a rule into a `ScriptProgram` on the message thread. Scripts are written in Luau, a submodule at `Luau/`. `checkTraversalScript` parses the text with Luau's parser (every grammar error is a `ScriptDiagnostic` with a line, column and length), outlines the script's table, compiles it to Luau bytecode and runs Luau's type checker in strict mode against `ScriptDeclarations.h`; what the checker finds is a warning that never stops a script from playing. `compileTraversalScript` then builds the program: a `ScriptMemoryPool` (4 MB, reserved and locked into RAM, handed out by the TLSF allocator in the `tlsf/` submodule), a Luau state on it with `ScriptBindings` installed and the clock, coroutines and `math.random` taken away, and the script run once to find its `main`, `advance`, `init` and `initShared`. The program is the one object that crosses to the audio thread that is not plain data: after it is published only the audio thread touches it, and it is closed on the message thread when the last snapshot holding it is retired.
+1. `RTGraphBuilder::handleAsyncUpdate` collects the trees affected by edits. A change confined to timing can refresh durations without rebuilding every node.
+2. `RTGraphConverter` reads the document and builds playback nodes and connections. `ArrowInfo::Settings::durationFromDelta` converts the distance along each time-bound axis to milliseconds. A fixed interval overrides that calculation.
+3. `AudioSnapshotPublisher::publishGraphs` merges replacements with unchanged nodes in a `GraphSnapshot::NodeMap`. It chooses the starting root and publishes a snapshot that retains the current `ScriptProgram`. Moving a node therefore preserves the script's variables.
+
+A rule edit can replace the program while retaining the graph. The [threading section](#4-how-the-parts-talk) explains when playback sees either change.
 
 ### 2.3 Playback
 
-Playback runs entirely inside `processBlock` on the audio thread. Three levels of classes do the work:
+`SequenceTreeAudioProcessor::processBlock` reads the snapshot, host playhead and parameter values. It clears the audio and MIDI buffers and passes the block information to `PlaybackEngine::processBlock`. SequenceTree generates MIDI events. A connected instrument turns those events into sound.
 
-1. **`TraversalSession`** decides which traversals exist. It starts them from roots, removes those whose root or assignment was deleted (`syncWithGraph`), restarts them, and replays the walk silently after a host relocation (`beginReplay` / `continueReplay`). It owns:
-   - `TraversalPool traversals` (128 slots) and `TraversalPool previewTraversals` (16 slots). Each slot holds an `Instance { TraversalLogic logic; TraversalRuntime runtime; }`, allocated in `prepare` so that starting a traversal never allocates.
-   - `CommandFifo previewRequests`, through which the UI asks for note preview.
-2. **`TraversalLogic`** (`Source/Core/Traversal/`) is one walk. It holds the node it is on, and on each `handleNodeEvent` it picks the next node through the script when one is set (run by `Core/Script/ScriptRun`, which calls into the program's Luau state with the traversal's own table as `self` and its pool's as `shared`, under a budget of safepoints and a memory cap per call), or otherwise through its `ChildSelector`, which keeps the counts in a `NodeStateTable` and asks `TraversalRule::selectChild`, the built-in choice. The modulator walk under it is a `ModulatorWalk`: it starts when the main walk enters the modulator's host, steps while the main walk stays under the host, stops when it leaves, and chooses through the same `ChildSelector`. It returns a `StepResult` and produces no MIDI. This folder uses no JUCE, which is what lets `SequenceTree_Tests` compile it on its own.
-3. **`EventManager`** (one for playback, one for preview) moves time forward. `processEvents` finds each note ending inside the block and handles it at its exact sample. It owns:
-   - `NoteScheduler` in `Playback/Dispatch/`: the sounding notes (`activeNotes`), note-ons on `scheduleNote` and note-offs on `expireNext`.
-   - `TraversalDispatcher` (in `Playback/Dispatch/`): turns a step into output. `handleExpiredNote` steps the `TraversalLogic` through `TraversalStepper`, and `pushNote` works out the note with `NotePlan` and plays it, handing its chord to `ChordScheduler`, its cross root tree connections to `CrossRootScheduler`, its traversal flags to `FlagScheduler` and its canvas commands to `TraversalDisplay`, which pushes them into the bridge.
+**Starting a voice.** `TraversalSession::startTraversalsFromFirstRoot` starts the traversals assigned to the root identified by `startRootId`. `AudioSnapshotPublisher::findStartRootId` chooses the first root in node ID order without an incoming connection. If all roots have incoming connections, it chooses the first root in that order.
 
-One block, in order:
+**Choosing the next node.** Each running voice has a `TraversalLogic` in a `TraversalPool`. Its `ChildSelector` keeps the voice's counts in a `NodeStateTable`. When a step ends, `EventManager` calls `TraversalDispatcher::handleExpiredNote`. The dispatcher can repeat the current note or ask `TraversalStepper` to advance.
 
-1. `BlockScope` calls `snapshots.beginBlock()`, which makes `blockEpoch` odd and loads the current `Snapshot*`. Its destructor calls `endBlock()`.
-2. `PlaybackEngine::processBlock` runs the rest, taking the parameters and the host's play head in a `BlockInfo`; `followHostTransport` reads the host's play state, tempo and position.
-3. Notes are silenced or suspended on stop or reset, and `traversalSession.setTraversalScript` installs the snapshot's script.
-4. `driveWalk` builds a `DispatchContext` (nodes, pool, `MidiBuffer`, tempo, transpose, velocity) for playback and one for preview. It then runs `playPreview`, replays to a new position if the host jumped, calls `syncWithGraph`, starts a walk from the first root if none is running, and calls `eventManager.processEvents`.
-5. The script pool tracks memory growth. When work is pending, the engine runs cleanup in steps of up to 256 KB and checks the time between steps. It carries unfinished work into the next block and keeps automatic cleanup disabled during script calls.
-6. `virtualMidiOutput.mirrorBlock` copies the block's MIDI out, unless the block is rendered offline.
+- For the built-in choice, `RuleContext::eligibleChild` excludes unavailable connections. `TraversalRule::selectChild` checks each positive count limit against the parent's departure count. `WeightedPick` applies probability weights among the highest qualifying limits.
+- For a [scripted choice](ScriptingLanguage.md#script-structure), `ScriptRun` calls the rule's functions. `TraversalStepper` handles the script's requests to advance and play a note. A trial call can find the next destination without committing changes to the voice's counts.
+- `ModulatorWalk` tracks a second path through the modulators attached to a branch. Its current node can change the pitch and timing of the main voice.
+
+**Scheduling a note.** `TraversalDispatcher::pushNote` coordinates the note with chords, flags and connections to other roots. `NotePlan` determines the pitch and timing from the graph, active alternative, script and modulator. The interval until the next step and the length of the sounding note can differ. For a 500 ms step with a duration ratio of 0.5 at normal speed, `NoteScheduler` releases the note after 250 ms. The traversal still advances at 500 ms.
+
+**Following the host.** When playhead sync is enabled and the host jumps, `TraversalSession::beginReplay` reconstructs the walks at the new position. Replay proceeds from the first root in short intervals. A long jump can take several audio blocks. Playback suppresses intervening notes and `AudioUIBridge` records the resulting display changes so the editor can show the final state.
 
 ### 2.4 Output channels
 
-- **The `MidiBuffer`** goes back to the host. The plugin declares itself a synth, and its audio buffer is always cleared. It does not declare a MIDI output bus (`NEEDS_MIDI_OUTPUT FALSE`), so Live offers only the virtual port as a MIDI source, with all 16 channels.
-- **`VirtualMidiOutput`** copies each block's MIDI into a `CommandFifo`. A sender thread of its own, at realtime priority, sends those messages to a virtual MIDI port every millisecond, so other apps can receive them; it sleeps once nothing has arrived for a second, and the next block that carries MIDI wakes it with `std::atomic`'s `notify_one`, which neither locks nor waits. Each timestamp adds the message’s sample offset, converted to milliseconds, to the block start time. Delivery through the virtual port remains best effort.
-- **`AudioUIBridge`** is the only channel from audio to screen: five `CommandFifo`s (`highlights`, `arrows`, `counts`, `console`, `faults`) of plain command structs. During a replay its `delivery` is `Record`, so commands fold into fixed tables instead and `deliverRecording` sends the net state when the replay ends.
+`NoteScheduler` writes MIDI note-on and note-off messages into the block's `juce::MidiBuffer`. The plugin build sets `NEEDS_MIDI_OUTPUT FALSE`, so a host may offer no plugin MIDI output bus.
+
+For real-time playback and previews, `processBlock` also calls `VirtualMidiOutput::mirrorBlock`. Each event has a sample position within the block. The method converts that position to a scheduled time and queues the message. A dedicated sender thread sends due messages through the virtual MIDI port to applications that selected it as an input. Offline rendering skips this port.
+
+`AudioUIBridge` carries playback information to the editor. `AudioCommandDrainer` reads highlights, arrow progress and counts for the canvas. `RulesBottomPanel` reads script output and faults. `DroppedNotesWarning` checks whether playback had to omit notes or traversals.
 
 ## 3. The editor
 
-The editor hosts an `EditorWorkspace` in its scaled view. The workspace lays out the graph, side menus and bars and keeps the controls in sync with the canvas. It constructs `nodeCanvas`, `notePreviewGestures` and `nodeController` in that order. The controller can leave the active tool while both the tool and the canvas are still alive. Leaving Paint ends any held stroke and stops its timer. Leaving preview releases playback and queues a stop request.
+`SequenceTreeAudioProcessorEditor` applies pending restored state and builds the canvas before subscribing to `onStateRestored`. A later load lets the processor notify the open editor to rebuild. The editor clears the callback before releasing its windows and listeners.
 
-On opening, the editor applies any pending restore and rebuilds the canvas once. Only then does it subscribe to `onStateRestored`. A subsequent load rebuilds the canvas after the processor restores the document and publishes the new state. The editor clears the subscription before releasing windows and listeners. A queued load holds a weak processor reference and consults the current subscription when it runs.
-
-| Member | Folder | Job |
-|---|---|---|
-| `nodeCanvas` (`NodeCanvas`) | `Source/Editor/Canvas/` | draws the graph and applies changes to it |
-| `nodeController` (`NodeController`) | `Source/Editor/Canvas/Gestures/` | receives every mouse event on the canvas and routes it |
-| `titleBar` (`Titlebar`) | `Source/Editor/Bars/` | transport, tempo, display mode, undo / redo, patches |
-| `bottomBar` (`BottomBar`) | `Source/Editor/Bars/` | canvas tools, arrow bindings, note preview, ornament window |
-| `menuArea` (`MenuArea`) | `Source/Editor/Menus/` | the `MenuBar` plus the `TraversalMenu` and `NodeMenu` panels |
-| `notePreviewGestures` (`NotePreviewGestures`) | `Source/Editor/Canvas/Gestures/` | note preview settings and requests, shared by `NodeController`, `Titlebar` and `TraversalMenu` |
-| `traversalRulesLauncher`, `settingsLauncher`, `ornamentLauncher` | ArsNovaUI | the pop-up windows |
-| `port`, `canvasFrame`, `scaledView`, `lookAndFeel`, `tooltipWindow`, `audioCommandFrames` | ArsNovaUI, JUCE, `Source/Editor/Canvas/` | zoom and pan, framing, interface scale, theme, tooltips, the per-frame poll |
+`EditorWorkspace` constructs `NodeCanvas`, `NotePreviewGestures` and `NodeController` in that order. C++ destroys them in reverse order, so the controller can stop a preview or finish a paint stroke while the objects it uses still exist.
 
 ### 3.1 `NodeCanvas`
 
-`NodeCanvas` is a `NodeArrowCanvas`, which is an `ArsNovaUI::EditCanvas`, the component every node canvas derives from. `EditCanvas` shows a `CanvasDocument`'s tree of nodes as `CanvasNode` and `CanvasArrow` components and owns, by value, the parts every canvas shares:
-
-- `NodeManager` creates, positions and removes node components and keeps them in `nodes`.
-- `ArrowManager` does the same for arrow components, kept in `arrows`.
-- `CanvasTreeListener` turns changes to the document's tree into `AsyncUpdate` records on the canvas's queue.
-- `CanvasHitTester` answers picking queries.
-
-It also holds the pan and zoom and the snap grid, and asks its subclass through hooks (`makeNode`, `makeArrow`, `makeDanglingArrow`, `nodeCreated`, `nodeAdded`, `nodeRemoving`, `prepareArrow`, `connectionCreated`, `drawnPosition`, `treePropertyChanged`, `updateApplied`) for what is particular to its program. `NodeArrowCanvas` makes every arrow an `Arrow` and turns a change to a property the library does not know into an update. `NodeCanvas`'s hooks build `RootNode`, `Modulator`, `TraversalFlagNode` and `Encapsulator` components and keep groups and ornament marks up to date, and it adds the graph's own parts:
-
-- `AudioCommandDrainer` empties the bridge's FIFOs into node highlights, arrow trails and counts.
-- `ValueField` draws paint mode. `EncapsulationView` and `OrnamentMarks` draw groups and ornament marks.
-
-`handleAsyncUpdate` is the canvas's one entry point for change. `NodeCanvas`'s version calls `drainer.drainAll()` and then applies the queued tree updates. It also holds `activeTool`, which only `setActiveTool` changes.
+`NodeCanvas` displays the graph. It inherits the shared drawing and editing behavior of `NodeArrowCanvas` and `ArsNovaUI::EditCanvas`. `CanvasTreeListener` queues changes to the document. When `NodeCanvas::handleAsyncUpdate` runs, it drains playback commands and applies pending changes through the canvas's node and arrow managers. Undo and redo update the screen through the same listener.
 
 ### 3.2 `NodeController`
 
-`NodeController` is an `ArsNovaUI::CanvasController`, the `MouseListener` every node canvas's router derives from. Neither edits anything itself. `CanvasController` routes the presses every canvas handles alike (arrow tips, labels, heads and shafts, panning, root creation, the value scrub, drawing arrows, removing and selecting nodes) and records the owner in its `Gesture` enum, so `mouseDrag` and `mouseUp` go to the same place. Its features are the classes it owns:
+`NodeController` routes canvas input to the active tool or gesture. For example, when the user Shift-drags a child from a note, `ArsNovaUI::CanvasController` routes the drag to `NodeGestures`. `GraphDocument::addChildNode` calls `NodeFactory::create` to add the child to `GraphState`. The canvas listener and playback graph builder both see that change.
 
-- `NodeGestures`: root creation, moving nodes, drag-to-create a child.
-- `ArrowGestures`: drawing, moving and connecting arrows.
-
-Every edit they make goes through a `CanvasDocument`; for the graph that is `GraphDocument`, which calls `GraphState` and `NodeFactory`. `NodeController` handles the graph's own presses first (the active canvas tool, ornament marks, the right-click menus, group expansion and box selection) and passes the rest on. Each graph feature is a class it owns:
-
-- `ArrowMenu`: the arrow context menu, which sets an arrow's type and sync.
-- `EncapsulationGestures`: the span tool and its anchor, expanding or collapsing groups, and adding a dragged-out child to its parent's group.
-- `NotePreviewGestures`: the note preview tool's repeat, traversal and count settings, the click that starts a preview, and the stop and repeat requests. `EditorWorkspace` owns it so `Titlebar` and `TraversalMenu` can configure it and `NodeController` can route clicks to it by reference.
-- `SelectionGestures`: box selection, copy, delete and paste (through the document's `Clipboard`).
-- `OrnamentApplier`: applying and removing ornaments.
-
-A new graph feature becomes one more class here and one more branch in the routing. A feature for every canvas goes into `ArsNovaUI::CanvasController` or one of its gesture classes, in the ArsNovaUI repository.
+Holding Control and dragging the duration arrow takes a different path. `DurationArrowGestures::dragTo` changes the sounding fraction used by `NotePlan`. The next node stays in place, so its start time stays the same.
 
 ### 3.3 Bars and menus
 
-`Titlebar`, `BottomBar`, `MenuBar` and the menu panels derive from ArsNovaUI's `Bar` and are built from its generic components (`ButtonPane`, `IconButton`, `ItemSelector`, `ValueSlider`, `LabeledEditor`). Two windows open as pop-ups and exist only while shown:
+`Titlebar` provides the creation modes, transport, patches and note preview. `BottomBar` provides tools including paint, grouping and ornaments. `MenuArea` displays the traversal and node menus that the workspace builds.
 
-- `TraversalRulesWindow`, the script editor, opened by the editor from `TraversalMenu`'s or `NodeMenu`'s button. It is laid out like a code editor from the parts beside it in `Source/Editor/Rules/`: a side panel holding `RuleTreePanel` (the rules in their folders) with a `PanelResizer` on its inner edge, a `RuleTabBar` of open rules, a `PathBar`, and a `FilePage` for the open rule. Those parts are assembled from `ArsNovaUI` components rather than drawn by hand: the tab bar is a `Bar` holding `ButtonPane`s, the tabs are a `TabBar`, the side-panel list is a `RowList` (`RuleTreeView` extends it with folders, renaming and its menu, and hands dragging to `RuleReorderGestures`), menus are a `ContextMenu` and a name is edited in a `ValueEditor`. `ArsNovaUI` is where a generic, reusable component lives, whether or not this app uses it at the moment; `Source/Editor/` holds only what is specific to SequenceTree.
-- `OrnamentWindow`, opened by the editor from `BottomBar`'s ornament button. Its figure editor is built from the same parts as the graph canvas: `OrnamentCanvas` is a `NodeArrowCanvas` and `OrnamentFigureController` an `ArsNovaUI::CanvasController`, both over a `FigureDocument` that calls `OrnamentLibraries`. Its library list adds whole libraries or single ornaments from `PublishedLibraries` to the patch, and its publish button writes the chosen ornament back to disk.
+The editor opens `TraversalRulesWindow` for the rule selected in the rules list. Viewing a rule and selecting it for playback are separate actions. In `OrnamentWindow`, `OrnamentFigureController` edits the figure through `FigureDocument`, and `OrnamentCanvas` displays the result.
 
 ### 3.4 ArsNovaUI
 
-The theme (`Theme`, `CustomLookAndFeel`), the zoom and pan viewport (`DynamicPort`), the node canvas framework (`CanvasNode`, `CanvasArrow`, `EditCanvas`, `CanvasController`, `CanvasDocument`, the managers, the hit tester, the tree listener, the node and arrow gestures and the `CanvasIdentifiers` they read), `ScaledView`, `Bar` and the generic components come from the [ArsNovaUI](https://github.com/EliBaumgardner/ArsNovaUI) submodule, in `namespace ArsNovaUI`. The editor sets the look-and-feel on itself and JUCE passes it down to every child. Only pop-up roots, the canvas, and components that read the theme in their constructor take it explicitly.
+[ArsNovaUI](../ArsNovaUI) supplies the reusable canvas, viewport, controls, theme and window components. The graph and ornament editors both use its canvas framework. Their document adapters decide whether a gesture changes the graph or an ornament figure.
 
 ## 4. How the parts talk
 
-The two threads never call into each other. Each crossing goes through a lock-free FIFO or an atomic, shown as the middle band in figure 2.
+![The message thread prepares edits and preview requests. Playback reads them at block boundaries and queues changes for the display.](media/architecture-dataflow.svg)
 
-<img src="media/architecture-dataflow.svg" alt="Data flow across the message thread, the lock-free hand-off and the audio thread" width="100%">
+### Keeping a snapshot alive
 
-*Figure 2. The paths between the message thread and the audio thread.*
+`AudioSnapshotPublisher::publish` stores the new snapshot pointer atomically. `BlockScope` calls `beginBlock` to load one pointer for the audio thread and `endBlock` when processing finishes. A publication during a block therefore leaves the running block on its original snapshot.
 
-1. **Edit → screen** (message thread only). A gesture class edits the graph through `GraphDocument`, which calls `GraphState` and `NodeFactory`, inside an undo transaction. `CanvasTreeListener` queues an `AsyncUpdate`, and `EditCanvas::handleAsyncUpdate` has `NodeManager` and `ArrowManager` add, move or remove components. Undo and redo take the same path, because the listener reacts to the tree, not to the gesture.
-2. **Edit → sound.** The same tree change reaches `RTGraphBuilder`'s listener. Its `handleAsyncUpdate` rebuilds the touched trees, and `AudioSnapshotPublisher::publishGraph` stores a new `Snapshot*`. The next block's `beginBlock` loads it.
-3. **Script → sound.** `TraversalRulesWindow` writes the source into `TraversalRuleState` and, after a 250 ms debounce, compiles it to show diagnostics; it never publishes. `AudioSnapshotPublisher` listens to the rule state's rules and folders. After a change it calls `publishActiveTraversalRule`, which compiles the active rule and publishes the `ScriptProgram` the same way, only when the active rule's id or source differs from the last one it compiled: at once for every change except typing, and when a 250 ms timer fires after the last change to the active rule's source. Renaming, moving or adding rules and folders, and typing in another rule, publish nothing, so they never reset the playing script's variables. A failed compile publishes nothing, so the last good script keeps playing.
-4. **Sound → screen.** `TraversalDispatcher` pushes highlight, arrow and count commands into `AudioUIBridge`. The editor's `audioCommandFrames` (a `VBlankAttachment`) fires once per display frame, applies transport changes to the `Titlebar` and calls `NodeCanvas::handleAsyncUpdate`, which drains the FIFOs. With no editor open the FIFOs overflow, and the drainer resyncs the canvas on its first drain.
-5. **Controls → sound.** The `Titlebar`'s play button and the play command store the atomic `playback.isPlaying` and then call `Titlebar::applyPlaybackState`, which shows the state, has `NodeCanvas::setPlaybackActive` equip the roots and flushes `RTGraphBuilder`; the editor calls it on its own only to show a play state the host changed, so it never writes the atomic back. The reset button stores `playback.resetRequested`. Its tempo and sync controls set host parameters. `processBlock` loads all of them each block. Note preview requests all come from `NotePreviewGestures` and go through `previewRequests`, which `TraversalSession::playPreview` pops.
+The counter `blockEpoch` is odd during a block. If the message thread replaces a snapshot while the counter is odd, the publisher keeps the old snapshot with that counter value. After the counter advances, `collectRetiredSnapshots` can release the old snapshot on the message thread.
 
-Memory is reclaimed without the audio thread freeing anything. `blockEpoch` is odd while a block runs. When `publish` replaces a snapshot it reads the epoch: if it is even, the old snapshot is freed on the spot; if it is odd, the snapshot is parked in `retiredSnapshots` until the epoch moves on. The audio thread therefore never drops the last reference. A RealtimeSanitizer build enforces this (section 6).
+### Editing a live rule
+
+`TraversalRulesWindow::compileViewedPage` compiles the open rule to show diagnostics. The user can view a different rule from the one controlling playback.
+
+`AudioSnapshotPublisher` listens to `TraversalRuleState`. When the active rule's source changes, a timer waits for a 250 ms pause in typing. The publisher compares the active rule ID and source with the last pair it compiled. If either changed, `publishActiveTraversalRule` compiles the rule on the message thread. Only a successful compilation replaces the program. Renaming a folder leaves the playing script's variables intact.
+
+The compiler runs the script's top level before publication. During playback, Luau allocates from a reserved `ScriptMemoryPool`. `ScriptRun` limits work and memory per call. `EventManager::processEvents` also checks a block allowance during real-time processing. See [limits and errors](ScriptingLanguage.md#limits-and-errors) for the consequences a script author can observe.
+
+### Transport, previews and display updates
+
+The standalone transport writes `standalonePlayRequested`. The plugin follows the host's play state. `NotePreviewGestures` puts preview requests into `previewRequests`, a queue that `TraversalSession::playPreview` reads in order. Preview traversals use a separate pool so auditioning a branch leaves the main traversal's counts intact.
+
+The editor's `audioCommandFrames` callback runs on display refresh. It checks for transport changes and pending canvas commands. Playback can continue with the window closed because the audio thread can write to fixed-size queues without waiting for the editor. A full `CommandFifo` drops an incoming command and records the overflow.
 
 ## 5. Folders and dependency direction
 
-The table groups files by purpose. [The layer list](../cmake/layers.json) gives the exact order for direct includes. A file can include a file in its own directory or in any directory on a later row. Directories on one row are independent. A child directory has its own rank.
+`Source/Editor` handles gestures and draws the document. It can use `Source/Processor`, which owns the document, playback and communication with the editor. Both use `Source/Core` for the graph model, traversal decisions and Luau runtime. Core runs without JUCE.
 
-| Folder | Holds | Includes from |
-|---|---|---|
-| `Source/Core/Model/` | `GraphSnapshot` (the graph the audio thread reads), `TraversalInfo`, `OrnamentInfo`, `NodeInfo`, `ArrowInfo` | `Core` |
-| `Source/Core/Script/` | the compiler, declarations, type checker, `ScriptProgram`, memory pool, `ScriptRun` and bindings | `Core` |
-| `Source/Core/Traversal/` | the walk and its state, with built-in selection and state tables in `Choice/` | `Core` |
-| `Source/Processor/` | `PluginProcessor` | `Core`, `Processor` |
-| `Source/Processor/Document/` | `PluginDocument`, graph editing in `Graph/`, property types and identifiers in `Schema/`, rule state and workspace sync in `Rules/`, libraries and figures in `Ornaments/` | `Core`, `Processor` |
-| `Source/Processor/AudioModel/` | `RTGraphBuilder`, `AudioSnapshotPublisher` | `Core`, `Processor` |
-| `Source/Processor/Playback/` | the session, event managers and playback engine. `Dispatch/` holds the dispatcher, `DispatchContext`, `NodeRowMap` and `NoteScheduler` | `Core`, `Processor` |
-| `Source/Processor/Channels/` | `AudioUIBridge`, `CommandFifo`, `VirtualMidiOutput` | `Core`, `Processor` |
-| `Source/Editor/` | `PluginEditor`, `EditorWorkspace`, commands and warnings. `Bars/` holds `CanvasFrame`. `Canvas/Gestures/` routes gestures and `Canvas/Tools/` defines the tool contract. `Ornaments/Bar/` supplies the toolbar shared by the builder and library. Nodes, arrows, paint, encapsulation, rules and menus each have their own directory. | lower ranks in the layer list |
-
-`Source/Core/` uses no JUCE and no `ArsNovaUI`, only the Luau and TLSF submodules; CMake compiles it as `SequenceTreeCore`, a static target inside this repository that only the plugin and `SequenceTree_Tests` link, so the tests build without JUCE; unlike `ArsNovaUI`, it has no repository or namespace of its own and no other program uses it. `Source/Processor/Document/` takes `ArsNovaUI`'s canvas identifiers. Includes are written from `Source/` (`"Processor/Document/Graph/GraphState.h"`), or by file name within one folder, so an include line names the layer it reaches.
+A source file can include headers in its own directory or in a directory on a later row of [`cmake/layers.json`](../cmake/layers.json). For example, the editor can issue commands to the processor. The processor reports a restore through `onStateRestored` without including a view header. See [Directory responsibilities](Development.md#directory-responsibilities) before adding a file.
 
 ## 6. Tests
 
-CTest runs the layer checker fixtures and a strict scan of all headers, C++ and Objective-C++ files in `Source/`. A clean result establishes the direction of literal includes. Ownership and thread safety need separate checks.
+If a branch plays the wrong note, first check the choice in `SequenceTree_Tests`. These unit tests construct a graph directly. Then use `SequenceTree_GraphTests` to check whether the gesture created the expected document, whether the published graph reflects it and which MIDI events the processor scheduled. Both processor and editor integration tests run in this target.
 
-Unit tests, which check the traversal core and the script compiler on their own, are in `Tests/Unit/`. Integration tests, which build graphs through the plugin's shared code, play them through `processBlock` or open the editor, are in `Tests/Integration/`. Each holds one file per feature, in folders that mirror `Source/`; setup more than one file uses is in `Tests/Support/`.
-
-| Target | Files | What it covers |
-|---|---|---|
-| `SequenceTree_Tests` | `Tests/Unit/Traversal/`, `Script/` | `Source/Core/`, linked as `SequenceTreeCore` and built without JUCE. Includes walk parity (a node tree and the same shape built as modulators unfold the same sequence), compiler diagnostics and type warnings, the script memory pool, the safepoint budget and memory cap, trial runs leaving a traversal unchanged, and the default script matching the built-in choice. |
-| `SequenceTree_GraphTests` | `Tests/Integration/Processor/`, `Editor/` | Graphs built through `NodeFactory` and `GraphState`, read back from what `RTGraphBuilder` published: arrow length → duration, chords, pitch bindings, creation defaults, ornaments; saved state, playback, and the editor's windows, menus and gestures. |
-| `SequenceTree_RealtimeTests` | `Tests/Realtime/ProcessBlockRealtimeTests` | Plays a graph through a fake host while editing, relocating and stopping, with `-fsanitize=realtime`, so any allocation, lock or blocking call in `processBlock` aborts. Built only with `SEQUENCETREE_REALTIME_SANITIZER`. |
-
-Build and run commands are in the [development guide](Development.md#tests). MIDI timing against a real host, the UI, and plugin-format behaviour are checked by hand in a DAW.
+The optional `SequenceTree_RealtimeTests` exercises playback under RealtimeSanitizer. It checks the paths the test actually runs. The [test instructions](Development.md#tests) cover the commands and the checks that still need a host.
