@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Traversal/TraversalLogic.h"
-#include "Support/TraversalShapes.h"
-#include "Support/TraversalWalks.h"
-
+#include <cstddef>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("a preview at count N takes the child the live walk takes on its Nth visit", "[traversal][preview]")
 {
@@ -83,6 +83,25 @@ TEST_CASE("a preview ends at its leaf and pushes no counts", "[traversal][previe
     CHECK_FALSE(logic.handleNodeEvent(nodes).pushCounts);
 
     CHECK(walkPreview(nodes, 1, -1, 1) == expected);
+}
+
+TEST_CASE("a preview at count 1 claims a count row only for the node it starts on, so previews of a large graph keep their rows for the nodes they visit", "[traversal][preview]")
+{
+    constexpr int startNodeRows = 1;
+
+    const GraphSnapshot::NodeMap nodes = countLimitShape();
+
+    NodeRowSlab rows(NodeRowSlab::previewRowCapacity);
+
+    TraversalLogic logic;
+
+    logic.childSelector.nodeState.bind(rows, 0);
+
+    logic.reset(1, TraversalInfo::Settings {});
+    logic.mode = TraversalMode::Preview;
+    logic.beginPreview(nodes, 1, -1);
+
+    CHECK(rows.rowsInUse == startNodeRows);
 }
 
 TEST_CASE("a preview plays each sub loop once and walks on", "[traversal][preview]")

@@ -1,9 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Script/ScriptMemoryPool.h"
-
 #include <cstddef>
 #include <vector>
+
+import SequenceTree.Core;
 
 TEST_CASE("a call past its memory cap is refused, and the same request passes once the call is over", "[script][memory]")
 {

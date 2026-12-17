@@ -1,21 +1,28 @@
-#include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators.hpp>
-
-#include "Support/EditorHarness.h"
-#include "Support/GraphBuilders.h"
-#include "Support/ProcessorHarness.h"
-
-#include "Editor/PluginEditor.h"
-#include "Processor/Document/Graph/NodeFactory.h"
-
+#include <ArsNovaUI/Buttons/IconButton.h>
+#include <ArsNovaUI/Canvas/CanvasArrow.h>
+#include <ArsNovaUI/Canvas/CanvasController.h>
 #include <ArsNovaUI/Canvas/CanvasDocument.h>
+#include <ArsNovaUI/Canvas/CanvasHitTester.h>
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include <ArsNovaUI/Canvas/CanvasNode.h>
+#include <ArsNovaUI/Canvas/EditCanvas.h>
+#include <ArsNovaUI/Canvas/NodeManager.h>
+#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <memory>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.ProcessorTestSupport;
+import SequenceTree.EditorTestSupport;
 
 struct DragScene
 {

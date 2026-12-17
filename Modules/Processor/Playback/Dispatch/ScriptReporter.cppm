@@ -1,0 +1,39 @@
+module;
+
+#include <cstddef>
+
+export module SequenceTree.Processor:ScriptReporter;
+
+import SequenceTree.Core;
+import SequenceTree.Libraries;
+
+import :AudioUIBridge;
+
+/*
+    ScriptReporter sends a traversal script's printed text and faults through AudioUIBridge to the
+    Console and Errors panes of the rules window. Each report identifies the traversal that ran
+    the script.
+
+    TraversalSession uses ScriptReporter for calls that may report results but cannot advance
+    playback or play a note. TraversalStepper provides those additional operations while running a
+    script's main function.
+*/
+
+export class ScriptReporter : public ScriptHost
+{
+public:
+
+    explicit ScriptReporter(AudioUIBridge& audioBridge);
+
+    int advance     (int steps)  noexcept [[clang::nonblocking]] override;
+    double noteDuration(int nodeId) noexcept [[clang::nonblocking]] override;
+
+    void playNote   (const ScriptNote& note)          noexcept [[clang::nonblocking]] override;
+    void logConsole (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] override;
+    void reportFault(const ScriptFault& fault)        noexcept [[clang::nonblocking]] override;
+
+    AudioUIBridge& bridge;
+
+    int runId       = -1;
+    int traversalId = -1;
+};

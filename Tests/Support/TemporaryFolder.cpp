@@ -1,4 +1,6 @@
-#include "Support/TemporaryFolder.h"
+module SequenceTree.ProcessorTestSupport;
+
+import SequenceTree.Libraries;
 
 TemporaryFolder::~TemporaryFolder()
 {

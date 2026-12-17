@@ -24,6 +24,22 @@ class HeaderTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 overview(source)
 
+    def test_module_interfaces(self):
+        partition = "module;\n#include <vector>\nexport module App.Core:Note;\nimport App.Model;\nimport :Pitch;\n"
+        self.assertIn("selected note", overview(partition + BLOCK + "export class Note {};\n"))
+        primary = "export module App.Core;\n" + BLOCK + "export import :Note;\n"
+        self.assertIn("selected note", overview(primary))
+        for source in [partition + "export class Note;\n" + BLOCK, "export module App.Core:Note;\n" + BLOCK + "import :Pitch;\n"]:
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                overview(source)
+
+    def test_module_interface_beside_implementation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            interface = Path(folder) / "Note.cppm"
+            interface.write_text(BLOCK)
+            self.assertEqual(headers([interface.with_suffix(".cpp")]), [interface])
+            self.assertEqual(headers([Path(folder)]), [interface])
+
     def test_implementation_only_and_test_headers(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

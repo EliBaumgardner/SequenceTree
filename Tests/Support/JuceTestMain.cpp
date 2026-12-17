@@ -1,9 +1,11 @@
 #include <catch2/catch_session.hpp>
-
-#include "Processor/Document/PluginDocument.h"
-#include "Support/TemporaryFolder.h"
-
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include <cstddef>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 int main(int argc, char* argv[])
 {

@@ -1,14 +1,14 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/Clipboard.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Support/GraphBuilders.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_data_structures/juce_data_structures.h>
 
+#include <cstddef>
+#include <span>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("a pasted pitch-bound arrow keeps its pitch offset, so moving the pasted child transposes it as it does the original", "[graph][pitch][clipboard]")
 {

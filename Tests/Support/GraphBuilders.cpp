@@ -1,10 +1,14 @@
-#include "Support/GraphBuilders.h"
+module;
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
+#include <cstddef>
+
+module SequenceTree.ProcessorTestSupport;
+
+import SequenceTree.Core;
+import SequenceTree.Libraries;
+import SequenceTree.Processor;
 
 int createRoot(GraphState& graph, int x, int y)
 {

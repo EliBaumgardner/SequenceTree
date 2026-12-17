@@ -112,20 +112,25 @@ Load the intended format in a DAW and [connect the virtual port](../README.md#ge
 
 ### Directory Responsibilities
 
-The root [CMakeLists.txt](../CMakeLists.txt) lists each implementation and test file explicitly. Register a new `.cpp` on the target that compiles it. A file placed beside its header can otherwise be left out of the build.
+Each folder under `Modules/` is a C++20 named module with its own static library. The root `CMakeLists.txt` lists every file explicitly: a class's interface file (`.cppm`) under its library's `FILE_SET CXX_MODULES`, and its `.cpp` as a private source of the same library. A file left out of the list is left out of the build.
 
 | Directory | What belongs here |
 |---|---|
-| `Source/Core` | `SequenceTreeCore` is a static target for the graph model, traversal decisions and Luau runtime. It runs without JUCE. |
-| `Source/Processor` | The processor owns the document, builds snapshots, schedules MIDI events and communicates with the editor. `PluginProcessor.cpp` creates the plugin instance. |
-| `Source/Editor` | The editor draws the graph and translates gestures into document edits. `PluginEditor.cpp` implements `SequenceTreeAudioProcessor::createEditor`. |
-| `Source/Editor/Standalone` | The standalone application and its window host the processor outside a DAW. |
+| `Modules/Core` | `SequenceTree.Core` holds the graph model, traversal decisions and Luau runtime. It runs without JUCE. |
+| `Modules/Processor` | `SequenceTree.Processor` owns the document, builds snapshots, schedules MIDI events and communicates with the editor. `PluginProcessor.cppm` declares the processor. |
+| `Modules/Editor` | `SequenceTree.Editor` draws the graph and translates gestures into document edits. `PluginEditor.cppm` declares the editor window. |
+| `Modules/Plugin` | `SequenceTree.Plugin` holds `SequenceTreePlugin`, the processor that creates the editor, and `createPluginFilter`. `Standalone/` holds the standalone application and its window. |
+| `Modules/Libraries` | `SequenceTree.Libraries` and `SequenceTree.Interface` export JUCE and ArsNovaUI to the other modules. `GenerateLibraryModules.py` in `cmake/` writes them. |
 
-### Place a header
+### Add a class
 
-Write the include path relative to `Source/`, such as `"Processor/Document/Graph/GraphState.h"`. A file in the same directory can use the filename alone.
+A class is two files in the folder of the system it serves. `GraphState.cppm` is the interface: it starts with `module;` and the standard headers it uses, declares `export module SequenceTree.Processor:GraphState;`, imports what it needs and then carries the overview block. `GraphState.cpp` starts with `module SequenceTree.Processor;` and defines the functions. Add `export import :GraphState;` to the module's primary interface, `Processor.cppm` at the top of the module's folder, and list both files in CMake.
 
-Read [`cmake/layers.json`](../cmake/layers.json) from top to bottom. A source file can include a header in the same directory or in a directory on a later row. Distinct directories on the same row are independent. Give each new directory its own place in the list, including subdirectories.
+Mark a declaration `export` only when another module names it. Inside the module every declaration is visible to any unit that imports its partition (`import :GraphState;`). Another module imports the whole module (`import SequenceTree.Processor;`) and sees only the exported declarations. A declaration exported only so tests can reach it is listed under `testOnly` in `cmake/layers.json`, and the layer check refuses it to every other module.
+
+JUCE and ArsNovaUI come from `import SequenceTree.Libraries;`, or `import SequenceTree.Interface;` in the editor, never from an `#include` in the unit. An include would copy the library into the unit, and every importer of the unit would load the copy. Macros do not cross an import, so a unit that uses `jassert` or another JUCE macro includes `"Libraries/JuceMacros.h"`. A unit that names a `juce::Colours` constant also includes `<juce_graphics/juce_graphics.h>`: JUCE gives those constants internal linkage, and no module can export them. After moving JUCE or ArsNovaUI, run `python3 cmake/GenerateLibraryModules.py` to rewrite the two library modules.
+
+Read `cmake/layers.json` from top to bottom. A unit can import a partition in the same directory or in a directory on a later row, and another module only when that module ranks below it. Distinct directories on the same row are independent. Give each new directory its own place in the list, including subdirectories. `python3 cmake/CheckLayers.py --check` reports a violation.
 
 For example, `Editor/Canvas/Gestures` can use `Editor/Canvas`. A canvas that needs to call the active tool can use the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. This keeps the canvas independent of the gesture router.
 

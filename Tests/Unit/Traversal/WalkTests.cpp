@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Traversal/TraversalLogic.h"
-#include "Support/TraversalShapes.h"
-#include "Support/TraversalWalks.h"
-
+#include <cstddef>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("a chain plays in order and loops back to the root", "[traversal]")
 {

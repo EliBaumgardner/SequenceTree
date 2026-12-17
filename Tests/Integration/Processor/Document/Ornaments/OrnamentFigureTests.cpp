@@ -1,12 +1,12 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/Document/Ornaments/OrnamentLibraries.h"
-#include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Support/OrnamentFigures.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_data_structures/juce_data_structures.h>
 
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("an ornament's figure plays its chain in order, each step weighted by its arrow's length", "[ornament]")
 {

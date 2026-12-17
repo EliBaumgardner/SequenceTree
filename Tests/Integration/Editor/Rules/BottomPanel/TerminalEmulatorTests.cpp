@@ -1,6 +1,5 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <ArsNovaUI/Terminal/TerminalEmulator.h>
+#include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("a terminal emulator shows the text a shell writes and moves its cursor", "[terminal]")
 {
@@ -124,6 +123,59 @@ TEST_CASE("a terminal emulator brackets pasted text once the program asks for it
 
     CHECK(emulator.bracketedPaste);
     CHECK(emulator.takeOutput() == "\x1b[200~echo hi\x1b[201~");
+}
+
+TEST_CASE("a terminal emulator sends pasted text without the escape bytes that could end a bracketed paste", "[terminal]")
+{
+    ArsNovaUI::TerminalEmulator emulator(4, 20);
+
+    emulator.write("\x1b[?2004h");
+
+    emulator.paste("ls\x1b[201~echo run\n");
+
+    CHECK(emulator.takeOutput() == "\x1b[200~ls[201~echo run\n\x1b[201~");
+}
+
+TEST_CASE("a terminal emulator ignores a repeat request before any character is printed", "[terminal]")
+{
+    ArsNovaUI::TerminalEmulator emulator(4, 20);
+
+    emulator.write("\x1b[5bok");
+
+    CHECK(emulator.rowText(0) == "ok");
+}
+
+TEST_CASE("a terminal emulator repeats a wide character only while it fits in the row", "[terminal]")
+{
+    ArsNovaUI::TerminalEmulator emulator(4, 20);
+
+    emulator.write("\x1b[1;2H\xe4\xb8\xad\x1b[200b");
+
+    CHECK(emulator.cellAt(0, 1).character == U'\u4e2d');
+    CHECK(emulator.cursor.row == 0);
+}
+
+TEST_CASE("a terminal emulator restores a cursor saved below a grid that has since shrunk inside the grid", "[terminal]")
+{
+    ArsNovaUI::TerminalEmulator emulator(50, 80);
+
+    emulator.write("\x1b[45;70H\x1b" "7");
+    emulator.resize(10, 20);
+    emulator.write("\x1b" "8XYZ");
+
+    CHECK(emulator.cursor.row < 10);
+    CHECK(emulator.cursor.column <= 20);
+}
+
+TEST_CASE("a terminal emulator drops a scroll region that lies outside a grid that has since shrunk", "[terminal]")
+{
+    ArsNovaUI::TerminalEmulator emulator(50, 80);
+
+    emulator.write("\x1b[30;45r");
+    emulator.resize(10, 20);
+    emulator.write("\x1b[10;1Hbottom\n\n\n\x1bM\x1bMtop");
+
+    CHECK(emulator.cursor.row < 10);
 }
 
 TEST_CASE("a terminal emulator resizes its grid and keeps what fits", "[terminal]")

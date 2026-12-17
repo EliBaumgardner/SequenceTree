@@ -1,12 +1,13 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Processor/Document/Graph/ArrowBindingOps.h"
-#include "Processor/Document/StateJson.h"
-#include "Editor/Canvas/GraphDocument.h"
-#include "Support/GraphBuilders.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include <cstddef>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("the grid multipliers survive saving and restoring the plugin state", "[graph][canvas]")
 {

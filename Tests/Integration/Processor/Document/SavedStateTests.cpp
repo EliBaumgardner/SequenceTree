@@ -1,15 +1,15 @@
 #include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include "Processor/Document/StateJson.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
+#include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
+#include <cstddef>
+#include <initializer_list>
 #include <memory>
 #include <thread>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 struct LegacyStateWriter : SequenceTreeAudioProcessor
 {
@@ -430,7 +430,9 @@ TEST_CASE("a patch saved with arrow multipliers keeps each arrow's duration and 
 
     const juce::String oldText = juce::JSON::toString(StateJson::toVar(*oldXml));
 
-    restored.setStateInformation(oldText.toRawUTF8(), static_cast<int>(oldText.getNumBytesAsUTF8()));
+    const int oldSize = static_cast<int>(oldText.getNumBytesAsUTF8());
+
+    restored.setStateInformation(oldText.toRawUTF8(), oldSize);
 
     REQUIRE(restored.loadError.isEmpty());
 

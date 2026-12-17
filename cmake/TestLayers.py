@@ -121,6 +121,75 @@ class LayerTests(unittest.TestCase):
         invalid.write_bytes(bytes([255]))
         self.assertIn(str(invalid), self.command("--check", expected=2).stderr)
 
+    def test_library_includes_and_test_only_partitions(self):
+        self.layers.write_text(json.dumps({
+            "ranks": [["First"], ["Second"]],
+            "external": {"Second": {"deny": ["Gui/"], "allow": ["Gui/Colour.h"]}},
+            "testOnly": {"Second": ["Probe"]},
+        }), encoding="utf-8")
+        self.write("Second/Second.cppm", 'export module App.Second;\nexport import :Open;\nexport import :Probe;\n')
+        self.write("Second/Open.cppm", 'module;\n#include <Gui/Colour.h>\n#include <Audio/Buffer.h>\nexport module App.Second:Open;\nexport class Graph;\n')
+        self.write("Second/Probe.cppm", 'export module App.Second:Probe;\nexport class Graph;\nexport class Probe {};\n')
+        self.write("First/A.cppm", 'export module App.First:A;\nimport App.Second;\nexport class A { Graph* graph; };\n')
+        self.command("--check")
+
+        self.write("First/A.cppm", 'export module App.First:A;\nimport App.Second;\n// Probe\nexport class A { Probe probe; };\n')
+        self.write("Second/Open.cppm", 'module;\n#include <Gui/Colour.h>\n#include <Gui/Window.h>\nexport module App.Second:Open;\n')
+        result = json.loads(self.command("--check", "--json", expected=1).stdout)
+        self.assertEqual(result["external_violations"], [
+            {"source": "Second/Open.cppm", "line": 3, "target": "Gui/Window.h"}
+        ])
+        self.assertEqual(result["test_only_uses"], [
+            {"source": "First/A.cppm", "line": 4, "target": "Probe"}
+        ])
+        human = self.command().stdout
+        self.assertIn("Second/Open.cppm:3 -> <Gui/Window.h>", human)
+        self.assertIn("First/A.cppm:4 -> Probe", human)
+
+    def test_imports_are_dependencies(self):
+        self.write("Fourth/Fourth.cppm", 'export module App.Fourth;\nexport import :D;\nexport import :Low;\n')
+        self.write("Fourth/D.cppm", 'export module App.Fourth:D;\n')
+        self.write("Fifth/Low.cppm", 'export module App.Fourth:Low;\n')
+        self.write("Fifth/E.cpp", 'module App.Fourth;\nimport :Low;\n')
+        self.write("Third/C.cppm", 'export module App.Third:C;\nimport App.Fourth;\nimport std;\n')
+        result = json.loads(self.command("--json", "--check").stdout)
+        self.assertEqual(result["counts"]["internal_includes"], 2)
+
+        self.write("Fifth/E.cpp", 'module App.Fourth;\nimport :D;\nimport :Missing;\nimport App.Missing;\n')
+        result = json.loads(self.command("--json", "--check", expected=1).stdout)
+        self.assertEqual(result["rank_violations"], [
+            {"source": "Fifth/E.cpp", "line": 2, "target": "Fourth/D.cppm", "kind": "upward"}
+        ])
+        self.assertEqual(result["unresolved_includes"], [
+            {"source": "Fifth/E.cpp", "line": 3, "target": ":Missing"},
+            {"source": "Fifth/E.cpp", "line": 4, "target": "App.Missing"},
+        ])
+
+    def test_include_roots_scan_as_one_tree(self):
+        second = self.root / "Second"
+        (second / "Third").mkdir(parents=True)
+        (second / "Third/C.h").write_text('#include "First/A.h"\n', encoding="utf-8")
+        self.write("First/A.h")
+        self.layers.write_text(json.dumps({"roots": ["Source", "Second"], "ranks": [["Third"], ["First"]]}), encoding="utf-8")
+        result = json.loads(self.command("--source", str(second), "--json", "--check").stdout)
+        self.assertEqual(result["counts"]["files"], 2)
+        self.assertEqual(result["unresolved_includes"], [])
+
+        self.write("Third/D.h")
+        (second / "Third/D.h").write_text("", encoding="utf-8")
+        result = self.command("--source", str(second), "--check", expected=2)
+        self.assertIn("Third/D.h is also", result.stderr)
+
+    def test_malformed_layer_rules_rejected(self):
+        for invalid in ('{"ranks": []}', '{"external": {}}', '{"ranks": [["First"]], "other": {}}',
+                        '{"ranks": [["First"]], "testOnly": {"First": "A"}}',
+                        '{"ranks": [["First"]], "roots": "Source"}',
+                        '{"ranks": [["First"]], "external": {"First": {"allow": ["Gui/"]}}}',
+                        '{"ranks": [["First"]], "external": {"First": {"deny": [""]}}}'):
+            with self.subTest(layers=invalid):
+                self.layers.write_text(invalid, encoding="utf-8")
+                self.assertIn(str(self.layers), self.command("--json", expected=2).stderr)
+
     def test_malformed_ranks_rejected(self):
         for invalid in ('null', '{', '[]', '[[]]', '[["First"], ["First"]]', '[[8]]',
                         '[["../First"]]', '[["First/"]]', '[["/First"]]', '[["First//Nested"]]'):

@@ -1,8 +1,15 @@
-#include "Support/ScriptFixture.h"
+module;
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Script/ScriptCompiler.h"
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <vector>
+
+module SequenceTree.CoreTestSupport;
+
+import SequenceTree.Core;
 
 std::string scriptWith(const std::string& body)
 {

@@ -1,22 +1,32 @@
-#include <catch2/catch_test_macros.hpp>
-
+#include <ArsNovaUI/Bars/BottomDrawer.h>
+#include <ArsNovaUI/Buttons/IconButton.h>
+#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include <ArsNovaUI/Editors/FilePage.h>
-#include "Editor/Rules/TraversalRulesWindow.h"
-#include "Editor/Rules/BottomPanel/RulesBottomPanel.h"
-#include "Processor/Document/Rules/TraversalRuleState.h"
-#include "Processor/PluginProcessor.h"
-#include "Support/ProcessorHarness.h"
+#include <ArsNovaUI/Terminal/TerminalSession.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.EditorTestSupport;
 
 TEST_CASE("the rules window shows a rule's source when it is changed from outside the window", "[editor][rules]")
 {
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    ArsNovaUI::TerminalSession   terminalSession;
 
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
 
     TraversalRuleState& ruleState = processor->document.traversalRuleState;
 
-    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, processor->projectTerminal);
+    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, terminalSession);
 
     const juce::String changedSource = "class Walk { main() { advance(); } }";
 
@@ -43,12 +53,13 @@ TEST_CASE("the rules window shows a rule's source when it is changed from outsid
 TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an error's row takes the caret to it", "[editor][rules]")
 {
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    ArsNovaUI::TerminalSession   terminalSession;
 
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
 
     TraversalRuleState& ruleState = processor->document.traversalRuleState;
 
-    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, processor->projectTerminal);
+    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, terminalSession);
 
     const juce::String brokenSource = "local Walk = {}\nfunction Walk.main(self)\n    local pitch = = 3\nend\nreturn Walk\n";
 
@@ -75,6 +86,20 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
 
     REQUIRE(bottomPanel != nullptr);
     REQUIRE(shownPage != nullptr);
+
+    CHECK(bottomPanel->errorLogPane.locations.empty());
+
+    constexpr int pollMs    = 10;
+    constexpr int timeoutMs = 5000;
+
+    const juce::uint32 deadline = juce::Time::getMillisecondCounter() + timeoutMs;
+
+    while (bottomPanel->errorLogPane.locations.empty() && juce::Time::getMillisecondCounter() < deadline) {
+        juce::Thread::sleep(pollMs);
+
+        juce::Timer::callPendingTimersSynchronously();
+    }
+
     REQUIRE_FALSE(bottomPanel->errorLogPane.locations.empty());
 
     const ErrorLogPane::Location firstError = bottomPanel->errorLogPane.locations.front();
@@ -98,12 +123,13 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
 TEST_CASE("the rules window reports a rule that fails when it first runs instead of calling it compiled", "[editor][rules]")
 {
     ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    ArsNovaUI::TerminalSession   terminalSession;
 
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
 
     TraversalRuleState& ruleState = processor->document.traversalRuleState;
 
-    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, processor->projectTerminal);
+    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, terminalSession);
 
     const juce::String tablelessSource = "local Walk = {}\nfunction Walk.main(self)\nend\n";
 
@@ -112,6 +138,10 @@ TEST_CASE("the rules window reports a rule that fails when it first runs instead
     RulesBottomPanel* bottomPanel = nullptr;
 
     window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
+
+    const int otherRule = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    window.openRule(otherRule);
 
     ruleState.setRuleSource(ruleId, tablelessSource, nullptr);
 
@@ -124,6 +154,17 @@ TEST_CASE("the rules window reports a rule that fails when it first runs instead
     }
 
     REQUIRE(bottomPanel != nullptr);
+
+    constexpr int pollMs    = 10;
+    constexpr int timeoutMs = 5000;
+
+    const juce::uint32 deadline = juce::Time::getMillisecondCounter() + timeoutMs;
+
+    while (bottomPanel->drawer.statusText != "1 error" && juce::Time::getMillisecondCounter() < deadline) {
+        juce::Thread::sleep(pollMs);
+
+        juce::Timer::callPendingTimersSynchronously();
+    }
 
     CHECK(bottomPanel->drawer.statusText == "1 error");
 }

@@ -1,11 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/TypedProperties.h"
-#include "Core/Model/ArrowInfo.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
+#include <cstddef>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 struct ChainTiming
 {

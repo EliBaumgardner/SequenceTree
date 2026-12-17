@@ -1,0 +1,92 @@
+module;
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <memory>
+
+export module SequenceTree.Processor:VirtualMidiOutput;
+
+import SequenceTree.Libraries;
+
+import :CommandFifo;
+
+/*
+    VirtualMidiOutput creates a virtual MIDI port through which other
+    applications can receive notes played or previewed in SequenceTree.
+
+    Each call to SequenceTreeAudioProcessor::processBlock covers a short
+    interval of audio called an audio block. During playback and note
+    previews, processBlock passes the MIDI messages for the current
+    audio block to VirtualMidiOutput::mirrorBlock.
+
+    MIDI messages within the same audio block can occur at different
+    times. VirtualMidiOutput calculates when to send each MIDI message
+    from its position within the audio block. A block that arrives late
+    is scheduled from the moment it arrives, so its first messages can
+    fall due before the last messages of the block before it; the sender
+    therefore sends messages only in the order they were produced, and a
+    message waits until every message before it has been sent.
+
+    VirtualMidiOutput runs a dedicated sender thread that sends each
+    MIDI message at its scheduled time through SequenceTree's virtual
+    MIDI port to applications that have selected the virtual MIDI port
+    as a MIDI input.
+*/
+
+export class VirtualMidiOutput : private juce::Thread
+{
+public:
+    VirtualMidiOutput();
+    ~VirtualMidiOutput() override;
+
+    void mirrorBlock(const juce::MidiBuffer& midiMessages, const int sampleCount, const double sampleRate) noexcept [[clang::nonblocking]];
+
+private:
+
+    juce::String availablePortName();
+
+    void queueBlock         (const juce::MidiBuffer& midiMessages, const double blockStartMs, const double sampleRate) noexcept [[clang::nonblocking]];
+    void run                () override;
+    void forwardMessages    (const double nowMs);
+    void sendDueMessages    (const double nowMs);
+    void silenceAllChannels ();
+
+    struct TimedMessage
+    {
+        static constexpr std::size_t maximumBytes = 3;
+
+        std::array<juce::uint8, maximumBytes> bytes {};
+
+        int size = 0;
+
+        double timeMs = 0.0;
+    };
+
+    struct PreviousBlock
+    {
+        double halfwayMs = 0.0;
+        double endMs     = 0.0;
+    };
+
+    static constexpr int capacity        = 4096;
+    static constexpr int drainIntervalMs = 1;
+    static constexpr int noStopTimeout   = -1;
+
+    static constexpr double maximumLeadMs     = 100.0;
+    static constexpr double idleBeforeSleepMs = 1000.0;
+
+    std::unique_ptr<juce::MidiOutput> port;
+
+    CommandFifo<TimedMessage, capacity> messages;
+
+    std::array<TimedMessage, capacity> waitingMessages {};
+
+    PreviousBlock previousBlock;
+
+    std::size_t waitingCount = 0;
+
+    std::atomic<bool> senderAsleep { false };
+
+    double awakeUntilMs = 0.0;
+};

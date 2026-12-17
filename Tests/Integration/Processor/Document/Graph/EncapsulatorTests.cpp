@@ -1,14 +1,15 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_data_structures/juce_data_structures.h>
 
+#include <cstddef>
+#include <span>
+#include <unordered_map>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("removing an encapsulator removes its members and every link to them", "[graph][encapsulation]")
 {

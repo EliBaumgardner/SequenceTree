@@ -1,11 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Traversal/TraversalLogic.h"
-#include "Core/Traversal/TraversalPool.h"
-#include "Support/TraversalShapes.h"
-#include "Support/TraversalWalks.h"
-
+#include <cstddef>
 #include <limits>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("every row of the state table holds its own value when the ids are far apart and every row is taken", "[state]")
 {

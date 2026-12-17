@@ -1,21 +1,73 @@
-[
-  ["Editor/Standalone"],
-  ["Editor"],
-  ["Editor/Bars", "Editor/Menus", "Editor/Ornaments", "Editor/Rules"],
-  ["Editor/Canvas/Gestures", "Editor/Ornaments/Builder", "Editor/Ornaments/Library", "Editor/Rules/BottomPanel"],
-  ["Editor/Canvas", "Editor/Ornaments/Bar"],
-  ["Editor/Encapsulation", "Editor/Ornaments/Marks", "Editor/Paint"],
-  ["Editor/Arrows"],
-  ["Editor/Nodes"],
-  ["Editor/Canvas/Tools"],
-  ["Processor"],
-  ["Processor/Document", "Processor/Playback"],
-  ["Processor/AudioModel", "Processor/Playback/Dispatch"],
-  ["Processor/Channels", "Processor/Document/Ornaments", "Processor/Document/Rules"],
-  ["Processor/Document/Graph"],
-  ["Processor/Document/Schema"],
-  ["Core/Traversal"],
-  ["Core/Script"],
-  ["Core", "Core/Traversal/Choice"],
-  ["Core/Model"]
-]
+{
+  "roots": ["Modules"],
+  "ranks": [
+    ["Plugin"],
+    ["Plugin/Standalone"],
+    ["Editor"],
+    ["Editor/Bars", "Editor/Menus", "Editor/Ornaments", "Editor/Rules"],
+    ["Editor/Canvas/Gestures", "Editor/Ornaments/Builder", "Editor/Ornaments/Library", "Editor/Rules/BottomPanel"],
+    ["Editor/Traversals"],
+    ["Editor/Canvas", "Editor/Ornaments/Bar"],
+    ["Editor/Encapsulation", "Editor/Ornaments/Marks", "Editor/Paint"],
+    ["Editor/Arrows"],
+    ["Editor/Traversals/Roots"],
+    ["Editor/Nodes"],
+    ["Editor/Canvas/Tools"],
+    ["Libraries/Interface"],
+    ["Processor"],
+    ["Processor/Document", "Processor/Playback"],
+    ["Processor/AudioModel", "Processor/Playback/Dispatch"],
+    ["Processor/Channels", "Processor/Document/Ornaments", "Processor/Document/Rules"],
+    ["Processor/Document/Graph"],
+    ["Processor/Document/Schema"],
+    ["Libraries"],
+    ["Core/Traversal"],
+    ["Core/Script"],
+    ["Core", "Core/Traversal/Choice"],
+    ["Core/Model"]
+  ],
+  "external": {
+    "Core": {
+      "deny": [
+        "juce_",
+        "ArsNovaUI/"
+      ]
+    },
+    "Processor": {
+      "deny": [
+        "juce_gui_basics/",
+        "juce_gui_extra/",
+        "juce_audio_utils/",
+        "juce_opengl/",
+        "juce_audio_plugin_client/",
+        "ArsNovaUI/"
+      ],
+      "allow": [
+        "ArsNovaUI/Canvas/CanvasIdentifiers.h",
+        "ArsNovaUI/Theme/InterfaceIdentifiers.h",
+        "ArsNovaUI/Theme/Visuals.h"
+      ]
+    }
+  },
+  "testOnly": {
+    "Processor": [
+      "ConsoleTextRing",
+      "DispatchContext",
+      "EventManager",
+      "NoteScheduler",
+      "PlaybackEngine",
+      "RTGraphBuilder",
+      "RecentPatches",
+      "ScriptReporter",
+      "StateCopy",
+      "UnsavedChanges",
+      "VirtualMidiOutput"
+    ],
+    "Editor": [
+      "DurationArrowView",
+      "EditorCommandManager",
+      "EditorWorkspace",
+      "ScriptConsolePane"
+    ]
+  }
+}

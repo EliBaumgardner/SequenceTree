@@ -1,9 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/PluginProcessor.h"
-#include "Support/ProcessorHarness.h"
-
+#include <atomic>
+#include <cstddef>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 static std::vector<PlayedNote> playChainWithPreviewTool(float hostSync, int toolFromBlock, int toolUntilBlock)
 {

@@ -1,16 +1,17 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Script/ScriptCompiler.h"
-#include "Core/Script/ScriptBindings.h"
-#include "Core/Script/ScriptDeclarations.h"
-#include "Core/Script/ScriptRun.h"
-#include "Support/ScriptFixture.h"
-
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <set>
+#include <span>
 #include <sstream>
 #include <string>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("advance warns about captured writes but allows its own locals", "[script][types]")
 {
@@ -28,7 +29,6 @@ TEST_CASE("advance warns about captured writes but allows its own locals", "[scr
     CHECK(result.succeeded());
     CHECK(std::ranges::count_if(result.diagnostics, captured) == 2);
 }
-
 
 TEST_CASE("a misspelt node property is a warning on its line, and the script still compiles", "[script][types]")
 {
@@ -53,7 +53,7 @@ TEST_CASE("a misspelt node property is a warning on its line, and the script sti
 
 TEST_CASE("the declarations give a node exactly the properties the bindings read", "[script][types]")
 {
-    const std::string declarations(scriptDeclarations);
+    const std::string declarations(ScriptDeclarations::source);
 
     const std::size_t blockStart = declarations.find("declare extern type Node with");
     const std::size_t blockEnd   = declarations.find("\nend", blockStart);
@@ -75,7 +75,7 @@ TEST_CASE("the declarations give a node exactly the properties the bindings read
         declared.insert(name);
     }
 
-    for (const auto& [name, atom] : ScriptBindings::names) {
+    for (const auto& [name, atom] : ScriptDeclarations::names) {
         if (atom != ScriptName::Instance && atom != ScriptName::Random) {
             bound.emplace(name);
         }
@@ -86,7 +86,7 @@ TEST_CASE("the declarations give a node exactly the properties the bindings read
 
 TEST_CASE("every global the declarations name is there while a script plays", "[script][types]")
 {
-    const std::string declarations(scriptDeclarations);
+    const std::string declarations(ScriptDeclarations::source);
 
     std::istringstream lines(declarations);
 

@@ -1,10 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Traversal/TraversalLogic.h"
-#include "Support/TraversalShapes.h"
-#include "Support/TraversalWalks.h"
-
+#include <cstddef>
+#include <initializer_list>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
 {

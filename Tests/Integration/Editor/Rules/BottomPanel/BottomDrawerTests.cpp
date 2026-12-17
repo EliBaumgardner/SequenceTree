@@ -1,7 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <ArsNovaUI/Bars/BottomDrawer.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("showing a tab opens the drawer on that tab's pane alone and tells the owner", "[editor][rules][drawer]")
 {

@@ -1,14 +1,13 @@
+#include <ArsNovaUI/Theme/Visuals.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-
-#include "Processor/Document/Ornaments/OrnamentLibraries.h"
-#include "Processor/Document/Ornaments/PublishedLibraries.h"
-#include "Processor/Document/Ornaments/OrnamentSymbol.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include "Support/TemporaryFolder.h"
-#include "Support/OrnamentFigures.h"
+#include <juce_data_structures/juce_data_structures.h>
+#include <juce_graphics/juce_graphics.h>
 
 #include <vector>
+
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[ornament]")
 {

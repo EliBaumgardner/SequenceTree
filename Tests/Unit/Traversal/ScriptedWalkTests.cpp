@@ -1,15 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Script/ScriptRun.h"
-#include "Core/Traversal/TraversalLogic.h"
-#include "Core/Script/ScriptCompiler.h"
-#include "Support/ScriptFixture.h"
-#include "Support/TraversalShapes.h"
-#include "Support/TraversalWalks.h"
-
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
+#include <string>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("the default script leaves every walk to the built-in traversal", "[traversal][script]")
 {

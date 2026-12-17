@@ -1,13 +1,15 @@
+#include <ArsNovaUI/Theme/Visuals.h>
 #include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
-#include "Support/GestureCanvas.h"
-#include "Support/EditorHarness.h"
-#include "Support/GraphBuilders.h"
-#include "Support/ProcessorHarness.h"
-
-#include "Editor/PluginEditor.h"
-
+#include <cstddef>
 #include <memory>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.ProcessorTestSupport;
+import SequenceTree.EditorTestSupport;
 
 TEST_CASE("with Control held the duration arrow stays on the first arrow hovered until Control is lifted", "[gestures][duration]")
 {

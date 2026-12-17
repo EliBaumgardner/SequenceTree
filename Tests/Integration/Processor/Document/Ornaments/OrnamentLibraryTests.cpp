@@ -1,12 +1,15 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/Document/Ornaments/OrnamentLibraries.h"
-#include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/Ornaments/PublishedLibraries.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Support/TemporaryFolder.h"
-#include "Support/OrnamentFigures.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_data_structures/juce_data_structures.h>
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("an ornament is a draft until published, publishing writes it to its library on disk, and an edit leaves changes to publish", "[ornament]")
 {
@@ -433,6 +436,36 @@ TEST_CASE("a library saved as one .ornaments file converts to a folder once, and
 
     CHECK(reloaded.libraries.getNumChildren() == 0);
     CHECK(legacyFolder.getChildFile("Old.ornaments").existsAsFile());
+}
+
+TEST_CASE("a library file nested deeper than a saved patch may be is skipped instead of read", "[ornament]")
+{
+    constexpr int nestingDepth = 200000;
+
+    TemporaryFolder temporary;
+
+    PublishedLibraries published;
+
+    const juce::File libraryRoot  = temporary.folder.getChildFile("Libraries");
+    const juce::File legacyFolder = temporary.folder.getChildFile("Legacy");
+
+    std::string nestedXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+
+    for (int level = 0; level < nestingDepth; ++level) {
+        nestedXml += "<OrnamentLibrary>";
+    }
+
+    for (int level = 0; level < nestingDepth; ++level) {
+        nestedXml += "</OrnamentLibrary>";
+    }
+
+    REQUIRE(legacyFolder.createDirectory().wasOk());
+    REQUIRE(legacyFolder.getChildFile("Deep.ornaments").replaceWithText(juce::String(nestedXml)));
+
+    published.load(libraryRoot);
+    published.importLegacyLibraries(legacyFolder);
+
+    CHECK(published.libraries.getNumChildren() == 0);
 }
 
 TEST_CASE("an ornament file kept with a separate published figure reads that figure as the library's", "[ornament]")

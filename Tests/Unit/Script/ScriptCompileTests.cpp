@@ -1,11 +1,13 @@
+#include "lua.h"
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Script/ScriptCompiler.h"
-#include "Support/ScriptFixture.h"
-
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("an empty top-level error reports its line instead of throwing", "[script]")
 {

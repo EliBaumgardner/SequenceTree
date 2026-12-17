@@ -1,6 +1,5 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <ArsNovaUI/Terminal/PtySession.h>
+#include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
 #include <fcntl.h>
@@ -140,6 +139,36 @@ TEST_CASE("a pty session passes typed bytes to the program and tells when it exi
     session.stop();
 
     CHECK(exitCalls == 1);
+}
+
+TEST_CASE("writing more than a program reads returns at once and the rest waits for the program", "[pty]")
+{
+    constexpr std::size_t pastedBytes = 1u << 20;
+
+    constexpr auto writeLimit = std::chrono::milliseconds(500);
+
+    ArsNovaUI::PtySession session;
+
+    ArsNovaUI::PtySession::Launch launch;
+
+    const std::string pasted(pastedBytes, 'a');
+
+    launch.program   = "/bin/sh";
+    launch.arguments = { "-c", "stty raw -echo; echo ready; sleep 5" };
+
+    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
+
+    waitForOutput(session, "ready");
+
+    const auto writeStart = std::chrono::steady_clock::now();
+
+    session.write(pasted);
+
+    const auto writeTime = std::chrono::steady_clock::now() - writeStart;
+
+    session.stop();
+
+    CHECK(writeTime < writeLimit);
 }
 
 TEST_CASE("a pty session tells the program its new size", "[pty]")

@@ -1,10 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
+#include <juce_graphics/juce_graphics.h>
 
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include "Processor/Document/StateJson.h"
-#include "Processor/Document/RecentPatches.h"
-#include "Support/GraphBuilders.h"
+#include <atomic>
+#include <cstddef>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("saving the open patch writes an empty patch to its file and lists it in the recent patches", "[graph][patch]")
 {

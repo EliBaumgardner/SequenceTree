@@ -1,8 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
+#include <juce_graphics/juce_graphics.h>
 
-#include "Processor/PluginProcessor.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
+#include <cstddef>
+#include <memory>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("a state taken through the test port loads into another instance through it", "[graph][state]")
 {

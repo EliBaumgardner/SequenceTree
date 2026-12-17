@@ -1,4 +1,4 @@
-"""Check the opening documentation block of each first-party C++ header."""
+"""Check the opening documentation block of each first-party C++ header and module interface (.cppm)."""
 import argparse
 from pathlib import Path
 import re
@@ -11,6 +11,8 @@ TOKEN = re.compile(
     r'(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))', re.S
 )
 INCLUDE = re.compile(r'^\s*#\s*include\b')
+PREAMBLE = re.compile(r'^\s*(?:#|module\s*;|(?:export\s+)?module\s+[\w.:\s]+;|(?:export\s+)?import\s+[\w.:<>/"\s]+;)')
+IMPORT = re.compile(r'^\s*import\b')
 
 
 def overview(source):
@@ -33,11 +35,11 @@ def overview(source):
         raise ValueError("indent the overview text four spaces")
 
     for line in before.splitlines():
-        if line.strip() and not line.lstrip().startswith("#"):
+        if line.strip() and not PREAMBLE.match(line):
             raise ValueError("move the overview before the first declaration")
     for line in after.splitlines():
-        if INCLUDE.match(line):
-            raise ValueError("move the overview after the leading includes")
+        if INCLUDE.match(line) or IMPORT.match(line):
+            raise ValueError("move the overview after the leading includes and imports")
         if line.strip() and not line.lstrip().startswith("#"):
             break
     return body
@@ -48,10 +50,11 @@ def headers(paths):
     for path in paths:
         if path.is_dir():
             selected.update(path.rglob("*.h"))
-        elif path.suffix == ".h":
+            selected.update(path.rglob("*.cppm"))
+        elif path.suffix in (".h", ".cppm"):
             selected.add(path)
-        elif path.suffix == ".cpp" and path.with_suffix(".h").is_file():
-            selected.add(path.with_suffix(".h"))
+        elif path.suffix == ".cpp":
+            selected.update(beside for beside in (path.with_suffix(".cppm"), path.with_suffix(".h")) if beside.is_file())
     return sorted(selected)
 
 
@@ -60,7 +63,7 @@ def main():
     parser.add_argument("--stdin", action="store_true")
     parser.add_argument("paths", type=Path, nargs="*")
     args = parser.parse_args()
-    paths = args.paths or [ROOT / "Source", ROOT / "Tests"]
+    paths = args.paths or [ROOT / "Modules", ROOT / "Tests"]
     if args.stdin:
         paths = [Path(line.strip()) for line in sys.stdin if line.strip()]
     failures = []

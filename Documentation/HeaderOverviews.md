@@ -4,7 +4,7 @@ Write for a developer who knows C++ and the basics of music but is new to Sequen
 
 ## When and where
 
-Every `.h` gets one `/* ... */` block after the includes and before the first declaration. Put the delimiters on separate lines at the left margin. Indent the text four spaces and wrap near 100 columns. No other code comments are allowed. A header speaks for its `.cpp` too.
+Every `.h` and every module interface (`.cppm`) gets one `/* ... */` block after the includes, the module declaration and the imports, and before the first declaration. Put the delimiters on separate lines at the left margin. Indent the text four spaces and wrap near 100 columns. No other code comments are allowed. A header or module interface speaks for its `.cpp` too.
 
 Write the overview with a new header. Whenever behavior changes, check the responsible header even if only a `.cpp` changed. Correct a misleading or incomplete explanation in the same edit. Leave an accurate overview alone.
 
@@ -77,13 +77,13 @@ For each problem, identify the exact phrase and the missing fact, competing inte
 
 ## Run the review
 
-From the repository root, run the first command for all headers under `Source/` and `Tests/`. The second command checks just the header responsible for sending virtual MIDI.
+From the repository root, run the first command for all headers and module interfaces under `Modules/` and `Tests/`. The second command checks just the header responsible for sending virtual MIDI.
 
 ```bash
 python3 cmake/CheckHeaderOverviews.py
-python3 cmake/CheckHeaderOverviews.py Source/Processor/Channels/VirtualMidiOutput.h
+python3 cmake/CheckHeaderOverviews.py Modules/Processor/Channels/VirtualMidiOutput.cppm
 ```
 
-You can also pass a directory or a `.cpp` file. The checker selects the matching header beside the implementation when one exists. Include any other header whose explanation depends on the changed behavior.
+You can also pass a directory or a `.cpp` file. The checker selects the matching header or module interface beside the implementation when one exists. Include any other header whose explanation depends on the changed behavior.
 
 The structural check cannot tell whether the prose is clear or accurate. For an independent review, give a reader the overview alone and ask the questions above. If the reader has to guess, identify the missing information and verify the answer in the code before revising the overview.

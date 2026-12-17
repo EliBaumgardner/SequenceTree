@@ -1,11 +1,16 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Editor/PluginEditor.h"
 #include <ArsNovaUI/Buttons/IconButton.h>
-#include "Support/ProcessorHarness.h"
+#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
+#include <cstddef>
+#include <functional>
 #include <memory>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.EditorTestSupport;
 
 static ArsNovaUI::IconButton* findDialogCloseButton()
 {

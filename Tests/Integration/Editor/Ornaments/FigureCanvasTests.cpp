@@ -1,13 +1,17 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/Document/Ornaments/OrnamentLibraries.h"
-#include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
+#include <ArsNovaUI/Canvas/CanvasArrow.h>
+#include <ArsNovaUI/Canvas/CanvasDocument.h>
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Editor/Ornaments/Builder/FigureDocument.h"
-#include "Editor/Nodes/Node.h"
-#include "Editor/Ornaments/Builder/OrnamentCanvas.h"
+#include <ArsNovaUI/Canvas/CanvasNode.h>
+#include <ArsNovaUI/Canvas/EditCanvas.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <cstddef>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
 
 TEST_CASE("the figure canvas shows one chain, grows only from its last node and marks the host", "[canvas][ornament]")
 {

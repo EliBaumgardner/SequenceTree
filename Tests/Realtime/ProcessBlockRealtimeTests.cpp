@@ -1,20 +1,46 @@
-#include <catch2/catch_test_macros.hpp>
+#include "Core/TrustedNonblocking.h"
 
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
+#include "lua.h"
+#include "tlsf.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Processor/Document/Graph/ArrowBindingOps.h"
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Processor/Document/Ornaments/OrnamentLibraries.h"
-#include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Core/Traversal/TraversalPool.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
+#include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_audio_devices/juce_audio_devices.h>
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_core/juce_core.h>
+#include <juce_data_structures/juce_data_structures.h>
+#include <juce_events/juce_events.h>
+#include <juce_graphics/juce_graphics.h>
 
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <compare>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <ranges>
+#include <set>
+#include <span>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 static juce::ValueTree buildOrnamentedGraph(SequenceTreeAudioProcessor& processor)
 {

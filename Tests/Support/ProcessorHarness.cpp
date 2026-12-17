@@ -1,12 +1,17 @@
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
+module;
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/AudioModel/RTGraphBuilder.h"
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
+#include <atomic>
+#include <cstddef>
+#include <memory>
+#include <vector>
+
+module SequenceTree.ProcessorTestSupport;
+
+import SequenceTree.Core;
+import SequenceTree.Libraries;
+import SequenceTree.Processor;
 
 juce::Optional<juce::AudioPlayHead::PositionInfo> HostPlayHead::getPosition() const
 {
@@ -58,17 +63,6 @@ const GraphSnapshot::NodeMap& rebuildAndPublish(SequenceTreeAudioProcessor& proc
     REQUIRE(snapshot->globalNodes != nullptr);
 
     return *snapshot->globalNodes;
-}
-
-std::unique_ptr<SequenceTreeAudioProcessor> makeProcessor(juce::AudioProcessor::WrapperType wrapperType)
-{
-    juce::AudioProcessor::setTypeOfNextNewPlugin(wrapperType);
-
-    auto processor = std::make_unique<SequenceTreeAudioProcessor>();
-
-    juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
-
-    return processor;
 }
 
 std::vector<PlayedNote> playProcessor(SequenceTreeAudioProcessor& processor, int toolFromBlock, int toolUntilBlock)

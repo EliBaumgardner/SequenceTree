@@ -1,10 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Script/ScriptRun.h"
-#include "Support/ScriptFixture.h"
-
 #include <array>
+#include <cstddef>
 #include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("a call that never ends is stopped by its safepoint budget", "[script]")
 {
@@ -39,6 +43,14 @@ TEST_CASE("endless recursion faults and the next call runs", "[script]")
 
     CHECK(recursing.fault.kind != ScriptFaultKind::None);
     CHECK(ScriptRun(context).call(program->advanceRef, arguments) == 1);
+}
+
+TEST_CASE("a script whose top level keeps more memory than one call may take does not compile", "[script]")
+{
+    const ScriptCompileResult result = compileTraversalScript(scriptWith("local kept = string.rep('a', 300000)\n"));
+
+    CHECK(result.program == nullptr);
+    CHECK_FALSE(result.diagnostics.empty());
 }
 
 TEST_CASE("a call that takes more memory than its cap faults and the next call runs", "[script]")

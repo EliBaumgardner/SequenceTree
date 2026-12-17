@@ -1,17 +1,28 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Editor/Rules/BottomPanel/RulesBottomPanel.h"
+#include <ArsNovaUI/Bars/BottomDrawer.h>
+#include <ArsNovaUI/Editors/LogConsoleView.h>
+#include <ArsNovaUI/Terminal/TerminalSession.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_gui_basics/juce_gui_basics.h>
 
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include "Processor/Playback/Dispatch/ScriptReporter.h"
-#include "Support/TemporaryFolder.h"
-
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <signal.h>
 #include <string>
 #include <string_view>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.ProcessorTestSupport;
 
 static const char* const printingRule = "local Walk = {}\n"
                                         "function Walk.main(self)\n"
@@ -403,7 +414,6 @@ TEST_CASE("a fault from a script that has since been replaced is not shown", "[e
     CHECK(panel.errorLogPane.faults.empty());
     CHECK(panel.drawer.tabs[RulesBottomPanel::errorsTab].badgeCount == 0);
 }
-
 
 TEST_CASE("the drawer writes the current problems and the Console's lines into an opened workspace", "[editor][rules][bottompanel][workspace]")
 {

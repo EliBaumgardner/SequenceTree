@@ -1,0 +1,21 @@
+export module SequenceTree.Editor:RootRectangle;
+
+import SequenceTree.Interface;
+
+/*
+    RootRectangle is the text field beside a RootNode. The user enters the traversal numbers and
+    instance letters that identify which walks start at that root. RootNode interprets the list
+    using TraversalFlagFormat.
+*/
+
+class RootRectangle : public juce::Component
+{
+public:
+
+    explicit RootRectangle(juce::UndoManager& undoManager);
+
+    void paint(juce::Graphics& graphics) override;
+    void resized() override;
+
+    ArsNovaUI::ValueEditor traversalEditor;
+};

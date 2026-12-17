@@ -1,20 +1,19 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Core/Traversal/TraversalLogic.h"
-#include "Core/Traversal/TraversalPool.h"
-#include "Core/Script/ScriptCompiler.h"
-#include "Processor/Document/StateJson.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
-#include <vector>
-#include <string>
-#include <memory>
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 static std::vector<PlayedNote> playChainWithScript(const char* scriptSource)
 {
@@ -38,6 +37,74 @@ static std::vector<PlayedNote> playChainWithScript(const char* scriptSource)
 static std::string traversalWithMain(const std::string& mainBody)
 {
     return "local Traversal = {}\nfunction Traversal.main(self)\n" + mainBody + "\nend\nreturn Traversal\n";
+}
+
+TEST_CASE("loop replay restores script counters and emits the same notes at the same samples", "[graph][script]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double loopStart  = 384.125;
+    constexpr double bpm        = 120.0;
+
+    constexpr int loopBlocks = 128;
+    constexpr int passes     = 3;
+
+    const std::string source = traversalWithMain(
+        "    local node = advance(1)\n"
+        "    if not node then return end\n"
+        "    self.count = (self.count or 0) + 1\n"
+        "    shared.total = (shared.total or 0) + 2\n"
+        "    playNote(node, 48 + (self.count + shared.total) % 29, node.duration, 90)");
+
+    const ScriptCompileResult compiled = compileTraversalScript(source);
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    std::vector<PlayedNote> expected;
+
+    REQUIRE(compiled.succeeded());
+
+    addPlayedChain(processor);
+
+    processor.snapshots.publishScript(compiled.program);
+
+    host.playHead.position.setBpm(bpm);
+    host.playHead.position.setIsPlaying(true);
+
+    processor.setPlayHead(&host.playHead);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    for (int pass = 0; pass < passes; ++pass) {
+        std::vector<PlayedNote> notes;
+
+        host.ppq = loopStart;
+
+        processor.setNonRealtime(pass == 0);
+
+        for (int block = 0; block < loopBlocks; ++block) {
+            host.play(1);
+
+            for (const auto event : host.midi) {
+                const auto message = event.getMessage();
+
+                const int sample = block * playedBlockSize + event.samplePosition;
+
+                if (message.isNoteOn()) {
+                    notes.push_back({ message.getNoteNumber(), message.getVelocity(), sample });
+                }
+            }
+        }
+
+        REQUIRE(notes.size() > 1);
+        REQUIRE(notes.front().sample == 0);
+
+        if (pass == 0) {
+            expected = notes;
+        }
+
+        CHECK(notes == expected);
+    }
 }
 
 TEST_CASE("the default script plays exactly what the built-in traversal plays", "[graph][script]")
@@ -209,7 +276,6 @@ TEST_CASE("positive velocity remains audible at the lowest positive master level
     CHECK((*midi.begin()).getMessage().isNoteOn());
     CHECK((*midi.begin()).getMessage().getVelocity() == NodeInfo::minimumMidiVelocity);
 }
-
 
 TEST_CASE("a note a script plays at velocity 0 sends no MIDI, neither as it starts nor as it ends", "[playback]")
 {

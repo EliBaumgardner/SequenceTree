@@ -1,8 +1,11 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_data_structures/juce_data_structures.h>
+
+#include <cstddef>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
 
 TEST_CASE("Removing a rule folder removes the folders and rules inside it but keeps the live rule", "[rules]")
 {

@@ -24,6 +24,7 @@ tooling/
 /cmake/__pycache__/
 .claude/
 .codebox/
+.codex/
 .opencode/
 .gemini/
 .obsidian/

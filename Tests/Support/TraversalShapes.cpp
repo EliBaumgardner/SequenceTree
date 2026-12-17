@@ -1,4 +1,13 @@
-#include "Support/TraversalShapes.h"
+module;
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <vector>
+
+module SequenceTree.CoreTestSupport;
+
+import SequenceTree.Core;
 
 GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds)
 {

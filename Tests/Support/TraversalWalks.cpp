@@ -1,12 +1,12 @@
-#include "Support/TraversalWalks.h"
-#include "Support/TraversalShapes.h"
+module;
 
-#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
-#include "Core/Script/ScriptRun.h"
-#include "Core/Traversal/TraversalLogic.h"
-#include "Core/Traversal/TraversalPool.h"
-#include "Core/Script/ScriptCompiler.h"
+module SequenceTree.CoreTestSupport;
+
+import SequenceTree.Core;
 
 std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script)
 {

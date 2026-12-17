@@ -1,21 +1,17 @@
 #include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include "Processor/Document/StateJson.h"
-#include "Processor/Document/Ornaments/OrnamentLibraries.h"
-#include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
-#include "Support/TemporaryFolder.h"
-#include "Support/OrnamentFigures.h"
-
-#include <vector>
-#include <memory>
-#include <cstdlib>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <memory>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 static constexpr int ornamentedPitch = 72;
 

@@ -1,9 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
+#include <juce_gui_basics/juce_gui_basics.h>
 
-#include "Support/GestureCanvas.h"
+#include <cstddef>
 
-#include "Editor/Arrows/ArrowTraversalGate.h"
-#include "Editor/Nodes/TraversalFlagFormat.h"
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.EditorTestSupport;
 
 TEST_CASE("the arrow traversal gate shows a switch for every traversal in the graph", "[arrows]")
 {

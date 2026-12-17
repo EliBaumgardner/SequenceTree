@@ -1,10 +1,17 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Editor/Rules/BottomPanel/ErrorLogPane.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <functional>
 #include <string_view>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
 
 TEST_CASE("the error log lists every compile error of a rule with its place and the rule's name", "[editor][rules][errorlog]")
 {

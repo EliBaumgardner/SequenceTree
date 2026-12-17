@@ -1,12 +1,15 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Editor/PluginEditor.h"
-#include "Editor/Ornaments/OrnamentWindow.h"
+#include <ArsNovaUI/Buttons/IconButton.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-#include "Support/ProcessorHarness.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
+#include <cstddef>
 #include <memory>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.EditorTestSupport;
 
 TEST_CASE("the ornament window keeps undo and redo without forwarding edits to the main graph", "[editor][commands]")
 {

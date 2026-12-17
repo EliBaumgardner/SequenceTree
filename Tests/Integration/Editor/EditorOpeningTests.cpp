@@ -1,19 +1,22 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Editor/PluginEditor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
-#include "Support/EditorHarness.h"
+#include <ArsNovaUI/Canvas/NodeManager.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
-#include <vector>
+#include <atomic>
+#include <cstddef>
 #include <memory>
 #include <set>
+#include <span>
 #include <thread>
+#include <unordered_map>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.ProcessorTestSupport;
+import SequenceTree.EditorTestSupport;
 
 TEST_CASE("restores follow the open editor across a queued host load and a reopen", "[editor][state]")
 {

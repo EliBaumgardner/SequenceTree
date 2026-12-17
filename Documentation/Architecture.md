@@ -117,9 +117,9 @@ The editor's `audioCommandFrames` callback runs on display refresh. It checks fo
 
 ## 5. Folders and dependency direction
 
-`Source/Editor` handles gestures and draws the document. It can use `Source/Processor`, which owns the document, playback and communication with the editor. Both use `Source/Core` for the graph model, traversal decisions and Luau runtime. Core runs without JUCE.
+Each folder under `Modules/` is a C++20 named module. `SequenceTree.Editor` handles gestures and draws the document. It imports `SequenceTree.Processor`, which owns the document, playback and communication with the editor. Both import `SequenceTree.Core` for the graph model, traversal decisions and Luau runtime. Core runs without JUCE. `SequenceTree.Plugin` imports the editor and the processor and joins them in `SequenceTreePlugin`.
 
-A source file can include headers in its own directory or in a directory on a later row of [`cmake/layers.json`](../cmake/layers.json). For example, the editor can issue commands to the processor. The processor reports a restore through `onStateRestored` without including a view header. See [Directory responsibilities](Development.md#directory-responsibilities) before adding a file.
+A module sees only the declarations another module marks `export`, and the compiler refuses an import against the direction, because a library can import only the libraries it links. Inside a module, a unit can import partitions in its own directory or in a directory on a later row of [`cmake/layers.json`](../cmake/layers.json). For example, the editor can issue commands to the processor. The processor reports a restore through `onStateRestored` without importing the editor. See [Directory responsibilities](Development.md#directory-responsibilities) before adding a file.
 
 ## 6. Tests
 

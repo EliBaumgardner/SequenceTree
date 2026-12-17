@@ -1,18 +1,20 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Core/Traversal/TraversalLogic.h"
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_data_structures/juce_data_structures.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <initializer_list>
 #include <latch>
+#include <memory>
 #include <thread>
+#include <unordered_map>
+#include <utility>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("a snapshot retired during an audio block survives until the next collection", "[graph][publisher]")
 {
@@ -224,7 +226,6 @@ TEST_CASE("a cross root arrow keeps each root's nodes in the published graph onc
     graph.connectNodes(firstChildId, secondRootId, nullptr);
 
     const GraphSnapshot::NodeMap& published = rebuildAndPublish(processor);
-
 
     const GraphSnapshot::Connection* const crossRootConnection = published.find(firstChildId)->findConnection(secondRootId);
 

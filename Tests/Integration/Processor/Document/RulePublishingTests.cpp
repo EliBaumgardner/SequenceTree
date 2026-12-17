@@ -1,10 +1,15 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
+#include "lua.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_graphics/juce_graphics.h>
 
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <string>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
 
 static const char* const markedSource = "local Traversal = {}\n"
                                         "function Traversal.initShared(shared) shared.marker = 3 end\n"
@@ -49,6 +54,7 @@ TEST_CASE("typing in the live rule publishes its script once the typing pauses",
     const std::uint64_t generationBefore = processor.snapshots.getPublished()->traversalScript->generation;
 
     ruleState.setRuleSource(liveRuleId, sourceWithGlobal, nullptr);
+    ruleState.setRuleName(liveRuleId, "still editing", nullptr);
 
     CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
 
@@ -77,7 +83,6 @@ TEST_CASE("typing in a rule that is not live publishes nothing", "[graph][rules]
     const std::string sourceWithGlobal = markedSource;
 
     const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-
 
     const std::uint64_t generationBefore = processor.snapshots.getPublished()->traversalScript->generation;
 

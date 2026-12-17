@@ -24,12 +24,12 @@ jobs:
       - name: Install build dependencies and the decimal-comma locale
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build locales libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+          sudo apt-get install -y g++-14 ninja-build locales libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
           sudo locale-gen de_DE.UTF-8
 
       - name: Build and run the core tests with GCC
         run: |
-          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
           cmake --build build --target SequenceTree_Tests --parallel 2
           build/SequenceTree_Tests
 
@@ -44,10 +44,13 @@ jobs:
         with:
           submodules: true
 
+      - name: Install LLVM and Ninja
+        run: brew install llvm ninja
+
       - name: Build with sanitizers
         run: |
           flags="-fsanitize=${{ matrix.sanitizer }} -fno-omit-frame-pointer"
-          cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests --parallel 3
 
       - name: Check concurrent snapshot publication
@@ -69,17 +72,15 @@ jobs:
         with:
           submodules: true
 
-      - uses: hendrikmuhs/ccache-action@v1.2.24
-        with:
-          key: tests
-          max-size: 1G
+      - name: Install LLVM and Ninja
+        run: brew install llvm ninja
 
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug
 
       - name: Build the test targets
         run: cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests --parallel "$(sysctl -n hw.ncpu)"
@@ -94,21 +95,11 @@ jobs:
         with:
           submodules: true
 
-      - uses: hendrikmuhs/ccache-action@v1.2.24
-        with:
-          key: realtime
-          max-size: 1G
-
-      - name: Install LLVM
-        run: brew install llvm
+      - name: Install LLVM and Ninja
+        run: brew install llvm ninja
 
       - name: Configure
-        run: |
-          llvm="$(brew --prefix llvm)"
-          cmake -B build -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_COMPILER="$llvm/bin/clang" -DCMAKE_CXX_COMPILER="$llvm/bin/clang++" \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DSEQUENCETREE_REALTIME_SANITIZER=ON
+        run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DSEQUENCETREE_REALTIME_SANITIZER=ON
 
       - name: Build the realtime tests
         run: cmake --build build --target SequenceTree_RealtimeTests --parallel "$(sysctl -n hw.ncpu)"
@@ -135,13 +126,11 @@ jobs:
         with:
           submodules: true
 
-      - uses: hendrikmuhs/ccache-action@v1.2.24
-        with:
-          key: pluginval-${{ matrix.format }}
-          max-size: 1G
+      - name: Install LLVM and Ninja
+        run: brew install llvm ninja
 
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build and install the ${{ matrix.format }}
         run: cmake --build build --target SequenceTree_${{ matrix.format }} --parallel "$(sysctl -n hw.ncpu)"

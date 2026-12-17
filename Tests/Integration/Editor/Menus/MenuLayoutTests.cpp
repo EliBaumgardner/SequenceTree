@@ -1,7 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include <ArsNovaUI/Menus/ContextMenu.h>
+#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("a context menu hosted inside its window is a child of the top-level component, so its text editors can take key presses", "[editor][menu]")
 {

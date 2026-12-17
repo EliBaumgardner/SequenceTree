@@ -1,4 +1,16 @@
-#include "Support/EditorHarness.h"
+module;
+
+#include <array>
+#include <cstddef>
+#include <memory>
+
+module SequenceTree.EditorTestSupport;
+
+import SequenceTree.Core;
+import SequenceTree.Editor;
+import SequenceTree.Interface;
+import SequenceTree.Plugin;
+import SequenceTree.Processor;
 
 const std::array<EditorFormat, 3> editorFormats { {
     { "Standalone", juce::AudioProcessor::wrapperType_Standalone },
@@ -18,4 +30,15 @@ juce::Point<int> visibleWorldOrigin(const NodeCanvas& canvas)
 juce::Image drawEditor(juce::AudioProcessorEditor& editor)
 {
     return editor.createComponentSnapshot(editor.getLocalBounds(), true, 1.0f);
+}
+
+std::unique_ptr<SequenceTreeAudioProcessor> makeProcessor(juce::AudioProcessor::WrapperType wrapperType)
+{
+    juce::AudioProcessor::setTypeOfNextNewPlugin(wrapperType);
+
+    auto processor = std::make_unique<SequenceTreePlugin>();
+
+    juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+
+    return processor;
 }

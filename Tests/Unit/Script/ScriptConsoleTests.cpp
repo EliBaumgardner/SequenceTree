@@ -1,12 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Script/ScriptRun.h"
-#include "Support/ScriptFixture.h"
-
 #include <array>
+#include <cstddef>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 class ConsoleHost : public ScriptHost
 {

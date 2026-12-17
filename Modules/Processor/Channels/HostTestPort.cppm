@@ -1,0 +1,97 @@
+module;
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+export module SequenceTree.Processor:HostTestPort;
+
+import SequenceTree.Libraries;
+
+/*
+    HostTestPort lets a local test program inspect a debug build of SequenceTree running inside a
+    supported plugin host. HostTestPort::writePortFile tells the test program which local port to
+    connect to.
+
+    HostTestPort::answer handles requests for playback status and requests to read or replace the
+    saved state on the message thread. The processor supplies audio measurements through the
+    atomic values in Readings.
+*/
+
+class HostTestPort : private juce::InterprocessConnectionServer
+{
+public:
+    struct Readings;
+
+    HostTestPort(juce::AudioProcessor& processor, const Readings& readings, const std::atomic<bool>& hostPlaying);
+    ~HostTestPort() override;
+
+    juce::var answer(const juce::var& request);
+
+    struct Readings
+    {
+        std::atomic<double> sampleRate { 0.0 };
+        std::atomic<double> hostBpm    { 0.0 };
+
+        std::atomic<int> preparedBlockSize { 0 };
+        std::atomic<int> lastBlockSize     { 0 };
+
+        std::atomic<std::int64_t> blocksProcessed { 0 };
+    };
+
+    static_assert(std::atomic<double>::is_always_lock_free);
+    static_assert(std::atomic<std::int64_t>::is_always_lock_free);
+
+private:
+    juce::InterprocessConnection* createConnectionObject() override;
+
+    juce::var status    ();
+    juce::var savedState();
+    juce::var loadState (const juce::var& request);
+
+    void writePortFile();
+
+    static juce::var  refusal    (const juce::String& reason);
+    static juce::File portsFolder();
+
+    enum class Command
+    {
+        Status,
+        GetState,
+        SetState,
+        Unknown
+    };
+
+    class Connection : public juce::InterprocessConnection
+    {
+    public:
+        explicit Connection(HostTestPort& owner);
+        ~Connection       () override;
+
+        void connectionMade () override;
+        void connectionLost () override;
+        void messageReceived(const juce::MemoryBlock& message) override;
+
+    private:
+        HostTestPort& owner;
+    };
+
+    juce::AudioProcessor& processor;
+
+    const Readings& readings;
+
+    const std::atomic<bool>& hostPlaying;
+
+    juce::CriticalSection connectionsLock;
+
+    std::vector<std::unique_ptr<Connection>> connections;
+
+    juce::File portFile;
+
+    static std::atomic<int> instancesStarted;
+
+    static constexpr int anyFreePort = 0;
+
+    static constexpr const char* loopbackAddress = "127.0.0.1";
+};

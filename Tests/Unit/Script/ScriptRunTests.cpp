@@ -1,15 +1,16 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Script/ScriptCompiler.h"
-#include "Core/Script/ScriptRun.h"
-#include "Support/ScriptFixture.h"
-
 #include <array>
 #include <clocale>
+#include <cstddef>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 class RecordingHost : public ScriptHost
 {
@@ -85,7 +86,6 @@ TEST_CASE("two live script runs dispatch to the host of the call in progress", "
 
     CHECK(second.advancedSteps.size() == 1);
 }
-
 
 TEST_CASE("nested advances spend one shared step budget", "[script]")
 {
@@ -282,6 +282,49 @@ TEST_CASE("a trial run reads its own count changes and leaves self, shared and t
     CHECK(host.played.front().duration == 0);
     CHECK(host.played.front().velocity == 0);
     CHECK(fixture.nodeState.get(NodeStateSlot::Count, 1) == 0);
+}
+
+TEST_CASE("a trial run leaves the tables inside self and shared as they were, and two names for one table stay one table", "[script]")
+{
+    const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(
+        "function Traversal.initShared(shared) shared.log = {} end\n"
+        "function Traversal.init(self)\n"
+        "    self.log = {}\n"
+        "    self.sameLog = self.log\n"
+        "    self.sharedLog = shared.log\n"
+        "end\n"
+        "function Traversal.advance(self, numSteps)\n"
+        "    table.insert(self.log, 1)\n"
+        "    table.insert(shared.log, 1)\n"
+        "    if self.sameLog ~= self.log or self.sharedLog ~= shared.log then return nil end\n"
+        "    for _, child in children(current) do return child end\n"
+        "    return nil\n"
+        "end\n"
+        "function Traversal.main(self)\n"
+        "    playNote(current, #self.log, #shared.log, #self.sameLog)\n"
+        "end\n"));
+
+    ScriptFixture fixture;
+
+    RecordingHost host;
+
+    const std::array<int, 1> arguments { 1 };
+
+    const ScriptRunContext commitContext = fixture.context(*program, ScriptWrites::Commit, &host);
+    const ScriptRunContext trialContext  = fixture.context(*program, ScriptWrites::Trial, nullptr);
+
+    ScriptRun(commitContext).start(ScriptTable::Shared);
+    ScriptRun(commitContext).start(ScriptTable::Traversal);
+
+    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == 2);
+
+    ScriptRun(commitContext).call(program->mainRef, {});
+
+    REQUIRE(host.played.size() == 1);
+
+    CHECK(host.played.front().pitch == 0);
+    CHECK(host.played.front().duration == 0);
+    CHECK(host.played.front().velocity == 0);
 }
 
 TEST_CASE("a trial run that changes more counts than its log holds faults, and a committed run does not", "[script]")

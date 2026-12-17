@@ -1,10 +1,12 @@
-#include "Support/OrnamentFigures.h"
+module;
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/Document/Ornaments/OrnamentFigure.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
+module SequenceTree.ProcessorTestSupport;
+
+import SequenceTree.Core;
+import SequenceTree.Libraries;
+import SequenceTree.Processor;
 
 juce::ValueTree buildLowerGrace(OrnamentLibraries& libraries, const juce::ValueTree& library)
 {

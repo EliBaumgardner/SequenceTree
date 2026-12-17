@@ -1,18 +1,22 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
+#include <ArsNovaUI/Canvas/CanvasArrow.h>
+#include <ArsNovaUI/Canvas/CanvasDocument.h>
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Editor/Canvas/GraphDocument.h"
-#include "Editor/Canvas/NodeArrowCanvas.h"
-#include "Editor/Nodes/Node.h"
+#include <ArsNovaUI/Canvas/CanvasNode.h>
+#include <ArsNovaUI/Canvas/EditCanvas.h>
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-#include "Support/TraversalShapes.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_gui_basics/juce_gui_basics.h>
 
-#include <vector>
+#include <cstddef>
 #include <memory>
+#include <span>
+#include <unordered_map>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.CoreTestSupport;
 
 struct PlainCanvas : public NodeArrowCanvas
 {

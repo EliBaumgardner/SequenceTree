@@ -1,12 +1,20 @@
-#include "Support/GestureCanvas.h"
+module;
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <ranges>
+#include <utility>
+#include <vector>
+
+module SequenceTree.EditorTestSupport;
+
+import SequenceTree.Core;
+import SequenceTree.Editor;
+import SequenceTree.Interface;
+import SequenceTree.Processor;
 
 GestureCanvas::GestureCanvas()
 {

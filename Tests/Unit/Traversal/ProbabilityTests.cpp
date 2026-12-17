@@ -1,8 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Traversal/Choice/WeightedPick.h"
-#include "Support/TraversalShapes.h"
-#include "Support/TraversalWalks.h"
+#include <cstddef>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("a negative probability walks like a probability of 0, as a node traversal and as a modulator walk", "[traversal][parity][probability]")
 {

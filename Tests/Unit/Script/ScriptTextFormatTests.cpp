@@ -1,12 +1,13 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Core/Script/ScriptCompiler.h"
 #include "Core/Script/ScriptTextFormat.h"
+
+#include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdio>
 #include <string>
+
+import SequenceTree.Core;
 
 TEST_CASE("the lock-free formatter writes what the C library writes, for every format Luau uses", "[script][format]")
 {

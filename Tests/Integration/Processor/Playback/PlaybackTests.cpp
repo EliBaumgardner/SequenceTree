@@ -1,17 +1,16 @@
 #include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Core/Traversal/TraversalLogic.h"
-#include "Core/Traversal/TraversalPool.h"
-#include "Processor/Document/Graph/NodeFactory.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
-
-#include <vector>
 #include <algorithm>
+#include <atomic>
+#include <cstddef>
+#include <limits>
+#include <memory>
+#include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 TEST_CASE("a graph with a chord, an alternative, a modulator, a flag, a dangling arrow and a cross root tree connection plays the notes it played before the dispatcher was split", "[graph][playback][parity]")
 {
@@ -164,6 +163,34 @@ TEST_CASE("a connection trigger whose target root was deleted is dropped without
     CHECK(stepNotes == expectedStepNotes);
 }
 
+TEST_CASE("a node whose stored velocity is 0 sends no note", "[playback]")
+{
+    constexpr int mutedPitch = 72;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    const int rootId  = createRoot(graph, 0, 0);
+    const int childId = createChild(graph, rootId, 100, 0);
+
+    setNodePitch(graph, childId, mutedPitch);
+
+    NoteProperties childNote(graph.getMidiNotes(childId).getChild(0));
+
+    childNote.midiVelocity.setValue(NodeInfo::silentMidiVelocity, nullptr);
+
+    rebuildAndPublish(processor);
+
+    const std::vector<PlayedNote> notes = playProcessor(processor);
+
+    const bool mutedNoteSent = std::ranges::any_of(notes, [](const PlayedNote& note) { return note.pitch == mutedPitch; });
+
+    REQUIRE_FALSE(notes.empty());
+
+    CHECK_FALSE(mutedNoteSent);
+}
+
 TEST_CASE("a chain of thirty-second notes stays on the 120 BPM grid across blocks", "[playback]")
 {
     constexpr int pixelsPerStep  = 25;
@@ -270,6 +297,86 @@ TEST_CASE("host interruptions release audible notes and playback resumes", "[pla
     }
 
     processor.setPlayHead(nullptr);
+}
+
+TEST_CASE("a block of no samples neither ends nor restarts the sounding note", "[playback]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double bpm        = 120.0;
+
+    constexpr int outputChannels = 2;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    juce::AudioBuffer<float> emptyBuffer(outputChannels, 0);
+
+    addPlayedChain(processor);
+
+    host.playHead.position.setBpm(bpm);
+    host.playHead.position.setIsPlaying(true);
+
+    processor.setPlayHead(&host.playHead);
+    processor.setNonRealtime(true);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.play(1);
+
+    REQUIRE(host.noteOns == 1);
+
+    processor.processBlock(emptyBuffer, host.midi);
+
+    CHECK(host.midi.isEmpty());
+
+    host.play(1);
+
+    CHECK(host.noteOns == 1);
+    CHECK(host.noteOffs == 0);
+
+    processor.setPlayHead(nullptr);
+}
+
+TEST_CASE("a host tempo that is not a finite number keeps the tempo the host gave before", "[playback]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double bpm        = 120.0;
+
+    constexpr int playedBlocks = 100;
+    constexpr int blocksAfter  = playedBlocks - 1;
+
+    SequenceTreeAudioProcessor steadyProcessor;
+    SequenceTreeAudioProcessor brokenProcessor;
+
+    HostedPlayback steadyHost(steadyProcessor, sampleRate, playedBlockSize);
+    HostedPlayback brokenHost(brokenProcessor, sampleRate, playedBlockSize);
+
+    addPlayedChain(steadyProcessor);
+    addPlayedChain(brokenProcessor);
+
+    steadyHost.playHead.position.setBpm(bpm);
+    steadyHost.playHead.position.setIsPlaying(true);
+    brokenHost.playHead.position.setBpm(bpm);
+    brokenHost.playHead.position.setIsPlaying(true);
+
+    steadyProcessor.setPlayHead(&steadyHost.playHead);
+    steadyProcessor.setNonRealtime(true);
+    steadyProcessor.prepareToPlay(sampleRate, playedBlockSize);
+    brokenProcessor.setPlayHead(&brokenHost.playHead);
+    brokenProcessor.setNonRealtime(true);
+    brokenProcessor.prepareToPlay(sampleRate, playedBlockSize);
+
+    steadyHost.play(playedBlocks);
+    brokenHost.play(1);
+
+    brokenHost.playHead.position.setBpm(std::numeric_limits<double>::infinity());
+
+    brokenHost.play(blocksAfter);
+
+    CHECK(brokenHost.noteOns == steadyHost.noteOns);
+
+    steadyProcessor.setPlayHead(nullptr);
+    brokenProcessor.setPlayHead(nullptr);
 }
 
 TEST_CASE("a host count-in starts the first note at beat zero inside the block", "[playback]")
@@ -423,6 +530,57 @@ TEST_CASE("a full traversal pool reports a dropped walk and preserves the existi
     CHECK(std::ranges::distance(session.traversals.entries()) == acquired);
 }
 
+TEST_CASE("a loop wrap restores its walk and only replays the distance beyond it", "[playback]")
+{
+    constexpr double sampleRate  = 48000.0;
+    constexpr double loopStart   = 192.0 * sampleRate;
+    constexpr double laterTarget = loopStart + playedBlockSize;
+
+    SequenceTreeAudioProcessor processor;
+
+    TraversalSession& session = processor.playback.traversalSession;
+
+    juce::MidiBuffer midi;
+
+    addPlayedChain(processor);
+
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    const Snapshot* const snapshot = processor.snapshots.getPublished();
+
+    DispatchContext context { *snapshot->globalNodes, session.traversals, midi, sampleRate };
+
+    context.graphGeneration = snapshot->generation;
+    context.renderedOffline = true;
+
+    session.renderingOffline = true;
+
+    session.setTraversalScript(snapshot->traversalScript.get());
+
+    session.beginReplay(context, loopStart, true);
+
+    REQUIRE(session.continueReplay(context, playedBlockSize, true) == TraversalSession::Playback::Live);
+
+    SECTION("the next wrap is ready at once") {
+        session.beginReplay(context, loopStart, true);
+
+        CHECK(session.replayRemainingSamples == 0.0);
+    }
+
+    SECTION("a later seek skips the saved prefix") {
+        session.beginReplay(context, laterTarget, true);
+
+        CHECK(session.replayRemainingSamples == playedBlockSize);
+    }
+
+    SECTION("a graph edit discards the old walk") {
+        ++context.graphGeneration;
+
+        session.beginReplay(context, loopStart, true);
+
+        CHECK(session.replayRemainingSamples == loopStart);
+    }
+}
 
 TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes that are", "[playback]")
 {

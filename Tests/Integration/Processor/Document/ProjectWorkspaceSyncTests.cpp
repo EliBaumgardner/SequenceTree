@@ -1,13 +1,14 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include "Processor/Document/Rules/ProjectWorkspaceSync.h"
-#include "Processor/Document/PluginDocument.h"
-#include "Processor/Document/Schema/TypedProperties.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
 #include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include "Support/TemporaryFolder.h"
+#include <catch2/catch_test_macros.hpp>
+#include <juce_data_structures/juce_data_structures.h>
 
+#include <cstddef>
+#include <functional>
 #include <memory>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 
 static juce::ValueTree ruleNamed(const TraversalRuleState& ruleState, const juce::String& name)
 {
@@ -413,6 +414,49 @@ TEST_CASE("dot folders stay below rules and survive a workspace scan", "[workspa
     CHECK(ruleNamed(rules, "Walk").isValid());
 }
 
+TEST_CASE("a new rule file in the folder written for a dot folder joins that folder instead of making another", "[workspace]")
+{
+    TraversalRuleState rules;
+
+    juce::UndoManager undo;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { rules, undo, patch, temporary.folder };
+
+    const juce::String fillSource = "local Fill = {} function Fill.main(self) advance(1) end return Fill";
+
+    rules.ensureDefaultRule();
+
+    const int folderId = rules.addFolder(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
+    const int ruleId   = rules.addRule(folderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    rules.setFolderName(folderId, "..", nullptr);
+    rules.setRuleName(ruleId, "Walk", nullptr);
+
+    workspace.open();
+
+    const int folderCount = rules.folders.getNumChildren();
+
+    const juce::File fillFile = workspace.directory.getChildFile("rules/Untitled/Fill.luau");
+
+    fillFile.create();
+    fillFile.replaceWithText(fillSource);
+
+    workspace.readRules();
+
+    const juce::ValueTree fill = ruleNamed(rules, "Fill");
+
+    REQUIRE(fill.isValid());
+
+    const int fillId = fill.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    CHECK(rules.folderOfRule(fillId) == folderId);
+    CHECK(rules.folders.getNumChildren() == folderCount);
+}
+
 TEST_CASE("a missing rules folder is written out again rather than emptying the patch", "[workspace]")
 {
     TraversalRuleState ruleState;
@@ -615,4 +659,255 @@ TEST_CASE("saving an untitled patch to the file it already names moves its works
 
     CHECK(workspace.directory == temporary.folder.getChildFile("Untitled.st.workspace"));
     CHECK_FALSE(unsavedDirectory.exists());
+}
+
+TEST_CASE("a rule file edited while the patch was closed is read in when the workspace opens again", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.st");
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+
+    juce::File ruleFile;
+
+    ruleState.ensureDefaultRule();
+
+    songFile.create();
+
+    PatchProperties(patch).patchName.setValue("Song", nullptr);
+    PatchProperties(patch).patchFile.setValue(songFile.getFullPathName(), nullptr);
+
+    {
+        ProjectWorkspaceSync closed { ruleState, undoManager, patch, temporary.folder };
+
+        closed.open();
+
+        ruleFile = closed.directory.getChildFile(closed.relativePathOf(ruleState.activeRuleId));
+    }
+
+    ruleFile.replaceWithText(editedSource);
+
+    ProjectWorkspaceSync reopened { ruleState, undoManager, patch, temporary.folder };
+
+    reopened.open();
+    reopened.readRules();
+
+    CHECK(ruleFile.loadFileAsString() == editedSource);
+    CHECK(ruleState.activeRuleSource() == editedSource);
+}
+
+TEST_CASE("a rule file added while the patch was closed becomes a rule when the workspace opens again", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.st");
+
+    const juce::String addedSource = "local Extra = {} function Extra.main(self) advance(1) end return Extra";
+
+    juce::File addedFile;
+
+    ruleState.ensureDefaultRule();
+
+    songFile.create();
+
+    PatchProperties(patch).patchName.setValue("Song", nullptr);
+    PatchProperties(patch).patchFile.setValue(songFile.getFullPathName(), nullptr);
+
+    {
+        ProjectWorkspaceSync closed { ruleState, undoManager, patch, temporary.folder };
+
+        closed.open();
+
+        addedFile = closed.directory.getChildFile("rules/Extra.luau");
+    }
+
+    addedFile.replaceWithText(addedSource);
+
+    ProjectWorkspaceSync reopened { ruleState, undoManager, patch, temporary.folder };
+
+    reopened.open();
+    reopened.readRules();
+
+    const RuleProperties extra(ruleNamed(ruleState, "Extra"));
+
+    CHECK(addedFile.existsAsFile());
+    CHECK(extra.ruleSource.get() == addedSource);
+}
+
+TEST_CASE("rule files the workspace wrote itself follow the patch when the patch changed while closed", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.st");
+
+    const juce::String changedSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+
+    juce::File ruleFile;
+    juce::File extraFile;
+
+    int extraId = -1;
+
+    ruleState.ensureDefaultRule();
+
+    songFile.create();
+
+    PatchProperties(patch).patchName.setValue("Song", nullptr);
+    PatchProperties(patch).patchFile.setValue(songFile.getFullPathName(), nullptr);
+
+    extraId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    ruleState.setRuleName(extraId, "Extra", nullptr);
+
+    {
+        ProjectWorkspaceSync closed { ruleState, undoManager, patch, temporary.folder };
+
+        closed.open();
+
+        ruleFile  = closed.directory.getChildFile(closed.relativePathOf(ruleState.activeRuleId));
+        extraFile = closed.directory.getChildFile(closed.relativePathOf(extraId));
+    }
+
+    ruleState.setRuleSource(ruleState.activeRuleId, changedSource, nullptr);
+    ruleState.removeRule(extraId, nullptr);
+
+    ProjectWorkspaceSync reopened { ruleState, undoManager, patch, temporary.folder };
+
+    reopened.open();
+    reopened.readRules();
+
+    CHECK(ruleFile.loadFileAsString() == changedSource);
+    CHECK(ruleState.activeRuleSource() == changedSource);
+    CHECK_FALSE(extraFile.exists());
+    CHECK_FALSE(ruleNamed(ruleState, "Extra").isValid());
+}
+
+TEST_CASE("an edit saved to a rule's file while the rule also changes in SequenceTree is kept and comes in as a step to undo", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    const juce::String appSource  = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+    const juce::String diskSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+
+    juce::File ruleFile;
+
+    ruleState.ensureDefaultRule();
+
+    workspace.open();
+
+    ruleFile = workspace.directory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId));
+
+    undoManager.beginNewTransaction();
+
+    ruleState.setRuleSource(ruleState.activeRuleId, appSource, &undoManager);
+
+    ruleFile.replaceWithText(diskSource);
+
+    workspace.writeRules();
+
+    CHECK(ruleFile.loadFileAsString() == diskSource);
+
+    workspace.readRules();
+
+    CHECK(ruleState.activeRuleSource() == diskSource);
+
+    undoManager.undo();
+
+    CHECK(ruleState.activeRuleSource() == appSource);
+}
+
+TEST_CASE("an edit saved in an untitled workspace just before the patch is saved moves with the workspace", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.st");
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+
+    ruleState.ensureDefaultRule();
+
+    songFile.create();
+
+    PatchProperties(patch).patchName.setValue("Song", nullptr);
+
+    workspace.open();
+
+    workspace.directory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId)).replaceWithText(editedSource);
+
+    PatchProperties(patch).patchFile.setValue(songFile.getFullPathName(), nullptr);
+
+    const juce::File movedRule = workspace.directory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId));
+
+    CHECK(workspace.directory == temporary.folder.getChildFile("Song.st.workspace"));
+    CHECK(ruleState.activeRuleSource() == editedSource);
+    CHECK(movedRule.loadFileAsString() == editedSource);
+}
+
+TEST_CASE("a workspace that cannot move beside the saved patch keeps the untitled one", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    const juce::File songFile    = temporary.folder.getChildFile("Song.st");
+    const juce::File besideRules = temporary.folder.getChildFile("Song.st.workspace").getChildFile("rules");
+    const juce::File elsewhere   = temporary.folder.getChildFile("Elsewhere");
+
+    ruleState.ensureDefaultRule();
+
+    songFile.create();
+    elsewhere.createDirectory();
+    besideRules.getParentDirectory().createDirectory();
+
+    elsewhere.createSymbolicLink(besideRules, true);
+
+    PatchProperties(patch).patchName.setValue("Song", nullptr);
+
+    workspace.open();
+
+    const juce::File unsavedRule = workspace.directory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId));
+
+    PatchProperties(patch).patchFile.setValue(songFile.getFullPathName(), nullptr);
+
+    CHECK(unsavedRule.existsAsFile());
 }

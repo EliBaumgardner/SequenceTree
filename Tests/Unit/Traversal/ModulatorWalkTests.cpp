@@ -1,10 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Core/Traversal/TraversalLogic.h"
-#include "Support/TraversalShapes.h"
-#include "Support/TraversalWalks.h"
-
+#include <cstddef>
+#include <initializer_list>
+#include <memory>
 #include <vector>
+
+import SequenceTree.Core;
+import SequenceTree.CoreTestSupport;
 
 TEST_CASE("a modulator root starts on its count limit, and an unsynced one is not restarted mid walk", "[traversal]")
 {

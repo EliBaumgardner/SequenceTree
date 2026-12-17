@@ -1,17 +1,21 @@
+#include <ArsNovaUI/Canvas/CanvasArrow.h>
+#include <ArsNovaUI/Canvas/CanvasController.h>
+#include <ArsNovaUI/Canvas/CanvasDocument.h>
+#include <ArsNovaUI/Canvas/CanvasHitTester.h>
+#include <ArsNovaUI/Canvas/CanvasNode.h>
+#include <ArsNovaUI/Canvas/EditCanvas.h>
+#include <ArsNovaUI/Canvas/NodeManager.h>
 #include <catch2/catch_test_macros.hpp>
+#include <juce_audio_processors/juce_audio_processors.h>
 
-#include "Processor/PluginProcessor.h"
-#include "Editor/PluginEditor.h"
-#include "Editor/Canvas/NodeCanvas.h"
-#include "Processor/Document/Graph/GraphState.h"
-#include "Processor/Document/Schema/ValueTreeIdentifiers.h"
-#include "Editor/Paint/PaintSettingsPane.h"
-#include "Support/ProcessorHarness.h"
-#include "Support/GraphBuilders.h"
-#include "Support/EditorHarness.h"
-#include "Support/GestureCanvas.h"
-
+#include <cstddef>
 #include <memory>
+
+import SequenceTree.Core;
+import SequenceTree.Processor;
+import SequenceTree.Editor;
+import SequenceTree.ProcessorTestSupport;
+import SequenceTree.EditorTestSupport;
 
 TEST_CASE("leaving Paint or closing its controller stops a held brush", "[editor][paint]")
 {
@@ -43,10 +47,10 @@ TEST_CASE("leaving Paint or closing its controller stops a held brush", "[editor
 
     CHECK_FALSE(canvas.valueField.isTimerRunning());
 
-    canvas.valueField.image = {};
+    canvas.valueField.renderer.image = {};
     canvas.valueField.refresh();
 
-    CHECK_FALSE(canvas.valueField.image.isValid());
+    CHECK_FALSE(canvas.valueField.renderer.image.isValid());
 }
 
 static PaintSettingsPane* findPaintSettingsPane(juce::Component& root)
