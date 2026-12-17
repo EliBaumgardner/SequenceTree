@@ -1,17 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <algorithm>
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <cstdlib>
-#include <memory>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 static constexpr int ornamentedPitch = 72;
 

@@ -1,20 +1,8 @@
-module;
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdlib>
-#include <memory>
-#include <span>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 RTGraphBuilder::RTGraphBuilder(GraphState& graphState, OrnamentLibraries& ornamentLibraries, AudioSnapshotPublisher& snapshots)
     : graphState       (graphState),

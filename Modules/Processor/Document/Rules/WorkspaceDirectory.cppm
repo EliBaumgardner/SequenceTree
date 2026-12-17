@@ -1,10 +1,7 @@
-module;
-
-#include <memory>
-
 export module SequenceTree.Processor:WorkspaceDirectory;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     WorkspaceDirectory chooses where ProjectWorkspaceSync keeps a patch's traversal rule files.

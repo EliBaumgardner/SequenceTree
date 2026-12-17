@@ -1,10 +1,7 @@
-module;
-
-#include <vector>
-
 export module SequenceTree.Editor:OrnamentToolBar;
 
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 /*
     OrnamentToolBar arranges the library and editing controls beside the ornament list.

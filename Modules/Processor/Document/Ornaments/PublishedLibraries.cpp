@@ -1,15 +1,8 @@
-module;
-
-#include <algorithm>
-#include <cstddef>
-#include <map>
-#include <memory>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 void PublishedLibraries::load(const juce::File& libraryFolder)
 {

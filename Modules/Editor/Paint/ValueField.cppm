@@ -2,15 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <cstddef>
-#include <optional>
-#include <vector>
-
 export module SequenceTree.Editor:ValueField;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :CanvasToolHandler;
 import :Node;

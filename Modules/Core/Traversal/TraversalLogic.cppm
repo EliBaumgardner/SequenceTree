@@ -1,9 +1,6 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-
 export module SequenceTree.Core:TraversalLogic;
+
+import SequenceTree.Standard;
 
 import :BoundedList;
 import :ChildSelector;

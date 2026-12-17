@@ -1,12 +1,9 @@
-module;
-
-#include <cstddef>
-
 export module SequenceTree.ProcessorTestSupport:GraphBuilders;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     Graph integration tests use createRoot and createChild to build nodes through the same

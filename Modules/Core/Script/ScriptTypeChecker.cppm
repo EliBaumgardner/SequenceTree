@@ -3,13 +3,9 @@ module;
 #include "Luau/Ast.h"
 #include "Luau/FileResolver.h"
 
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
-
 module SequenceTree.Core:ScriptTypeChecker;
+
+import SequenceTree.Standard;
 
 import :ScriptCompiler;
 

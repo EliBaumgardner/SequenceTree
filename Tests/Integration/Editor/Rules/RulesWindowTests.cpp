@@ -7,15 +7,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <vector>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
+import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 TEST_CASE("the rules window shows a rule's source when it is changed from outside the window", "[editor][rules]")
 {

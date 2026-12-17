@@ -1,10 +1,7 @@
-module;
-
-#include <atomic>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 void UnsavedChanges::setHasChanges(bool changed)
 {

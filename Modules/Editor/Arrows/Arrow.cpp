@@ -1,18 +1,9 @@
-module;
-
-#include <array>
-#include <cstddef>
-#include <functional>
-#include <map>
-#include <memory>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 Arrow::Arrow(ArsNovaUI::CanvasNode* startNode, ArsNovaUI::CanvasNode* endNode, juce::UndoManager& undoManager)
     : ArsNovaUI::CanvasArrow(startNode, endNode, undoManager)

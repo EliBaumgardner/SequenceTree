@@ -2,16 +2,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <algorithm>
-#include <atomic>
-#include <cstddef>
-#include <map>
-#include <vector>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
+import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 TEST_CASE("the note preview tool marks the session as previewing from entering it until leaving it for any other tool", "[gestures][preview]")
 {

@@ -1,15 +1,8 @@
-module;
-
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 void RulesDebugSession::remember(std::uint64_t generation, int ruleId)
 {

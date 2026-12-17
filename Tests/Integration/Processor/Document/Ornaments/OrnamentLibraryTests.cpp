@@ -2,14 +2,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_data_structures/juce_data_structures.h>
 
-#include <map>
-#include <memory>
-#include <string>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("an ornament is a draft until published, publishing writes it to its library on disk, and an edit leaves changes to publish", "[ornament]")
 {

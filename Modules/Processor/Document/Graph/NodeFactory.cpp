@@ -1,14 +1,8 @@
-module;
-
-#include <algorithm>
-#include <cstddef>
-#include <span>
-#include <utility>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 NodeFactory::NodeFactory(GraphState& state, juce::UndoManager* undoManager)
     : state      (state),

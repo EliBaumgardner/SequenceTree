@@ -2,14 +2,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <cstddef>
-#include <span>
-#include <vector>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
+import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 TEST_CASE("two span clicks in one tree group the nodes from the first to the second, and a click on the group dissolves it", "[gestures][encapsulation]")
 {

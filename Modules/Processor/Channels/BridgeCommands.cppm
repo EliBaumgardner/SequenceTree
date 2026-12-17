@@ -1,10 +1,7 @@
-module;
-
-#include <cstdint>
-
 export module SequenceTree.Processor:BridgeCommands;
 
 import SequenceTree.Core;
+import SequenceTree.Standard;
 
 /*
     BridgeCommands defines the messages that playback sends through AudioUIBridge.

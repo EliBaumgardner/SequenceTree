@@ -1,14 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <array>
-#include <cstddef>
-#include <memory>
-#include <span>
-#include <string>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("a call that never ends is stopped by its safepoint budget", "[script]")
 {

@@ -11,16 +11,9 @@ module;
 #include "Luau/Type.h"
 #include "Luau/TypeArena.h"
 
-#include <array>
-#include <cstddef>
-#include <exception>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 import :ScriptDiagnostics;
 import :ScriptTypeChecker;

@@ -1,13 +1,7 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-
 export module SequenceTree.CoreTestSupport:ScriptFixture;
 
 import SequenceTree.Core;
+import SequenceTree.Standard;
 
 /*
     ScriptFixture supplies a small graph and the traversal state needed to call a compiled Luau

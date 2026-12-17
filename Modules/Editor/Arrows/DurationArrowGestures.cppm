@@ -1,12 +1,9 @@
-module;
-
-#include <cstddef>
-
 export module SequenceTree.Editor:DurationArrowGestures;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :Arrow;
 

@@ -2,16 +2,10 @@ module;
 
 #include "SequenceTreeDocs.h"
 
-#include <algorithm>
-#include <functional>
-#include <map>
-#include <string>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 ProjectWorkspaceSync::ProjectWorkspaceSync(TraversalRuleState& ruleState, juce::UndoManager& undo, juce::ValueTree patchTree, juce::File folder)
     : traversalRuleState(ruleState),

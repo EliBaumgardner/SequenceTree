@@ -1,16 +1,9 @@
-module;
-
-#include <atomic>
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <utility>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 Titlebar::Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures)
     : ArsNovaUI::Bar     (nodeCanvas, Orientation::Horizontal, 0.0f),

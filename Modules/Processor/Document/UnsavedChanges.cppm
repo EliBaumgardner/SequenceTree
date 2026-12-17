@@ -1,10 +1,7 @@
-module;
-
-#include <atomic>
-
 export module SequenceTree.Processor:UnsavedChanges;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     UnsavedChanges watches the parts of PluginDocument that are written to a patch file. The first

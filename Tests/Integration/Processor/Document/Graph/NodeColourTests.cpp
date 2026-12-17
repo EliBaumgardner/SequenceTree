@@ -2,11 +2,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_data_structures/juce_data_structures.h>
 
-#include <cstddef>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("recolouring a node colours its descendants, is inherited by new children, and undoes as one step", "[graph][colour]")
 {

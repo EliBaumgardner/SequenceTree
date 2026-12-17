@@ -2,24 +2,18 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 ValueFieldRenderer::ValueFieldRenderer(const ArsNovaUI::NodeManager& nodeManager, const GraphState& graph)
     : nodes     (nodeManager),
       graphState(graph)
 {
-    for (size_t step = 0; step < falloffTable.size(); ++step) {
+    for (std::size_t step = 0; step < falloffTable.size(); ++step) {
         const float stepRatio = static_cast<float>(step) / static_cast<float>(falloffSteps);
         const float distance  = 1.0f - stepRatio;
 
@@ -51,7 +45,7 @@ void ValueFieldRenderer::rebuild(const juce::Identifier& valueId, juce::Colour b
 
     prepareImage(graphArea);
 
-    for (size_t step = 0; step < colourTable.size(); ++step) {
+    for (std::size_t step = 0; step < colourTable.size(); ++step) {
         const float colourRatio = static_cast<float>(step) / static_cast<float>(colourSteps);
         const float boosted     = colourRatio * colourBoost;
         const float overflow    = boosted - 1.0f;
@@ -94,7 +88,7 @@ void ValueFieldRenderer::prepareImage(juce::Rectangle<float> graphArea)
     const int fieldWidth  = juce::jmax(1, widthCells);
     const int fieldHeight = juce::jmax(1, heightCells);
 
-    const size_t cellCount = static_cast<size_t>(fieldWidth) * static_cast<size_t>(fieldHeight);
+    const std::size_t cellCount = static_cast<std::size_t>(fieldWidth) * static_cast<std::size_t>(fieldHeight);
 
     imageToGraph = juce::AffineTransform::scale(fieldCellSize).translated(graphArea.getPosition());
     graphToImage = imageToGraph.inverted();
@@ -116,10 +110,10 @@ void ValueFieldRenderer::drawRegion(juce::Rectangle<int> area, const juce::Ident
 
     juce::Image::BitmapData pixels(image, area.getX(), area.getY(), area.getWidth(), area.getHeight(), juce::Image::BitmapData::writeOnly);
 
-    const size_t fieldWidth = static_cast<size_t>(image.getWidth());
+    const std::size_t fieldWidth = static_cast<std::size_t>(image.getWidth());
 
     for (int row = area.getY(); row < area.getBottom(); ++row) {
-        const size_t rowStart = static_cast<size_t>(row) * fieldWidth;
+        const std::size_t rowStart = static_cast<std::size_t>(row) * fieldWidth;
 
         const int bitmapRow = row - area.getY();
 
@@ -144,7 +138,7 @@ void ValueFieldRenderer::drawRegion(juce::Rectangle<int> area, const juce::Ident
 
                 const float colourPosition = fieldFactor * static_cast<float>(colourSteps);
 
-                const size_t colourStep = static_cast<size_t>(std::round(colourPosition));
+                const std::size_t colourStep = static_cast<std::size_t>(std::round(colourPosition));
 
                 pixelColour = colourTable[colourStep].withMultipliedAlpha(coverage);
             }
@@ -156,11 +150,11 @@ void ValueFieldRenderer::drawRegion(juce::Rectangle<int> area, const juce::Ident
 
 void ValueFieldRenderer::clearWeights(juce::Rectangle<int> area)
 {
-    const size_t fieldWidth = static_cast<size_t>(image.getWidth());
-    const size_t areaWidth  = static_cast<size_t>(area.getWidth());
+    const std::size_t fieldWidth = static_cast<std::size_t>(image.getWidth());
+    const std::size_t areaWidth  = static_cast<std::size_t>(area.getWidth());
 
     for (int row = area.getY(); row < area.getBottom(); ++row) {
-        const size_t areaStart = static_cast<size_t>(row) * fieldWidth + static_cast<size_t>(area.getX());
+        const std::size_t areaStart = static_cast<std::size_t>(row) * fieldWidth + static_cast<std::size_t>(area.getX());
 
         float* const weightedSumStart  = fieldWeightedSum.data()  + areaStart;
         float* const totalWeightStart  = fieldTotalWeight.data()  + areaStart;
@@ -221,12 +215,12 @@ void ValueFieldRenderer::blendGlow(juce::Rectangle<int> cells, juce::Point<float
     const float fieldRadius      = glowRadius / fieldCellSize;
     const float falloffScale     = falloffStepCount / fieldRadius;
 
-    const size_t fieldWidth = static_cast<size_t>(image.getWidth());
+    const std::size_t fieldWidth = static_cast<std::size_t>(image.getWidth());
 
     for (int row = cells.getY(); row < cells.getBottom(); ++row) {
         const float offsetY = static_cast<float>(row) - nodeCentre.y;
 
-        const size_t rowStart = static_cast<size_t>(row) * fieldWidth;
+        const std::size_t rowStart = static_cast<std::size_t>(row) * fieldWidth;
 
         float* weightedSum  = fieldWeightedSum.data()  + rowStart;
         float* totalWeight  = fieldTotalWeight.data()  + rowStart;
@@ -236,7 +230,7 @@ void ValueFieldRenderer::blendGlow(juce::Rectangle<int> cells, juce::Point<float
             const float offsetX         = static_cast<float>(column) - nodeCentre.x;
             const float distanceSquare  = offsetX * offsetX + offsetY * offsetY;
             const float falloffPosition = juce::jmin(falloffStepCount, std::sqrt(distanceSquare) * falloffScale);
-            const float weight          = falloffTable[static_cast<size_t>(falloffPosition)];
+            const float weight          = falloffTable[static_cast<std::size_t>(falloffPosition)];
 
             weightedSum[column]  += weight * valueFactor;
             totalWeight[column]  += weight;

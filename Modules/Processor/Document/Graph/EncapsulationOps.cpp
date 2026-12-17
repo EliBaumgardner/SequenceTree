@@ -2,16 +2,11 @@ module;
 
 #include "Libraries/JuceMacros.h"
 
-#include <cstddef>
-#include <span>
-#include <unordered_set>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juce::UndoManager* undoManager)
 {

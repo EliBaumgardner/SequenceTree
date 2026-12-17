@@ -2,19 +2,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_data_structures/juce_data_structures.h>
 
-#include <algorithm>
-#include <cstddef>
-#include <initializer_list>
-#include <latch>
-#include <memory>
-#include <thread>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("a snapshot retired during an audio block survives until the next collection", "[graph][publisher]")
 {

@@ -4,20 +4,9 @@ module;
 #include "luacode.h"
 #include "lualib.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <limits>
-#include <memory>
-#include <string_view>
-#include <type_traits>
-#include <vector>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 import :ScriptBindings;
 

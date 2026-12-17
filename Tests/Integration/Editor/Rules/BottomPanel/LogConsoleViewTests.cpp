@@ -92,14 +92,14 @@ TEST_CASE("a full log console drops its oldest entry and a held view stays on th
         view.append({ ArsNovaUI::LogConsoleView::Severity::Info, "User", juce::String(index) });
     }
 
-    CHECK(view.entries.size() == static_cast<size_t>(fullCount));
+    CHECK(view.entries.size() == static_cast<std::size_t>(fullCount));
     CHECK(view.entries.front().text == juce::String(overflow));
     CHECK(view.entries.back().text == juce::String(totalCount - 1));
 
     view.scrollToLine(heldLine);
     view.append({ ArsNovaUI::LogConsoleView::Severity::Info, "User", "newest" });
 
-    CHECK(view.entries.size() == static_cast<size_t>(fullCount));
+    CHECK(view.entries.size() == static_cast<std::size_t>(fullCount));
     CHECK(view.firstVisibleLine == heldLine - 1);
     CHECK(view.scroll == ArsNovaUI::LogConsoleView::Scroll::Held);
 }

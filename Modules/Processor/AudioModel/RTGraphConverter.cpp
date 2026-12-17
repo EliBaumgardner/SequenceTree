@@ -1,19 +1,8 @@
-module;
-
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdlib>
-#include <memory>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 RTGraphConverter::RTGraphConverter(const GraphState& graphState, const OrnamentLibraries& ornamentLibraries)
     : graphState       (graphState),

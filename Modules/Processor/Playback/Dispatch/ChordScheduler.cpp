@@ -1,13 +1,8 @@
-module;
-
-#include <cstddef>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 ChordScheduler::ChordScheduler(NoteScheduler& s, AudioUIBridge& b)
     : scheduler(s),

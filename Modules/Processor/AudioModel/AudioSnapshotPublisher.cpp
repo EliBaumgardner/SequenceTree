@@ -1,22 +1,8 @@
-module;
-
-#include <algorithm>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <exception>
-#include <functional>
-#include <iterator>
-#include <memory>
-#include <ranges>
-#include <unordered_set>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 AudioSnapshotPublisher::AudioSnapshotPublisher(TraversalRuleState& traversalRuleState)
     : traversalRuleState(traversalRuleState)

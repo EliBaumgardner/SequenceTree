@@ -1,11 +1,8 @@
-module;
-
-#include <cstddef>
-
 module SequenceTree.Editor:Modulator;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 import :Node;
 

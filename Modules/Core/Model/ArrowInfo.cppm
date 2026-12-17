@@ -1,10 +1,6 @@
-module;
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-
 export module SequenceTree.Core:ArrowInfo;
+
+import SequenceTree.Standard;
 
 import :NodeInfo;
 

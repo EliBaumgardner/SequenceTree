@@ -1,13 +1,8 @@
-module;
-
-#include <functional>
-#include <memory>
-#include <vector>
-
 export module SequenceTree.Editor:OrnamentLibrarySection;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :OrnamentTile;
 

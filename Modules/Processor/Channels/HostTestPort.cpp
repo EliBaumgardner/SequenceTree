@@ -2,11 +2,6 @@ module;
 
 #include "Libraries/JuceMacros.h"
 
-#include <algorithm>
-#include <atomic>
-#include <memory>
-#include <vector>
-
 #if ! JUCE_WINDOWS
  #include <unistd.h>
 #endif
@@ -14,6 +9,7 @@ module;
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 #if JUCE_DEBUG && ! JUCE_WINDOWS
 static constexpr bool portListensInThisBuild = true;

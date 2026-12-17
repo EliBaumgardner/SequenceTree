@@ -1,10 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("a chain plays in order and loops back to the root", "[traversal]")
 {

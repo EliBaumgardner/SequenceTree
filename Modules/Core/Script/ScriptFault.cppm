@@ -1,9 +1,6 @@
-module;
-
-#include <array>
-#include <cstdint>
-
 export module SequenceTree.Core:ScriptFault;
+
+import SequenceTree.Standard;
 
 /*
     ScriptFault records why a traversal script stopped and which functions and source lines led to

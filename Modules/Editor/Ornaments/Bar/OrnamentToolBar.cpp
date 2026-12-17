@@ -1,10 +1,7 @@
-module;
-
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 OrnamentToolBar::OrnamentToolBar()
     : ArsNovaUI::Bar(Orientation::Vertical, insetRatio)

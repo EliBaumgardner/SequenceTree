@@ -1,14 +1,8 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 ScriptReporter::ScriptReporter(AudioUIBridge& audioBridge)
     : bridge(audioBridge)

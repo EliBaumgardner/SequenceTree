@@ -1,14 +1,8 @@
-module;
-
-#include <cstddef>
-#include <limits>
-#include <unordered_map>
-#include <vector>
-
 export module SequenceTree.Processor:GraphState;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 import :ArrowBindingOps;
 import :EncapsulationOps;

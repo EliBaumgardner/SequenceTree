@@ -1,11 +1,7 @@
-module;
-
-#include <functional>
-#include <memory>
-
 export module SequenceTree.Editor:MenuArea;
 
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 /*
     MenuArea manages the side panel of EditorWorkspace. MenuArea::togglePanel shows the node or

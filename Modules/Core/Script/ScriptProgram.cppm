@@ -2,10 +2,9 @@ module;
 
 #include "lua.h"
 
-#include <cstddef>
-#include <cstdint>
-
 export module SequenceTree.Core:ScriptProgram;
+
+import SequenceTree.Standard;
 
 import :ScriptMemoryPool;
 

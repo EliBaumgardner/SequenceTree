@@ -1,13 +1,9 @@
-module;
-
-#include <array>
-#include <cstddef>
-
 export module SequenceTree.Editor:NodePropertyEditors;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :Node;
 

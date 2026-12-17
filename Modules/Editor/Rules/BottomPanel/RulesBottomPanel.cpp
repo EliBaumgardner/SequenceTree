@@ -1,18 +1,9 @@
-module;
-
-#include <algorithm>
-#include <atomic>
-#include <cstddef>
-#include <deque>
-#include <functional>
-#include <memory>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotPublisher& publisher, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, ArsNovaUI::TerminalSession& terminalSession)
     : terminalPane      (workspace, terminalSession),

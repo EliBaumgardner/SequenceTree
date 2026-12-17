@@ -1,11 +1,8 @@
-module;
-
-#include <cstddef>
-
 export module SequenceTree.Processor:ArrowBindingOps;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     ArrowBindingOps stores the settings that connect an arrow's dimensions to pitch and duration

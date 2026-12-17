@@ -1,18 +1,9 @@
-module;
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <initializer_list>
-#include <limits>
-#include <memory>
-#include <utility>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :Modulator;
 

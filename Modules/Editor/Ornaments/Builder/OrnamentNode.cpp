@@ -1,14 +1,9 @@
-module;
-
-#include <cstddef>
-#include <memory>
-#include <utility>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :OrnamentNode;
 

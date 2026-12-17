@@ -2,14 +2,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <cstddef>
-#include <memory>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
-import SequenceTree.ProcessorTestSupport;
 import SequenceTree.EditorTestSupport;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("with Control held the duration arrow stays on the first arrow hovered until Control is lifted", "[gestures][duration]")
 {

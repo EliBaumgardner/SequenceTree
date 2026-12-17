@@ -1,11 +1,8 @@
-module;
-
-#include <vector>
-
 export module SequenceTree.Processor:OrnamentFigure;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     OrnamentFigure edits the chain of notes that replaces a decorated note. One step, called the

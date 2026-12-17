@@ -1,14 +1,10 @@
 module;
 
-#include <algorithm>
-#include <array>
-#include <bit>
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <vector>
 
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 NodeRowSlab::NodeRowSlab(int capacity)
 {

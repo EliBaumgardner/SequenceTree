@@ -3,13 +3,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_graphics/juce_graphics.h>
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 static const char* const markedSource = "local Traversal = {}\n"
                                         "function Traversal.initShared(shared) shared.marker = 3 end\n"

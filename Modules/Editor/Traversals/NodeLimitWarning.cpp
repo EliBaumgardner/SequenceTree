@@ -1,12 +1,9 @@
-module;
-
-#include <cstddef>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 NodeLimitWarning::NodeLimitWarning(GraphState& graphState, juce::Component& target)
     : graphState(graphState),

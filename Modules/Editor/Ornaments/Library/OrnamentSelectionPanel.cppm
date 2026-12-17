@@ -1,12 +1,8 @@
-module;
-
-#include <memory>
-#include <vector>
-
 export module SequenceTree.Editor:OrnamentSelectionPanel;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :OrnamentLibrarySection;
 import :OrnamentToolBar;

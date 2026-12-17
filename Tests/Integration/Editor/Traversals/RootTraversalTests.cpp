@@ -3,12 +3,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <cstddef>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
+import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 TEST_CASE("traversals typed on a root reach the saved document without playing", "[gestures][roots]")
 {

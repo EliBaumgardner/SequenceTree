@@ -1,10 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("a stepped into tree loops as many times as its loop limit, then returns home", "[traversal]")
 {

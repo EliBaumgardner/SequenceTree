@@ -1,18 +1,9 @@
-module;
-
-#include <array>
-#include <cstddef>
-#include <span>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 EncapsulationView::EncapsulationView(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState, const CanvasToolHandler::MouseTargets& mouseTargets)
     : nodeCanvas  (nodeCanvas),

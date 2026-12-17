@@ -2,16 +2,12 @@ module;
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <atomic>
-#include <cstddef>
-#include <memory>
-#include <vector>
-
 module SequenceTree.ProcessorTestSupport;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 juce::Optional<juce::AudioPlayHead::PositionInfo> HostPlayHead::getPosition() const
 {

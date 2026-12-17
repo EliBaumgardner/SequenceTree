@@ -1,12 +1,8 @@
-module;
-
-#include <cstddef>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 OrnamentLibraries::OrnamentLibraries()
 {

@@ -1,11 +1,8 @@
-module;
-
-#include <span>
-
 export module SequenceTree.Editor:EncapsulationView;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :CanvasToolHandler;
 

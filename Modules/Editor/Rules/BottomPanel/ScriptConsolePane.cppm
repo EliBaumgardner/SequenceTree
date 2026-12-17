@@ -1,12 +1,9 @@
-module;
-
-#include <functional>
-
 export module SequenceTree.Editor:ScriptConsolePane;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     ScriptConsolePane displays messages in the rules window. RulesBottomPanel supplies printed

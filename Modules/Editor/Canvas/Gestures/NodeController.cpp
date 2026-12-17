@@ -1,13 +1,9 @@
-module;
-
-#include <cstddef>
-#include <functional>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, OrnamentLibraries& ornamentLibraries, Clipboard& clipboard)
     : ArsNovaUI::CanvasController(nodeCanvas, graphDocument),

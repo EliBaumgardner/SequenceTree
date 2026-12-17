@@ -1,10 +1,6 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-#include <vector>
-
 export module SequenceTree.Core:NodeRowSlab;
+
+import SequenceTree.Standard;
 
 import :EnumArray;
 

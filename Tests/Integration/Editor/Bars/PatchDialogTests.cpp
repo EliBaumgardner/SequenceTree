@@ -3,14 +3,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <cstddef>
-#include <functional>
-#include <memory>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
+import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 static ArsNovaUI::IconButton* findDialogCloseButton()
 {

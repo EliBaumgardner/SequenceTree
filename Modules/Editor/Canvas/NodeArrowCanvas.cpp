@@ -1,13 +1,9 @@
-module;
-
-#include <cstddef>
-#include <memory>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 NodeArrowCanvas::NodeArrowCanvas(ArsNovaUI::CanvasDocument& document) : ArsNovaUI::EditCanvas(document)
 {

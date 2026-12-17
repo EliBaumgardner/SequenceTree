@@ -5,14 +5,9 @@ module;
 #include "lua.h"
 #include "lualib.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <span>
-#include <string_view>
-#include <type_traits>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 import :ScriptBindings;
 

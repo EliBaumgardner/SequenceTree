@@ -1,3 +1,5 @@
+#pragma once
+
 /*
     TRUSTED_NONBLOCKING suppresses Clang's -Wfunction-effects warning around a call that the
     compiler cannot verify as safe for the audio thread. The macro leaves the call itself

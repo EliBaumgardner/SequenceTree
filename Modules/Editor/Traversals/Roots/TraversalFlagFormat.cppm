@@ -1,11 +1,8 @@
-module;
-
-#include <vector>
-
 export module SequenceTree.Editor:TraversalFlagFormat;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 /*
     TraversalFlagFormat converts between traversal identifiers and the text used by RootNode,

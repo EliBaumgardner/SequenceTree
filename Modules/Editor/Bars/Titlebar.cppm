@@ -1,13 +1,9 @@
-module;
-
-#include <cstddef>
-#include <functional>
-
 export module SequenceTree.Editor:Titlebar;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :Node;
 import :PatchControls;

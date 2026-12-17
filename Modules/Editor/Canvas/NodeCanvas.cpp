@@ -2,21 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <span>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :Modulator;
 import :TraversalFlagNode;

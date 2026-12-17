@@ -1,12 +1,8 @@
-module;
-
-#include <array>
-#include <cstddef>
-
 export module SequenceTree.Processor:FlagScheduler;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 import :DispatchContext;
 import :NoteScheduler;

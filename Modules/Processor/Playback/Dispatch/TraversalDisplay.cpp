@@ -2,13 +2,11 @@ module;
 
 #include "Libraries/JuceMacros.h"
 
-#include <cstddef>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 TraversalDisplay::TraversalDisplay(AudioUIBridge& b)
     : bridge(b)

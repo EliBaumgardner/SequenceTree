@@ -1,13 +1,7 @@
-module;
-
-#include <map>
-#include <set>
-#include <span>
-#include <vector>
-
 export module SequenceTree.Processor:Clipboard;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     Clipboard keeps a copy of selected nodes in PluginDocument so the user can paste after

@@ -1,11 +1,7 @@
-module;
-
-#include <cmath>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 void OrnamentSymbol::addStroke(juce::ValueTree ornament, const juce::Path& stroke, float width, juce::UndoManager* undoManager)
 {

@@ -1,14 +1,9 @@
-module;
-
-#include <atomic>
-#include <cstddef>
-#include <vector>
-
 export module SequenceTree.Editor:RulesBottomPanel;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :ErrorLogPane;
 import :ProjectTerminalPane;

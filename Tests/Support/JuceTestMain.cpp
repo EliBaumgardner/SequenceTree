@@ -1,11 +1,10 @@
 #include <catch2/catch_session.hpp>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <cstddef>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 int main(int argc, char* argv[])
 {

@@ -1,14 +1,8 @@
-module;
-
-#include <cstdlib>
-#include <functional>
-#include <string>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 ProjectTerminalPane::ProjectTerminalPane(ProjectWorkspaceSync& workspace, ArsNovaUI::TerminalSession& terminalSession)
     : session      (terminalSession),

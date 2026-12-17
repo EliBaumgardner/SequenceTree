@@ -2,14 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <cstddef>
-#include <functional>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 OrnamentFigureController::OrnamentFigureController(OrnamentCanvas& ornamentCanvas, FigureDocument& figureDocument, OrnamentLibraries& ornamentLibraries)
     : ArsNovaUI::CanvasController(ornamentCanvas, figureDocument),

@@ -1,12 +1,8 @@
-module;
-
-#include <array>
-#include <cstddef>
-
 export module SequenceTree.Editor:BindPane;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 /*
     BindPane sets how new arrows translate horizontal and vertical distance into music. The X and

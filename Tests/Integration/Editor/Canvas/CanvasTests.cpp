@@ -7,16 +7,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <cstddef>
-#include <memory>
-#include <span>
-#include <unordered_map>
-#include <vector>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
-import SequenceTree.Editor;
 import SequenceTree.CoreTestSupport;
+import SequenceTree.Editor;
+import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 struct PlainCanvas : public NodeArrowCanvas
 {

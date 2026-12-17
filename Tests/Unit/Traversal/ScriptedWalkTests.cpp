@@ -1,14 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
-#include <cstdint>
-#include <initializer_list>
-#include <memory>
-#include <string>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("the default script leaves every walk to the built-in traversal", "[traversal][script]")
 {

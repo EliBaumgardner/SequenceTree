@@ -1,13 +1,9 @@
-module;
-
-#include <cstddef>
-#include <vector>
-
 export module SequenceTree.Editor:Encapsulator;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :Node;
 

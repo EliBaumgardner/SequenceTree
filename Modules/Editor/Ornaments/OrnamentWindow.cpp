@@ -1,11 +1,8 @@
-module;
-
-#include <functional>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 OrnamentWindow::OrnamentWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
                                juce::UndoManager& undoManager, juce::ApplicationCommandManager& commandManager)

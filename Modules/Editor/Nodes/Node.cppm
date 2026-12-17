@@ -1,14 +1,8 @@
-module;
-
-#include <cstddef>
-#include <functional>
-#include <map>
-#include <set>
-
 export module SequenceTree.Editor:Node;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 /*
     Node represents an editable graph node on NodeCanvas. Node::setDisplayMode chooses which

@@ -1,12 +1,8 @@
-module;
-
-#include <functional>
-#include <memory>
-
 export module SequenceTree.Editor:PatchControls;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     PatchControls lets the user name, save and switch patches from Titlebar. A patch is a file

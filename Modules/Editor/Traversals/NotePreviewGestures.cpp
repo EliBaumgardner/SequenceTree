@@ -2,14 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <atomic>
-#include <cstddef>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 NotePreviewGestures::NotePreviewGestures(NodeCanvas& nodeCanvas, TraversalSession& traversalSession, TraversalState& traversalState)
     : nodeCanvas      (nodeCanvas),

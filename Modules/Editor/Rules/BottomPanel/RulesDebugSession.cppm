@@ -1,13 +1,8 @@
-module;
-
-#include <cstdint>
-#include <deque>
-#include <vector>
-
 export module SequenceTree.Editor:RulesDebugSession;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     RulesDebugSession associates each recently published script's generation number with its

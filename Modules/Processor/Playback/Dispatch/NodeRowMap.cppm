@@ -1,10 +1,6 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-#include <vector>
-
 export module SequenceTree.Processor:NodeRowMap;
+
+import SequenceTree.Standard;
 
 /*
     NodeRowMap lets ChordScheduler record which nodes a chord has already reached.

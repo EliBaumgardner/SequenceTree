@@ -2,14 +2,10 @@ module;
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
-#include <memory>
-#include <string>
-#include <vector>
-
 module SequenceTree.CoreTestSupport;
 
 import SequenceTree.Core;
+import SequenceTree.Standard;
 
 std::string scriptWith(const std::string& body)
 {

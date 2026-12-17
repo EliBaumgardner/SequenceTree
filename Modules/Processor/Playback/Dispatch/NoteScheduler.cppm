@@ -1,14 +1,8 @@
-module;
-
-#include <array>
-#include <cstddef>
-#include <span>
-#include <utility>
-
 export module SequenceTree.Processor:NoteScheduler;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 import :DispatchContext;
 

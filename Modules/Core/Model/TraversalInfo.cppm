@@ -1,8 +1,6 @@
-module;
-
-#include <compare>
-
 export module SequenceTree.Core:TraversalInfo;
+
+import SequenceTree.Standard;
 
 /*
     TraversalInfo::Key identifies both a traversal and one running instance of that traversal. Two

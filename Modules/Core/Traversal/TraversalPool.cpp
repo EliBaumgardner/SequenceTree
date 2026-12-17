@@ -1,13 +1,10 @@
 module;
 
-#include <array>
 #include <cassert>
-#include <cstddef>
-#include <ranges>
-#include <utility>
-#include <vector>
 
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 TraversalPool::TraversalPool(int capacity, int rowCapacity, int scriptSlotBase)
     : nodeStateRows(rowCapacity),

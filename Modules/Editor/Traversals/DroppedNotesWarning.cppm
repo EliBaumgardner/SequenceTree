@@ -1,11 +1,8 @@
-module;
-
-#include <atomic>
-
 export module SequenceTree.Editor:DroppedNotesWarning;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     DroppedNotesWarning tells the user when playback has omitted or delayed notes, or started a

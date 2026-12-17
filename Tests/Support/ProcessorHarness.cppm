@@ -1,13 +1,9 @@
-module;
-
-#include <cstddef>
-#include <vector>
-
 export module SequenceTree.ProcessorTestSupport:ProcessorHarness;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     HostedPlayback lets a test drive SequenceTreeAudioProcessor as a plugin host would.

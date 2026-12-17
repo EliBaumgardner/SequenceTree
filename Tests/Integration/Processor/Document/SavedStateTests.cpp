@@ -1,15 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <atomic>
-#include <cstddef>
-#include <initializer_list>
-#include <memory>
-#include <thread>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 struct LegacyStateWriter : SequenceTreeAudioProcessor
 {

@@ -1,13 +1,9 @@
-module;
-
-#include <cmath>
-#include <cstddef>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 DurationArrowGestures::DurationArrowGestures(ArsNovaUI::CanvasHitTester& hitTester, DurationArrowView& view, juce::UndoManager& undoManager)
     : hitTester  (hitTester),

@@ -1,16 +1,9 @@
-module;
-
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <functional>
-#include <memory>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueTree patch, const juce::File& patchFolder)
     : processor  (processor),

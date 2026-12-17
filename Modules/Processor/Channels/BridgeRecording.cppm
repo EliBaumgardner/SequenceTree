@@ -1,11 +1,7 @@
-module;
-
-#include <array>
-#include <cstddef>
-
 export module SequenceTree.Processor:BridgeRecording;
 
 import SequenceTree.Core;
+import SequenceTree.Standard;
 
 import :BridgeCommands;
 

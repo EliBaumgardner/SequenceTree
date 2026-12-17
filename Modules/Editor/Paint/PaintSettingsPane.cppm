@@ -1,11 +1,8 @@
-module;
-
-#include <cstddef>
-
 export module SequenceTree.Editor:PaintSettingsPane;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 import :PaintToolSettings;
 

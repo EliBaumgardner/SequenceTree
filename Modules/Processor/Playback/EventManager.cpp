@@ -2,17 +2,11 @@ module;
 
 #include "Core/TrustedNonblocking.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 EventManager::EventManager(AudioUIBridge& bridgeRef, NoteBudget& budget)
     : bridge   (bridgeRef),

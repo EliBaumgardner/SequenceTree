@@ -1,13 +1,9 @@
-module;
-
-#include <cstddef>
-#include <functional>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 OrnamentApplier::OrnamentApplier(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
     : ornamentLibraries(ornamentLibraries),

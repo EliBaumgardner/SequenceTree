@@ -1,11 +1,8 @@
-module;
-
-#include <cstddef>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 const NodePropertyTable::Row NodePropertyTable::rows[rowCount] = {
     { .identifier = ValueTreeIdentifiers::CountLimit,        .initialValue = NodePropertyTable::defaultNodeCountLimit,    .isSetOnCreation = true, .isInheritedByChild = true },

@@ -1,12 +1,7 @@
-module;
-
-#include <atomic>
-#include <cstdint>
-#include <functional>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 StateCopy::StateCopy()
 {

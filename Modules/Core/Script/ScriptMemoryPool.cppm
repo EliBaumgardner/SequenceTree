@@ -2,10 +2,9 @@ module;
 
 #include "tlsf.h"
 
-#include <cstddef>
-#include <memory>
-
 export module SequenceTree.Core:ScriptMemoryPool;
+
+import SequenceTree.Standard;
 
 /*
     ScriptMemoryPool supplies the memory for one ScriptProgram. The compiler reserves the storage

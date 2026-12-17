@@ -1,16 +1,9 @@
-module;
-
-#include <cstddef>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 GraphDocument::GraphDocument(GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree canvasSettings)
     : ArsNovaUI::CanvasDocument(graphState.nodeMap, undoManager),

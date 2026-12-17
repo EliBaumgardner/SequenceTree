@@ -2,14 +2,11 @@ module;
 
 #include "lua.h"
 
-#include <cstddef>
-#include <span>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 TraversalStepper::TraversalStepper(TraversalDisplay& d, AudioUIBridge& b)
     : ScriptReporter(b),

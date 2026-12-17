@@ -2,13 +2,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_data_structures/juce_data_structures.h>
 
-#include <cstddef>
-#include <functional>
-#include <memory>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 static juce::ValueTree ruleNamed(const TraversalRuleState& ruleState, const juce::String& name)
 {

@@ -2,19 +2,11 @@ module;
 
 #include "Core/TrustedNonblocking.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <ranges>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 TraversalSession::TraversalSession(EventManager& eventManager, EventManager& previewEventManager)
     : traversals         (maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity),

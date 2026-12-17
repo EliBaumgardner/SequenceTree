@@ -1,13 +1,9 @@
-module;
-
-#include <atomic>
-#include <cstddef>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 DroppedNotesWarning::DroppedNotesWarning(AudioUIBridge& bridge, const std::atomic<bool>& isPlaying, juce::Component& target)
     : bridge   (bridge),

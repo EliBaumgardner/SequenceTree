@@ -1,21 +1,9 @@
-module;
-
-#include <algorithm>
-#include <atomic>
-#include <cstddef>
-#include <functional>
-#include <iterator>
-#include <memory>
-#include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 TraversalRulesWindow::TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, PluginDocument& document, AudioSnapshotPublisher& snapshots, AudioUIBridge& bridge, const std::atomic<bool>& isPlaying, ArsNovaUI::TerminalSession& terminalSession)
     : resizer           (ArsNovaUI::PanelResizer::Edge::Right),
@@ -345,7 +333,7 @@ void TraversalRulesWindow::closeTab(int ruleId)
     if (! tabBar.tabStrip.tabs.empty()) {
         const int lastTab = static_cast<int>(tabBar.tabStrip.tabs.size()) - 1;
 
-        const size_t nextTab = static_cast<size_t>(juce::jmin(index, lastTab));
+        const std::size_t nextTab = static_cast<std::size_t>(juce::jmin(index, lastTab));
 
         viewRule(tabBar.tabStrip.tabs[nextTab].id);
 
@@ -519,7 +507,7 @@ void TraversalRulesWindow::showCaretPosition()
     }
 
     if (entry >= 0) {
-        segments.add(juce::String(viewed.outline.entries[static_cast<size_t>(entry)].name));
+        segments.add(juce::String(viewed.outline.entries[static_cast<std::size_t>(entry)].name));
     }
 
     pathBar.segments             = segments;
@@ -625,7 +613,7 @@ int TraversalRulesWindow::outlineEntryAt(int line) const
     int found = -1;
 
     for (int index = 0; index < static_cast<int>(viewed.outline.entries.size()); ++index) {
-        if (viewed.outline.entries[static_cast<size_t>(index)].line <= line) {
+        if (viewed.outline.entries[static_cast<std::size_t>(index)].line <= line) {
             found = index;
         }
     }

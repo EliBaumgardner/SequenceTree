@@ -1,11 +1,8 @@
-module;
-
-#include <functional>
-
 export module SequenceTree.Editor:ProjectTerminalPane;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     ProjectTerminalPane displays a command shell in the rules window. When the user first opens

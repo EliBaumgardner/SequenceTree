@@ -1,13 +1,8 @@
-module;
-
-#include <cstddef>
-#include <memory>
-#include <utility>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 PaintToolSettings::PaintToolSettings(ValueField& valueField, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
     : valueField    (valueField),

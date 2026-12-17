@@ -2,11 +2,10 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <functional>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 RuleTreePanel::RuleTreePanel(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : treeView(traversalRuleState, undoManager)

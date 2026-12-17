@@ -2,18 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <cstddef>
-#include <map>
-#include <memory>
-#include <set>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 Encapsulator::Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view)
     : Node       (undoManager),

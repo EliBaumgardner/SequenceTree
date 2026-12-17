@@ -1,17 +1,8 @@
-module;
-
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <memory>
-#include <unordered_set>
-
-
 export module SequenceTree.Processor:AudioSnapshotPublisher;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 import :TraversalRuleState;
 

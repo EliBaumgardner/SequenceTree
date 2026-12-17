@@ -1,11 +1,8 @@
-module;
-
-#include <span>
-
 export module SequenceTree.Editor:RuleReorderGestures;
 
 import SequenceTree.Libraries;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     RuleReorderGestures moves rules and folders in RuleTreeView. Each RuleTreeItem records a

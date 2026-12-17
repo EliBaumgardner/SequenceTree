@@ -2,19 +2,13 @@ module;
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <ranges>
-#include <utility>
-#include <vector>
-
 module SequenceTree.EditorTestSupport;
 
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 GestureCanvas::GestureCanvas()
 {

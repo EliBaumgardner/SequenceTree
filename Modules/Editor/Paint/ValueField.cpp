@@ -2,20 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <optional>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 ValueField::ValueField(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState)
     : renderer  (nodeCanvas.nodeManager, graphState),
@@ -236,7 +228,7 @@ void ValueField::accumulateStroke(juce::Point<float> from, juce::Point<float> to
             const float  perpendicularX = offsetX - along * strokeX;
             const float  perpendicularY = offsetY - along * strokeY;
             const float  distance       = std::sqrt(perpendicularX * perpendicularX + perpendicularY * perpendicularY);
-            const size_t index          = static_cast<size_t>(row) * static_cast<size_t>(canvasWidth) + static_cast<size_t>(column);
+            const std::size_t index          = static_cast<std::size_t>(row) * static_cast<std::size_t>(canvasWidth) + static_cast<std::size_t>(column);
 
             if (distance >= viewBrushRadius) {
                 continue;
@@ -282,7 +274,7 @@ void ValueField::applyPaintToNodes(juce::Point<float> from, juce::Point<float> t
     const float            strokeY      = to.y - from.y;
     const float            strokeSquare = strokeX * strokeX + strokeY * strokeY;
 
-    if (paintDensity[activePaintLayer].size() != static_cast<size_t>(canvasWidth) * static_cast<size_t>(canvasHeight)) {
+    if (paintDensity[activePaintLayer].size() != static_cast<std::size_t>(canvasWidth) * static_cast<std::size_t>(canvasHeight)) {
         return;
     }
 
@@ -337,7 +329,7 @@ void ValueField::applyPaintToNodes(juce::Point<float> from, juce::Point<float> t
 
 void ValueField::ensurePaintBuffers()
 {
-    const size_t        pixelCount = static_cast<size_t>(nodeCanvas.getWidth()) * static_cast<size_t>(nodeCanvas.getHeight());
+    const std::size_t        pixelCount = static_cast<std::size_t>(nodeCanvas.getWidth()) * static_cast<std::size_t>(nodeCanvas.getHeight());
     std::vector<float>& density    = paintDensity[activePaintLayer];
 
     if (density.size() != pixelCount) {
@@ -366,12 +358,12 @@ static void forEachCellInNode(juce::Rectangle<int> canvas, juce::Point<float> ce
 
     const float radiusSquare = radius * radius;
 
-    const size_t width = static_cast<size_t>(canvas.getWidth());
+    const std::size_t width = static_cast<std::size_t>(canvas.getWidth());
 
     for (int row = firstRow; row <= lastRow; ++row) {
         const float offsetY = static_cast<float>(row) - centre.y;
 
-        const size_t rowStart = static_cast<size_t>(row) * width;
+        const std::size_t rowStart = static_cast<std::size_t>(row) * width;
 
         for (int column = firstColumn; column <= lastColumn; ++column) {
             const float offsetX = static_cast<float>(column) - centre.x;
@@ -380,7 +372,7 @@ static void forEachCellInNode(juce::Rectangle<int> canvas, juce::Point<float> ce
                 continue;
             }
 
-            const size_t index = rowStart + static_cast<size_t>(column);
+            const std::size_t index = rowStart + static_cast<std::size_t>(column);
 
             visit(index);
         }
@@ -417,7 +409,7 @@ void ValueField::seedStrokeDensityFromNodes()
         const float seedDensity = juce::jlimit(0.0f, 1.0f, noteValue / maximumMidiValue);
         const float nodeRadius  = node->getVisualRadius() * viewZoom;
 
-        forEachCellInNode(canvas, nodeCentre, nodeRadius, [&density, seedDensity](size_t index) {
+        forEachCellInNode(canvas, nodeCentre, nodeRadius, [&density, seedDensity](std::size_t index) {
             density[index] = seedDensity;
         });
     }
@@ -464,7 +456,7 @@ std::optional<float> ValueField::densityUnderNode(const Node& node) const
         sampled = 1.0f;
     }
 
-    forEachCellInNode(canvas, nodeCentre, nodeRadius, [&](size_t index) {
+    forEachCellInNode(canvas, nodeCentre, nodeRadius, [&](std::size_t index) {
         const float pixelDensity = density[index];
 
         if (isErasing) {

@@ -1,15 +1,9 @@
-module;
-
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <utility>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 TransportControls::TransportControls(juce::UndoManager& undoManager, juce::AudioProcessorValueTreeState& parameters, bool standalone)
     : tempoField(undoManager)

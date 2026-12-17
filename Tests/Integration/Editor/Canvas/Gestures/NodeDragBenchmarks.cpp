@@ -12,17 +12,12 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdio>
-#include <memory>
-#include <vector>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
-import SequenceTree.ProcessorTestSupport;
 import SequenceTree.EditorTestSupport;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 struct DragScene
 {

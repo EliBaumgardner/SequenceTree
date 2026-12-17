@@ -4,10 +4,9 @@
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_graphics/juce_graphics.h>
 
-#include <vector>
-
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[ornament]")
 {

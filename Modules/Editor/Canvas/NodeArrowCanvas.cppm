@@ -1,10 +1,7 @@
-module;
-
-#include <memory>
-
 export module SequenceTree.Editor:NodeArrowCanvas;
 
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 /*
     NodeArrowCanvas provides the drawing behavior shared by NodeCanvas and OrnamentCanvas. Both

@@ -5,14 +5,10 @@
 #include <juce_graphics/juce_graphics.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <utility>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
+import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 StandaloneApp::StandaloneApp()
 {

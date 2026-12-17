@@ -2,13 +2,12 @@ module;
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <cstddef>
-
 module SequenceTree.Plugin;
 
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
+import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 juce::AudioProcessorEditor* SequenceTreePlugin::createEditor()
 {

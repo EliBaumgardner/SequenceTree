@@ -1,11 +1,8 @@
-module;
-
-#include <functional>
-
 export module SequenceTree.Editor:OrnamentFigureController;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     OrnamentFigureController translates mouse gestures on OrnamentCanvas into edits to the

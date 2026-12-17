@@ -5,24 +5,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <functional>
-#include <memory>
-#include <optional>
 #include <signal.h>
-#include <string>
-#include <string_view>
-#include <vector>
 
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
+import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 static const char* const printingRule = "local Walk = {}\n"
                                         "function Walk.main(self)\n"

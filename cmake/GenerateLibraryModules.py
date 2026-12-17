@@ -12,6 +12,7 @@ default; --check compares instead and exits 1 when a wrapper is out of date.
 """
 
 import argparse
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -45,7 +46,34 @@ EXPORTED_KINDS = {
     cindex.CursorKind.CONCEPT_DECL,
 }
 
+STANDARD_HEADERS = [
+    "algorithm", "array", "atomic", "bit", "charconv", "chrono", "cmath", "compare", "concepts",
+    "cstddef", "cstdint", "cstdio", "cstdlib", "cstring", "deque", "exception", "functional",
+    "initializer_list", "iterator", "latch", "limits", "map", "memory", "optional", "ranges", "set",
+    "span", "sstream", "string", "string_view", "thread", "type_traits", "unordered_map",
+    "unordered_set", "utility", "vector",
+]
+
 LIBRARIES = {
+    "SequenceTree.Standard": {
+        "path": "Libraries/Standard/Standard.cppm",
+        "unit": "Modules/Core/Core.cppm",
+        "imports": [],
+        "headers": [f"<{header}>" for header in STANDARD_HEADERS],
+        "sources": ["c++/v1/"],
+        "namespaces": ["std"],
+        "standardLibrary": True,
+        "overview": [
+            "SequenceTree.Standard exports the names of the C++ standard library headers SequenceTree "
+            "uses, so a unit imports this module instead of including them. A name declared in an "
+            "imported module's global module fragment is never visible to the importer, so without "
+            "it every unit would repeat its own standard includes. Macros never cross an import: a "
+            "unit that uses assert or a locale category still includes <cassert> or <clocale>.",
+            "cmake/GenerateLibraryModules.py writes this file from the C++ library headers of the "
+            "SDK the build uses. Add a header to STANDARD_HEADERS and run it again rather than "
+            "editing the names here.",
+        ],
+    },
     "SequenceTree.Libraries": {
         "path": "Libraries/Libraries.cppm",
         "unit": "Modules/Processor/PluginProcessor.cppm",
@@ -62,6 +90,7 @@ LIBRARIES = {
             "<juce_events/juce_events.h>",
             "<juce_graphics/juce_graphics.h>",
         ],
+        "namespaces": ["juce", "ArsNovaUI"],
         "sources": [
             "juce_audio_basics/", "juce_audio_devices/", "juce_audio_processors/",
             "juce_audio_processors_headless/", "juce_core/", "juce_data_structures/",
@@ -83,6 +112,7 @@ LIBRARIES = {
         "imports": ["SequenceTree.Libraries"],
         "headers": "editor",
         "sources": ["juce_gui_basics/", "juce_gui_extra/", "ArsNovaUI/"],
+        "namespaces": ["juce", "ArsNovaUI"],
         "overview": [
             "SequenceTree.Interface exports the names of JUCE's interface modules (gui_basics and "
             "gui_extra) and of every ArsNovaUI header, and re-exports SequenceTree.Libraries. The editor and the plugin import it; the processor's "
@@ -100,6 +130,13 @@ def load_libclang():
         if candidate and Path(candidate).is_file():
             cindex.Config.set_library_file(candidate)
             return
+
+
+def inline_namespace(cursor):
+    test = cindex.conf.lib.clang_Cursor_isInlineNamespace
+    test.argtypes = [cindex.Cursor]
+    test.restype = ctypes.c_uint
+    return bool(test(cursor))
 
 
 def compile_arguments(build_dir, unit):
@@ -149,15 +186,32 @@ def exportable(cursor):
     return True
 
 
-def collect(cursor, sources, scope, names, internal):
+def variable_template(cursor):
+    first = next(cursor.get_tokens(), None)
+    return cursor.kind == cindex.CursorKind.UNEXPOSED_DECL and first is not None and first.spelling == "template"
+
+
+def collect(cursor, sources, scope, found, kinds):
+    names, internal, aliases = found
     for child in cursor.get_children():
+        if child.kind == cindex.CursorKind.NAMESPACE_ALIAS and cindex.CursorKind.NAMESPACE_ALIAS in kinds:
+            if not child.spelling.startswith("_") and from_sources(child, sources):
+                target = [token.spelling for token in child.get_tokens()][3:]
+                aliases.setdefault(scope, {})[child.spelling] = "".join(target).rstrip(";")
+            continue
         if child.kind == cindex.CursorKind.NAMESPACE:
-            if child.spelling and not child.spelling.startswith("("):
-                collect(child, sources, scope + (child.spelling,), names, internal)
+            if inline_namespace(child):
+                collect(child, sources, scope, found, kinds)
+            elif child.spelling and not child.spelling.startswith(("(", "_")):
+                collect(child, sources, scope + (child.spelling,), found, kinds)
             continue
         if child.linkage == cindex.LinkageKind.INTERNAL:
             internal.add((scope, child.spelling))
-        if child.kind not in EXPORTED_KINDS or not from_sources(child, sources):
+        if child.kind not in kinds or child.spelling.startswith("_") or not from_sources(child, sources):
+            continue
+        if child.kind == cindex.CursorKind.UNEXPOSED_DECL and not variable_template(child):
+            continue
+        if child.semantic_parent is not None and child.semantic_parent.spelling != cursor.spelling:
             continue
         if child.semantic_parent is None or child.semantic_parent.kind != cindex.CursorKind.NAMESPACE:
             continue
@@ -169,7 +223,7 @@ def collect(cursor, sources, scope, names, internal):
             names.setdefault(scope, set()).add(child.spelling)
 
 
-def namespace_names(headers, sources, arguments, namespaces):
+def namespace_names(headers, spec, arguments):
     with tempfile.NamedTemporaryFile("w", suffix=".cpp", delete=False) as source:
         source.write("".join(f"#include {header}\n" for header in headers))
     try:
@@ -181,14 +235,17 @@ def namespace_names(headers, sources, arguments, namespaces):
         raise SystemExit("\n".join(str(error) for error in errors[:20]))
     names = {}
     internal = set()
+    aliases = {}
+    standard = {cindex.CursorKind.USING_DECLARATION, cindex.CursorKind.UNEXPOSED_DECL, cindex.CursorKind.NAMESPACE_ALIAS}
+    kinds = EXPORTED_KINDS | (standard if spec.get("standardLibrary") else set())
     for child in unit.cursor.get_children():
-        if child.kind == cindex.CursorKind.NAMESPACE and child.spelling in namespaces:
-            collect(child, sources, (child.spelling,), names, internal)
+        if child.kind == cindex.CursorKind.NAMESPACE and child.spelling in spec["namespaces"]:
+            collect(child, spec["sources"], (child.spelling,), (names, internal, aliases), kinds)
     kept = {scope: {name for name in group if (scope, name) not in internal} for scope, group in names.items()}
-    return {scope: group for scope, group in kept.items() if group}
+    return {scope: group for scope, group in kept.items() if group}, aliases
 
 
-def render(module, spec, headers, names):
+def render(module, spec, headers, names, aliases):
     lines = ["module;", ""]
     lines += [f"#include {header}" for header in headers]
     lines += ["", f"export module {module};", ""]
@@ -201,11 +258,12 @@ def render(module, spec, headers, names):
             overview.append("")
         overview += textwrap.wrap(paragraph, 92, initial_indent="    ", subsequent_indent="    ")
     lines += ["/*", *overview, "*/", ""]
-    for scope in sorted(names):
+    for scope in sorted(set(names) | set(aliases)):
         lines.append(f"export namespace {'::'.join(scope)}")
         lines.append("{")
         qualified = "::".join(scope)
-        lines += [f"using {qualified}::{name};" for name in sorted(names[scope])]
+        lines += [f"using {qualified}::{name};" for name in sorted(names.get(scope, ()))]
+        lines += [f"namespace {name} = {target};" for name, target in sorted(aliases.get(scope, {}).items())]
         lines += ["}", ""]
     return "\n".join(lines).rstrip("\n") + "\n"
 
@@ -223,8 +281,8 @@ def main():
     for module, spec in LIBRARIES.items():
         arguments = compile_arguments(args.build_dir, spec["unit"])
         headers = editor_headers(args.arsnovaui) if spec["headers"] == "editor" else spec["headers"]
-        names = namespace_names(headers, spec["sources"], arguments, {"juce", "ArsNovaUI"})
-        text = render(module, spec, headers, names)
+        names, aliases = namespace_names(headers, spec, arguments)
+        text = render(module, spec, headers, names, aliases)
         target = args.output_dir / spec["path"]
         if args.check:
             if not target.is_file() or target.read_text(encoding="utf-8") != text:

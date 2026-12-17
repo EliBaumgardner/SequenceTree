@@ -1,10 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
-#include <limits>
-
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("every row of the state table holds its own value when the ids are far apart and every row is taken", "[state]")
 {

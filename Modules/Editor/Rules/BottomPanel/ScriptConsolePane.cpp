@@ -1,13 +1,9 @@
-module;
-
-#include <array>
-#include <functional>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 ScriptConsolePane::ScriptConsolePane()
 {

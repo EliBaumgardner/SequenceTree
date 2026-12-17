@@ -1,13 +1,7 @@
-module;
-
-#include <atomic>
-#include <cstdint>
-#include <memory>
-#include <vector>
-
 export module SequenceTree.Processor:HostTestPort;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     HostTestPort lets a local test program inspect a debug build of SequenceTree running inside a

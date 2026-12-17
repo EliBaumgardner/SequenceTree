@@ -1,13 +1,9 @@
-module;
-
-#include <atomic>
-#include <cstddef>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 EditorCommandManager::EditorCommandManager(SequenceTreeAudioProcessor& processor, Titlebar& titleBar, NodeCanvas& nodeCanvas, ArsNovaUI::DynamicPort& port, SelectionGestures& selectionGestures)
     : processor        (processor),

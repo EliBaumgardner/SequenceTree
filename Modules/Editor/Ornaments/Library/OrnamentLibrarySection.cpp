@@ -1,16 +1,8 @@
-module;
-
-#include <algorithm>
-#include <functional>
-#include <map>
-#include <memory>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 OrnamentLibrarySection::OrnamentLibrarySection(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree library, juce::UndoManager& undoManager)
     : library           (library),
@@ -62,7 +54,7 @@ void OrnamentLibrarySection::resized()
         const int tileY = tileGap + (index / columns) * (OrnamentTile::tileHeight + tileGap);
 
         if (index < count) {
-            entry = tiles[static_cast<size_t>(index)].get();
+            entry = tiles[static_cast<std::size_t>(index)].get();
         }
 
         entry->setTopLeftPosition(tileX, tileY);

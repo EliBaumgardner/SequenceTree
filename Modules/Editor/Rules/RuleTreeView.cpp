@@ -1,16 +1,8 @@
-module;
-
-#include <functional>
-#include <memory>
-#include <set>
-#include <span>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 RuleTreeView::RuleTreeView(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : traversalRuleState(traversalRuleState),
@@ -47,7 +39,7 @@ void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
     }
 
     if (placement == RuleReorderGestures::DropPlacement::Before || placement == RuleReorderGestures::DropPlacement::After) {
-        lineX = rowInset + items[static_cast<size_t>(dropItem)].depth * indentWidth;
+        lineX = rowInset + items[static_cast<std::size_t>(dropItem)].depth * indentWidth;
     }
 
     if (lineY >= 0) {
@@ -62,7 +54,7 @@ void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
 void RuleTreeView::resized()
 {
     for (int index = 0; index < static_cast<int>(items.size()); ++index) {
-        const RuleTreeItem& item = items[static_cast<size_t>(index)];
+        const RuleTreeItem& item = items[static_cast<std::size_t>(index)];
 
         const int left = rowInset + item.depth * indentWidth + leadingWidth;
 
@@ -102,8 +94,8 @@ void RuleTreeView::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    selected.kind = items[static_cast<size_t>(index)].kind;
-    selected.id   = items[static_cast<size_t>(index)].id;
+    selected.kind = items[static_cast<std::size_t>(index)].kind;
+    selected.id   = items[static_cast<std::size_t>(index)].id;
 
     styleRows();
 
@@ -157,7 +149,7 @@ void RuleTreeView::mouseUp(const juce::MouseEvent& event)
 
     if (reorderGestures.dragging) {
         if (reorderGestures.dropPlacement == RuleReorderGestures::DropPlacement::Inside) {
-            collapsedFolders.erase(items[static_cast<size_t>(reorderGestures.dropItem)].id);
+            collapsedFolders.erase(items[static_cast<std::size_t>(reorderGestures.dropItem)].id);
         }
 
         reorderGestures.moveDraggedItem(items);
@@ -176,7 +168,7 @@ void RuleTreeView::mouseUp(const juce::MouseEvent& event)
         return;
     }
 
-    item = items[static_cast<size_t>(index)];
+    item = items[static_cast<std::size_t>(index)];
 
     if (item.kind == RuleItemKind::Rule) {
         onRuleOpened(item.id);
@@ -205,7 +197,7 @@ void RuleTreeView::mouseDoubleClick(const juce::MouseEvent& event)
         return;
     }
 
-    item = items[static_cast<size_t>(index)];
+    item = items[static_cast<std::size_t>(index)];
 
     if (item.kind == RuleItemKind::Folder) {
         collapsedFolders.erase(item.id);
@@ -251,7 +243,7 @@ void RuleTreeView::revealRule(int ruleId)
         const int viewY  = viewport->getViewPositionY();
         const int height = viewport->getMaximumVisibleHeight();
 
-        if (items[static_cast<size_t>(index)].kind != RuleItemKind::Rule || items[static_cast<size_t>(index)].id != ruleId) {
+        if (items[static_cast<std::size_t>(index)].kind != RuleItemKind::Rule || items[static_cast<std::size_t>(index)].id != ruleId) {
             continue;
         }
 
@@ -384,9 +376,9 @@ void RuleTreeView::addItems(int parentId, int depth)
 void RuleTreeView::styleRows()
 {
     for (int index = 0; index < static_cast<int>(items.size()); ++index) {
-        const RuleTreeItem& item = items[static_cast<size_t>(index)];
+        const RuleTreeItem& item = items[static_cast<std::size_t>(index)];
 
-        Row& row = rows[static_cast<size_t>(index)];
+        Row& row = rows[static_cast<std::size_t>(index)];
 
         const bool isSelected   = item.kind == selected.kind && item.id == selected.id;
         const bool isDropTarget = reorderGestures.dropPlacement == RuleReorderGestures::DropPlacement::Inside && index == reorderGestures.dropItem;
@@ -419,7 +411,7 @@ void RuleTreeView::showRowMenu(int itemIndex)
     int targetFolder = 0;
 
     if (itemIndex >= 0) {
-        item         = items[static_cast<size_t>(itemIndex)];
+        item         = items[static_cast<std::size_t>(itemIndex)];
         targetFolder = item.parentId;
     }
 

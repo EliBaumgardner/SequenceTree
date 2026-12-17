@@ -1,14 +1,8 @@
-module;
-
-#include <cmath>
-#include <memory>
-#include <optional>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 OrnamentSymbolEditor::OrnamentSymbolEditor(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
     : sizeField        (undoManager),

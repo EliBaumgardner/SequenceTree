@@ -1,13 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <atomic>
-#include <cstddef>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("a note that finds every note slot taken raises the dropped-notes warning", "[playback]")
 {

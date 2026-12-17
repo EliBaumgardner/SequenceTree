@@ -2,16 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <cstddef>
-#include <initializer_list>
-#include <memory>
-#include <utility>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
     : displayMenu        (undoManager),

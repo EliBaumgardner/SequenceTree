@@ -1,10 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("a preview at count N takes the child the live walk takes on its Nth visit", "[traversal][preview]")
 {

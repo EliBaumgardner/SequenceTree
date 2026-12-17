@@ -2,13 +2,11 @@ module;
 
 #include "Libraries/JuceMacros.h"
 
-#include <atomic>
-#include <cstddef>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)
     : flagScheduler     (*this, b),

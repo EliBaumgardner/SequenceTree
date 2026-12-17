@@ -8,20 +8,9 @@ module;
 #include "Luau/Parser.h"
 #include "lua.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 import :ScriptBindings;
 import :ScriptDiagnostics;

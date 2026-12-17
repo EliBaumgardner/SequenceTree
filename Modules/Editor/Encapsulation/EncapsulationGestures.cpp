@@ -2,15 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <cstddef>
-#include <span>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 EncapsulationGestures::EncapsulationGestures(ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view, GraphState& graphState, juce::UndoManager& undoManager)
     : nodeManager(nodeManager),

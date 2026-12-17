@@ -1,12 +1,10 @@
 module;
 
-#include <algorithm>
 #include <cassert>
-#include <cstddef>
-#include <limits>
-#include <vector>
 
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]]
 {

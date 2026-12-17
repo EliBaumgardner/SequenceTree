@@ -1,14 +1,8 @@
-module;
-
-#include <array>
-#include <cstddef>
-#include <functional>
-#include <map>
-
 export module SequenceTree.Processor:PluginDocument;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 import :Clipboard;
 import :GraphState;

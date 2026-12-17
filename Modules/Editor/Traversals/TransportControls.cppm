@@ -1,11 +1,7 @@
-module;
-
-#include <functional>
-#include <memory>
-
 export module SequenceTree.Editor:TransportControls;
 
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 /*
     TransportControls shows playback state in Titlebar. In the standalone app the play button

@@ -1,13 +1,9 @@
-module;
-
-#include <cstddef>
-#include <functional>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 BottomBar::BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce::ValueTree colourPresets, OrnamentLibraries& ornamentLibraries)
     : ArsNovaUI::Bar(nodeCanvas, Orientation::Horizontal, 0.0f),

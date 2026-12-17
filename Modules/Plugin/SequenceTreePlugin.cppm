@@ -3,12 +3,11 @@ module;
 #include <ArsNovaUI/Terminal/TerminalSession.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <cstddef>
-
 export module SequenceTree.Plugin:SequenceTreePlugin;
 
 import SequenceTree.Core;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     SequenceTreePlugin is the object the host creates through createPluginFilter: the processor

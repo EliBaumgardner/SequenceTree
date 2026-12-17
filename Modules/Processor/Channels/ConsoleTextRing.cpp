@@ -1,16 +1,7 @@
-module;
-
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 std::optional<std::uint64_t> ConsoleTextRing::write(std::string_view text) noexcept [[clang::nonblocking]]
 {

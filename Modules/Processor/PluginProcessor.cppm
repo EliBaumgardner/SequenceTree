@@ -2,13 +2,10 @@ module;
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <atomic>
-#include <cstddef>
-#include <functional>
-
 export module SequenceTree.Processor:PluginProcessor;
 
 import SequenceTree.Core;
+import SequenceTree.Standard;
 
 import :AudioSnapshotPublisher;
 import :HostTestPort;

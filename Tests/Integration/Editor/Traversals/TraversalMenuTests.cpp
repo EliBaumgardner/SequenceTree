@@ -1,15 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <cstddef>
-#include <functional>
-#include <memory>
-
 import SequenceTree.Core;
-import SequenceTree.Processor;
 import SequenceTree.Editor;
-import SequenceTree.ProcessorTestSupport;
 import SequenceTree.EditorTestSupport;
+import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 template <typename ComponentType>
 static ComponentType* findComponentOfType(juce::Component& root)

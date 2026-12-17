@@ -1,12 +1,6 @@
-module;
-
-#include <algorithm>
-#include <cstddef>
-#include <memory>
-#include <string>
-#include <vector>
-
 export module SequenceTree.Core:ScriptCompiler;
+
+import SequenceTree.Standard;
 
 import :ScriptProgram;
 

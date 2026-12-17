@@ -2,10 +2,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_data_structures/juce_data_structures.h>
 
-#include <cstddef>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 TEST_CASE("Removing a rule folder removes the folders and rules inside it but keeps the live rule", "[rules]")
 {

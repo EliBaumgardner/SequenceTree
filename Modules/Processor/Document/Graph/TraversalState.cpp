@@ -2,15 +2,11 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <algorithm>
-#include <cstddef>
-#include <unordered_set>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 TraversalState::TraversalState(GraphState& graphState) : graphState(graphState)
 {

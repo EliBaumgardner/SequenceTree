@@ -2,15 +2,12 @@ module;
 
 #include <juce_graphics/juce_graphics.h>
 
-#include <cstddef>
-#include <map>
-#include <memory>
-
 export module SequenceTree.Editor:Arrow;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     Arrow draws a connection between nodes or an arrow with a free end. ArrowInfo::Settings

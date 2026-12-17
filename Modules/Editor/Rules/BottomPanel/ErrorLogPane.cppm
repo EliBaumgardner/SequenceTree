@@ -1,15 +1,9 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <vector>
-
 export module SequenceTree.Editor:ErrorLogPane;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :RulesDebugSession;
 

@@ -1,9 +1,6 @@
-module;
-
-#include <cstddef>
-#include <optional>
-
 export module SequenceTree.Core:ModulatorWalk;
+
+import SequenceTree.Standard;
 
 import :ChildSelector;
 

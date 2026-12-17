@@ -1,11 +1,8 @@
-module;
-
-#include <functional>
-
 export module SequenceTree.Editor:OrnamentApplier;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :CanvasToolHandler;
 

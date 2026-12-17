@@ -1,13 +1,8 @@
-module;
-
-#include <cmath>
-#include <functional>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 OrnamentPane::OrnamentPane(OrnamentLibraries& ornamentLibraries)
     : ornamentLibraries(ornamentLibraries)

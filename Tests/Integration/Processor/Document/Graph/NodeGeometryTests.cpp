@@ -2,14 +2,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_data_structures/juce_data_structures.h>
 
-#include <cstddef>
-#include <memory>
-#include <span>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("arrow length sets the connection duration, and moving a node retimes it", "[graph]")
 {

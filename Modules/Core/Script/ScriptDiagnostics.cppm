@@ -2,10 +2,9 @@ module;
 
 #include "Luau/Location.h"
 
-#include <cstddef>
-#include <string>
-
 module SequenceTree.Core:ScriptDiagnostics;
+
+import SequenceTree.Standard;
 
 import :ScriptCompiler;
 

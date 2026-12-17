@@ -2,16 +2,11 @@ module;
 
 #include "Core/TrustedNonblocking.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <memory>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 VirtualMidiOutput::VirtualMidiOutput()
     : juce::Thread(JucePlugin_Name " MIDI port")

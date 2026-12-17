@@ -4,9 +4,9 @@ module;
 
 #include "lua.h"
 
-#include <cstddef>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 ScriptProgram::~ScriptProgram()
 {

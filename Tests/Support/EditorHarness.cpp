@@ -1,9 +1,3 @@
-module;
-
-#include <array>
-#include <cstddef>
-#include <memory>
-
 module SequenceTree.EditorTestSupport;
 
 import SequenceTree.Core;
@@ -11,6 +5,7 @@ import SequenceTree.Editor;
 import SequenceTree.Interface;
 import SequenceTree.Plugin;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 const std::array<EditorFormat, 3> editorFormats { {
     { "Standalone", juce::AudioProcessor::wrapperType_Standalone },

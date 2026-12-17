@@ -1,17 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <memory>
-#include <set>
-#include <span>
-#include <sstream>
-#include <string>
-#include <vector>
-
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
+import SequenceTree.Standard;
 
 TEST_CASE("advance warns about captured writes but allows its own locals", "[script][types]")
 {

@@ -154,6 +154,18 @@ else()
 endif()
 target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 
+# SequenceTree.Standard: the C++ standard library as one module, written by
+# cmake/GenerateLibraryModules.py. A unit sees only the names its own global module fragment
+# includes, never those of a module it imports, so each unit imports this module instead of
+# including the standard headers itself, and they are parsed once. Every module library links it
+# through SequenceTreeCore.
+add_library(SequenceTreeStandard STATIC)
+target_sources(SequenceTreeStandard
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Modules/Libraries/Standard FILES
+        Modules/Libraries/Standard/Standard.cppm
+)
+sequencetree_module(SequenceTreeStandard)
+
 # SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
 # graph. It uses no JUCE.
 add_library(SequenceTreeCore STATIC)
@@ -202,7 +214,7 @@ target_sources(SequenceTreeCore
         Modules/Core/Traversal/TraversalPool.cppm
 )
 sequencetree_module(SequenceTreeCore)
-target_link_libraries(SequenceTreeCore PUBLIC Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
+target_link_libraries(SequenceTreeCore PUBLIC SequenceTreeStandard Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
 
 # SequenceTree.Libraries and SequenceTree.Interface: JUCE and ArsNovaUI as two modules, written by
 # cmake/GenerateLibraryModules.py. A partition that included JUCE in its global module fragment

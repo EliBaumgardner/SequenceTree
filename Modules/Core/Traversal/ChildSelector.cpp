@@ -1,9 +1,6 @@
-module;
-
-#include <cstddef>
-#include <vector>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 void ChildSelector::advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walker& walker, Walk walk, int parentId) noexcept [[clang::nonblocking]]
 {

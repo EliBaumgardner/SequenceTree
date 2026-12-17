@@ -1,13 +1,9 @@
-module;
-
-#include <functional>
-#include <memory>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
                                        juce::UndoManager& undoManager, OrnamentToolBar& toolBar)

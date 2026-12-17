@@ -1,14 +1,10 @@
-module;
-
-#include <cstddef>
-#include <vector>
-
 export module SequenceTree.EditorTestSupport:GestureCanvas;
 
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     GestureCanvas connects NodeCanvas and NodeController to a real processor document without

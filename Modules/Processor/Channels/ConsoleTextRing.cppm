@@ -1,15 +1,7 @@
-module;
-
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
-
 export module SequenceTree.Processor:ConsoleTextRing;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     ConsoleTextRing carries text printed by traversal scripts from ScriptReporter on the audio

@@ -2,17 +2,11 @@ module;
 
 #include "Libraries/JuceMacros.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 GraphState::GraphState()
 {

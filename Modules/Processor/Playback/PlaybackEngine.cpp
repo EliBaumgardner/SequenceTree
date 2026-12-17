@@ -4,20 +4,11 @@ module;
 
 #include "lua.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <initializer_list>
-#include <memory>
-#include <optional>
-#include <vector>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 PlaybackEngine::PlaybackEngine(AudioUIBridge& bridge)
     : eventManager       (bridge, noteBudget),

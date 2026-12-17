@@ -1,10 +1,7 @@
-module;
-
-#include <limits>
-
 export module SequenceTree.Processor:TypedProperties;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 /*
     The property types in this header give the document, editor and playback model a common

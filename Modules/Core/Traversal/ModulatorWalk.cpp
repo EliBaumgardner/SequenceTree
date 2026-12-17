@@ -1,11 +1,6 @@
-module;
-
-#include <algorithm>
-#include <cstddef>
-#include <optional>
-#include <vector>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 void ModulatorWalk::activate(int rootId, int hostId)
 {

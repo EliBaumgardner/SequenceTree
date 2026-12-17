@@ -1,10 +1,6 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-#include <vector>
-
 module SequenceTree.Processor;
+
+import SequenceTree.Standard;
 
 NodeRowMap::NodeRowMap()
     : keys    (keyCapacity, emptyKey),

@@ -7,13 +7,11 @@ module;
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <cstddef>
-#include <memory>
-
 export module SequenceTree.Editor:PluginEditor;
 
 import SequenceTree.Core;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :DroppedNotesWarning;
 import :EditorCommandManager;

@@ -1,11 +1,6 @@
-module;
-
-#include <algorithm>
-#include <cstddef>
-#include <memory>
-#include <vector>
-
 export module SequenceTree.Core:GraphSnapshot;
+
+import SequenceTree.Standard;
 
 import :ArrowInfo;
 import :NodeInfo;

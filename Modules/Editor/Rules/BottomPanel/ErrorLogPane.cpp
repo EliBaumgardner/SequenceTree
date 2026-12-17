@@ -1,19 +1,9 @@
-module;
-
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <iterator>
-#include <map>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 ErrorLogPane::ErrorLogPane()
 {
@@ -23,7 +13,7 @@ ErrorLogPane::ErrorLogPane()
         const int locationCount = static_cast<int>(locations.size());
 
         if (row >= 0 && row < locationCount && onNavigateToLocation != nullptr) {
-            const size_t locationIndex = static_cast<size_t>(row);
+            const std::size_t locationIndex = static_cast<std::size_t>(row);
 
             onNavigateToLocation(locations[locationIndex]);
         }

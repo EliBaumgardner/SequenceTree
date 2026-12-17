@@ -1,14 +1,8 @@
-module;
-
-#include <algorithm>
-#include <cstddef>
-#include <unordered_map>
-#include <utility>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 void ArrowBindingOps::syncPitchBindings(int nodeId, juce::UndoManager* undoManager)
 {

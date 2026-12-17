@@ -1,3 +1,5 @@
+#pragma once
+
 #include "Plugin/Standalone/StandaloneWindow.h"
 
 #include <memory>

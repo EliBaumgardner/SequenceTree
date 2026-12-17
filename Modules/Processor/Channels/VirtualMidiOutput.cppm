@@ -1,13 +1,7 @@
-module;
-
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <memory>
-
 export module SequenceTree.Processor:VirtualMidiOutput;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 import :CommandFifo;
 

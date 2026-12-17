@@ -1,13 +1,9 @@
-module;
-
-#include <map>
-#include <memory>
-
 export module SequenceTree.Editor:OrnamentMarks;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :Node;
 import :OrnamentMarkView;

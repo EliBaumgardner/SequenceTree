@@ -1,14 +1,7 @@
-module;
-
-#include <algorithm>
-#include <cstddef>
-#include <cstring>
-#include <memory>
-#include <string_view>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 juce::var StateJson::toVar(const juce::XmlElement& element)
 {

@@ -1,8 +1,6 @@
-module;
-
-#include <string_view>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 constinit const std::string_view ScriptDeclarations::source = R"luau(
 declare extern type Node with

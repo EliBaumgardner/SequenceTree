@@ -2,14 +2,13 @@ module;
 
 #include "tlsf.h"
 
-#include <cstddef>
-#include <memory>
-
 #if ! defined(_WIN32)
 #include <sys/mman.h>
 #endif
 
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 ScriptMemoryPool::ScriptMemoryPool()
     : memory(std::make_unique<std::byte[]>(poolBytes))

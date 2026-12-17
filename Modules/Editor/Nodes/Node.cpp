@@ -1,18 +1,9 @@
-module;
-
-#include <cstddef>
-#include <functional>
-#include <initializer_list>
-#include <map>
-#include <memory>
-#include <set>
-#include <utility>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 Node::Node(juce::UndoManager& undoManager)
     : ArsNovaUI::CanvasNode(undoManager),

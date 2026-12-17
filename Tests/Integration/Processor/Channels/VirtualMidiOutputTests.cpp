@@ -2,11 +2,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_devices/juce_audio_devices.h>
 
-#include <atomic>
-#include <cstddef>
-#include <memory>
-
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 struct PortListener : juce::MidiInputCallback
 {

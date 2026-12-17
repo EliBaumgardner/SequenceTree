@@ -1,12 +1,7 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-#include <vector>
-
 module SequenceTree.CoreTestSupport;
 
 import SequenceTree.Core;
+import SequenceTree.Standard;
 
 std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script)
 {

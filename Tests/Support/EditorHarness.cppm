@@ -1,15 +1,10 @@
-module;
-
-#include <array>
-#include <cstddef>
-#include <memory>
-
 export module SequenceTree.EditorTestSupport:EditorHarness;
 
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     Editor tests use EditorFormat to choose the plugin format and visibleWorldOrigin to place test

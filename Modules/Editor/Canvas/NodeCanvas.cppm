@@ -1,15 +1,9 @@
-module;
-
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <utility>
-
 export module SequenceTree.Editor:NodeCanvas;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 import :AudioCommandDrainer;
 import :CanvasToolHandler;

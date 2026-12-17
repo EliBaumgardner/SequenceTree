@@ -1,12 +1,8 @@
-module;
-
-#include <array>
-#include <vector>
-
 export module SequenceTree.Editor:ValueFieldRenderer;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 /*
     ValueFieldRenderer draws the selected MIDI property as a glow around each node.

@@ -1,11 +1,7 @@
-module;
-
-#include <memory>
-#include <utility>
-
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 WorkspaceDirectory::WorkspaceDirectory(juce::File& current, const juce::File& userFolder)
     : directory (current),

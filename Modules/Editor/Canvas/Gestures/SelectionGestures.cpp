@@ -1,17 +1,9 @@
-module;
-
-#include <array>
-#include <cstddef>
-#include <functional>
-#include <span>
-#include <utility>
-#include <vector>
-
 module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import SequenceTree.Standard;
 
 void SelectionGestures::copySelection()
 {

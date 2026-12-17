@@ -1,11 +1,6 @@
-module;
-
-#include <array>
-#include <cstdint>
-#include <string_view>
-#include <utility>
-
 export module SequenceTree.Core:ScriptDeclarations;
+
+import SequenceTree.Standard;
 
 /*
     ScriptDeclarations describes the Luau environment available to traversal scripts.

@@ -2,15 +2,9 @@ module;
 
 #include "lua.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <memory>
-#include <optional>
-#include <ranges>
-#include <span>
-#include <vector>
-
 module SequenceTree.Core;
+
+import SequenceTree.Standard;
 
 void TraversalLogic::reset(int root, const TraversalInfo::Settings& newTraversal) noexcept [[clang::nonblocking]]
 {

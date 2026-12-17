@@ -1,12 +1,7 @@
-module;
-
-#include <functional>
-#include <set>
-#include <vector>
-
 export module SequenceTree.Editor:RuleTreeView;
 
 import SequenceTree.Interface;
+import SequenceTree.Standard;
 
 import :RuleReorderGestures;
 

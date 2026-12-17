@@ -1,9 +1,6 @@
-module;
-
-#include <array>
-#include <cstddef>
-
 export module SequenceTree.Core:NodeInfo;
+
+import SequenceTree.Standard;
 
 import :EnumArray;
 

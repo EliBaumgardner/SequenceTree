@@ -1,11 +1,8 @@
-module;
-
-#include <cstddef>
-
 export module SequenceTree.Processor:ScriptReporter;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
+import SequenceTree.Standard;
 
 import :AudioUIBridge;
 
