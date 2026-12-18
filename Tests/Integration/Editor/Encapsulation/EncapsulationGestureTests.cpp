@@ -6,7 +6,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("two span clicks in one tree group the nodes from the first to the second, and a click on the group dissolves it", "[gestures][encapsulation]")
 {

@@ -7,7 +7,7 @@ export module SequenceTree.Plugin:SequenceTreePlugin;
 
 import SequenceTree.Core;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     SequenceTreePlugin is the object the host creates through createPluginFilter: the processor

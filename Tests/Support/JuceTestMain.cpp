@@ -4,7 +4,7 @@
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 int main(int argc, char* argv[])
 {

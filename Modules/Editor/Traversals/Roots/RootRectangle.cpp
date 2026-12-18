@@ -2,7 +2,7 @@ module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 static constexpr int traversalRefListLength = 24;
 

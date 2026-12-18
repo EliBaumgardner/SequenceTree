@@ -11,7 +11,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 static const char* const printingRule = "local Walk = {}\n"
                                         "function Walk.main(self)\n"

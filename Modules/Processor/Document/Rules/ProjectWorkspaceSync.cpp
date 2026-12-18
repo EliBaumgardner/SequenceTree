@@ -5,7 +5,7 @@ module;
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 ProjectWorkspaceSync::ProjectWorkspaceSync(TraversalRuleState& ruleState, juce::UndoManager& undo, juce::ValueTree patchTree, juce::File folder)
     : traversalRuleState(ruleState),

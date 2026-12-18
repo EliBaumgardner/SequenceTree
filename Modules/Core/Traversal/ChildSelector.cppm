@@ -1,6 +1,6 @@
 export module SequenceTree.Core:ChildSelector;
 
-import SequenceTree.Standard;
+import std;
 
 import :GraphSnapshot;
 import :NodeStateTable;

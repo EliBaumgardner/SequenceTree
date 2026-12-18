@@ -5,7 +5,7 @@
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("recolouring a node colours its descendants, is inherited by new children, and undoes as one step", "[graph][colour]")
 {

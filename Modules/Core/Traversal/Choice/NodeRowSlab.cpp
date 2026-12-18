@@ -4,7 +4,7 @@ module;
 
 module SequenceTree.Core;
 
-import SequenceTree.Standard;
+import std;
 
 NodeRowSlab::NodeRowSlab(int capacity)
 {

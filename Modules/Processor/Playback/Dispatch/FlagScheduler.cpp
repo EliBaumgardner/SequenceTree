@@ -2,7 +2,7 @@ module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 FlagScheduler::FlagScheduler(TraversalDispatcher& owner, AudioUIBridge& bridgeRef)
     : dispatcher(owner),

@@ -11,7 +11,7 @@ export module SequenceTree.Editor:PluginEditor;
 
 import SequenceTree.Core;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 import :DroppedNotesWarning;
 import :EditorCommandManager;

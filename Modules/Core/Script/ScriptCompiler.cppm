@@ -1,6 +1,6 @@
 export module SequenceTree.Core:ScriptCompiler;
 
-import SequenceTree.Standard;
+import std;
 
 import :ScriptProgram;
 

@@ -5,7 +5,7 @@
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the error log lists every compile error of a rule with its place and the rule's name", "[editor][rules][errorlog]")
 {

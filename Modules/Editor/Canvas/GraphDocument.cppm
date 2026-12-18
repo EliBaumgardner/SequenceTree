@@ -3,7 +3,7 @@ export module SequenceTree.Editor:GraphDocument;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     GraphDocument translates canvas edits into changes to the saved GraphState. The graph editor

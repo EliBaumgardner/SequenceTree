@@ -1,6 +1,6 @@
 export module SequenceTree.Core:GraphSnapshot;
 
-import SequenceTree.Standard;
+import std;
 
 import :ArrowInfo;
 import :NodeInfo;

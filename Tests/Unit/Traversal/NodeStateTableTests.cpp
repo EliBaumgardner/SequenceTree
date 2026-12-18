@@ -2,7 +2,7 @@
 
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("every row of the state table holds its own value when the ids are far apart and every row is taken", "[state]")
 {

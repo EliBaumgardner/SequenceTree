@@ -2,7 +2,7 @@ export module SequenceTree.Processor:TraversalState;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     TraversalState stores the playback settings for each traversal in GraphState. A traversal

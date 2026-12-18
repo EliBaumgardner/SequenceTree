@@ -1,6 +1,6 @@
 export module SequenceTree.Core:ArrowInfo;
 
-import SequenceTree.Standard;
+import std;
 
 import :NodeInfo;
 

@@ -2,7 +2,7 @@ module SequenceTree.Editor:OrnamentNode;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 import :Node;
 

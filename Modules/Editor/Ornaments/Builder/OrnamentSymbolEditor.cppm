@@ -2,7 +2,7 @@ export module SequenceTree.Editor:OrnamentSymbolEditor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     OrnamentSymbolEditor lets the user draw the symbol that identifies an ornament above a graph

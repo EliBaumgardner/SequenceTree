@@ -5,7 +5,7 @@
 
 import SequenceTree.Core;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 static const char* const markedSource = "local Traversal = {}\n"
                                         "function Traversal.initShared(shared) shared.marker = 3 end\n"

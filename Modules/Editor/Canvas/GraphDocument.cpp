@@ -3,7 +3,7 @@ module SequenceTree.Editor;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 GraphDocument::GraphDocument(GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree canvasSettings)
     : ArsNovaUI::CanvasDocument(graphState.nodeMap, undoManager),

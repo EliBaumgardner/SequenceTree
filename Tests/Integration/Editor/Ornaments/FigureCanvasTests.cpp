@@ -10,7 +10,7 @@
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the figure canvas shows one chain, grows only from its last node and marks the host", "[canvas][ornament]")
 {

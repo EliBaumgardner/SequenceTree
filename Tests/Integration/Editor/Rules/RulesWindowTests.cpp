@@ -11,7 +11,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the rules window shows a rule's source when it is changed from outside the window", "[editor][rules]")
 {

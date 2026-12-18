@@ -1,6 +1,6 @@
 export module SequenceTree.Core:TraversalRule;
 
-import SequenceTree.Standard;
+import std;
 
 import :GraphSnapshot;
 import :NodeStateTable;

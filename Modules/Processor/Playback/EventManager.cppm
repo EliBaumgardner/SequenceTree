@@ -2,7 +2,7 @@ export module SequenceTree.Processor:EventManager;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 import :AudioUIBridge;
 import :NoteScheduler;

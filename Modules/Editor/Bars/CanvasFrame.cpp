@@ -3,7 +3,7 @@ module SequenceTree.Editor;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 CanvasFrame::CanvasFrame(NodeCanvas& nodeCanvas, juce::Component& menuArea, juce::Component& titleBar, juce::Component& bottomBar)
     : nodeCanvas(nodeCanvas),

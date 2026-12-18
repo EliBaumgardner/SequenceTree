@@ -1,7 +1,7 @@
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 void UnsavedChanges::setHasChanges(bool changed)
 {

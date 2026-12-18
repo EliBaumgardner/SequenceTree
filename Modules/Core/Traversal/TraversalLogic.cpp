@@ -4,7 +4,7 @@ module;
 
 module SequenceTree.Core;
 
-import SequenceTree.Standard;
+import std;
 
 void TraversalLogic::reset(int root, const TraversalInfo::Settings& newTraversal) noexcept [[clang::nonblocking]]
 {

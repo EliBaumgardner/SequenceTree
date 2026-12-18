@@ -2,7 +2,7 @@ module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 OrnamentLibrarySection::OrnamentLibrarySection(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree library, juce::UndoManager& undoManager)
     : library           (library),

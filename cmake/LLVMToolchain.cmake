@@ -4,11 +4,17 @@
 # compiled with upstream LLVM. The root CMakeLists.txt uses this file unless another toolchain file
 # is given. LLVM_ROOT points at a different LLVM install than Homebrew's.
 #
-# The plugin still runs against the C++ library macOS ships (/usr/lib/libc++.1.dylib), so it is
-# compiled against that library's headers from the SDK, not against the newer ones LLVM brings. The
-# linker is the system's, named outright so that no other ld on PATH is picked up. The archiver is
-# LLVM's, named outright too: a Release build links with LTO, and an archive of LLVM bitcode written
-# by another ar on PATH (a GNU ar writes a symbol table the system linker cannot read) fails to link.
+# The plugin is compiled against LLVM's own C++ library headers and still runs against the C++
+# library macOS ships (/usr/lib/libc++.1.dylib). The headers mark what each macOS release's library
+# has, so naming something the deployment target's library lacks fails to compile, never at run
+# time. LLVM also brings the std module's source, which the SDK does not;
+# CMAKE_CXX_STDLIB_MODULES_JSON names the file that says where it is, and the root CMakeLists.txt
+# builds the module from it.
+#
+# The linker is the system's, named outright so that no other ld on PATH is picked up. The archiver
+# is LLVM's, named outright too: a Release build links with LTO, and an archive of LLVM bitcode
+# written by another ar on PATH (a GNU ar writes a symbol table the system linker cannot read) fails
+# to link.
 
 if(NOT DEFINED LLVM_ROOT)
     set(LLVM_ROOT /opt/homebrew/opt/llvm)
@@ -25,10 +31,7 @@ set(CMAKE_RANLIB ${LLVM_ROOT}/bin/llvm-ranlib CACHE FILEPATH "Index writer for t
 execute_process(COMMAND xcrun --show-sdk-path OUTPUT_VARIABLE sdk_path OUTPUT_STRIP_TRAILING_WHITESPACE)
 set(CMAKE_OSX_SYSROOT ${sdk_path} CACHE PATH "macOS SDK the plugin is built against")
 
-set(system_cxx_headers "-nostdinc++ -isystem ${sdk_path}/usr/include/c++/v1")
-
-set(CMAKE_CXX_FLAGS_INIT    ${system_cxx_headers})
-set(CMAKE_OBJCXX_FLAGS_INIT ${system_cxx_headers})
+set(CMAKE_CXX_STDLIB_MODULES_JSON ${LLVM_ROOT}/lib/c++/libc++.modules.json)
 
 set(CMAKE_EXE_LINKER_FLAGS_INIT    "--ld-path=/usr/bin/ld")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "--ld-path=/usr/bin/ld")

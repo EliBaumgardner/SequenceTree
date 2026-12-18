@@ -2,7 +2,7 @@ module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 void Clipboard::copy(std::span<const int> selectedIds)
 {

@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import SequenceTree.Standard;
+import std;
 
 NodeRowMap::NodeRowMap()
     : keys    (keyCapacity, emptyKey),

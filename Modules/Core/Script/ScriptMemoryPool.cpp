@@ -8,7 +8,7 @@ module;
 
 module SequenceTree.Core;
 
-import SequenceTree.Standard;
+import std;
 
 ScriptMemoryPool::ScriptMemoryPool()
     : memory(std::make_unique<std::byte[]>(poolBytes))

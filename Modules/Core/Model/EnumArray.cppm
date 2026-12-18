@@ -1,6 +1,6 @@
 export module SequenceTree.Core:EnumArray;
 
-import SequenceTree.Standard;
+import std;
 
 /*
     EnumArray gives each value of a scoped enum its own entry in a fixed table. The enum

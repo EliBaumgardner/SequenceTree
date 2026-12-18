@@ -13,7 +13,7 @@ import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("leaving Paint or closing its controller stops a held brush", "[editor][paint]")
 {

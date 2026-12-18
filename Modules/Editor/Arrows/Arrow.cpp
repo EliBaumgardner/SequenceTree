@@ -3,7 +3,7 @@ module SequenceTree.Editor;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 Arrow::Arrow(ArsNovaUI::CanvasNode* startNode, ArsNovaUI::CanvasNode* endNode, juce::UndoManager& undoManager)
     : ArsNovaUI::CanvasArrow(startNode, endNode, undoManager)

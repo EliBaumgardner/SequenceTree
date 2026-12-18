@@ -5,7 +5,7 @@ import SequenceTree.Editor;
 import SequenceTree.Interface;
 import SequenceTree.Plugin;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 const std::array<EditorFormat, 3> editorFormats { {
     { "Standalone", juce::AudioProcessor::wrapperType_Standalone },

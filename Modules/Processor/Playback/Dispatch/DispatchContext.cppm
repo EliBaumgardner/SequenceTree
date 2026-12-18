@@ -2,7 +2,7 @@ export module SequenceTree.Processor:DispatchContext;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     DispatchContext gives the playback schedulers the graph, running traversals, timing settings

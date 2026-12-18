@@ -4,7 +4,7 @@ module;
 
 export module SequenceTree.Core:ScriptProgram;
 
-import SequenceTree.Standard;
+import std;
 
 import :ScriptMemoryPool;
 

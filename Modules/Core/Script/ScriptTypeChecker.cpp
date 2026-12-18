@@ -13,7 +13,7 @@ module;
 
 module SequenceTree.Core;
 
-import SequenceTree.Standard;
+import std;
 
 import :ScriptDiagnostics;
 import :ScriptTypeChecker;

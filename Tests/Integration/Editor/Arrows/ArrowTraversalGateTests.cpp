@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the arrow traversal gate shows a switch for every traversal in the graph", "[arrows]")
 {

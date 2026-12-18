@@ -2,7 +2,7 @@ export module SequenceTree.Processor:TraversalStepper;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 import :DispatchContext;
 import :ScriptReporter;

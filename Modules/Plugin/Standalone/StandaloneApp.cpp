@@ -8,7 +8,7 @@
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 StandaloneApp::StandaloneApp()
 {

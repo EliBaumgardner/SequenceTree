@@ -1,6 +1,6 @@
 export module SequenceTree.Core:TraversalPool;
 
-import SequenceTree.Standard;
+import std;
 
 import :TraversalLogic;
 

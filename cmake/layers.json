@@ -24,8 +24,7 @@
     ["Core/Traversal"],
     ["Core/Script"],
     ["Core", "Core/Traversal/Choice"],
-    ["Core/Model"],
-    ["Libraries/Standard"]
+    ["Core/Model"]
   ],
   "external": {
     "Core": {

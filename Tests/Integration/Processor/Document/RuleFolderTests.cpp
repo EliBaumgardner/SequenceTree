@@ -4,7 +4,7 @@
 
 import SequenceTree.Core;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("Removing a rule folder removes the folders and rules inside it but keeps the live rule", "[rules]")
 {

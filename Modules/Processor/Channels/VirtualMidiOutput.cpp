@@ -6,7 +6,7 @@ module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 VirtualMidiOutput::VirtualMidiOutput()
     : juce::Thread(JucePlugin_Name " MIDI port")

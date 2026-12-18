@@ -2,7 +2,7 @@
 
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("a negative probability walks like a probability of 0, as a node traversal and as a modulator walk", "[traversal][parity][probability]")
 {

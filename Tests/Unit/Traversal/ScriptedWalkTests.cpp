@@ -2,7 +2,7 @@
 
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the default script leaves every walk to the built-in traversal", "[traversal][script]")
 {

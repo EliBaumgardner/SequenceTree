@@ -7,7 +7,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("traversals typed on a root reach the saved document without playing", "[gestures][roots]")
 {

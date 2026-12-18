@@ -9,7 +9,7 @@ module;
 module SequenceTree.Processor;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 #if JUCE_DEBUG && ! JUCE_WINDOWS
 static constexpr bool portListensInThisBuild = true;

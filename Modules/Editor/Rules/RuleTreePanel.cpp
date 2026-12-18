@@ -5,7 +5,7 @@ module;
 module SequenceTree.Editor;
 
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 RuleTreePanel::RuleTreePanel(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : treeView(traversalRuleState, undoManager)

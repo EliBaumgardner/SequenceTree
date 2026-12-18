@@ -1,6 +1,6 @@
 export module SequenceTree.Core:NodeRowSlab;
 
-import SequenceTree.Standard;
+import std;
 
 import :EnumArray;
 

@@ -2,7 +2,7 @@
 
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("a chain plays in order and loops back to the root", "[traversal]")
 {

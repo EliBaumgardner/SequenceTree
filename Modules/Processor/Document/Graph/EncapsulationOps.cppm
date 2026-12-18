@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:EncapsulationOps;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     EncapsulationOps manages groups in GraphState. Each group records its members in order and

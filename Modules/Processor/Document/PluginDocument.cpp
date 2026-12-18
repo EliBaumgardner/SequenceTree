@@ -2,7 +2,7 @@ module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 juce::File PluginDocument::musicFolder        = juce::File::getSpecialLocation(juce::File::userMusicDirectory);
 juce::File PluginDocument::applicationSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support");

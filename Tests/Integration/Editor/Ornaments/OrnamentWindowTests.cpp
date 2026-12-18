@@ -7,7 +7,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the ornament window keeps undo and redo without forwarding edits to the main graph", "[editor][commands]")
 {

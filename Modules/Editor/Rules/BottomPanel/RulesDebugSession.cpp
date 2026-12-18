@@ -2,7 +2,7 @@ module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 void RulesDebugSession::remember(std::uint64_t generation, int ruleId)
 {

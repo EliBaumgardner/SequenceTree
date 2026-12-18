@@ -2,7 +2,7 @@
 
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
 {

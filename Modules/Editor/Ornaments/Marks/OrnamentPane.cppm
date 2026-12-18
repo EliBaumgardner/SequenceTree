@@ -2,7 +2,7 @@ export module SequenceTree.Editor:OrnamentPane;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     OrnamentPane is the ornament button on BottomBar. The button displays the active ornament's

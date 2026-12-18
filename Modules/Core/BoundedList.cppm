@@ -4,7 +4,7 @@ module;
 
 export module SequenceTree.Core:BoundedList;
 
-import SequenceTree.Standard;
+import std;
 
 /*
     BoundedList reserves storage before playback so the audio thread can add items without

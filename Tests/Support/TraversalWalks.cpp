@@ -1,7 +1,7 @@
 module SequenceTree.CoreTestSupport;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script)
 {

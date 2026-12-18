@@ -2,7 +2,7 @@ export module SequenceTree.Processor:TraversalDispatcher;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 import :AudioUIBridge;
 import :ChordScheduler;

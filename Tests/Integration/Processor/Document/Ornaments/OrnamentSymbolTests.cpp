@@ -6,7 +6,7 @@
 
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[ornament]")
 {

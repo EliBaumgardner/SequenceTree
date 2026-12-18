@@ -4,7 +4,7 @@ module;
 
 module SequenceTree.Core:ScriptDiagnostics;
 
-import SequenceTree.Standard;
+import std;
 
 import :ScriptCompiler;
 

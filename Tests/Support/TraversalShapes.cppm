@@ -1,7 +1,7 @@
 export module SequenceTree.CoreTestSupport:TraversalShapes;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 /*
     Traversal tests use these small GraphSnapshot::NodeMap examples to exercise one path choice at

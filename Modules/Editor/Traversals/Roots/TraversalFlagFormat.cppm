@@ -2,7 +2,7 @@ export module SequenceTree.Editor:TraversalFlagFormat;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 /*
     TraversalFlagFormat converts between traversal identifiers and the text used by RootNode,

@@ -2,7 +2,7 @@ module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 ProjectTerminalPane::ProjectTerminalPane(ProjectWorkspaceSync& workspace, ArsNovaUI::TerminalSession& terminalSession)
     : session      (terminalSession),

@@ -7,7 +7,7 @@ module SequenceTree.ProcessorTestSupport;
 import SequenceTree.Core;
 import SequenceTree.Libraries;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 int createRoot(GraphState& graph, int x, int y)
 {

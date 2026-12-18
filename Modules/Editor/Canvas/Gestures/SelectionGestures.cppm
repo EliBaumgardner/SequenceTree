@@ -2,7 +2,7 @@ export module SequenceTree.Editor:SelectionGestures;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     SelectionGestures applies graph editing commands to the nodes selected on NodeCanvas.

@@ -1,7 +1,7 @@
 module SequenceTree.CoreTestSupport;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds)
 {

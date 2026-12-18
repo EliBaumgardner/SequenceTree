@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:StateCopy;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     StateCopy lets a plugin host request a save from a thread that cannot read the editable

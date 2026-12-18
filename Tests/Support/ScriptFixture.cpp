@@ -5,7 +5,7 @@ module;
 module SequenceTree.CoreTestSupport;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 std::string scriptWith(const std::string& body)
 {

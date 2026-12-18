@@ -3,7 +3,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 struct PortListener : juce::MidiInputCallback
 {

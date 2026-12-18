@@ -3,7 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the lock-free formatter writes what the C library writes, for every format Luau uses", "[script][format]")
 {

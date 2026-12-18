@@ -19,7 +19,6 @@ import ctypes
 import json
 import os
 from pathlib import Path
-import re
 import shlex
 import subprocess
 import sys
@@ -36,12 +35,6 @@ LIBCLANG_CANDIDATES = [
 ]
 DEBUG_DEFINES = ["-DDEBUG=1", "-D_DEBUG=1"]
 RELEASE_DEFINES = ["-DNDEBUG=1", "-D_NDEBUG=1", "-DNDEBUG"]
-STANDARD_ALWAYS = {
-    "operator==", "operator!=", "operator<", "operator>", "operator<=", "operator>=", "operator<=>", "operator+",
-    "operator-", "type_info", "initializer_list", "strong_ordering", "weak_ordering", "partial_ordering",
-    "tuple_size", "tuple_element", "get", "align_val_t",
-}
-STANDARD_USE = re.compile(r"\bstd((?:::[A-Za-z_]\w*)+)")
 PLATFORM_FILE_MARKERS = ("/native/", "_mac", "_ios", "_android", "_linux", "_windows", "_win32", "_bsd", "_wasm")
 EXPORTED_KINDS = {
     cindex.CursorKind.CLASS_DECL,
@@ -58,42 +51,7 @@ EXPORTED_KINDS = {
     cindex.CursorKind.CONCEPT_DECL,
 }
 
-STANDARD_HEADERS = [
-    "algorithm", "array", "atomic", "bit", "charconv", "chrono", "cmath", "compare", "concepts",
-    "cstddef", "cstdint", "cstdio", "cstdlib", "cstring", "deque", "exception", "functional",
-    "initializer_list", "iterator", "latch", "limits", "map", "memory", "new", "optional", "ranges", "set",
-    "span", "sstream", "string", "string_view", "thread", "type_traits", "typeinfo", "unordered_map",
-    "unordered_set", "utility", "vector",
-]
-
 LIBRARIES = {
-    "SequenceTree.Standard": {
-        "path": "Libraries/Standard/Standard.cppm",
-        "unit": "Modules/Core/Core.cppm",
-        "imports": [],
-        "headers": [f"<{header}>" for header in STANDARD_HEADERS],
-        "sources": ["c++/v1/"],
-        "namespaces": ["std"],
-        "standardLibrary": True,
-        "globals": ["operator new", "operator delete", "operator new[]", "operator delete[]"],
-        "libraryOnly": [
-            ("__GLIBCXX__", "__gnu_cxx", ["operator==", "operator<=>", "operator+", "operator-"]),
-            ("_LIBCPP_VERSION", "std::ranges", ["operator|"]),
-        ],
-        "overview": [
-            "SequenceTree.Standard exports the C++ standard library names SequenceTree's code names, "
-            "so a unit imports this module instead of including their headers. A name declared in an "
-            "imported module's global module fragment is never visible to the importer, so without "
-            "it every unit would repeat its own standard includes. Macros never cross an import: a "
-            "unit that uses assert or a locale category still includes <cassert> or <clocale>.",
-            "cmake/GenerateLibraryModules.py writes this file from the std:: names in Modules/ and "
-            "Tests/, checked against the C++ library headers the build uses. It exports only those "
-            "names, because every standard library declares the names the code compiles against "
-            "but each one declares different extras. Run it again after code names a standard name "
-            "it did not use before, and add the name's header to STANDARD_HEADERS if it is new, "
-            "rather than editing the names here.",
-        ],
-    },
     "SequenceTree.Libraries": {
         "path": "Libraries/Libraries.cppm",
         "unit": "Modules/Processor/PluginProcessor.cppm",
@@ -185,12 +143,9 @@ def configurations(arguments):
 
 
 def shared_names(headers, spec, arguments):
-    found = [namespace_names(headers, spec, configuration) for configuration in configurations(arguments)]
-    (names, aliases), (other, other_aliases) = found
+    names, other = [namespace_names(headers, spec, configuration) for configuration in configurations(arguments)]
     shared = {scope: group & other.get(scope, set()) for scope, group in names.items()}
-    shared_aliases = {scope: {name: target for name, target in group.items() if other_aliases.get(scope, {}).get(name) == target}
-                      for scope, group in aliases.items()}
-    return {scope: group for scope, group in shared.items() if group}, shared_aliases
+    return {scope: group for scope, group in shared.items() if group}
 
 
 def editor_headers(library):
@@ -220,30 +175,18 @@ def exportable(cursor):
     return True
 
 
-def variable_template(cursor):
-    first = next(cursor.get_tokens(), None)
-    return cursor.kind == cindex.CursorKind.UNEXPOSED_DECL and first is not None and first.spelling == "template"
-
-
-def collect(cursor, sources, scope, found, kinds):
-    names, internal, aliases = found
+def collect(cursor, sources, scope, found):
+    names, internal = found
     for child in cursor.get_children():
-        if child.kind == cindex.CursorKind.NAMESPACE_ALIAS and cindex.CursorKind.NAMESPACE_ALIAS in kinds:
-            if not child.spelling.startswith("_") and from_sources(child, sources):
-                target = [token.spelling for token in child.get_tokens()][3:]
-                aliases.setdefault(scope, {})[child.spelling] = "".join(target).rstrip(";")
-            continue
         if child.kind == cindex.CursorKind.NAMESPACE:
             if inline_namespace(child):
-                collect(child, sources, scope, found, kinds)
+                collect(child, sources, scope, found)
             elif child.spelling and not child.spelling.startswith(("(", "_")):
-                collect(child, sources, scope + (child.spelling,), found, kinds)
+                collect(child, sources, scope + (child.spelling,), found)
             continue
         if child.linkage == cindex.LinkageKind.INTERNAL:
             internal.add((scope, child.spelling))
-        if child.kind not in kinds or child.spelling.startswith("_") or not from_sources(child, sources):
-            continue
-        if child.kind == cindex.CursorKind.UNEXPOSED_DECL and not variable_template(child):
+        if child.kind not in EXPORTED_KINDS or child.spelling.startswith("_") or not from_sources(child, sources):
             continue
         if child.semantic_parent is not None and child.semantic_parent.spelling != cursor.spelling:
             continue
@@ -269,54 +212,14 @@ def namespace_names(headers, spec, arguments):
         raise SystemExit("\n".join(str(error) for error in errors[:20]))
     names = {}
     internal = set()
-    aliases = {}
-    standard = {cindex.CursorKind.USING_DECLARATION, cindex.CursorKind.UNEXPOSED_DECL, cindex.CursorKind.NAMESPACE_ALIAS}
-    kinds = EXPORTED_KINDS | (standard if spec.get("standardLibrary") else set())
     for child in unit.cursor.get_children():
         if child.kind == cindex.CursorKind.NAMESPACE and child.spelling in spec["namespaces"]:
-            collect(child, spec["sources"], (child.spelling,), (names, internal, aliases), kinds)
+            collect(child, spec["sources"], (child.spelling,), (names, internal))
     kept = {scope: {name for name in group if (scope, name) not in internal} for scope, group in names.items()}
-    return {scope: group for scope, group in kept.items() if group}, aliases
+    return {scope: group for scope, group in kept.items() if group}
 
 
-def namespace_scope(names, aliases, scope, part):
-    if part in aliases.get(scope, {}):
-        return scope + tuple(aliases[scope][part].split("::"))
-    inner = scope + (part,)
-    if any(known[:len(inner)] == inner for known in names):
-        return inner
-    return None
-
-
-def used_names(names, aliases, roots):
-    used = {("std",): STANDARD_ALWAYS & names[("std",)]}
-    kept = {}
-    missing = set()
-    for root in roots:
-        for path in sorted(root.rglob("*")):
-            if path.suffix not in (".cpp", ".cppm", ".h") or "Libraries" in path.relative_to(ROOT).parts[:2]:
-                continue
-            for match in STANDARD_USE.finditer(path.read_text(encoding="utf-8")):
-                scope = ("std",)
-                for part in match.group(1).split("::")[1:]:
-                    inner = namespace_scope(names, aliases, scope, part)
-                    if inner is None:
-                        break
-                    if part in aliases.get(scope, {}):
-                        kept.setdefault(scope, {})[part] = aliases[scope][part]
-                    scope = inner
-                else:
-                    continue
-                if part in names.get(scope, ()):
-                    used.setdefault(scope, set()).add(part)
-                else:
-                    missing.add("::".join(scope + (part,)))
-    if missing:
-        raise SystemExit("Not declared by STANDARD_HEADERS: " + ", ".join(sorted(missing)))
-    return used, kept
-
-
-def render(module, spec, headers, names, aliases):
+def render(module, spec, headers, names):
     lines = ["module;", ""]
     lines += [f"#include {header}" for header in headers]
     lines += ["", f"export module {module};", ""]
@@ -329,19 +232,12 @@ def render(module, spec, headers, names, aliases):
             overview.append("")
         overview += textwrap.wrap(paragraph, 92, initial_indent="    ", subsequent_indent="    ")
     lines += ["/*", *overview, "*/", ""]
-    if spec.get("globals"):
-        lines += ["export", "{", *[f"using ::{name};" for name in spec["globals"]], "}", ""]
-    for scope in sorted(set(names) | set(aliases)):
+    for scope in sorted(names):
         lines.append(f"export namespace {'::'.join(scope)}")
         lines.append("{")
         qualified = "::".join(scope)
-        lines += [f"using {qualified}::{name};" for name in sorted(names.get(scope, ()))]
-        lines += [f"namespace {name} = {target};" for name, target in sorted(aliases.get(scope, {}).items())]
+        lines += [f"using {qualified}::{name};" for name in sorted(names[scope])]
         lines += ["}", ""]
-    for macro, namespace, members in spec.get("libraryOnly", []):
-        lines += [f"#if defined({macro})", f"export namespace {namespace}", "{"]
-        lines += [f"using {namespace}::{name};" for name in members]
-        lines += ["}", "#endif", ""]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -358,10 +254,8 @@ def main():
     for module, spec in LIBRARIES.items():
         arguments = compile_arguments(args.build_dir, spec["unit"])
         headers = editor_headers(args.arsnovaui) if spec["headers"] == "editor" else spec["headers"]
-        names, aliases = shared_names(headers, spec, arguments)
-        if spec.get("standardLibrary"):
-            names, aliases = used_names(names, aliases, [ROOT / "Modules", ROOT / "Tests"])
-        text = render(module, spec, headers, names, aliases)
+        names = shared_names(headers, spec, arguments)
+        text = render(module, spec, headers, names)
         target = args.output_dir / spec["path"]
         if args.check:
             if not target.is_file() or target.read_text(encoding="utf-8") != text:

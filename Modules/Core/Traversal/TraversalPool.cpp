@@ -4,7 +4,7 @@ module;
 
 module SequenceTree.Core;
 
-import SequenceTree.Standard;
+import std;
 
 TraversalPool::TraversalPool(int capacity, int rowCapacity, int scriptSlotBase)
     : nodeStateRows(rowCapacity),

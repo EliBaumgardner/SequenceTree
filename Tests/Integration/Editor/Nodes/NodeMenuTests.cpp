@@ -6,7 +6,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("a node menu stops listening for node selection when it is destroyed", "[editor][menu]")
 {

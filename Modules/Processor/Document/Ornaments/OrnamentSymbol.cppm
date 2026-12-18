@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:OrnamentSymbol;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     OrnamentSymbol stores the drawing that identifies an ornament on the graph.

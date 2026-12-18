@@ -4,7 +4,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     Editor tests use EditorFormat to choose the plugin format and visibleWorldOrigin to place test

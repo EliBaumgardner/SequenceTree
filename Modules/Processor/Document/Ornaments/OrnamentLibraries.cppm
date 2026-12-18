@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:OrnamentLibraries;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 import :ValueTreeIdentifiers;
 

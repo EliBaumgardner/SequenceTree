@@ -2,7 +2,7 @@ export module SequenceTree.Processor:TraversalDisplay;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 import :AudioUIBridge;
 import :NoteDispatch;

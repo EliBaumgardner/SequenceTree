@@ -3,7 +3,7 @@ module SequenceTree.Editor;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 BindPane::BindPane(juce::ValueTree canvasSettings, juce::UndoManager& undoManager)
     : canvasSettings(canvasSettings),

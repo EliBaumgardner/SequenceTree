@@ -2,7 +2,7 @@ module SequenceTree.Processor;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 static void tryAppend(auto& buffer, const auto& entry) noexcept [[clang::nonblocking]]
 {

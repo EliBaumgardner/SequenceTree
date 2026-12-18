@@ -7,7 +7,7 @@ module SequenceTree.Plugin;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 juce::AudioProcessorEditor* SequenceTreePlugin::createEditor()
 {

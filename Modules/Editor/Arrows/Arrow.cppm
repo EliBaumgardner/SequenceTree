@@ -7,7 +7,7 @@ export module SequenceTree.Editor:Arrow;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     Arrow draws a connection between nodes or an arrow with a free end. ArrowInfo::Settings

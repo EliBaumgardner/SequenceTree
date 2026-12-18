@@ -2,7 +2,7 @@ module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 OrnamentSelectionPanel::OrnamentSelectionPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::UndoManager& undoManager)
     : resizer           (ArsNovaUI::PanelResizer::Edge::Left),

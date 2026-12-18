@@ -1,6 +1,6 @@
 module SequenceTree.Core;
 
-import SequenceTree.Standard;
+import std;
 
 void WeightedPick::tally(int countLimit, int probability) noexcept [[clang::nonblocking]]
 {

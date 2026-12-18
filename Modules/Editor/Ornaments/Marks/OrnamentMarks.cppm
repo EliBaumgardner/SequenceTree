@@ -3,7 +3,7 @@ export module SequenceTree.Editor:OrnamentMarks;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 import :Node;
 import :OrnamentMarkView;

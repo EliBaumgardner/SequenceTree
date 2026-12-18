@@ -4,7 +4,7 @@ module;
 
 export module SequenceTree.Core:ScriptRun;
 
-import SequenceTree.Standard;
+import std;
 
 import :ScriptFault;
 import :ScriptProgram;

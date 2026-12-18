@@ -1,6 +1,6 @@
 export module SequenceTree.Core:ScriptFault;
 
-import SequenceTree.Standard;
+import std;
 
 /*
     ScriptFault records why a traversal script stopped and which functions and source lines led to

@@ -1,7 +1,7 @@
 export module SequenceTree.CoreTestSupport:TraversalWalks;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 /*
     Traversal tests use walkPrimary, walkModulator and walkPreview to collect the node identifiers

@@ -4,7 +4,7 @@ module;
 
 export module SequenceTree.Core:ScriptMemoryPool;
 
-import SequenceTree.Standard;
+import std;
 
 /*
     ScriptMemoryPool supplies the memory for one ScriptProgram. The compiler reserves the storage

@@ -1,7 +1,7 @@
 export module SequenceTree.Editor:OrnamentCanvas;
 
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 import :NodeArrowCanvas;
 

@@ -5,7 +5,7 @@ module;
 
 module SequenceTree.Core:ScriptTypeChecker;
 
-import SequenceTree.Standard;
+import std;
 
 import :ScriptCompiler;
 

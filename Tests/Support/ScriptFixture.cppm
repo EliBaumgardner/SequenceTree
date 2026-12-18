@@ -1,7 +1,7 @@
 export module SequenceTree.CoreTestSupport:ScriptFixture;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 /*
     ScriptFixture supplies a small graph and the traversal state needed to call a compiled Luau

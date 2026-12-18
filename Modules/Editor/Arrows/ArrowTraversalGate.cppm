@@ -3,7 +3,7 @@ export module SequenceTree.Editor:ArrowTraversalGate;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     ArrowTraversalGate lets the user choose which traversals can follow one arrow. ArrowMenu opens

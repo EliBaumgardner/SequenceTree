@@ -2,7 +2,7 @@ module SequenceTree.Editor;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 PaintSettingsPane::PaintSettingsPane(PaintToolSettings& settings)
     : settings(settings)

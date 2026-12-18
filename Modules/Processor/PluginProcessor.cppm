@@ -5,7 +5,7 @@ module;
 export module SequenceTree.Processor:PluginProcessor;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 import :AudioSnapshotPublisher;
 import :HostTestPort;

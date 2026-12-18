@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:BridgeCommands;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 /*
     BridgeCommands defines the messages that playback sends through AudioUIBridge.

@@ -5,7 +5,7 @@
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("removing an encapsulator removes its members and every link to them", "[graph][encapsulation]")
 {

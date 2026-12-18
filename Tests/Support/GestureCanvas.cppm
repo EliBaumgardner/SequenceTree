@@ -4,7 +4,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     GestureCanvas connects NodeCanvas and NodeController to a real processor document without

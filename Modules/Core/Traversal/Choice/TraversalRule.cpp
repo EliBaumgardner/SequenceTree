@@ -1,6 +1,6 @@
 module SequenceTree.Core;
 
-import SequenceTree.Standard;
+import std;
 
 const GraphSnapshot::Node* RuleContext::eligibleChild(int childId) const noexcept [[clang::nonblocking]]
 {

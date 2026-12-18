@@ -2,7 +2,7 @@ export module SequenceTree.Editor:Node;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 /*
     Node represents an editable graph node on NodeCanvas. Node::setDisplayMode chooses which

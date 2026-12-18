@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:ProjectWorkspaceSync;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 import :TraversalRuleState;
 import :WorkspaceDirectory;

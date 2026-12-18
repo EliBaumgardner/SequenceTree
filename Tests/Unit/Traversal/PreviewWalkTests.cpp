@@ -2,7 +2,7 @@
 
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("a preview at count N takes the child the live walk takes on its Nth visit", "[traversal][preview]")
 {

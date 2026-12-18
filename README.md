@@ -34,13 +34,21 @@ The user guide walks you through your first sequence.<sub>[1][guide]</sub> The s
 
 ## Building
 
-You need Git, the Xcode command line tools with a C++23 compiler, CMake 3.22 or later and Python 3.9 or later. Clone the repository with Git so you can fetch the five submodules.
+SequenceTree builds on macOS and Linux with LLVM's clang, CMake 3.28 or later, Ninja and Python 3.9 or later. Windows is unverified. Clone the repository with Git so you can fetch the five submodules.
 
 ```bash
 git clone https://github.com/EliBaumgardner/SequenceTree.git
 cd SequenceTree
 git submodule update --init
-cmake -S . -B cmake-build-release -DCMAKE_BUILD_TYPE=Release
+```
+
+### macOS
+
+Install the Xcode command line tools, then LLVM and Ninja from Homebrew. SequenceTree is written as C++ named modules, which CMake cannot build with Apple's own clang, so the build uses Homebrew's LLVM without further settings.
+
+```bash
+brew install llvm ninja
+cmake -S . -B cmake-build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build cmake-build-release --target SequenceTree_Standalone
 open cmake-build-release/SequenceTree_artefacts/Release/Standalone/SequenceTree.app
 ```
@@ -51,7 +59,24 @@ To install the AU and VST3 plugins, run the following command and rescan plugins
 cmake --build cmake-build-release --target SequenceTree_AU SequenceTree_VST3
 ```
 
-The development guide covers Debug builds and tests.<sub>[3][development]</sub> Windows and Linux builds are unverified.
+### Linux
+
+The Linux build covers SequenceTree's core, which holds the graph model, the traversal decisions and the Luau runtime, and its test suite. The app and the plugins are built on macOS for now. The commands are for Ubuntu 26.04 with clang 21 and its C++ library.
+
+```bash
+sudo apt-get install -y cmake python3 clang-21 clang-tools-21 libc++-21-dev libc++abi-21-dev ninja-build locales \
+  libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev \
+  libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+sudo locale-gen de_DE.UTF-8
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 \
+  -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=/usr/lib/llvm-21/bin/clang-scan-deps \
+  -DCMAKE_CXX_STDLIB_MODULES_JSON=/usr/lib/llvm-21/lib/libc++.modules.json \
+  -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++
+cmake --build build --target SequenceTree_Tests
+build/SequenceTree_Tests
+```
+
+The development guide covers Debug builds and tests, and explains the Linux options.<sub>[3][development]</sub>
 
 ## License
 

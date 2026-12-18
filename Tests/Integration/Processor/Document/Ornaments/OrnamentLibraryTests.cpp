@@ -5,7 +5,7 @@
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("an ornament is a draft until published, publishing writes it to its library on disk, and an edit leaves changes to publish", "[ornament]")
 {

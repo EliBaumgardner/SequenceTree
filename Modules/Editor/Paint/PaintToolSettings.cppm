@@ -6,7 +6,7 @@ export module SequenceTree.Editor:PaintToolSettings;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 import :ValueField;
 

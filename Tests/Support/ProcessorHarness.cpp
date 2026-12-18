@@ -7,7 +7,7 @@ module SequenceTree.ProcessorTestSupport;
 import SequenceTree.Core;
 import SequenceTree.Libraries;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 juce::Optional<juce::AudioPlayHead::PositionInfo> HostPlayHead::getPosition() const
 {

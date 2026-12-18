@@ -6,7 +6,7 @@ import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 template <typename ComponentType>
 static ComponentType* findComponentOfType(juce::Component& root)

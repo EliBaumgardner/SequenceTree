@@ -5,7 +5,7 @@ module;
 export module SequenceTree.Processor:CommandFifo;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     CommandFifo stores commands from one thread so a second thread can

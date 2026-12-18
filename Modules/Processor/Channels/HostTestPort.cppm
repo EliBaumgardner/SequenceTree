@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:HostTestPort;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     HostTestPort lets a local test program inspect a debug build of SequenceTree running inside a

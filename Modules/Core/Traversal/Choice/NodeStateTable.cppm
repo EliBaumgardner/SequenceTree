@@ -1,6 +1,6 @@
 export module SequenceTree.Core:NodeStateTable;
 
-import SequenceTree.Standard;
+import std;
 
 import :EnumArray;
 import :NodeRowSlab;

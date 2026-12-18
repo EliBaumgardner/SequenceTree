@@ -3,7 +3,7 @@ export module SequenceTree.Editor:RulesBottomPanel;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 import :ErrorLogPane;
 import :ProjectTerminalPane;

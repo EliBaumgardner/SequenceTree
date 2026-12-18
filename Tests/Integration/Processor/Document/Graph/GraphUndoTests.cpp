@@ -5,7 +5,7 @@
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("undo and redo keep the node index, parent links and published graph in step", "[graph][undo]")
 {

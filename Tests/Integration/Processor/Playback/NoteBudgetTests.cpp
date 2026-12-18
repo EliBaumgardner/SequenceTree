@@ -4,7 +4,7 @@
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("a note that finds every note slot taken raises the dropped-notes warning", "[playback]")
 {

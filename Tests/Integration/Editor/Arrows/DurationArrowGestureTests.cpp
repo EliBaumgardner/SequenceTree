@@ -7,7 +7,7 @@ import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("with Control held the duration arrow stays on the first arrow hovered until Control is lifted", "[gestures][duration]")
 {

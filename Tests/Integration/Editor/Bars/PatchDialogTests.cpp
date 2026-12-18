@@ -7,7 +7,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 static ArsNovaUI::IconButton* findDialogCloseButton()
 {

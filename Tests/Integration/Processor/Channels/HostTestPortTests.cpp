@@ -4,7 +4,7 @@
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("a state taken through the test port loads into another instance through it", "[graph][state]")
 {

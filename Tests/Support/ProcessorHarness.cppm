@@ -3,7 +3,7 @@ export module SequenceTree.ProcessorTestSupport:ProcessorHarness;
 import SequenceTree.Core;
 import SequenceTree.Libraries;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 /*
     HostedPlayback lets a test drive SequenceTreeAudioProcessor as a plugin host would.

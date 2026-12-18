@@ -11,7 +11,7 @@ import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 struct PlainCanvas : public NodeArrowCanvas
 {

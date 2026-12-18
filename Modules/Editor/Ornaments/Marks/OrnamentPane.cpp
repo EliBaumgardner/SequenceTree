@@ -2,7 +2,7 @@ module SequenceTree.Editor;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 OrnamentPane::OrnamentPane(OrnamentLibraries& ornamentLibraries)
     : ornamentLibraries(ornamentLibraries)

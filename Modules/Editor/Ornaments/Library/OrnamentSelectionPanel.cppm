@@ -2,7 +2,7 @@ export module SequenceTree.Editor:OrnamentSelectionPanel;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 import :OrnamentLibrarySection;
 import :OrnamentToolBar;

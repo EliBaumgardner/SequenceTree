@@ -4,7 +4,7 @@ module;
 
 module SequenceTree.Core:ScriptBindings;
 
-import SequenceTree.Standard;
+import std;
 
 import :ScriptProgram;
 

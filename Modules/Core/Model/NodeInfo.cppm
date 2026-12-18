@@ -1,6 +1,6 @@
 export module SequenceTree.Core:NodeInfo;
 
-import SequenceTree.Standard;
+import std;
 
 import :EnumArray;
 

@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("a call past its memory cap is refused, and the same request passes once the call is over", "[script][memory]")
 {

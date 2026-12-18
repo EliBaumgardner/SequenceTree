@@ -2,7 +2,7 @@ export module SequenceTree.Editor:RulesDebugSession;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     RulesDebugSession associates each recently published script's generation number with its

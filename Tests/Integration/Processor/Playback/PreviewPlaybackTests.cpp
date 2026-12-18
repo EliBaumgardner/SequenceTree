@@ -3,7 +3,7 @@
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 static std::vector<PlayedNote> playChainWithPreviewTool(float hostSync, int toolFromBlock, int toolUntilBlock)
 {

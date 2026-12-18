@@ -2,7 +2,7 @@ export module SequenceTree.Processor:NodeFactory;
 
 import SequenceTree.Core;
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 import :GraphState;
 

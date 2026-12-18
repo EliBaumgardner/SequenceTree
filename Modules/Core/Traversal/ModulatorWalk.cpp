@@ -1,6 +1,6 @@
 module SequenceTree.Core;
 
-import SequenceTree.Standard;
+import std;
 
 void ModulatorWalk::activate(int rootId, int hostId)
 {

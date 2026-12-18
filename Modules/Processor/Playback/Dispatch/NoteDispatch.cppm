@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:NoteDispatch;
 
 import SequenceTree.Core;
-import SequenceTree.Standard;
+import std;
 
 import :BridgeCommands;
 

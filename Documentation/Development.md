@@ -4,7 +4,7 @@ Build the standalone app to check a change in the editor. Run the processor case
 
 ## Build Commands
 
-For a new checkout, follow the [macOS prerequisites](../README.md#building) and initialize the five submodules with `git submodule update --init`. Run the commands below from the repository root. CMake needs Python 3.9 or later even when building just the app.
+For a new checkout, follow the [prerequisites](../README.md#building) and initialize the five submodules with `git submodule update --init`. SequenceTree builds on macOS and Linux. The commands in this section are for macOS, where the app and the plugins are built; [Build the core tests on Linux](#build-the-core-tests-on-linux) covers the Linux build. Run the commands below from the repository root. CMake needs Python 3.9 or later even when building just the app.
 
 ### Build an existing checkout
 
@@ -38,6 +38,15 @@ cmake -S . -B cmake-build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
 ```
 
 The [README](../README.md#building) gives the Release configuration. The only separate build directory needed for these checks is the [RealtimeSanitizer build](#realtimesanitizer), which uses another compiler and disables installation.
+
+### Build the core tests on Linux
+
+The [README](../README.md#linux) gives the Linux packages and commands, which are the ones the Linux job in [tests.yml](../.github/workflows/tests.yml) runs. On Linux, `SequenceTree.Core` builds and `SequenceTree_Tests` runs. The app, the plugins and the other test targets are built on macOS: on Linux they do not compile yet, and one reason is that the generated JUCE modules in `Modules/Libraries` export names JUCE declares only on macOS.
+
+- The compiler is clang with its own C++ library. GCC cannot read the project's module interfaces, and `-stdlib=libc++` selects LLVM's library over GCC's.
+- `CMAKE_CXX_STDLIB_MODULES_JSON` names the file that tells the build where that library keeps the source of its `std` module.
+- CMake configures JUCE even for the core tests, so JUCE's development packages are installed too.
+- One test reads numbers under a locale that writes a decimal comma, so it needs `de_DE.UTF-8`.
 
 ### Working with ArsNovaUI
 
@@ -120,17 +129,17 @@ Each folder under `Modules/` is a C++20 named module with its own static library
 | `Modules/Processor` | `SequenceTree.Processor` owns the document, builds snapshots, schedules MIDI events and communicates with the editor. `PluginProcessor.cppm` declares the processor. |
 | `Modules/Editor` | `SequenceTree.Editor` draws the graph and translates gestures into document edits. `PluginEditor.cppm` declares the editor window. |
 | `Modules/Plugin` | `SequenceTree.Plugin` holds `SequenceTreePlugin`, the processor that creates the editor, and `createPluginFilter`. `Standalone/` holds the standalone application and its window. |
-| `Modules/Libraries` | `SequenceTree.Standard` exports the C++ standard library, and `SequenceTree.Libraries` and `SequenceTree.Interface` export JUCE and ArsNovaUI, to the other modules. `GenerateLibraryModules.py` in `cmake/` writes them. |
+| `Modules/Libraries` | `SequenceTree.Libraries` and `SequenceTree.Interface` export JUCE and ArsNovaUI to the other modules. `GenerateLibraryModules.py` in `cmake/` writes them. |
 
 ### Add a class
 
-A class is two files in the folder of the system it serves. `GraphState.cppm` is the interface: it declares `export module SequenceTree.Processor:GraphState;`, imports what it needs (`import SequenceTree.Standard;` for the standard library) and then carries the overview block. A `module;` section before the declaration holds only the headers that bring macros. `GraphState.cpp` starts with `module SequenceTree.Processor;` and defines the functions. Add `export import :GraphState;` to the module's primary interface, `Processor.cppm` at the top of the module's folder, and list both files in CMake.
+A class is two files in the folder of the system it serves. `GraphState.cppm` is the interface: it declares `export module SequenceTree.Processor:GraphState;`, imports what it needs (`import std;` for the standard library) and then carries the overview block. A `module;` section before the declaration holds only the headers that bring macros. `GraphState.cpp` starts with `module SequenceTree.Processor;` and defines the functions. Add `export import :GraphState;` to the module's primary interface, `Processor.cppm` at the top of the module's folder, and list both files in CMake.
 
 Mark a declaration `export` only when another module names it. Inside the module every declaration is visible to any unit that imports its partition (`import :GraphState;`). Another module imports the whole module (`import SequenceTree.Processor;`) and sees only the exported declarations. A declaration exported only so tests can reach it is listed under `testOnly` in `cmake/layers.json`, and the layer check refuses it to every other module.
 
 JUCE and ArsNovaUI come from `import SequenceTree.Libraries;`, or `import SequenceTree.Interface;` in the editor, never from an `#include` in the unit. An include would copy the library into the unit, and every importer of the unit would load the copy. Macros do not cross an import, so a unit that uses `jassert` or another JUCE macro includes `"Libraries/JuceMacros.h"`. A unit that names a `juce::Colours` constant also includes `<juce_graphics/juce_graphics.h>`: JUCE gives those constants internal linkage, and no module can export them. After moving JUCE or ArsNovaUI, run `python3 cmake/GenerateLibraryModules.py` to rewrite the library modules.
 
-The standard library comes the same way, from `import SequenceTree.Standard;`, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the wrapper every unit would repeat its own standard includes. A unit that uses a standard macro still includes the header that defines it: `<cassert>` for `assert`, `<clocale>` for `LC_NUMERIC`. The wrapper exports only the standard names the code names (plus the operators and the few names the language uses on its own, such as `std::initializer_list`), because every standard library declares those but each declares different extras. When code names a standard name for the first time, run `python3 cmake/GenerateLibraryModules.py` again; when the name's header is new, add it to `STANDARD_HEADERS` in that script first.
+The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. `import std;` gives every standard name, so nothing is listed or regenerated when code names a new one. A unit that uses a standard macro still includes the header that defines it: `<cassert>` for `assert`, `<clocale>` for `LC_NUMERIC`. The root `CMakeLists.txt` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: `cmake/LLVMToolchain.cmake` sets that on macOS, and a build with another toolchain passes the path of its `libc++.modules.json`.
 
 Read `cmake/layers.json` from top to bottom. A unit can import a partition in the same directory or in a directory on a later row, and another module only when that module ranks below it. Distinct directories on the same row are independent. Give each new directory its own place in the list, including subdirectories. `python3 cmake/CheckLayers.py --check` reports a violation.
 

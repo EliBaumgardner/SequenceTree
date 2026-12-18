@@ -6,7 +6,7 @@ import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("the grid multipliers survive saving and restoring the plugin state", "[graph][canvas]")
 {

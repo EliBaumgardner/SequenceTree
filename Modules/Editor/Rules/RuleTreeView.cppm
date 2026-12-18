@@ -1,7 +1,7 @@
 export module SequenceTree.Editor:RuleTreeView;
 
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 import :RuleReorderGestures;
 

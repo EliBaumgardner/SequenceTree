@@ -2,7 +2,7 @@ module SequenceTree.Editor;
 
 import SequenceTree.Libraries;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 RuleReorderGestures::RuleReorderGestures(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : traversalRuleState(traversalRuleState),

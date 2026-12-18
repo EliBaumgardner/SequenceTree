@@ -3,7 +3,7 @@ module SequenceTree.Editor;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
-import SequenceTree.Standard;
+import std;
 
 Node::Node(juce::UndoManager& undoManager)
     : ArsNovaUI::CanvasNode(undoManager),

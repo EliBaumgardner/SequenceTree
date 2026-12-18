@@ -2,7 +2,7 @@ export module SequenceTree.Editor:PaintSettingsPane;
 
 import SequenceTree.Core;
 import SequenceTree.Interface;
-import SequenceTree.Standard;
+import std;
 
 import :PaintToolSettings;
 

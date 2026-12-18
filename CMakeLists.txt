@@ -50,8 +50,7 @@ juce_add_plugin(SequenceTree
         PLUGIN_CODE ST01
 )
 
-target_compile_features(SequenceTree PRIVATE cxx_std_23)
-target_compile_features(SequenceTree_Standalone PRIVATE cxx_std_23)
+target_compile_features(SequenceTree PUBLIC cxx_std_23)
 
 target_compile_definitions(SequenceTree PRIVATE
         JUCE_IGNORE_VST3_MISMATCHED_PARAMETER_ID_WARNING=1
@@ -154,17 +153,33 @@ else()
 endif()
 target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 
-# SequenceTree.Standard: the C++ standard library as one module, written by
-# cmake/GenerateLibraryModules.py. A unit sees only the names its own global module fragment
-# includes, never those of a module it imports, so each unit imports this module instead of
-# including the standard headers itself, and they are parsed once. Every module library links it
-# through SequenceTreeCore.
+# std: the C++ standard library's own module, which every unit takes with `import std;` instead of
+# including the standard headers. A C++ library ships the module as source, to be compiled with the
+# project's flags, and a file beside the library that says where the source is.
+# CMAKE_CXX_STDLIB_MODULES_JSON is that file: cmake/LLVMToolchain.cmake sets it on macOS, and a
+# build with another toolchain passes it on the command line. Every module library links the
+# module through SequenceTreeCore.
+if(NOT EXISTS "${CMAKE_CXX_STDLIB_MODULES_JSON}")
+    message(FATAL_ERROR "Set CMAKE_CXX_STDLIB_MODULES_JSON to the C++ library's libc++.modules.json; `import std;` is built from the source it names.")
+endif()
+
+cmake_path(GET CMAKE_CXX_STDLIB_MODULES_JSON PARENT_PATH standard_library_directory)
+file(READ "${CMAKE_CXX_STDLIB_MODULES_JSON}" standard_manifest)
+
+string(JSON standard_source  GET "${standard_manifest}" modules 0 source-path)
+string(JSON standard_include GET "${standard_manifest}" modules 0 local-arguments system-include-directories 0)
+
+cmake_path(ABSOLUTE_PATH standard_source  BASE_DIRECTORY "${standard_library_directory}" NORMALIZE)
+cmake_path(ABSOLUTE_PATH standard_include BASE_DIRECTORY "${standard_library_directory}" NORMALIZE)
+
 add_library(SequenceTreeStandard STATIC)
 target_sources(SequenceTreeStandard
-        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Modules/Libraries/Standard FILES
-        Modules/Libraries/Standard/Standard.cppm
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS "${standard_include}" FILES
+        "${standard_source}"
 )
+target_include_directories(SequenceTreeStandard SYSTEM PRIVATE "${standard_include}")
 sequencetree_module(SequenceTreeStandard)
+target_compile_options(SequenceTreeStandard PRIVATE -Wno-reserved-module-identifier)
 
 # SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
 # graph. It uses no JUCE.

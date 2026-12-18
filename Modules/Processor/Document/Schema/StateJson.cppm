@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:StateJson;
 
 import SequenceTree.Libraries;
-import SequenceTree.Standard;
+import std;
 
 /*
     StateJson converts the XML representation of a SequenceTree document to and from the JSON

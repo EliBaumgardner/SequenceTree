@@ -8,7 +8,7 @@ import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
-import SequenceTree.Standard;
+import std;
 
 TEST_CASE("restores follow the open editor across a queued host load and a reopen", "[editor][state]")
 {
