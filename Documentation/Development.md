@@ -57,6 +57,8 @@ cmake --build build --target SequenceTree_Tests
 build/SequenceTree_Tests
 ```
 
+clang 21 and clang 22 sometimes crash while compiling a module interface that includes a JUCE header, such as `Modules/Libraries/Libraries.cppm`: a segmentation fault during code generation, in about one compile of such a file in twenty. The file is not at fault and the next attempt usually succeeds, so run the build command again; it continues from the file that failed. The Linux job builds the app up to three times for the same reason. Homebrew's clang 23 on macOS has not shown the crash.
+
 `SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs them on macOS only, and they are not yet known to pass on Linux: the two virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
 
 ### Working with ArsNovaUI

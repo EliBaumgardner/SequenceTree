@@ -38,8 +38,10 @@ jobs:
           cmake --build build --target SequenceTree_Tests --parallel "$(nproc)"
           build/SequenceTree_Tests
 
-      - name: Build the standalone app on Linux
-        run: cmake --build build --target SequenceTree_Standalone --parallel "$(nproc)"
+      - name: Build the standalone app on Linux, up to three times because clang 21 sometimes crashes on a module that includes JUCE
+        run: |
+          build_app() { cmake --build build --target SequenceTree_Standalone --parallel "$(nproc)"; }
+          build_app || build_app || build_app
 
   sanitizers:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
