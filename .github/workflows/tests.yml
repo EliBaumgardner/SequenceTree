@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   linux:
+    if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -38,6 +39,7 @@ jobs:
           build/SequenceTree_Tests
 
   sanitizers:
+    if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     runs-on: macos-latest
     timeout-minutes: 40
     strategy:
@@ -72,6 +74,7 @@ jobs:
           build/SequenceTree_ProcessorTests '~[midiport]'
 
   tests:
+    if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -96,6 +99,7 @@ jobs:
         run: cd build && ctest --output-on-failure --timeout 120
 
   realtime:
+    if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -117,6 +121,7 @@ jobs:
 
   pluginval:
     name: pluginval ${{ matrix.format }}
+    if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     runs-on: macos-latest
     timeout-minutes: 45
     strategy:
