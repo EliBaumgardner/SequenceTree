@@ -117,7 +117,7 @@ public:
 
 private:
 
-    StepResult stepActive(const GraphSnapshot::NodeMap& nodes, int steps);
+    StepResult stepActive(const GraphSnapshot::NodeMap& nodes, int steps) noexcept [[clang::nonblocking]];
 
     void handleLoopReset(const GraphSnapshot::NodeMap& nodes, StepResult& result);
     void handleTreeJump (const GraphSnapshot::NodeMap& nodes, StepResult& result);

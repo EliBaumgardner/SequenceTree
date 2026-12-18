@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   linux:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,17 +25,20 @@ jobs:
       - name: Install build dependencies and the decimal-comma locale
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++-14 ninja-build locales libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+          sudo apt-get install -y clang-21 clang-tools-21 libc++-21-dev libc++abi-21-dev ninja-build locales libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
           sudo locale-gen de_DE.UTF-8
 
-      - name: Build and run the core tests with GCC
+      - name: Build and run the core tests on Linux
         run: |
-          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
-          cmake --build build --target SequenceTree_Tests --parallel 2
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 \
+            -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=/usr/lib/llvm-21/bin/clang-scan-deps \
+            -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++
+          cmake --build build --target SequenceTree_Tests --parallel "$(nproc)"
           build/SequenceTree_Tests
 
   sanitizers:
     runs-on: macos-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -51,11 +55,11 @@ jobs:
         run: |
           flags="-fsanitize=${{ matrix.sanitizer }} -fno-omit-frame-pointer"
           cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
-          cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests --parallel 3
+          cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests SequenceTree_ProcessorTests --parallel 3
 
       - name: Check concurrent snapshot publication
         if: matrix.sanitizer == 'thread'
-        run: build/SequenceTree_GraphTests '[publisher]'
+        run: build/SequenceTree_ProcessorTests '[publisher]'
 
       - name: Check memory access and undefined behavior
         if: matrix.sanitizer == 'address,undefined'
@@ -64,9 +68,11 @@ jobs:
         run: |
           build/SequenceTree_Tests
           build/SequenceTree_GraphTests '~[midiport]~[pty]'
+          build/SequenceTree_ProcessorTests '~[midiport]'
 
   tests:
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,13 +89,14 @@ jobs:
         run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug
 
       - name: Build the test targets
-        run: cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests --parallel "$(sysctl -n hw.ncpu)"
+        run: cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests SequenceTree_ProcessorTests --parallel "$(sysctl -n hw.ncpu)"
 
       - name: Run the tests
-        run: cd build && ctest --output-on-failure
+        run: cd build && ctest --output-on-failure --timeout 120
 
   realtime:
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -110,6 +117,7 @@ jobs:
   pluginval:
     name: pluginval ${{ matrix.format }}
     runs-on: macos-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

@@ -25,7 +25,7 @@ public:
 
     Change followMainWalk(const GraphSnapshot::NodeMap& nodes, ChildSelector& selector, const GraphSnapshot::Node& enteredNode, bool isPrimaryRepeat) noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] int findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const;
+    [[nodiscard]] int findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const noexcept [[clang::nonblocking]];
 
     [[nodiscard]] bool isActive() const noexcept [[clang::nonblocking]];
 

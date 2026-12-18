@@ -46,7 +46,7 @@ struct Connection {
 
 struct Node {
 
-    [[nodiscard]] const Connection* findConnection(int childId) const
+    [[nodiscard]] const Connection* findConnection(int childId) const noexcept [[clang::nonblocking]]
     {
         for (const Connection& connection : connections) {
             if (connection.childId == childId) {

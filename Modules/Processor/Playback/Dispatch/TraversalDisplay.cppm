@@ -32,7 +32,7 @@ public:
 private:
 
     void showPrimaryArrow  (const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative,
-                            const GraphSnapshot::Node* nextTarget, int danglingIndex);
+                            const GraphSnapshot::Node* nextTarget, int danglingIndex) noexcept [[clang::nonblocking]];
     void showModulatorArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node* modulatorNode, const GraphSnapshot::Node* nextModulatorTarget, int danglingIndex);
 
     AudioUIBridge& bridge;

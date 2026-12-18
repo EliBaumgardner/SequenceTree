@@ -512,7 +512,6 @@ using juce::serialisationSize;
 using juce::shutdownJuce_GUI;
 using juce::snapPointerToAlignment;
 using juce::square;
-using juce::this_will_fail_to_link_if_some_of_your_compile_units_are_built_in_debug_mode;
 using juce::toUnderlyingType;
 using juce::translate;
 using juce::truncatePositiveToUnsignedInt;

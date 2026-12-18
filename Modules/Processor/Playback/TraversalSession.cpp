@@ -287,7 +287,7 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
     return playback;
 }
 
-void TraversalSession::syncActiveTraversals(const GraphSnapshot::NodeMap& nodes)
+void TraversalSession::syncActiveTraversals(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
 {
     for (auto& [runId, instance] : traversals.entries()) {
         TraversalLogic& logic = instance.logic;
@@ -372,7 +372,7 @@ void TraversalSession::startMissingTraversals(const DispatchContext& context) no
         }
     }
 
-    auto isActive = [this](int rootId, const TraversalInfo::Key& key) {
+    auto isActive = [this](int rootId, const TraversalInfo::Key& key) noexcept [[clang::nonblocking]] {
         for (const auto& [runId, instance] : traversals.entries()) {
             if (homeRootId(instance) == rootId && instance.logic.traversal.key == key) {
                 return true;
@@ -399,7 +399,7 @@ void TraversalSession::startMissingTraversals(const DispatchContext& context) no
     }
 }
 
-void TraversalSession::syncTraversalLoopLimits(const DispatchContext& context)
+void TraversalSession::syncTraversalLoopLimits(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     for (auto& [runId, instance] : traversals.entries())
     {
@@ -542,7 +542,7 @@ void TraversalSession::startPreview(const EditorCommands::Preview& request, cons
     previewEventManager.dispatcher.pushNote(*hostNode, runId, context, 0);
 }
 
-void TraversalSession::stopPreview(juce::MidiBuffer& midiMessages)
+void TraversalSession::stopPreview(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
     AudioUIBridge& bridge = previewEventManager.bridge;
 

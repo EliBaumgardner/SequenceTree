@@ -407,7 +407,7 @@ bool TraversalLogic::shouldTraverse() const noexcept [[clang::nonblocking]]
     return state != TraversalState::End;
 }
 
-TraversalLogic::StepResult TraversalLogic::stepActive(const GraphSnapshot::NodeMap& nodes, int steps)
+TraversalLogic::StepResult TraversalLogic::stepActive(const GraphSnapshot::NodeMap& nodes, int steps) noexcept [[clang::nonblocking]]
 {
     StepResult result;
 

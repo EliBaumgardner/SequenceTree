@@ -45,13 +45,13 @@ public:
     explicit AudioSnapshotPublisher(TraversalRuleState& traversalRuleState);
     ~AudioSnapshotPublisher() override;
 
-    const Snapshot* beginBlock()
+    const Snapshot* beginBlock() noexcept [[clang::nonblocking]]
     {
         blockEpoch.fetch_add(1, std::memory_order_seq_cst);
         return currentSnapshot.load(std::memory_order_seq_cst);
     }
 
-    void endBlock()
+    void endBlock() noexcept [[clang::nonblocking]]
     {
         blockEpoch.fetch_add(1, std::memory_order_seq_cst);
     }

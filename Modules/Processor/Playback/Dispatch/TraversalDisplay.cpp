@@ -194,7 +194,7 @@ void TraversalDisplay::clearWalk(const TraversalLogic& traversal, int shownNodeI
 }
 
 void TraversalDisplay::showPrimaryArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative,
-                                        const GraphSnapshot::Node* nextTarget, int danglingIndex)
+                                        const GraphSnapshot::Node* nextTarget, int danglingIndex) noexcept [[clang::nonblocking]]
 {
     int sourceId = arrowNode.nodeID;
     int targetId = (-(danglingIndex + 1));

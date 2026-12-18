@@ -6,8 +6,11 @@ of including the headers, so the library is parsed once rather than copied into 
 module file. Clang's modules documentation describes the cost of those copies under "Reduce
 duplications" and this layout under "export-using style".
 
-The names are read with libclang from the headers as they compile for this build: run the script
-after configuring and again after moving JUCE or ArsNovaUI. It writes Modules/Libraries/ by
+The names are read with libclang from the headers as they compile for this build, once with the
+Debug defines and once with the Release ones, and a wrapper exports only the names both declare,
+so one wrapper serves both configurations: JUCE declares some names, such as its debug link check
+and LiveConstantEditor, in one only. Run the script after configuring and again after moving JUCE
+or ArsNovaUI. It writes Modules/Libraries/ by
 default; --check compares instead and exits 1 when a wrapper is out of date.
 """
 
@@ -31,6 +34,8 @@ LIBCLANG_CANDIDATES = [
     "/opt/homebrew/opt/llvm/lib/libclang.dylib",
     "/usr/local/opt/llvm/lib/libclang.dylib",
 ]
+DEBUG_DEFINES = ["-DDEBUG=1", "-D_DEBUG=1"]
+RELEASE_DEFINES = ["-DNDEBUG=1", "-D_NDEBUG=1", "-DNDEBUG"]
 STANDARD_ALWAYS = {
     "operator==", "operator!=", "operator<", "operator>", "operator<=", "operator>=", "operator<=>", "operator+",
     "operator-", "type_info", "initializer_list", "strong_ordering", "weak_ordering", "partial_ordering",
@@ -172,6 +177,20 @@ def compile_arguments(build_dir, unit):
         kept.append(word)
     resource = subprocess.run([words[0], "-print-resource-dir"], capture_output=True, text=True, check=True).stdout.strip()
     return kept + ["-resource-dir", resource, "-x", "c++", "-Wno-everything"]
+
+
+def configurations(arguments):
+    plain = [word for word in arguments if word not in DEBUG_DEFINES + RELEASE_DEFINES]
+    return [plain + DEBUG_DEFINES, plain + RELEASE_DEFINES]
+
+
+def shared_names(headers, spec, arguments):
+    found = [namespace_names(headers, spec, configuration) for configuration in configurations(arguments)]
+    (names, aliases), (other, other_aliases) = found
+    shared = {scope: group & other.get(scope, set()) for scope, group in names.items()}
+    shared_aliases = {scope: {name: target for name, target in group.items() if other_aliases.get(scope, {}).get(name) == target}
+                      for scope, group in aliases.items()}
+    return {scope: group for scope, group in shared.items() if group}, shared_aliases
 
 
 def editor_headers(library):
@@ -339,7 +358,7 @@ def main():
     for module, spec in LIBRARIES.items():
         arguments = compile_arguments(args.build_dir, spec["unit"])
         headers = editor_headers(args.arsnovaui) if spec["headers"] == "editor" else spec["headers"]
-        names, aliases = namespace_names(headers, spec, arguments)
+        names, aliases = shared_names(headers, spec, arguments)
         if spec.get("standardLibrary"):
             names, aliases = used_names(names, aliases, [ROOT / "Modules", ROOT / "Tests"])
         text = render(module, spec, headers, names, aliases)

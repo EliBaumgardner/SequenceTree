@@ -77,7 +77,7 @@ public:
 
         const Snapshot* snapshot = publisher.beginBlock();
 
-        ~BlockScope()
+        ~BlockScope() noexcept [[clang::nonblocking]]
         {
             publisher.endBlock();
         }

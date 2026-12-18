@@ -29,7 +29,7 @@ public:
 
 private:
 
-    [[nodiscard]] bool markChordVisited(int nodeId);
+    [[nodiscard]] bool markChordVisited(int nodeId) noexcept [[clang::nonblocking]];
 
     NoteScheduler& scheduler;
     AudioUIBridge& bridge;

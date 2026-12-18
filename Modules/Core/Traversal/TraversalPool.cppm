@@ -40,12 +40,12 @@ public:
 
     void restoreFrom(const TraversalPool& source) noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] auto entries() noexcept
+    [[nodiscard]] auto entries() noexcept [[clang::nonblocking]]
     {
         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
     }
 
-    [[nodiscard]] auto entries() const noexcept
+    [[nodiscard]] auto entries() const noexcept [[clang::nonblocking]]
     {
         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
     }

@@ -84,7 +84,7 @@ void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchC
     }
 }
 
-bool ChordScheduler::markChordVisited(int nodeId)
+bool ChordScheduler::markChordVisited(int nodeId) noexcept [[clang::nonblocking]]
 {
     if (chordVisits.contains(nodeId)) {
         return false;

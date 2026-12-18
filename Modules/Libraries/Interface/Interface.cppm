@@ -375,28 +375,6 @@ using juce::AnimatedPositionBehaviours::ContinuousWithMomentum;
 using juce::AnimatedPositionBehaviours::SnapToPageBoundaries;
 }
 
-export namespace juce::LiveConstantEditor
-{
-using juce::LiveConstantEditor::CustomEditor;
-using juce::LiveConstantEditor::LivePropertyEditor;
-using juce::LiveConstantEditor::LivePropertyEditorBase;
-using juce::LiveConstantEditor::LiveValue;
-using juce::LiveConstantEditor::LiveValueBase;
-using juce::LiveConstantEditor::ValueList;
-using juce::LiveConstantEditor::castToCharPointer;
-using juce::LiveConstantEditor::createBoolSlider;
-using juce::LiveConstantEditor::createColourEditor;
-using juce::LiveConstantEditor::createFloatSlider;
-using juce::LiveConstantEditor::createIntegerSlider;
-using juce::LiveConstantEditor::getAsCode;
-using juce::LiveConstantEditor::getAsString;
-using juce::LiveConstantEditor::getValue;
-using juce::LiveConstantEditor::intToString;
-using juce::LiveConstantEditor::isStringType;
-using juce::LiveConstantEditor::parseDouble;
-using juce::LiveConstantEditor::parseInt;
-}
-
 export namespace juce::StandardApplicationCommandIDs
 {
 using juce::StandardApplicationCommandIDs::copy;

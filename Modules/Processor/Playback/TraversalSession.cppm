@@ -68,16 +68,16 @@ public:
 
 private:
 
-    void syncActiveTraversals   (const GraphSnapshot::NodeMap& nodes);
+    void syncActiveTraversals   (const GraphSnapshot::NodeMap& nodes)                                 noexcept [[clang::nonblocking]];
     void removeDeletedTraversals(const GraphSnapshot::NodeMap& nodes, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
     void startMissingTraversals (const DispatchContext& context)                                      noexcept [[clang::nonblocking]];
-    void syncTraversalLoopLimits(const DispatchContext& context);
+    void syncTraversalLoopLimits(const DispatchContext& context)                                      noexcept [[clang::nonblocking]];
 
     void startTraversal    (const GraphSnapshot::Node& rootNode, const TraversalInfo::Settings& traversal, const DispatchContext& context);
     void stopTraversalNotes(int runId, juce::MidiBuffer& midiMessages);
 
     void startPreview(const EditorCommands::Preview& request, const DispatchContext& context);
-    void stopPreview (juce::MidiBuffer& midiMessages);
+    void stopPreview (juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
 
     void startReplayFromRoot(const DispatchContext& context, NoteOutput replayOutput) noexcept [[clang::nonblocking]];
     void processReplayChunks(const DispatchContext& replayContext, int numSamples, int heardBlockBytes) noexcept [[clang::nonblocking]];

@@ -24,7 +24,7 @@ public:
     [[nodiscard]] int  find    (int nodeId) const noexcept [[clang::nonblocking]];
     [[nodiscard]] int  claim   (int nodeId) noexcept       [[clang::nonblocking]];
 
-    [[nodiscard]] bool contains(int nodeId) const noexcept
+    [[nodiscard]] bool contains(int nodeId) const noexcept [[clang::nonblocking]]
     {
         return find(nodeId) >= 0;
     }

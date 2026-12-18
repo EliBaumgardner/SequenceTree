@@ -142,7 +142,7 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const GraphSnapshot::NodeMap
     return Change::None;
 }
 
-int ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const
+int ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Node* const hostNode = nodes.find(regularNodeId);
 
