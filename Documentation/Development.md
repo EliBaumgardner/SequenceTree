@@ -41,7 +41,7 @@ The [README](../README.md#building) gives the Release configuration. The only se
 
 ### Working with ArsNovaUI
 
-CMake reads `ARSNOVAUI_PATH` to locate the shared UI library. The default is the pinned [ArsNovaUI submodule](../ArsNovaUI). SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
+CMake reads `ARSNOVAUI_PATH` to locate the shared UI library. The default is the pinned [ArsNovaUI submodule](../External/ArsNovaUI). SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
 
 Make library changes in the ArsNovaUI repository. To try a sibling checkout with the existing Debug configuration, set the path explicitly.
 

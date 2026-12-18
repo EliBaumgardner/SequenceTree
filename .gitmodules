@@ -1,15 +1,15 @@
 [submodule "JUCE"]
-	path = JUCE
+	path = External/JUCE
 	url = https://github.com/juce-framework/JUCE.git
 [submodule "Catch2"]
-	path = Catch2
+	path = External/Catch2
 	url = https://github.com/catchorg/Catch2.git
 [submodule "ArsNovaUI"]
-	path = ArsNovaUI
+	path = External/ArsNovaUI
 	url = https://github.com/EliBaumgardner/ArsNovaUI.git
 [submodule "Luau"]
-	path = Luau
+	path = External/Luau
 	url = https://github.com/luau-lang/luau.git
 [submodule "tlsf"]
-	path = tlsf
+	path = External/tlsf
 	url = https://github.com/mattconte/tlsf.git

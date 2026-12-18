@@ -349,7 +349,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build-dir", type=Path, default=ROOT / "cmake-build-debug")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "Modules")
-    parser.add_argument("--arsnovaui", type=Path, default=ROOT / "ArsNovaUI")
+    parser.add_argument("--arsnovaui", type=Path, default=ROOT / "External" / "ArsNovaUI")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 

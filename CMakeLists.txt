@@ -22,20 +22,20 @@ endif()
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 # Add JUCEIO
-add_subdirectory(JUCE)
+add_subdirectory(External/JUCE)
 
-set(ARSNOVAUI_PATH "${CMAKE_CURRENT_SOURCE_DIR}/ArsNovaUI" CACHE PATH "Checkout of the ArsNovaUI library")
+set(ARSNOVAUI_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/ArsNovaUI" CACHE PATH "Checkout of the ArsNovaUI library")
 add_subdirectory(${ARSNOVAUI_PATH} ${CMAKE_CURRENT_BINARY_DIR}/ArsNovaUI)
 
 set(LUAU_BUILD_CLI   OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-add_subdirectory(Luau EXCLUDE_FROM_ALL)
+add_subdirectory(External/Luau EXCLUDE_FROM_ALL)
 target_compile_definitions(Luau.VM PUBLIC LUA_USE_LONGJMP=1)
 
 set_target_properties(Luau.Common Luau.Ast Luau.Bytecode Luau.Compiler Luau.VM Luau.Inliner Luau.Config Luau.Analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-add_library(tlsf STATIC tlsf/tlsf.c)
-target_include_directories(tlsf PUBLIC tlsf)
+add_library(tlsf STATIC External/tlsf/tlsf.c)
+target_include_directories(tlsf PUBLIC External/tlsf)
 set_target_properties(tlsf PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 juce_add_plugin(SequenceTree
@@ -91,7 +91,7 @@ juce_add_binary_data(SequenceTreeDocs
 set(plugin_definitions $<TARGET_GENEX_EVAL:SequenceTree,$<TARGET_PROPERTY:SequenceTree,COMPILE_DEFINITIONS>>)
 
 add_library(SequenceTreeJuceHeaders INTERFACE)
-target_include_directories(SequenceTreeJuceHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/JUCE/modules)
+target_include_directories(SequenceTreeJuceHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/External/JUCE/modules)
 
 function(sequencetree_warnings target)
     if(MSVC)
@@ -519,8 +519,8 @@ target_link_libraries(SequenceTree PRIVATE
         juce::juce_recommended_lto_flags
 )
 
-add_subdirectory(Catch2)
-list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/Catch2/extras)
+add_subdirectory(External/Catch2)
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/External/Catch2/extras)
 include(Catch)
 enable_testing()
 
