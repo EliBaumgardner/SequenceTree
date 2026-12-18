@@ -278,7 +278,6 @@ using juce::Milliseconds;
 using juce::Minutes;
 using juce::MixerAudioSource;
 using juce::Months;
-using juce::MountedVolumeListChangeDetector;
 using juce::MultiTimer;
 using juce::Named;
 using juce::NamedPipe;
@@ -292,7 +291,6 @@ using juce::NormalisableRange;
 using juce::NotificationType;
 using juce::NullCheckedInvocation;
 using juce::Nullopt;
-using juce::OSType;
 using juce::Optional;
 using juce::OptionalScopedPointer;
 using juce::OptionsBuilder;
@@ -342,7 +340,6 @@ using juce::RuntimePermissions;
 using juce::ScaledImage;
 using juce::ScheduledEventThread;
 using juce::ScopeGuard;
-using juce::ScopedAutoReleasePool;
 using juce::ScopedJuceInitialiser_GUI;
 using juce::ScopedLock;
 using juce::ScopedNoDenormals;
@@ -542,6 +539,18 @@ using juce::writeLittleEndianBitsInBuffer;
 using juce::writeUnaligned;
 using juce::zeromem;
 using juce::zerostruct;
+
+#if JUCE_MAC || JUCE_IOS
+using juce::OSType;
+#endif
+
+#if JUCE_MAC || JUCE_IOS || DOXYGEN
+using juce::ScopedAutoReleasePool;
+#endif
+
+#if JUCE_MAC || JUCE_WINDOWS || DOXYGEN
+using juce::MountedVolumeListChangeDetector;
+#endif
 }
 
 export namespace juce::AtomicHelpers

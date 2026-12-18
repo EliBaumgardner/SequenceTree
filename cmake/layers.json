@@ -54,6 +54,7 @@
       "ConsoleTextRing",
       "DispatchContext",
       "EventManager",
+      "FlagScheduler",
       "NoteScheduler",
       "PlaybackEngine",
       "RTGraphBuilder",

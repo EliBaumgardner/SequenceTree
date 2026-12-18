@@ -61,19 +61,24 @@ cmake --build cmake-build-release --target SequenceTree_AU SequenceTree_VST3
 
 ### Linux
 
-The Linux build covers SequenceTree's core, which holds the graph model, the traversal decisions and the Luau runtime, and its test suite. The app and the plugins are built on macOS for now. The commands are for Ubuntu 26.04 with clang 21 and its C++ library.
+The commands are for Ubuntu 26.04 with clang 21 and its C++ library. They build and start the standalone app.
 
 ```bash
-sudo apt-get install -y cmake python3 clang-21 clang-tools-21 libc++-21-dev libc++abi-21-dev ninja-build locales \
+sudo apt-get install -y cmake python3 clang-21 clang-tools-21 libc++-21-dev libc++abi-21-dev ninja-build \
   libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev \
   libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
-sudo locale-gen de_DE.UTF-8
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 \
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 \
   -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=/usr/lib/llvm-21/bin/clang-scan-deps \
   -DCMAKE_CXX_STDLIB_MODULES_JSON=/usr/lib/llvm-21/lib/libc++.modules.json \
   -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++
-cmake --build build --target SequenceTree_Tests
-build/SequenceTree_Tests
+cmake --build build --target SequenceTree_Standalone
+build/SequenceTree_artefacts/Release/Standalone/SequenceTree
+```
+
+To install the VST3 plugin, run the following command and rescan plugins in your DAW. **This replaces an existing copy in `~/.vst3`.**
+
+```bash
+cmake --build build --target SequenceTree_VST3
 ```
 
 The development guide covers Debug builds and tests, and explains the Linux options.<sub>[3][development]</sub>

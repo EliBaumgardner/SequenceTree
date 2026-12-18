@@ -7,7 +7,7 @@ import std;
 AudioSnapshotPublisher::AudioSnapshotPublisher(TraversalRuleState& traversalRuleState)
     : traversalRuleState(traversalRuleState)
 {
-    traversalRuleState.rules.addListener(this);
+    traversalRuleState.rules  .addListener(this);
     traversalRuleState.folders.addListener(this);
 }
 
@@ -15,7 +15,7 @@ AudioSnapshotPublisher::~AudioSnapshotPublisher()
 {
     stopTimer();
 
-    traversalRuleState.rules.removeListener(this);
+    traversalRuleState.rules  .removeListener(this);
     traversalRuleState.folders.removeListener(this);
 
     pendingPublication.reset();

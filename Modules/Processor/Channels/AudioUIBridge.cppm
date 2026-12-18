@@ -26,6 +26,7 @@ import :ConsoleTextRing;
 export enum class CommandDelivery { Deliver, Record };
 
 export class EventManager;
+export class FlagScheduler;
 export class TraversalSession;
 
 export class AudioUIBridge

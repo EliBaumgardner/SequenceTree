@@ -1,6 +1,9 @@
-#include <CoreFoundation/CoreFoundation.h>
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_devices/juce_audio_devices.h>
+
+#if JUCE_MAC
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
 import SequenceTree.Processor;
 import std;
@@ -33,12 +36,20 @@ static juce::MidiDeviceInfo newPortSince(const juce::Array<juce::MidiDeviceInfo>
 {
     constexpr int refreshAttempts = 400;
 
+#if JUCE_MAC
     constexpr CFTimeInterval refreshPollSeconds = 0.005;
+#else
+    constexpr int refreshPollMs = 5;
+#endif
 
     juce::MidiDeviceInfo ownPort;
 
     for (int attempt = 0; attempt < refreshAttempts && ownPort.identifier.isEmpty(); ++attempt) {
+#if JUCE_MAC
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, refreshPollSeconds, true);
+#else
+        juce::Thread::sleep(refreshPollMs);
+#endif
 
         for (const juce::MidiDeviceInfo& candidate : juce::MidiInput::getAvailableDevices()) {
             if (! portsBefore.contains(candidate)) {

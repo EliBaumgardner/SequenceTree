@@ -182,7 +182,6 @@ using juce::AccessibleState;
 using juce::AlertWindow;
 using juce::AnimatedAppComponent;
 using juce::AnimatedPosition;
-using juce::AppleRemoteDevice;
 using juce::ApplicationCommandInfo;
 using juce::ApplicationCommandManager;
 using juce::ApplicationCommandManagerListener;
@@ -298,7 +297,6 @@ using juce::MouseWheelDetails;
 using juce::MultiChoicePropertyComponent;
 using juce::MultiDocumentPanel;
 using juce::MultiDocumentPanelWindow;
-using juce::NSViewComponent;
 using juce::NativeMessageBox;
 using juce::NativeScaleFactorNotifier;
 using juce::PenDetails;
@@ -333,7 +331,6 @@ using juce::StretchableLayoutManager;
 using juce::StretchableLayoutResizerBar;
 using juce::StretchableObjectResizer;
 using juce::SystemClipboard;
-using juce::SystemTrayIconComponent;
 using juce::TabBarButton;
 using juce::TabbedButtonBar;
 using juce::TabbedComponent;
@@ -363,11 +360,23 @@ using juce::VBlankAttachment;
 using juce::Viewport;
 using juce::WindowUtils;
 using juce::XmlTokeniser;
-using juce::createSnapshotOfNativeWindow;
 using juce::juce_getCurrentFocusWindow;
 using juce::juce_handleXEmbedEvent;
 using juce::operator""_fr;
 using juce::operator""_px;
+
+#if JUCE_MAC || DOXYGEN
+using juce::AppleRemoteDevice;
+using juce::NSViewComponent;
+#endif
+
+#if JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX || JUCE_BSD
+using juce::createSnapshotOfNativeWindow;
+#endif
+
+#if JUCE_WINDOWS || JUCE_LINUX || JUCE_BSD || JUCE_MAC || DOXYGEN
+using juce::SystemTrayIconComponent;
+#endif
 }
 
 export namespace juce::AnimatedPositionBehaviours

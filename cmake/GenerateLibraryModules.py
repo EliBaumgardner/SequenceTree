@@ -9,9 +9,16 @@ duplications" and this layout under "export-using style".
 The names are read with libclang from the headers as they compile for this build, once with the
 Debug defines and once with the Release ones, and a wrapper exports only the names both declare,
 so one wrapper serves both configurations: JUCE declares some names, such as its debug link check
-and LiveConstantEditor, in one only. Run the script after configuring and again after moving JUCE
-or ArsNovaUI. It writes Modules/Libraries/ by
-default; --check compares instead and exits 1 when a wrapper is out of date.
+and LiveConstantEditor, in one only.
+
+A name declared only under a platform condition, such as NSViewComponent under JUCE_MAC, is
+exported under the same condition, read from the #if lines around its declaration, so a wrapper
+written on macOS compiles on Linux. A name that every branch of an #if ... #else declares is
+exported plainly. The headers are read as they compile on the machine that runs the script, so a
+name another platform alone declares is not in the wrapper.
+
+Run the script after configuring and again after moving JUCE or ArsNovaUI. It writes
+Modules/Libraries/ by default; --check compares instead and exits 1 when a wrapper is out of date.
 """
 
 import argparse
@@ -19,6 +26,7 @@ import ctypes
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -35,6 +43,10 @@ LIBCLANG_CANDIDATES = [
 ]
 DEBUG_DEFINES = ["-DDEBUG=1", "-D_DEBUG=1"]
 RELEASE_DEFINES = ["-DNDEBUG=1", "-D_NDEBUG=1", "-DNDEBUG"]
+ELSE = "1"
+OPENING = {"if": "{}", "ifdef": "defined ({})", "ifndef": "! defined ({})"}
+DIRECTIVE = re.compile(r"\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)")
+PLATFORM_MACRO = re.compile(r"\bJUCE_(MAC|IOS|WINDOWS|LINUX|BSD|ANDROID|WASM)\b")
 PLATFORM_FILE_MARKERS = ("/native/", "_mac", "_ios", "_android", "_linux", "_windows", "_win32", "_bsd", "_wasm")
 EXPORTED_KINDS = {
     cindex.CursorKind.CLASS_DECL,
@@ -144,8 +156,12 @@ def configurations(arguments):
 
 def shared_names(headers, spec, arguments):
     names, other = [namespace_names(headers, spec, configuration) for configuration in configurations(arguments)]
-    shared = {scope: group & other.get(scope, set()) for scope, group in names.items()}
-    return {scope: group for scope, group in shared.items() if group}
+    shared = {}
+    for scope, group in names.items():
+        both = {name: conditions | other[scope][name] for name, conditions in group.items() if name in other.get(scope, {})}
+        if both:
+            shared[scope] = both
+    return shared
 
 
 def editor_headers(library):
@@ -175,8 +191,51 @@ def exportable(cursor):
     return True
 
 
+def conditional_branches(path):
+    open_groups = []
+    placed = []
+    for text in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        directive = DIRECTIVE.match(text)
+        if directive is None:
+            for group in open_groups:
+                group["text"][-1].append(text)
+        else:
+            word = directive.group(1)
+            condition = re.split(r"//|/\*", directive.group(2))[0].strip()
+            if word in OPENING:
+                open_groups.append({"conditions": [OPENING[word].format(condition)], "text": [[]]})
+            elif word == "endif":
+                open_groups = open_groups[:-1]
+            elif open_groups:
+                open_groups[-1]["conditions"].append(condition or ELSE)
+                open_groups[-1]["text"].append([])
+        placed.append([(group, len(group["conditions"]) - 1) for group in open_groups])
+    return placed
+
+
+def platform_condition(cursor, branches):
+    path = cursor.location.file.name
+    if path not in branches:
+        branches[path] = conditional_branches(path)
+    word = re.compile(rf"\b{re.escape(cursor.spelling)}\b")
+    terms = []
+    for group, branch in branches[path][cursor.location.line - 1]:
+        conditions = group["conditions"]
+        if not any(PLATFORM_MACRO.search(condition) for condition in conditions):
+            continue
+        others = group["text"][:branch] + group["text"][branch + 1:]
+        if conditions[-1] == ELSE and all(any(word.search(line) for line in lines) for lines in others):
+            continue
+        terms += [f"! ({condition})" for condition in conditions[:branch]]
+        if conditions[branch] != ELSE:
+            terms.append(conditions[branch])
+    if len(terms) == 1:
+        return terms[0]
+    return " && ".join(f"({term})" for term in terms)
+
+
 def collect(cursor, sources, scope, found):
-    names, internal = found
+    names, internal, branches = found
     for child in cursor.get_children():
         if child.kind == cindex.CursorKind.NAMESPACE:
             if inline_namespace(child):
@@ -192,12 +251,13 @@ def collect(cursor, sources, scope, found):
             continue
         if child.semantic_parent is None or child.semantic_parent.kind != cindex.CursorKind.NAMESPACE:
             continue
+        condition = platform_condition(child, branches)
         if child.kind == cindex.CursorKind.ENUM_DECL and not child.is_scoped_enum():
             for value in child.get_children():
                 if value.kind == cindex.CursorKind.ENUM_CONSTANT_DECL and exportable(value):
-                    names.setdefault(scope, set()).add(value.spelling)
+                    names.setdefault(scope, {}).setdefault(value.spelling, set()).add(condition)
         if exportable(child):
-            names.setdefault(scope, set()).add(child.spelling)
+            names.setdefault(scope, {}).setdefault(child.spelling, set()).add(condition)
 
 
 def namespace_names(headers, spec, arguments):
@@ -212,11 +272,20 @@ def namespace_names(headers, spec, arguments):
         raise SystemExit("\n".join(str(error) for error in errors[:20]))
     names = {}
     internal = set()
+    branches = {}
     for child in unit.cursor.get_children():
         if child.kind == cindex.CursorKind.NAMESPACE and child.spelling in spec["namespaces"]:
-            collect(child, spec["sources"], (child.spelling,), (names, internal))
-    kept = {scope: {name for name in group if (scope, name) not in internal} for scope, group in names.items()}
+            collect(child, spec["sources"], (child.spelling,), (names, internal, branches))
+    kept = {scope: {name: conditions for name, conditions in group.items() if (scope, name) not in internal} for scope, group in names.items()}
     return {scope: group for scope, group in kept.items() if group}
+
+
+def guard(conditions):
+    if "" in conditions:
+        return ""
+    if len(conditions) == 1:
+        return next(iter(conditions))
+    return " || ".join(f"({condition})" for condition in sorted(conditions))
 
 
 def render(module, spec, headers, names):
@@ -233,10 +302,16 @@ def render(module, spec, headers, names):
         overview += textwrap.wrap(paragraph, 92, initial_indent="    ", subsequent_indent="    ")
     lines += ["/*", *overview, "*/", ""]
     for scope in sorted(names):
-        lines.append(f"export namespace {'::'.join(scope)}")
-        lines.append("{")
         qualified = "::".join(scope)
-        lines += [f"using {qualified}::{name};" for name in sorted(names[scope])]
+        guarded = {}
+        for name, conditions in names[scope].items():
+            guarded.setdefault(guard(conditions), []).append(name)
+        lines += [f"export namespace {qualified}", "{"]
+        lines += [f"using {qualified}::{name};" for name in sorted(guarded.pop("", []))]
+        for condition in sorted(guarded):
+            lines += ["", f"#if {condition}"]
+            lines += [f"using {qualified}::{name};" for name in sorted(guarded[condition])]
+            lines.append("#endif")
         lines += ["}", ""]
     return "\n".join(lines).rstrip("\n") + "\n"
 

@@ -4,7 +4,7 @@ Build the standalone app to check a change in the editor. Run the processor case
 
 ## Build Commands
 
-For a new checkout, follow the [prerequisites](../README.md#building) and initialize the five submodules with `git submodule update --init`. SequenceTree builds on macOS and Linux. The commands in this section are for macOS, where the app and the plugins are built; [Build the core tests on Linux](#build-the-core-tests-on-linux) covers the Linux build. Run the commands below from the repository root. CMake needs Python 3.9 or later even when building just the app.
+For a new checkout, follow the [prerequisites](../README.md#building) and initialize the five submodules with `git submodule update --init`. SequenceTree builds on macOS and Linux. The commands in this section are for macOS; [Build on Linux](#build-on-linux) covers the Linux build. Run the commands below from the repository root. CMake needs Python 3.9 or later even when building just the app.
 
 ### Build an existing checkout
 
@@ -39,14 +39,25 @@ cmake -S . -B cmake-build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
 
 The [README](../README.md#building) gives the Release configuration. The only separate build directory needed for these checks is the [RealtimeSanitizer build](#realtimesanitizer), which uses another compiler and disables installation.
 
-### Build the core tests on Linux
+### Build on Linux
 
-The [README](../README.md#linux) gives the Linux packages and commands, which are the ones the Linux job in [tests.yml](../.github/workflows/tests.yml) runs. On Linux, `SequenceTree.Core` builds and `SequenceTree_Tests` runs. The app, the plugins and the other test targets are built on macOS: on Linux they do not compile yet, and one reason is that the generated JUCE modules in `Modules/Libraries` export names JUCE declares only on macOS.
+The [README](../README.md#linux) gives the Linux packages and the configure command. The app (`SequenceTree_Standalone`), the VST3 plugin (`SequenceTree_VST3`) and the three test programs build on Linux; the AU plugin is a macOS format. Building `SequenceTree_VST3` copies the plugin to `~/.vst3`.
 
 - The compiler is clang with its own C++ library. GCC cannot read the project's module interfaces, and `-stdlib=libc++` selects LLVM's library over GCC's.
 - `CMAKE_CXX_STDLIB_MODULES_JSON` names the file that tells the build where that library keeps the source of its `std` module.
-- CMake configures JUCE even for the core tests, so JUCE's development packages are installed too.
-- One test reads numbers under a locale that writes a decimal comma, so it needs `de_DE.UTF-8`.
+- CMake configures JUCE even for the core tests, so JUCE's development packages are installed for every target.
+- The linker is GNU `ld`, which reads each static library once. The root `CMakeLists.txt` therefore links the plugin's library and the module libraries as one group (`plugin_libraries`), since the module libraries call the JUCE and ArsNovaUI code compiled into the plugin's library.
+
+The Linux job in [tests.yml](../.github/workflows/tests.yml) builds and runs the core tests in a Debug tree, the README's configure command with `-DCMAKE_BUILD_TYPE=Debug`, and then builds the app in the same tree. One test reads numbers under a locale that writes a decimal comma, so it needs `de_DE.UTF-8`.
+
+```bash
+sudo apt-get install -y locales
+sudo locale-gen de_DE.UTF-8
+cmake --build build --target SequenceTree_Tests
+build/SequenceTree_Tests
+```
+
+`SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs them on macOS only, and they are not yet known to pass on Linux: the two virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
 
 ### Working with ArsNovaUI
 
@@ -137,7 +148,7 @@ A class is two files in the folder of the system it serves. `GraphState.cppm` is
 
 Mark a declaration `export` only when another module names it. Inside the module every declaration is visible to any unit that imports its partition (`import :GraphState;`). Another module imports the whole module (`import SequenceTree.Processor;`) and sees only the exported declarations. A declaration exported only so tests can reach it is listed under `testOnly` in `cmake/layers.json`, and the layer check refuses it to every other module.
 
-JUCE and ArsNovaUI come from `import SequenceTree.Libraries;`, or `import SequenceTree.Interface;` in the editor, never from an `#include` in the unit. An include would copy the library into the unit, and every importer of the unit would load the copy. Macros do not cross an import, so a unit that uses `jassert` or another JUCE macro includes `"Libraries/JuceMacros.h"`. A unit that names a `juce::Colours` constant also includes `<juce_graphics/juce_graphics.h>`: JUCE gives those constants internal linkage, and no module can export them. After moving JUCE or ArsNovaUI, run `python3 cmake/GenerateLibraryModules.py` to rewrite the library modules.
+JUCE and ArsNovaUI come from `import SequenceTree.Libraries;`, or `import SequenceTree.Interface;` in the editor, never from an `#include` in the unit. An include would copy the library into the unit, and every importer of the unit would load the copy. Macros do not cross an import, so a unit that uses `jassert` or another JUCE macro includes `"Libraries/JuceMacros.h"`. A unit that names a `juce::Colours` constant also includes `<juce_graphics/juce_graphics.h>`: JUCE gives those constants internal linkage, and no module can export them. After moving JUCE or ArsNovaUI, run `python3 cmake/GenerateLibraryModules.py` to rewrite the library modules. The script reads the headers as they compile on the machine it runs on. A name JUCE declares only under a platform condition, such as `NSViewComponent` under `JUCE_MAC`, is exported under the same `#if`, so the modules written on macOS compile on Linux.
 
 The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. `import std;` gives every standard name, so nothing is listed or regenerated when code names a new one. A unit that uses a standard macro still includes the header that defines it: `<cassert>` for `assert`, `<clocale>` for `LC_NUMERIC`. The root `CMakeLists.txt` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: `cmake/LLVMToolchain.cmake` sets that on macOS, and a build with another toolchain passes the path of its `libc++.modules.json`. CMake 4.5 and later build the module themselves from the same file, so the project's own `SequenceTreeStandard` target is built only by older CMake.
 

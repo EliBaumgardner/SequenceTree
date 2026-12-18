@@ -538,6 +538,23 @@ target_link_libraries(SequenceTree PRIVATE
         juce::juce_recommended_lto_flags
 )
 
+# plugin_libraries is what a program links to get the plugin. The module libraries call the JUCE
+# and ArsNovaUI code compiled into the plugin target, and the plugin target is listed before them
+# on a link line. A linker that reads each static library once, as GNU ld does, then misses the
+# ArsNovaUI files only a module library uses, so where CMake can ask for it the four libraries are
+# read as one group, again and again until nothing new is found. Apple's linker already reads them
+# that way, and there plugin_libraries is the plugin target alone.
+set(plugin_libraries SequenceTree)
+if(CMAKE_LINK_GROUP_USING_RESCAN_SUPPORTED OR CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
+    set(plugin_libraries "$<LINK_GROUP:RESCAN,SequenceTree,SequenceTreePlugin,SequenceTreeEditor,SequenceTreeProcessor>")
+endif()
+
+foreach(format IN ITEMS AU VST3 Standalone)
+    if(TARGET SequenceTree_${format})
+        target_link_libraries(SequenceTree_${format} PRIVATE ${plugin_libraries})
+    endif()
+endforeach()
+
 add_subdirectory(External/Catch2)
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/External/Catch2/extras)
 include(Catch)
@@ -661,7 +678,7 @@ add_executable(SequenceTree_GraphTests
 )
 sequencetree_test(SequenceTree_GraphTests)
 target_compile_definitions(SequenceTree_GraphTests PRIVATE ${plugin_definitions} SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
-target_link_libraries(SequenceTree_GraphTests PRIVATE SequenceTree SequenceTreeEditorTestSupport SequenceTreeCoreTestSupport ArsNovaUIVterm Catch2::Catch2)
+target_link_libraries(SequenceTree_GraphTests PRIVATE ${plugin_libraries} SequenceTreeEditorTestSupport SequenceTreeCoreTestSupport ArsNovaUIVterm Catch2::Catch2)
 
 catch_discover_tests(SequenceTree_GraphTests DISCOVERY_MODE PRE_TEST)
 
@@ -726,7 +743,7 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
     )
     sequencetree_test(SequenceTree_RealtimeTests)
     target_compile_definitions(SequenceTree_RealtimeTests PRIVATE ${plugin_definitions})
-    target_link_libraries(SequenceTree_RealtimeTests PRIVATE SequenceTree SequenceTreeProcessorTestSupport ArsNovaUIVterm Catch2::Catch2)
+    target_link_libraries(SequenceTree_RealtimeTests PRIVATE ${plugin_libraries} SequenceTreeProcessorTestSupport ArsNovaUIVterm Catch2::Catch2)
 
     catch_discover_tests(SequenceTree_RealtimeTests DISCOVERY_MODE PRE_TEST)
 endif()

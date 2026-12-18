@@ -20,7 +20,7 @@ import :NoteScheduler;
 export class AudioUIBridge;
 class TraversalDispatcher;
 
-class FlagScheduler
+export class FlagScheduler
 {
 public:
 
