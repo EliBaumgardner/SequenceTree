@@ -16,6 +16,7 @@ import ctypes
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -30,6 +31,12 @@ LIBCLANG_CANDIDATES = [
     "/opt/homebrew/opt/llvm/lib/libclang.dylib",
     "/usr/local/opt/llvm/lib/libclang.dylib",
 ]
+STANDARD_ALWAYS = {
+    "operator==", "operator!=", "operator<", "operator>", "operator<=", "operator>=", "operator<=>", "operator+",
+    "operator-", "type_info", "initializer_list", "strong_ordering", "weak_ordering", "partial_ordering",
+    "tuple_size", "tuple_element", "get", "align_val_t",
+}
+STANDARD_USE = re.compile(r"\bstd((?:::[A-Za-z_]\w*)+)")
 PLATFORM_FILE_MARKERS = ("/native/", "_mac", "_ios", "_android", "_linux", "_windows", "_win32", "_bsd", "_wasm")
 EXPORTED_KINDS = {
     cindex.CursorKind.CLASS_DECL,
@@ -49,8 +56,8 @@ EXPORTED_KINDS = {
 STANDARD_HEADERS = [
     "algorithm", "array", "atomic", "bit", "charconv", "chrono", "cmath", "compare", "concepts",
     "cstddef", "cstdint", "cstdio", "cstdlib", "cstring", "deque", "exception", "functional",
-    "initializer_list", "iterator", "latch", "limits", "map", "memory", "optional", "ranges", "set",
-    "span", "sstream", "string", "string_view", "thread", "type_traits", "unordered_map",
+    "initializer_list", "iterator", "latch", "limits", "map", "memory", "new", "optional", "ranges", "set",
+    "span", "sstream", "string", "string_view", "thread", "type_traits", "typeinfo", "unordered_map",
     "unordered_set", "utility", "vector",
 ]
 
@@ -63,15 +70,23 @@ LIBRARIES = {
         "sources": ["c++/v1/"],
         "namespaces": ["std"],
         "standardLibrary": True,
+        "globals": ["operator new", "operator delete", "operator new[]", "operator delete[]"],
+        "libraryOnly": [
+            ("__GLIBCXX__", "__gnu_cxx", ["operator==", "operator<=>", "operator+", "operator-"]),
+            ("_LIBCPP_VERSION", "std::ranges", ["operator|"]),
+        ],
         "overview": [
-            "SequenceTree.Standard exports the names of the C++ standard library headers SequenceTree "
-            "uses, so a unit imports this module instead of including them. A name declared in an "
+            "SequenceTree.Standard exports the C++ standard library names SequenceTree's code names, "
+            "so a unit imports this module instead of including their headers. A name declared in an "
             "imported module's global module fragment is never visible to the importer, so without "
             "it every unit would repeat its own standard includes. Macros never cross an import: a "
             "unit that uses assert or a locale category still includes <cassert> or <clocale>.",
-            "cmake/GenerateLibraryModules.py writes this file from the C++ library headers of the "
-            "SDK the build uses. Add a header to STANDARD_HEADERS and run it again rather than "
-            "editing the names here.",
+            "cmake/GenerateLibraryModules.py writes this file from the std:: names in Modules/ and "
+            "Tests/, checked against the C++ library headers the build uses. It exports only those "
+            "names, because every standard library declares the names the code compiles against "
+            "but each one declares different extras. Run it again after code names a standard name "
+            "it did not use before, and add the name's header to STANDARD_HEADERS if it is new, "
+            "rather than editing the names here.",
         ],
     },
     "SequenceTree.Libraries": {
@@ -245,6 +260,43 @@ def namespace_names(headers, spec, arguments):
     return {scope: group for scope, group in kept.items() if group}, aliases
 
 
+def namespace_scope(names, aliases, scope, part):
+    if part in aliases.get(scope, {}):
+        return scope + tuple(aliases[scope][part].split("::"))
+    inner = scope + (part,)
+    if any(known[:len(inner)] == inner for known in names):
+        return inner
+    return None
+
+
+def used_names(names, aliases, roots):
+    used = {("std",): STANDARD_ALWAYS & names[("std",)]}
+    kept = {}
+    missing = set()
+    for root in roots:
+        for path in sorted(root.rglob("*")):
+            if path.suffix not in (".cpp", ".cppm", ".h") or "Libraries" in path.relative_to(ROOT).parts[:2]:
+                continue
+            for match in STANDARD_USE.finditer(path.read_text(encoding="utf-8")):
+                scope = ("std",)
+                for part in match.group(1).split("::")[1:]:
+                    inner = namespace_scope(names, aliases, scope, part)
+                    if inner is None:
+                        break
+                    if part in aliases.get(scope, {}):
+                        kept.setdefault(scope, {})[part] = aliases[scope][part]
+                    scope = inner
+                else:
+                    continue
+                if part in names.get(scope, ()):
+                    used.setdefault(scope, set()).add(part)
+                else:
+                    missing.add("::".join(scope + (part,)))
+    if missing:
+        raise SystemExit("Not declared by STANDARD_HEADERS: " + ", ".join(sorted(missing)))
+    return used, kept
+
+
 def render(module, spec, headers, names, aliases):
     lines = ["module;", ""]
     lines += [f"#include {header}" for header in headers]
@@ -258,6 +310,8 @@ def render(module, spec, headers, names, aliases):
             overview.append("")
         overview += textwrap.wrap(paragraph, 92, initial_indent="    ", subsequent_indent="    ")
     lines += ["/*", *overview, "*/", ""]
+    if spec.get("globals"):
+        lines += ["export", "{", *[f"using ::{name};" for name in spec["globals"]], "}", ""]
     for scope in sorted(set(names) | set(aliases)):
         lines.append(f"export namespace {'::'.join(scope)}")
         lines.append("{")
@@ -265,6 +319,10 @@ def render(module, spec, headers, names, aliases):
         lines += [f"using {qualified}::{name};" for name in sorted(names.get(scope, ()))]
         lines += [f"namespace {name} = {target};" for name, target in sorted(aliases.get(scope, {}).items())]
         lines += ["}", ""]
+    for macro, namespace, members in spec.get("libraryOnly", []):
+        lines += [f"#if defined({macro})", f"export namespace {namespace}", "{"]
+        lines += [f"using {namespace}::{name};" for name in members]
+        lines += ["}", "#endif", ""]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -282,6 +340,8 @@ def main():
         arguments = compile_arguments(args.build_dir, spec["unit"])
         headers = editor_headers(args.arsnovaui) if spec["headers"] == "editor" else spec["headers"]
         names, aliases = namespace_names(headers, spec, arguments)
+        if spec.get("standardLibrary"):
+            names, aliases = used_names(names, aliases, [ROOT / "Modules", ROOT / "Tests"])
         text = render(module, spec, headers, names, aliases)
         target = args.output_dir / spec["path"]
         if args.check:
