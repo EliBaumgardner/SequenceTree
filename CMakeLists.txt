@@ -157,29 +157,33 @@ target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 # including the standard headers. A C++ library ships the module as source, to be compiled with the
 # project's flags, and a file beside the library that says where the source is.
 # CMAKE_CXX_STDLIB_MODULES_JSON is that file: cmake/LLVMToolchain.cmake sets it on macOS, and a
-# build with another toolchain passes it on the command line. Every module library links the
-# module through SequenceTreeCore.
-if(NOT EXISTS "${CMAKE_CXX_STDLIB_MODULES_JSON}")
-    message(FATAL_ERROR "Set CMAKE_CXX_STDLIB_MODULES_JSON to the C++ library's libc++.modules.json; `import std;` is built from the source it names.")
+# build with another toolchain passes it on the command line. CMake 4.5 and later build the module
+# themselves for every target that scans for modules, and a second module named std beside theirs
+# fails the build, so SequenceTreeStandard is built only by older CMake. Every module library links
+# it through SequenceTreeCore.
+if(CMAKE_VERSION VERSION_LESS 4.5)
+    if(NOT EXISTS "${CMAKE_CXX_STDLIB_MODULES_JSON}")
+        message(FATAL_ERROR "Set CMAKE_CXX_STDLIB_MODULES_JSON to the C++ library's libc++.modules.json; `import std;` is built from the source it names.")
+    endif()
+
+    cmake_path(GET CMAKE_CXX_STDLIB_MODULES_JSON PARENT_PATH standard_library_directory)
+    file(READ "${CMAKE_CXX_STDLIB_MODULES_JSON}" standard_manifest)
+
+    string(JSON standard_source  GET "${standard_manifest}" modules 0 source-path)
+    string(JSON standard_include GET "${standard_manifest}" modules 0 local-arguments system-include-directories 0)
+
+    cmake_path(ABSOLUTE_PATH standard_source  BASE_DIRECTORY "${standard_library_directory}" NORMALIZE)
+    cmake_path(ABSOLUTE_PATH standard_include BASE_DIRECTORY "${standard_library_directory}" NORMALIZE)
+
+    add_library(SequenceTreeStandard STATIC)
+    target_sources(SequenceTreeStandard
+            PUBLIC FILE_SET CXX_MODULES BASE_DIRS "${standard_include}" FILES
+            "${standard_source}"
+    )
+    target_include_directories(SequenceTreeStandard SYSTEM PRIVATE "${standard_include}")
+    sequencetree_module(SequenceTreeStandard)
+    target_compile_options(SequenceTreeStandard PRIVATE -Wno-reserved-module-identifier)
 endif()
-
-cmake_path(GET CMAKE_CXX_STDLIB_MODULES_JSON PARENT_PATH standard_library_directory)
-file(READ "${CMAKE_CXX_STDLIB_MODULES_JSON}" standard_manifest)
-
-string(JSON standard_source  GET "${standard_manifest}" modules 0 source-path)
-string(JSON standard_include GET "${standard_manifest}" modules 0 local-arguments system-include-directories 0)
-
-cmake_path(ABSOLUTE_PATH standard_source  BASE_DIRECTORY "${standard_library_directory}" NORMALIZE)
-cmake_path(ABSOLUTE_PATH standard_include BASE_DIRECTORY "${standard_library_directory}" NORMALIZE)
-
-add_library(SequenceTreeStandard STATIC)
-target_sources(SequenceTreeStandard
-        PUBLIC FILE_SET CXX_MODULES BASE_DIRS "${standard_include}" FILES
-        "${standard_source}"
-)
-target_include_directories(SequenceTreeStandard SYSTEM PRIVATE "${standard_include}")
-sequencetree_module(SequenceTreeStandard)
-target_compile_options(SequenceTreeStandard PRIVATE -Wno-reserved-module-identifier)
 
 # SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
 # graph. It uses no JUCE.
@@ -229,7 +233,7 @@ target_sources(SequenceTreeCore
         Modules/Core/Traversal/TraversalPool.cppm
 )
 sequencetree_module(SequenceTreeCore)
-target_link_libraries(SequenceTreeCore PUBLIC SequenceTreeStandard Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
+target_link_libraries(SequenceTreeCore PUBLIC $<TARGET_NAME_IF_EXISTS:SequenceTreeStandard> Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
 
 # SequenceTree.Libraries and SequenceTree.Interface: JUCE and ArsNovaUI as two modules, written by
 # cmake/GenerateLibraryModules.py. A partition that included JUCE in its global module fragment
