@@ -83,7 +83,7 @@ int PatchControls::idealWidth(int height) const
     const juce::String sampleName = "Untitled" + juce::String::repeatedString("0", nameExtraCharacterCount);
     const juce::Font   nameFont   = ArsNovaUI::CustomLookAndFeel::get(*this).font(nameEditor.fontStyle, nameEditor.fontHeight);
 
-    const int nameWidth = juce::roundToInt(std::ceil(nameFont.getStringWidthFloat(sampleName)));
+    const int nameWidth = juce::GlyphArrangement::getStringWidthInt(nameFont, sampleName);
 
     return inset * 2 + nameWidth + buttonWidth * 2 + separatorGap;
 }

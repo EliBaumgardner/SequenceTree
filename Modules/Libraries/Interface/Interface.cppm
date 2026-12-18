@@ -214,6 +214,7 @@ using juce::ComponentBuilder;
 using juce::ComponentDragger;
 using juce::ComponentListener;
 using juce::ComponentMovementWatcher;
+using juce::ComponentPaintDiagnostics;
 using juce::ComponentPeer;
 using juce::ComponentTraverser;
 using juce::ConcertinaPanel;
