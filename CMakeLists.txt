@@ -694,9 +694,11 @@ target_link_libraries(SequenceTree_ProcessorTests PRIVATE
 )
 
 # A [midiport] test finds its virtual MIDI port as the one port that appeared after it created it,
-# and every processor another test builds opens a port of its own, so those tests run alone.
+# and every processor another test builds opens a port of its own, so those tests run alone. They
+# carry the midiport label because they depend on the system's MIDI server, which on a CI runner
+# sometimes refuses to create a MIDI client; CI reruns only those tests when that happens.
 catch_discover_tests(SequenceTree_ProcessorTests TEST_SPEC "~[midiport]" DISCOVERY_MODE PRE_TEST)
-catch_discover_tests(SequenceTree_ProcessorTests TEST_SPEC "[midiport]" DISCOVERY_MODE PRE_TEST PROPERTIES RUN_SERIAL TRUE)
+catch_discover_tests(SequenceTree_ProcessorTests TEST_SPEC "[midiport]" DISCOVERY_MODE PRE_TEST PROPERTIES RUN_SERIAL TRUE LABELS midiport)
 
 if(SEQUENCETREE_REALTIME_SANITIZER)
     add_executable(SequenceTree_RealtimeTests
