@@ -109,25 +109,25 @@ void StandaloneApp::storeLastSavedState()
 {
     juce::StandalonePluginHolder& holder = *mainWindow->pluginHolder;
 
-    auto* const processor = dynamic_cast<SequenceTreeAudioProcessor*>(holder.processor.get());
+    std::optional<juce::MemoryBlock> state;
 
-    juce::MemoryBlock state;
+    if (holder.processor != nullptr) {
+        state = SequenceTreeAudioProcessor::lastSavedState(*holder.processor);
+    }
 
-    if (processor == nullptr || holder.settings == nullptr) {
+    if (! state.has_value() || holder.settings == nullptr) {
         holder.savePluginState();
 
         return;
     }
 
-    state = processor->lastSavedState();
-
-    if (state.isEmpty()) {
+    if (state->isEmpty()) {
         holder.settings->removeValue(filterStateKey);
 
         return;
     }
 
-    holder.settings->setValue(filterStateKey, state.toBase64Encoding());
+    holder.settings->setValue(filterStateKey, state->toBase64Encoding());
 }
 
 JUCE_CREATE_APPLICATION_DEFINE(StandaloneApp)

@@ -379,16 +379,22 @@ bool SequenceTreeAudioProcessor::savePatchFile()
     return written;
 }
 
-juce::MemoryBlock SequenceTreeAudioProcessor::lastSavedState()
+std::optional<juce::MemoryBlock> SequenceTreeAudioProcessor::lastSavedState(juce::AudioProcessor& audioProcessor)
 {
-    const PatchProperties patchProperties(document.patch);
+    auto* const processor = dynamic_cast<SequenceTreeAudioProcessor*>(&audioProcessor);
+
+    if (processor == nullptr) {
+        return std::nullopt;
+    }
+
+    const PatchProperties patchProperties(processor->document.patch);
 
     const juce::File patchFile(patchProperties.patchFile.get());
 
     juce::MemoryBlock state;
 
-    if (! document.unsavedChanges.hasChanges.load()) {
-        getStateInformation(state);
+    if (! processor->document.unsavedChanges.hasChanges.load()) {
+        processor->getStateInformation(state);
 
         return state;
     }

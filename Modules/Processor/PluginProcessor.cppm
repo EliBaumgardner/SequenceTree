@@ -32,7 +32,9 @@ import :VirtualMidiOutput;
     SequenceTreeAudioProcessor::lastSavedState gives the state as the user last saved it: the
     current state when nothing is unsaved, otherwise the open patch's file, or no data for a patch
     never saved. The standalone application stores it when the user quits without saving, so the
-    discarded edits do not come back on the next launch.
+    discarded edits do not come back on the next launch. lastSavedState is static and takes the
+    standalone's juce::AudioProcessor, giving nothing when that is not a SequenceTree processor,
+    because clang 21 crashes laying out this class for a member call from StandaloneApp.
 */
 
 export class SequenceTreeAudioProcessor  : public juce::AudioProcessor, private juce::ChangeListener
@@ -76,7 +78,7 @@ public:
 
     [[nodiscard]] bool savePatchFile ();
 
-    [[nodiscard]] juce::MemoryBlock lastSavedState();
+    [[nodiscard]] static std::optional<juce::MemoryBlock> lastSavedState(juce::AudioProcessor& audioProcessor);
 
     struct BlockScope
     {

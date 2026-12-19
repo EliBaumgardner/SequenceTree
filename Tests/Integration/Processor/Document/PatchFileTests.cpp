@@ -80,7 +80,10 @@ TEST_CASE("the last saved state leaves out unsaved edits, and is empty for a pat
 
     createRoot(processor.document.graphState, 0, 0);
 
-    CHECK(processor.lastSavedState().isEmpty());
+    const std::optional<juce::MemoryBlock> neverSaved = SequenceTreeAudioProcessor::lastSavedState(processor);
+
+    REQUIRE(neverSaved.has_value());
+    CHECK(neverSaved->isEmpty());
 
     processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
@@ -88,11 +91,12 @@ TEST_CASE("the last saved state leaves out unsaved edits, and is empty for a pat
 
     createRoot(processor.document.graphState, 100, 100);
 
-    const juce::MemoryBlock state = processor.lastSavedState();
+    const std::optional<juce::MemoryBlock> state = SequenceTreeAudioProcessor::lastSavedState(processor);
 
-    REQUIRE_FALSE(state.isEmpty());
+    REQUIRE(state.has_value());
+    REQUIRE_FALSE(state->isEmpty());
 
-    relaunched.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    relaunched.setStateInformation(state->getData(), static_cast<int>(state->getSize()));
 
     CHECK(relaunched.document.graphState.nodeMap.getNumChildren() == 1);
 }
