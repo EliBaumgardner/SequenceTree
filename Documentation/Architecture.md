@@ -61,7 +61,7 @@ A rule edit can replace the program while retaining the graph. The [threading se
 
 `NoteScheduler` writes MIDI note-on and note-off messages into the block's `juce::MidiBuffer`. The plugin build sets `NEEDS_MIDI_OUTPUT FALSE`, so a host may offer no plugin MIDI output bus.
 
-For real-time playback and previews, `processBlock` also calls `VirtualMidiOutput::mirrorBlock`. Each event has a sample position within the block. The method converts that position to a scheduled time and queues the message. A dedicated sender thread sends due messages through the virtual MIDI port to applications that selected it as an input. Offline rendering skips this port.
+For real-time playback and previews, `processBlock` also calls `VirtualMidiOutput::mirrorBlock`. Each event has a sample position within the block. The method converts that position to a scheduled time and queues the message. Each instance claims a port name no other port in the process holds, since CoreMIDI lists a new port only later. A dedicated sender thread sends due messages through the virtual MIDI port to applications that selected it as an input. Offline rendering skips this port.
 
 `AudioUIBridge` carries playback information to the editor. `AudioCommandDrainer` reads highlights, arrow progress and counts for the canvas. `RulesBottomPanel` reads script output and faults. `DroppedNotesWarning` checks whether playback had to omit notes or traversals.
 
@@ -111,7 +111,9 @@ The compiler runs the script's top level before publication. During playback, Lu
 
 ### Transport, previews and display updates
 
-The standalone transport writes `standalonePlayRequested`. The plugin follows the host's play state. `NotePreviewGestures` puts preview requests into `previewRequests`, a queue that `TraversalSession::playPreview` reads in order. Preview traversals use a separate pool so auditioning a branch leaves the main traversal's counts intact.
+The standalone transport writes `standalonePlayRequested`. The plugin follows the host's play state. `NotePreviewGestures` puts preview requests into `previewRequests`, a queue that `TraversalSession::playPreview` reads in order. Preview traversals use a separate pool so auditioning a branch leaves the main traversal's counts intact. They share the main traversals' `AudioUIBridge`, so `playPreview` delivers their highlights and prints directly even while a replay is recording.
+
+Restoring another patch or project sets `PlaybackEngine::resetAtGeneration` to the generation of the snapshot it publishes. The first block that plays that snapshot or a later one ends the old walk's notes and restarts the traversals, as the reset button does.
 
 The editor's `audioCommandFrames` callback runs on display refresh. It checks for transport changes and pending canvas commands. Playback can continue with the window closed because the audio thread can write to fixed-size queues without waiting for the editor. A full `CommandFifo` drops an incoming command and records the overflow.
 

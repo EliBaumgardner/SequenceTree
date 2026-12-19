@@ -321,6 +321,27 @@ TEST_CASE("a trial run leaves the tables inside self and shared as they were, an
     CHECK(host.played.front().velocity == 0);
 }
 
+TEST_CASE("a look-ahead that spends a child's trigger count no longer finds that child among the children", "[script]")
+{
+    const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(
+        "function Traversal.advance(self, numSteps)\n"
+        "    for _, child in children(current) do child.triggerCount = child.triggerLimit end\n"
+        "    for _, child in children(current) do return child end\n"
+        "    return nil\n"
+        "end\n"));
+
+    ScriptFixture fixture;
+
+    fixture.nodes = triggerLimitShape();
+
+    const std::array<int, 1> arguments { 1 };
+
+    const ScriptRunContext trialContext = fixture.context(*program, ScriptWrites::Trial, nullptr);
+
+    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == -1);
+    CHECK(fixture.nodeState.get(NodeStateSlot::Trigger, 2) == 0);
+}
+
 TEST_CASE("a trial run that changes more counts than its log holds faults, and a committed run does not", "[script]")
 {
     constexpr int chainLength = 100;

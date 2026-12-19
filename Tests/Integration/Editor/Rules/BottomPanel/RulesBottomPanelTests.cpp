@@ -610,6 +610,54 @@ TEST_CASE("a print from a script that no walk is stepping is labelled script in 
     CHECK(consolePane.log.entries.back().category == "script");
 }
 
+TEST_CASE("a line the full text ring refuses is reported as dropped, not as left out by the call", "[editor][rules][bottompanel][console]")
+{
+    TraversalRuleState ruleState;
+
+    AudioSnapshotPublisher publisher { ruleState };
+
+    AudioUIBridge bridge;
+
+    std::atomic<bool> playing { false };
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    ArsNovaUI::TerminalSession terminalSession;
+
+    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+
+    ScriptReporter reporter { bridge };
+
+    const std::size_t lineBytes = 256;
+    const std::size_t lineCount = ConsoleTextRing::capacity / lineBytes;
+
+    const std::string fullLine(lineBytes, 'x');
+
+    const ScriptConsoleEvent longLine { ScriptPrintKind::Line, 0, fullLine };
+    const ScriptConsoleEvent refused  { ScriptPrintKind::Line, 0, "refused" };
+
+    for (std::size_t index = 0; index < lineCount; ++index) {
+        reporter.logConsole(longLine);
+    }
+
+    reporter.logConsole(refused);
+
+    panel.drainBridge();
+
+    REQUIRE_FALSE(panel.consolePane.log.entries.empty());
+
+    const ArsNovaUI::LogConsoleView::Entry& last = panel.consolePane.log.entries.back();
+
+    CHECK(last.severity == ArsNovaUI::LogConsoleView::Severity::Warning);
+    CHECK(last.text == "some lines were dropped because the console fell behind");
+}
+
 TEST_CASE("the console shows lines again after its queue and its text ring were both full", "[editor][rules][bottompanel][console]")
 {
     TraversalRuleState ruleState;

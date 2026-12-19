@@ -31,6 +31,21 @@ TEST_CASE("saving the open patch writes an empty patch to its file and lists it 
     CHECK(processor.document.recentPatches.files() == listedFiles);
 }
 
+TEST_CASE("a new patch keeps the name Untitled when the document's own unsaved Untitled is the only claim on it", "[graph][patch]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    TemporaryFolder temporary;
+
+    processor.document.patchFolder = temporary.folder;
+
+    const juce::File first  = processor.document.claimUntitledPatch();
+    const juce::File second = processor.document.claimUntitledPatch();
+
+    CHECK(first.getFileNameWithoutExtension() == "Untitled");
+    CHECK(second == first);
+}
+
 TEST_CASE("the plugin state never writes the patch file, only saving the open patch does", "[graph][patch]")
 {
     SequenceTreeAudioProcessor processor;
@@ -51,6 +66,35 @@ TEST_CASE("the plugin state never writes the patch file, only saving the open pa
     CHECK(! patchFile.getFile().existsAsFile());
     CHECK(processor.savePatchFile());
     CHECK(patchFile.getFile().existsAsFile());
+}
+
+TEST_CASE("the last saved state leaves out unsaved edits, and is empty for a patch never saved", "[graph][patch]")
+{
+    SequenceTreeAudioProcessor processor;
+    SequenceTreeAudioProcessor relaunched;
+
+    juce::TemporaryFile patchFile { StateJson::patchExtension };
+    juce::TemporaryFile listFile  { ".txt" };
+
+    processor.document.recentPatches.listFile = listFile.getFile();
+
+    createRoot(processor.document.graphState, 0, 0);
+
+    CHECK(processor.lastSavedState().isEmpty());
+
+    processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+
+    REQUIRE(processor.savePatchFile());
+
+    createRoot(processor.document.graphState, 100, 100);
+
+    const juce::MemoryBlock state = processor.lastSavedState();
+
+    REQUIRE_FALSE(state.isEmpty());
+
+    relaunched.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+
+    CHECK(relaunched.document.graphState.nodeMap.getNumChildren() == 1);
 }
 
 TEST_CASE("the open patch has unsaved changes after an edit until it is saved or a state is restored", "[graph][patch]")

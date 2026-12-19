@@ -41,8 +41,14 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
 {
     bool resetHit = resetRequested.exchange(false);
 
+    std::uint64_t resetGeneration = resetAtGeneration.load();
+
     const bool previewToolActive = traversalSession.previewToolActive.load();
     const bool previewToolLeft   = previewToolWasActive && !previewToolActive;
+
+    if (snap != nullptr && resetGeneration != 0 && snap->generation >= resetGeneration && resetAtGeneration.compare_exchange_strong(resetGeneration, 0)) {
+        resetHit = true;
+    }
 
     if (resetHit) {
         traversalSession.checkpoint.position = 0.0;
@@ -60,6 +66,10 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
     }
     else {
         isPlaying.store(standalonePlayRequested.load());
+    }
+
+    if (resetHit && tempoInfo.pendingRelocationSamples.has_value()) {
+        resetHit = false;
     }
 
     const bool livePlaying     = isPlaying.load() && !previewToolActive && tempoInfo.countInSamples < block.numSamples;

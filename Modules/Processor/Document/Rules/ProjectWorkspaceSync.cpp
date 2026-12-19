@@ -50,13 +50,25 @@ void ProjectWorkspaceSync::relocate()
 
     readRules();
 
-    if (project() && previousDirectory != directory) {
-        workspace.removeTemporary(previousDirectory);
+    moveToPreferredFolder(previousDirectory);
+}
+
+void ProjectWorkspaceSync::beginDocumentReplace()
+{
+    replacingDocument = true;
+}
+
+void ProjectWorkspaceSync::endDocumentReplace()
+{
+    const juce::File previousDirectory = directory;
+
+    replacingDocument = false;
+
+    if (!opened || workspace.preferredPath(patch) == directory) {
+        return;
     }
 
-    if (onDirectoryChanged != nullptr) {
-        onDirectoryChanged();
-    }
+    moveToPreferredFolder(previousDirectory);
 }
 
 void ProjectWorkspaceSync::writeRules()
@@ -174,7 +186,7 @@ void ProjectWorkspaceSync::valueTreePropertyChanged(juce::ValueTree& tree, const
         return;
     }
 
-    if (movesFolder) {
+    if (movesFolder && ! replacingDocument) {
         relocate();
     }
 }
@@ -204,11 +216,17 @@ void ProjectWorkspaceSync::timerCallback()
     const juce::uint32 sinceChangeMs = now - lastChangeMs;
     const juce::uint32 sinceReadMs   = now - lastReadMs;
 
-    if (writePending && sinceChangeMs >= writeDelayMs) {
+    juce::uint32 retryDelayMs = writeDelayMs;
+
+    if (writeFailed) {
+        retryDelayMs = failedWriteRetryMs;
+    }
+
+    if (writePending && sinceChangeMs >= retryDelayMs) {
         writeRules();
     }
 
-    if (sinceReadMs >= readIntervalMs && !writePending) {
+    if (sinceReadMs >= readIntervalMs && (! writePending || writeFailed)) {
         const auto files = findRules();
 
         lastReadMs = now;
@@ -222,6 +240,17 @@ void ProjectWorkspaceSync::timerCallback()
         if (std::ranges::none_of(files, stillChanging)) {
             readRules();
         }
+    }
+}
+
+void ProjectWorkspaceSync::moveToPreferredFolder(const juce::File& previousDirectory)
+{
+    if (project() && previousDirectory != directory) {
+        workspace.removeTemporary(previousDirectory);
+    }
+
+    if (onDirectoryChanged != nullptr) {
+        onDirectoryChanged();
     }
 }
 
@@ -494,8 +523,17 @@ bool ProjectWorkspaceSync::removeUnprojectedFiles(const std::map<juce::String, W
         const juce::File file = directory.getChildFile(path);
 
         const bool ruleFile = isRuleFile(file);
+        const bool onDisk   = ruleFile && file.existsAsFile();
 
-        if (projected.count(path) != 0 || (ruleFile && file.existsAsFile() && file.loadFileAsString() != rule.source)) {
+        const auto projectedHere = [this, &file](const auto& entry) {
+            return isSameFile(entry.first, file);
+        };
+
+        if (projected.count(path) != 0 || (onDisk && file.loadFileAsString() != rule.source)) {
+            continue;
+        }
+
+        if (onDisk && std::ranges::any_of(projected, projectedHere)) {
             continue;
         }
 
@@ -532,7 +570,7 @@ ProjectWorkspaceSync::FileWrite ProjectWorkspaceSync::writeRuleFile(const juce::
         return FileWrite::keptEdit;
     }
 
-    if (file.getParentDirectory().createDirectory().wasOk() && file.replaceWithText(source, false, false, nullptr)) {
+    if (file.getParentDirectory().createDirectory().wasOk() && file.getParentDirectory().hasWriteAccess() && file.replaceWithText(source, false, false, nullptr)) {
         return FileWrite::written;
     }
 
@@ -631,7 +669,7 @@ std::vector<ProjectWorkspaceSync::FoundRule> ProjectWorkspaceSync::findRules()
             continue;
         }
 
-        const juce::String path = file.getRelativePathFrom(directory).replaceCharacter('\\', '/');
+        const juce::String path = writtenPathOf(file);
 
         const auto cached = readCache.find(path);
 
@@ -654,6 +692,34 @@ std::vector<ProjectWorkspaceSync::FoundRule> ProjectWorkspaceSync::findRules()
     readCache = std::move(refreshed);
 
     return found;
+}
+
+bool ProjectWorkspaceSync::isSameFile(const juce::String& path, const juce::File& file) const
+{
+    const juce::File pathFile = directory.getChildFile(path);
+
+    if (! pathFile.existsAsFile() || ! file.existsAsFile()) {
+        return false;
+    }
+
+    return pathFile.getFileIdentifier() == file.getFileIdentifier();
+}
+
+juce::String ProjectWorkspaceSync::writtenPathOf(const juce::File& file) const
+{
+    const juce::String diskPath = file.getRelativePathFrom(directory).replaceCharacter('\\', '/');
+
+    const auto sameFile = [this, &diskPath, &file](const auto& written) {
+        return written.first.equalsIgnoreCase(diskPath) && isSameFile(written.first, file);
+    };
+
+    const auto written = std::ranges::find_if(writtenRules, sameFile);
+
+    if (written == writtenRules.end()) {
+        return diskPath;
+    }
+
+    return written->first;
 }
 
 int ProjectWorkspaceSync::folderForPath(const juce::String& path)

@@ -12,6 +12,9 @@ import :ScriptBindings;
 
 static constexpr std::size_t printLineCapacity = 256;
 
+static constexpr unsigned char continuationMask = 0xC0;
+static constexpr unsigned char continuationMark = 0x80;
+
 static constexpr int randomDiscardedBits = 8;
 static constexpr int xorshiftFirstShift  = 13;
 static constexpr int xorshiftSecondShift = 17;
@@ -54,13 +57,19 @@ static int advanceWalk(lua_State* state)
 
     const int steps = wholeNumberAt(state, 1);
 
-    if (run == nullptr || run->context.host == nullptr) {
+    int destinationId = ScriptHost::cannotAdvance;
+
+    if (run != nullptr && run->context.host != nullptr) {
+        destinationId = run->context.host->advance(steps);
+    }
+
+    if (destinationId == ScriptHost::cannotAdvance) {
         lua_pushnil(state);
 
         return 1;
     }
 
-    run->context.currentNodeId = run->context.host->advance(steps);
+    run->context.currentNodeId = destinationId;
 
     lua_getref(state, run->context.program.sharedTablesRef);
     lua_rawgeti(state, -1, run->context.sharedSlot);
@@ -139,8 +148,10 @@ static int nextChild(lua_State* state)
         return 1;
     }
 
+    const std::span<const NodeStateWrite> trialWrites = std::span(run->trial.writes).first(static_cast<std::size_t>(run->trial.writeCount));
+
     const RuleContext ruleContext { run->context.nodes, *parent, 0, run->context.traversalKey, run->context.isEligible,
-                                    run->context.nodeState, run->context.randomValue };
+                                    run->context.nodeState, run->context.randomValue, false, trialWrites };
 
     const int childId   = parent->connections[static_cast<std::size_t>(childIndex)].childId;
     const int nextIndex = childIndex + 1;
@@ -173,14 +184,24 @@ static std::size_t writeLine(lua_State* state, std::array<char, printLineCapacit
             line[length++] = ' ';
         }
 
-        const std::size_t copiedLength = std::min(pieceLength, line.size() - length);
-        const auto        destination  = line.begin() + static_cast<std::ptrdiff_t>(length);
+        const auto destination = line.begin() + static_cast<std::ptrdiff_t>(length);
+
+        std::size_t copiedLength = std::min(pieceLength, line.size() - length);
+
+        while (copiedLength > 0 && copiedLength < pieceLength
+               && (static_cast<unsigned char>(piece[copiedLength]) & continuationMask) == continuationMark) {
+            --copiedLength;
+        }
 
         std::copy_n(piece, copiedLength, destination);
 
         length += copiedLength;
 
         lua_pop(state, 1);
+
+        if (copiedLength < pieceLength) {
+            break;
+        }
     }
 
     return length;
@@ -476,7 +497,7 @@ static bool closeLibraries(lua_State* state)
 
     const std::unique_ptr<char, decltype(&std::free)> bytecode(luau_compile(countedSort.data(), countedSort.size(), nullptr, &bytecodeSize), &std::free);
 
-    if (bytecode == nullptr || luau_load(state, "=sort", bytecode.get(), bytecodeSize, 0) != LUA_OK) {
+    if (bytecode == nullptr || luau_load(state, ScriptRun::sortChunkName.data(), bytecode.get(), bytecodeSize, 0) != LUA_OK) {
         return false;
     }
 

@@ -81,7 +81,7 @@ int ScriptRun::call(int ref, std::span<const int> callArguments) noexcept [[clan
 int ScriptRun::readState(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]]
 {
     for (int index = trial.writeCount; index > 0; --index) {
-        const TrialWrite& write = trial.writes[static_cast<std::size_t>(index - 1)];
+        const NodeStateWrite& write = trial.writes[static_cast<std::size_t>(index - 1)];
 
         if (write.slot == slot && write.nodeId == nodeId) {
             return write.value;
@@ -113,7 +113,7 @@ void ScriptRun::writeState(NodeStateSlot slot, int nodeId, int value) noexcept [
     }
 
     for (int index = 0; index < trial.writeCount; ++index) {
-        TrialWrite& write = trial.writes[static_cast<std::size_t>(index)];
+        NodeStateWrite& write = trial.writes[static_cast<std::size_t>(index)];
 
         if (write.slot == slot && write.nodeId == nodeId) {
             write.value = value;
@@ -227,13 +227,18 @@ void ScriptRun::countSafepoint(lua_State* state, int gc)
 {
     int* const remaining = static_cast<int*>(lua_callbacks(state)->userdata);
 
-    if (gc >= 0 || remaining == nullptr) {
+    lua_Debug runningCode {};
+
+    if (gc >= 0 || remaining == nullptr || --*remaining >= 0) {
         return;
     }
 
-    if (--*remaining < 0) {
-        luaL_error(state, "ran more than %d steps in one call - an endless loop?", ScriptProgram::safepointBudget);
+    if (lua_getinfo(state, 0, "sl", &runningCode) != 0 && runningCode.currentline > 0) {
+        lua_pushfstring(state, "%s:%d: ran more than %d steps in one call - an endless loop?", runningCode.short_src, runningCode.currentline, ScriptProgram::safepointBudget);
+        lua_error(state);
     }
+
+    luaL_error(state, "ran more than %d steps in one call - an endless loop?", ScriptProgram::safepointBudget);
 }
 
 void ScriptRun::reportFault(lua_State* state, int status) noexcept [[clang::nonblocking]]
@@ -298,6 +303,10 @@ void ScriptRun::recordFrames(lua_State* state)
 
         if (name == runnerName) {
             break;
+        }
+
+        if (frame.source != nullptr && sortChunkName == frame.source) {
+            continue;
         }
 
         if (frame.currentline >= 0) {

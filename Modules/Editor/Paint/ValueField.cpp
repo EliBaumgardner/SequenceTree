@@ -279,7 +279,7 @@ void ValueField::applyPaintToNodes(juce::Point<float> from, juce::Point<float> t
     }
 
     for (auto& [nodeId, node] : nodeCanvas.nodeManager.all()) {
-        if (node == nullptr) {
+        if (node == nullptr || ! node->isVisible()) {
             continue;
         }
 
@@ -392,7 +392,7 @@ void ValueField::seedStrokeDensityFromNodes()
     std::vector<float>& density = paintDensity[activePaintLayer];
 
     for (auto& [nodeId, node] : nodeCanvas.nodeManager.all()) {
-        if (node == nullptr) {
+        if (node == nullptr || ! node->isVisible()) {
             continue;
         }
 

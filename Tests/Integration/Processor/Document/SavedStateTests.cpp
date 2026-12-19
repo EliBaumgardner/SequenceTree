@@ -132,6 +132,30 @@ TEST_CASE("a state saved in the old binary format still restores", "[graph]")
     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::OrnamentGridMultiplier)) == 1.5);
 }
 
+TEST_CASE("a restored grid multiplier outside 1 to 4 is held to that range", "[graph][state]")
+{
+    SequenceTreeAudioProcessor original;
+    SequenceTreeAudioProcessor restored;
+
+    juce::MemoryBlock savedState;
+
+    juce::TemporaryFile patchFile { StateJson::patchExtension };
+
+    const double tooLarge = 100.0;
+    const double tooSmall = 0.0;
+
+    original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    original.document.canvasSettings.setProperty(ValueTreeIdentifiers::GraphGridMultiplier,    tooLarge, nullptr);
+    original.document.canvasSettings.setProperty(ValueTreeIdentifiers::OrnamentGridMultiplier, tooSmall, nullptr);
+
+    original.getStateInformation(savedState);
+
+    restored.setStateInformation(savedState.getData(), static_cast<int>(savedState.getSize()));
+
+    CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier))    == CanvasSettingsProperties::maximumGridMultiplier);
+    CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::OrnamentGridMultiplier)) == CanvasSettingsProperties::minimumGridMultiplier);
+}
+
 TEST_CASE("processBlock leaves a restore that is still pending for the message thread", "[graph][state]")
 {
     constexpr double sampleRate = 48000.0;

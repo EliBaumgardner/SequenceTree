@@ -13,6 +13,9 @@ import :NodeStateTable;
     child with a count limit of three can be selected every third visit to the parent. Of the
     eligible children, those with the highest count limit enter the random draw. WeightedPick uses
     their probabilities to choose among them.
+
+    RuleContext::stateOf reads a count from RuleContext::pendingWrites before the traversal's
+    stored counts, so a script's look-ahead sees the trigger counts it changed itself.
 */
 
 export using ChildPredicate = bool (*)(NodeInfo::Kind) noexcept [[clang::nonblocking]];
@@ -33,7 +36,10 @@ export struct RuleContext
 
     bool allowTreeJumpChildren = false;
 
-    [[nodiscard]] const GraphSnapshot::Node* eligibleChild(int childId) const noexcept [[clang::nonblocking]];
+    std::span<const NodeStateWrite> pendingWrites {};
+
+    [[nodiscard]] const GraphSnapshot::Node* eligibleChild(int childId)                    const noexcept [[clang::nonblocking]];
+    [[nodiscard]] int                        stateOf      (NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]];
 };
 
 export namespace TraversalRule

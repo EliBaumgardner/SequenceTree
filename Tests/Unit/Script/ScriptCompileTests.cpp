@@ -50,6 +50,20 @@ TEST_CASE("every grammar error is reported with its line, column and length", "[
     CHECK(result.program == nullptr);
 }
 
+TEST_CASE("a diagnostic's column and length count characters, not bytes", "[script]")
+{
+    const ScriptCompileResult result = checkTraversalScript(
+        "local Traversal = {}\n"
+        "local name = '\xC3\xB6\xC3\xB6\xC3\xB6' )\n"
+        "return Traversal\n");
+
+    REQUIRE_FALSE(result.diagnostics.empty());
+
+    CHECK(result.diagnostics[0].line == 2);
+    CHECK(result.diagnostics[0].column == 20);
+    CHECK(result.diagnostics[0].length == 1);
+}
+
 TEST_CASE("an error while the script first runs is reported on its line", "[script]")
 {
     const ScriptCompileResult result = compileTraversalScript(
@@ -62,6 +76,21 @@ TEST_CASE("an error while the script first runs is reported on its line", "[scri
 
     CHECK(result.diagnostics[0].line == 3);
     CHECK(result.diagnostics[0].message.find("attempt to index nil") != std::string::npos);
+    CHECK(result.program == nullptr);
+}
+
+TEST_CASE("a first run that never ends is reported on the line of its loop", "[script]")
+{
+    const ScriptCompileResult result = compileTraversalScript(
+        "local Traversal = {}\n"
+        "local count = 0\n"
+        "while true do count = count + 1 end\n"
+        "return Traversal\n");
+
+    REQUIRE_FALSE(result.diagnostics.empty());
+
+    CHECK(result.diagnostics.back().line == 3);
+    CHECK(result.diagnostics.back().message.find("endless loop") != std::string::npos);
     CHECK(result.program == nullptr);
 }
 

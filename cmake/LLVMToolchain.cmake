@@ -1,5 +1,6 @@
 # SequenceTree is built from C++20 named modules, and CMake can order a module build only with a
-# compiler whose dependency scanner it supports: LLVM Clang 16 or later, GCC 14 or later, or MSVC.
+# compiler whose dependency scanner it supports: LLVM Clang 19 or later (the first to accept
+# -fmodules-reduced-bmi, which the targets use), GCC 14 or later, or MSVC.
 # Apple's clang is not one of them and Xcode ships no clang-scan-deps, so on macOS the project is
 # compiled with upstream LLVM. The root CMakeLists.txt uses this file unless another toolchain file
 # is given. LLVM_ROOT points at a different LLVM install than Homebrew's.

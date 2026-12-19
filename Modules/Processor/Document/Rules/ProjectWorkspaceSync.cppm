@@ -16,6 +16,20 @@ import :WorkspaceDirectory;
     the entire rules folder disappears, the synchronizer recreates the files from the patch so the
     rules survive.
 
+    On a disk that ignores letter case, a rule renamed by case alone keeps its file under the old
+    spelling: ProjectWorkspaceSync::isSameFile matches the two paths by file identity, so the file
+    is neither deleted nor read back as a new rule.
+
+    ProjectWorkspaceSync::relocate reads the folder before moving it, so an edit saved just
+    before the patch is saved elsewhere moves with it. Opening another patch or restoring a state
+    replaces the rules instead: PluginDocument::restore brackets that with
+    ProjectWorkspaceSync::beginDocumentReplace and ProjectWorkspaceSync::endDocumentReplace, and
+    the workspace then moves to the new patch's folder without reading the old one, so the old
+    workspace's files never reach the new patch.
+
+    A rule file that cannot be written is tried again every failedWriteRetryMs, and the folder is
+    still read in the meantime, so one unwritable file never stops external edits coming in.
+
     The synchronizer never overwrites or deletes a rule file whose text it did not write. The
     manifest records a hash of each text it wrote, so a file edited or added while the patch was
     closed is read in when the workspace opens, and an edit saved while the same rule changes in
@@ -30,11 +44,13 @@ public:
     ProjectWorkspaceSync(TraversalRuleState& ruleState, juce::UndoManager& undo, juce::ValueTree patchTree, juce::File userFolder);
     ~ProjectWorkspaceSync() override;
 
-    void open        ();
-    void relocate    ();
-    void writeRules  ();
-    void readRules   ();
-    void writeReports(const juce::var& diagnostics, const juce::StringArray& consoleLines);
+    void open                ();
+    void relocate            ();
+    void beginDocumentReplace();
+    void endDocumentReplace  ();
+    void writeRules          ();
+    void readRules           ();
+    void writeReports        (const juce::var& diagnostics, const juce::StringArray& consoleLines);
 
     juce::String relativePathOf(int ruleId) const;
 
@@ -64,8 +80,9 @@ public:
         juce::int64 size = 0;
     };
 
-    static constexpr juce::uint32 writeDelayMs   = 300;
-    static constexpr juce::uint32 readIntervalMs = 500;
+    static constexpr juce::uint32 writeDelayMs       = 300;
+    static constexpr juce::uint32 readIntervalMs     = 500;
+    static constexpr juce::uint32 failedWriteRetryMs = 5000;
 
     static constexpr int tickMs       = 100;
     static constexpr int rootFolderId = 0;
@@ -95,6 +112,8 @@ private:
 
     void timerCallback() override;
 
+    void moveToPreferredFolder(const juce::File& previousDirectory);
+
     bool project      ();
     bool writeManifest() const;
     bool writeGuide   () const;
@@ -119,6 +138,10 @@ private:
 
     std::vector<FoundRule> findRules();
 
+    bool isSameFile(const juce::String& path, const juce::File& file) const;
+
+    juce::String writtenPathOf(const juce::File& file) const;
+
     int folderForPath(const juce::String& path);
 
     juce::String ruleName(int ruleId) const;
@@ -138,6 +161,7 @@ private:
     juce::uint32 lastChangeMs = 0;
     juce::uint32 lastReadMs   = 0;
 
-    bool writePending = false;
-    bool writeFailed  = false;
+    bool writePending      = false;
+    bool writeFailed       = false;
+    bool replacingDocument = false;
 };

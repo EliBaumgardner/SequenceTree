@@ -19,7 +19,7 @@ If you are starting from source, follow the [build instructions](../README.md#bu
 4. Shift-drag from the root to the right and slightly upwards. The new note is a **child** of the root. The arrow connects the two notes.
 5. Press **Space** in the standalone app or start playback in the DAW. Watch the two nodes light up in turn. Drag the child farther right to hear a longer interval between the notes.
 
-If the nodes light up but you hear nothing, check that the receiving instrument listens to the right port and MIDI channel. SequenceTree creates a virtual MIDI port for each instance. A DAW may show that port among its MIDI inputs even when the plugin track has no MIDI output selector.
+If the nodes light up but you hear nothing, check that the receiving instrument listens to the right port and MIDI channel. SequenceTree creates a virtual MIDI port for each instance, named SequenceTree, SequenceTree 2 and so on. A DAW may show that port among its MIDI inputs even when the plugin track has no MIDI output selector.
 
 ## How a traversal unfolds
 
@@ -92,8 +92,8 @@ A **flag** starts or stops a traversal. Select **Flag** and Shift-drag from a no
 | Count limit | A positive limit makes this child eligible on every multiple of that number. Zero excludes it from the built-in choice. |
 | Trigger limit | The second number in the count editor caps how many times the traversal can choose the node. Zero removes the cap. |
 | Switch count | A value of 3 holds the same choice for three visits before the parent chooses again. |
-| Sub-loop count | The traversal repeats the branch from this node. One plays it once and zero repeats indefinitely. |
-| Loop limit | Limits the number of passes through a root's tree. Zero allows unlimited passes. |
+| Sub-loop count | The traversal repeats the branch from this node. One plays it once and zero repeats indefinitely. A sub-loop inside another plays all its repeats on each pass of the outer one. |
+| Loop limit | Limits the number of passes through a root's tree. Zero allows unlimited passes. Sub-loop repeats inside the tree do not count as passes. |
 | Repeat | Plays the note this many times before the traversal moves on. |
 | Probability | Weights children tied for the highest qualifying count limit. Two weights of 30% leave a 40% chance of taking neither child. |
 | Pitch, velocity and channel | Set the MIDI note number, how hard the note is played and which channel receives it. A velocity of zero gives a rest. |
@@ -125,7 +125,7 @@ The patch saves its own ornaments. You can hear edits to a complete figure as yo
 - **Preview a branch.** Option-click a node to hear the sequence from there. Right-click **Note** in the title bar to set the preview count or repeat the preview. A count of 4 lets you hear the fourth visit. Click **Note** to leave preview mode.
 - **Brush** paints values such as pitch or velocity across several nodes. **Node Span** groups nodes. Right-click a group to expand or collapse it.
 - **Traversal rules** opens the script editor. A rule can change the notes along the built-in path or choose the path itself. The [scripting guide](ScriptingLanguage.md) includes complete Luau examples.
-- **Patches** store a graph, rules and ornaments in a `.sqtree` file. The default folder is `~/Music/SequenceTree/Patches`. The plugin also saves its state with the DAW project.
+- **Patches** store a graph, rules and ornaments in a `.sqtree` file. The default folder is `~/Music/SequenceTree/Patches`. The plugin also saves its state with the DAW project. Opening another patch during playback ends the notes still sounding and starts the new patch from its first root. When you quit the standalone app and choose **Don't save**, the next launch opens the patch as it was last saved, or a new patch if it was never saved.
 - **Sync to host playhead** lets SequenceTree reconstruct the traversal counts when you jump within a song. Turn it off to continue from the traversal's current position after a jump.
 
 ## MIDI output and compatibility

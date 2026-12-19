@@ -10,7 +10,8 @@ import :TraversalFlagNode;
 TraversalFlagNode::TraversalFlagNode(juce::UndoManager& undoManager, GraphState& graphState)
     : Node              (undoManager),
       traversalNumEditor(undoManager),
-      graphState        (graphState)
+      graphState        (graphState),
+      undoManager       (undoManager)
 {
     takesArrowHeads = false;
     connectsByDrag  = true;
@@ -159,8 +160,8 @@ void TraversalFlagNode::configureNumberEditor()
         const int typedId = traversalNumEditor.boundValue.getValue();
         const int typeId  = std::abs(typedId);
 
-        if (typeId > 0) {
-            this->graphState.traversals.addTraversalData(typeId, nullptr);
+        if (typeId > 0 && ! this->undoManager.isPerformingUndoRedo()) {
+            this->graphState.traversals.addTraversalData(typeId, &this->undoManager);
         }
     };
 }

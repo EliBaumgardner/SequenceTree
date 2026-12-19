@@ -144,6 +144,12 @@ void ScriptConsolePane::addPrint(const BridgeCommands::ConsoleCommand& command, 
         return;
     }
 
+    if (command.printKind == ScriptPrintKind::Dropped) {
+        log.append({ ArsNovaUI::LogConsoleView::Severity::Warning, runCategory, "some lines were dropped because the console fell behind" });
+
+        return;
+    }
+
     log.append({ ArsNovaUI::LogConsoleView::Severity::Info, runCategory, text });
 }
 

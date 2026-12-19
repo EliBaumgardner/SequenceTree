@@ -169,7 +169,8 @@ TEST_CASE("looping back to an encapsulated root stays realtime-safe", "[realtime
 
     CHECK(step.kind == TraversalLogic::StepResult::Kind::LoopedToRoot);
     CHECK(step.enteredId == rootId);
-    CHECK(walk->logic.primary.subRootNode == rootId);
+    CHECK(walk->logic.primary.subLoops.depth == 1);
+    CHECK(walk->logic.primary.subLoops.nodeIds[0] == rootId);
 }
 
 TEST_CASE("processBlock stays realtime-safe when the host's MIDI buffer comes with no room reserved", "[realtime]")

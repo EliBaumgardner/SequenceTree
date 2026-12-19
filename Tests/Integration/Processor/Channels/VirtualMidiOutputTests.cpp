@@ -23,13 +23,16 @@ struct PortListener : juce::MidiInputCallback
         if (message.isNoteOff()) {
             order.add("off");
         }
+
+        orderedCount = order.size();
     }
 
     juce::CriticalSection orderLock;
 
     juce::StringArray order;
 
-    std::atomic<int> noteOns { 0 };
+    std::atomic<int> noteOns      { 0 };
+    std::atomic<int> orderedCount { 0 };
 };
 
 static juce::MidiDeviceInfo newPortSince(const juce::Array<juce::MidiDeviceInfo>& portsBefore)
@@ -59,6 +62,14 @@ static juce::MidiDeviceInfo newPortSince(const juce::Array<juce::MidiDeviceInfo>
     }
 
     return ownPort;
+}
+
+TEST_CASE("two ports opened together take different names", "[graph][midiport]")
+{
+    VirtualMidiOutput first;
+    VirtualMidiOutput second;
+
+    CHECK(first.portName != second.portName);
 }
 
 TEST_CASE("a note sent after the port has gone quiet still reaches the port", "[graph][midiport]")
@@ -163,7 +174,7 @@ TEST_CASE("a block that starts late never sends its note before the previous blo
 
     const juce::uint32 arrivalDeadlineMs = juce::Time::getMillisecondCounter() + arrivalLimitMs;
 
-    while (listener.order.size() < expectedCount && juce::Time::getMillisecondCounter() < arrivalDeadlineMs) {
+    while (listener.orderedCount.load() < expectedCount &&juce::Time::getMillisecondCounter() < arrivalDeadlineMs) {
         juce::Thread::sleep(pollMs);
     }
 

@@ -61,7 +61,7 @@ void ChildSelector::advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walk
     }
 
     if (currentAltId == NodeStateTable::hostPlays) {
-        count       = nodeState.get(countSlot, parentId);
+        count       = nodeState.get(countSlot, parentId) + 1;
         selectingId = parentId;
     }
     else {
@@ -86,18 +86,16 @@ void ChildSelector::advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walk
 void ChildSelector::armSubLoop(Walker& walker, const GraphSnapshot::Node& enteredNode, TraversalMode mode) noexcept [[clang::nonblocking]]
 {
     const bool nodeSubLoops = enteredNode.subLoopCountLimit != 1 && mode == TraversalMode::Live;
+    const bool alreadyArmed = subLoopIndex(walker, enteredNode.nodeID) != -1;
 
-    if (walker.subRootNode != -1) {
+    if (! nodeSubLoops || alreadyArmed || walker.subLoops.depth == SubLoopStack::capacity) {
         return;
     }
 
-    if (! nodeSubLoops) {
-        return;
-    }
+    walker.subLoops.nodeIds[static_cast<std::size_t>(walker.subLoops.depth)] = enteredNode.nodeID;
+    walker.subLoops.depth++;
 
-    walker.subRootNode = enteredNode.nodeID;
-
-    nodeState.set(NodeStateSlot::SubRootCount, walker.subRootNode, 0);
+    nodeState.set(NodeStateSlot::SubRootCount, enteredNode.nodeID, 0);
 }
 
 int ChildSelector::chooseChild(const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeStateSlot countSlot, ChildPredicate isEligible) noexcept [[clang::nonblocking]]
@@ -136,27 +134,25 @@ int ChildSelector::chooseChild(const GraphSnapshot::NodeMap& nodes, Walker& walk
 
 int ChildSelector::advanceSubRoot(const GraphSnapshot::NodeMap& nodes, Walker& walker) noexcept [[clang::nonblocking]]
 {
-    const GraphSnapshot::Node* const subRoot = nodes.find(walker.subRootNode);
+    while (walker.subLoops.depth > 0) {
+        const int innermostDepth = walker.subLoops.depth - 1;
+        const int subRootId      = walker.subLoops.nodeIds[static_cast<std::size_t>(innermostDepth)];
 
-    int subRootLimit = 0;
+        const GraphSnapshot::Node* const subRoot = nodes.find(subRootId);
 
-    const int subRootCount = nodeState.increment(NodeStateSlot::SubRootCount, walker.subRootNode);
+        if (subRoot != nullptr) {
+            const int subRootLimit = subRoot->subLoopCountLimit;
+            const int subRootCount = nodeState.increment(NodeStateSlot::SubRootCount, subRootId);
 
-    if (subRoot != nullptr) {
-        subRootLimit = subRoot->subLoopCountLimit;
+            if (subRootLimit == 0 || subRootCount < subRootLimit) {
+                return subRootId;
+            }
+        }
+
+        finishSubLoops(walker, innermostDepth);
     }
 
-    const bool subRootLoopsForever = (subRootLimit == 0);
-
-    if (!subRootLoopsForever && subRootCount >= subRootLimit) {
-        nodeState.set(NodeStateSlot::SubRootCount, walker.subRootNode, 0);
-
-        walker.subRootNode = -1;
-
-        return -1;
-    }
-
-    return walker.subRootNode;
+    return -1;
 }
 
 int ChildSelector::selectNextChild(const GraphSnapshot::NodeMap& nodes, int parentId, int parentCount, ChildPredicate isEligible) const noexcept [[clang::nonblocking]]
@@ -220,7 +216,7 @@ const GraphSnapshot::Node* ChildSelector::subLoopEntryFor(const GraphSnapshot::N
 
     const int entryId = leavingNode->encapsulationEntryId;
 
-    if (entryId == -1 || walker.subRootNode != entryId) {
+    if (entryId == -1 || subLoopIndex(walker, entryId) == -1) {
         return nullptr;
     }
 
@@ -231,6 +227,17 @@ const GraphSnapshot::Node* ChildSelector::subLoopEntryFor(const GraphSnapshot::N
     }
 
     return nodes.find(entryId);
+}
+
+int ChildSelector::subLoopIndex(const Walker& walker, int nodeId) noexcept [[clang::nonblocking]]
+{
+    for (int index = 0; index < walker.subLoops.depth; ++index) {
+        if (walker.subLoops.nodeIds[static_cast<std::size_t>(index)] == nodeId) {
+            return index;
+        }
+    }
+
+    return -1;
 }
 
 bool ChildSelector::isModulatorChild(NodeInfo::Kind kind) noexcept [[clang::nonblocking]]
@@ -285,6 +292,15 @@ void ChildSelector::registerTrigger(const GraphSnapshot::NodeMap& nodes, int nod
     nodeState.increment(NodeStateSlot::Trigger, nodeId);
 }
 
+void ChildSelector::finishSubLoops(Walker& walker, int keptDepth) noexcept [[clang::nonblocking]]
+{
+    for (int index = keptDepth; index < walker.subLoops.depth; ++index) {
+        nodeState.set(NodeStateSlot::SubRootCount, walker.subLoops.nodeIds[static_cast<std::size_t>(index)], 0);
+    }
+
+    walker.subLoops.depth = keptDepth;
+}
+
 int ChildSelector::encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, Walker& walker, int leavingNodeId, int chosenNodeId)
 {
     const GraphSnapshot::Node* const entryNode = subLoopEntryFor(nodes, walker, leavingNodeId, chosenNodeId);
@@ -294,16 +310,17 @@ int ChildSelector::encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, 
     }
 
     const int entryId      = entryNode->nodeID;
+    const int entryDepth   = subLoopIndex(walker, entryId);
     const int subLoopLimit = entryNode->subLoopCountLimit;
     const int subLoopCount = nodeState.increment(NodeStateSlot::SubRootCount, entryId);
 
     if (subLoopLimit > 0 && subLoopCount >= subLoopLimit) {
-        nodeState.set(NodeStateSlot::SubRootCount, entryId, 0);
-
-        walker.subRootNode = -1;
+        finishSubLoops(walker, entryDepth);
 
         return -1;
     }
+
+    finishSubLoops(walker, entryDepth + 1);
 
     return entryId;
 }

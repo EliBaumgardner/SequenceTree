@@ -105,11 +105,11 @@ void ScriptTypeChecker::check(const Luau::AstStatBlock& root, std::vector<Script
         for (const Luau::TypeError& error : result.errors) {
             const std::string message = Luau::toString(error);
 
-            diagnostics.push_back(diagnosticAt(error.location, message, ScriptDiagnostic::Severity::Warning));
+            diagnostics.push_back(diagnosticAt(source, error.location, message, ScriptDiagnostic::Severity::Warning));
         }
 
         for (const Luau::LintWarning& lint : result.lintResult.warnings) {
-            diagnostics.push_back(diagnosticAt(lint.location, lint.text, ScriptDiagnostic::Severity::Warning));
+            diagnostics.push_back(diagnosticAt(source, lint.location, lint.text, ScriptDiagnostic::Severity::Warning));
         }
     }
     catch (const std::exception&) {
@@ -125,7 +125,7 @@ bool ScriptTypeChecker::visit(Luau::AstStatAssign* statement)
         const auto* local = target->as<Luau::AstExprLocal>();
 
         if (local != nullptr && local->upvalue) {
-            capturedWrites.push_back(diagnosticAt(target->location, capturedWriteWarning, ScriptDiagnostic::Severity::Warning));
+            capturedWrites.push_back(diagnosticAt(source, target->location, capturedWriteWarning, ScriptDiagnostic::Severity::Warning));
         }
     }
 
@@ -137,7 +137,7 @@ bool ScriptTypeChecker::visit(Luau::AstStatCompoundAssign* statement)
     const auto* local = statement->var->as<Luau::AstExprLocal>();
 
     if (local != nullptr && local->upvalue) {
-        capturedWrites.push_back(diagnosticAt(statement->var->location, capturedWriteWarning, ScriptDiagnostic::Severity::Warning));
+        capturedWrites.push_back(diagnosticAt(source, statement->var->location, capturedWriteWarning, ScriptDiagnostic::Severity::Warning));
     }
 
     return true;

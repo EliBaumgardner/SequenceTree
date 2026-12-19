@@ -20,13 +20,49 @@ static constexpr std::string_view chunkName = "rule";
 
 static constexpr std::array<const char*, 3> mutableGlobals { "current", "shared", nullptr };
 
-ScriptDiagnostic diagnosticAt(const Luau::Location& location, const std::string& message, ScriptDiagnostic::Severity severity)
-{
-    const int line   = static_cast<int>(location.begin.line) + 1;
-    const int column = static_cast<int>(location.begin.column) + 1;
-    const int width  = static_cast<int>(location.end.column) - static_cast<int>(location.begin.column);
+static constexpr unsigned char continuationMask = 0xC0;
+static constexpr unsigned char continuationMark = 0x80;
 
-    ScriptDiagnostic diagnostic { message, line, column, 1, severity };
+static std::string_view lineAt(std::string_view source, unsigned int lineIndex)
+{
+    std::size_t lineStart = 0;
+
+    for (unsigned int line = 0; line < lineIndex; ++line) {
+        const std::size_t lineBreak = source.find('\n', lineStart);
+
+        if (lineBreak == std::string_view::npos) {
+            return {};
+        }
+
+        lineStart = lineBreak + 1;
+    }
+
+    const std::size_t lineEnd = std::min(source.find('\n', lineStart), source.size());
+
+    return source.substr(lineStart, lineEnd - lineStart);
+}
+
+static int charactersBefore(std::string_view lineText, unsigned int byteColumn)
+{
+    const std::size_t      prefixLength = std::min<std::size_t>(byteColumn, lineText.size());
+    const std::string_view prefix       = lineText.substr(0, prefixLength);
+
+    const auto startsCharacter = [](char byte) { return (static_cast<unsigned char>(byte) & continuationMask) != continuationMark; };
+
+    const std::size_t characters = static_cast<std::size_t>(std::ranges::count_if(prefix, startsCharacter));
+
+    return static_cast<int>(characters + (byteColumn - prefixLength));
+}
+
+ScriptDiagnostic diagnosticAt(std::string_view source, const Luau::Location& location, const std::string& message, ScriptDiagnostic::Severity severity)
+{
+    const std::string_view lineText = lineAt(source, location.begin.line);
+
+    const int line        = static_cast<int>(location.begin.line) + 1;
+    const int startColumn = charactersBefore(lineText, location.begin.column);
+    const int width       = charactersBefore(lineText, location.end.column) - startColumn;
+
+    ScriptDiagnostic diagnostic { message, line, startColumn + 1, 1, severity };
 
     if (location.end.line == location.begin.line && width > 0) {
         diagnostic.length = width;
@@ -269,7 +305,7 @@ ScriptCompileResult checkTraversalScript(const std::string& source)
     const Luau::ParseResult parsed = Luau::Parser::parse(source.data(), source.size(), names, allocator);
 
     for (const Luau::ParseError& error : parsed.errors) {
-        result.diagnostics.push_back(diagnosticAt(error.getLocation(), error.getMessage(), ScriptDiagnostic::Severity::Error));
+        result.diagnostics.push_back(diagnosticAt(source, error.getLocation(), error.getMessage(), ScriptDiagnostic::Severity::Error));
     }
 
     if (parsed.root != nullptr) {
@@ -288,7 +324,7 @@ ScriptCompileResult checkTraversalScript(const std::string& source)
         result.bytecode = builder.getBytecode();
     }
     catch (const Luau::CompileError& error) {
-        result.diagnostics.push_back(diagnosticAt(error.getLocation(), error.what(), ScriptDiagnostic::Severity::Error));
+        result.diagnostics.push_back(diagnosticAt(source, error.getLocation(), error.what(), ScriptDiagnostic::Severity::Error));
     }
 
     if (parsed.root != nullptr) {

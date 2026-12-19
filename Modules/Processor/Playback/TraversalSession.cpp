@@ -153,6 +153,10 @@ void TraversalSession::syncWithGraph(const DispatchContext& context) noexcept [[
 
 void TraversalSession::playPreview(const DispatchContext& context, int numSamples) noexcept [[clang::nonblocking]]
 {
+    AudioUIBridge& bridge = previewEventManager.bridge;
+
+    const CommandDelivery replayDelivery = bridge.delivery;
+
     const auto applyRequest = [this, &context](const EditorCommands::Preview& request) noexcept [[clang::nonblocking]] {
         int loopLimit = 1;
 
@@ -182,15 +186,17 @@ void TraversalSession::playPreview(const DispatchContext& context, int numSample
         }
     };
 
+    bridge.delivery = CommandDelivery::Deliver;
+
     TRUSTED_NONBLOCKING(previewRequests.drain(applyRequest));
 
     previewEventManager.followTempo(context.tempoMultiplier);
 
-    if (previewTraversals.empty()) {
-        return;
+    if (! previewTraversals.empty()) {
+        previewEventManager.processEvents(numSamples, context);
     }
 
-    previewEventManager.processEvents(numSamples, context);
+    bridge.delivery = replayDelivery;
 }
 
 void TraversalSession::beginReplay(const DispatchContext& context, double targetSamples, bool playing) noexcept [[clang::nonblocking]]

@@ -41,12 +41,10 @@ void ModulatorWalk::decide(const GraphSnapshot::NodeMap& nodes, ChildSelector& s
         decidedRestart = true;
         decidedTarget  = gate.activeRootId;
 
-        if (walker.subRootNode != -1) {
-            const int subRootTarget = selector.advanceSubRoot(nodes, walker);
+        const int subRootTarget = selector.advanceSubRoot(nodes, walker);
 
-            if (subRootTarget != -1) {
-                decidedTarget = subRootTarget;
-            }
+        if (subRootTarget != -1) {
+            decidedTarget = subRootTarget;
         }
 
         const GraphSnapshot::Node* const restartNode = nodes.find(decidedTarget);

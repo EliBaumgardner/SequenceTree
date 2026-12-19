@@ -136,6 +136,41 @@ TEST_CASE("a brush stroke on the value field is one undo step", "[editor][paint]
     CHECK(undonePitch == lowPitch);
 }
 
+TEST_CASE("a brush stroke over a collapsed group leaves the pitches of its hidden members alone", "[editor][paint]")
+{
+    static constexpr int lowPitch = 30;
+
+    GestureCanvas fixture;
+
+    const int rootId  = fixture.addRoot(100);
+    const int firstId = fixture.addChild(rootId, 200);
+    const int lastId  = fixture.addChild(firstId, 300);
+
+    const std::vector<int> memberIds { firstId, lastId };
+
+    setNodePitch(fixture.graph, firstId, lowPitch);
+    setNodePitch(fixture.graph, lastId,  lowPitch);
+
+    NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
+
+    fixture.canvas.handleAsyncUpdate();
+    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+
+    const juce::Point<float> groupOnScreen = fixture.canvas.drawnPosition(fixture.graph.getNode(firstId)).toFloat().transformedBy(fixture.canvas.viewTransform);
+
+    REQUIRE_FALSE(fixture.nodeComponent(firstId).isVisible());
+    REQUIRE_FALSE(fixture.nodeComponent(lastId).isVisible());
+
+    fixture.canvas.valueField.paintStroke(groupOnScreen, true);
+    fixture.canvas.valueField.endStroke();
+
+    for (const int memberId : memberIds) {
+        const int pitch = fixture.graph.getMidiNotes(memberId).getChild(0).getProperty(ValueTreeIdentifiers::MidiPitch);
+
+        CHECK(pitch == lowPitch);
+    }
+}
+
 TEST_CASE("panning the canvas during a brush stroke paints each node from its own value and not from what lay at its new place before", "[editor][paint]")
 {
     static constexpr int highPitch = 120;

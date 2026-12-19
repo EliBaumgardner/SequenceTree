@@ -293,6 +293,48 @@ TEST_CASE("host interruptions release audible notes and playback resumes", "[pla
     processor.setPlayHead(nullptr);
 }
 
+TEST_CASE("restoring another patch during playback ends the old walk's note and starts the new patch from its root", "[playback]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double bpm        = 120.0;
+
+    SequenceTreeAudioProcessor processor;
+    SequenceTreeAudioProcessor other;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    juce::MemoryBlock otherState;
+
+    juce::TemporaryFile otherPatchFile { StateJson::patchExtension };
+
+    addPlayedChain(processor);
+    addPlayedChain(other);
+
+    other.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, otherPatchFile.getFile().getFullPathName(), nullptr);
+    other.getStateInformation(otherState);
+
+    host.playHead.position.setBpm(bpm);
+    host.playHead.position.setIsPlaying(true);
+
+    processor.setPlayHead(&host.playHead);
+    processor.setNonRealtime(true);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.play(1);
+
+    REQUIRE(host.noteOns == 1);
+    REQUIRE(host.noteOffs == 0);
+
+    processor.setStateInformation(otherState.getData(), static_cast<int>(otherState.getSize()));
+
+    host.play(1);
+
+    CHECK(host.noteOffs == 1);
+    CHECK(host.noteOns == 2);
+
+    processor.setPlayHead(nullptr);
+}
+
 TEST_CASE("a block of no samples neither ends nor restarts the sounding note", "[playback]")
 {
     constexpr double sampleRate = 48000.0;
@@ -574,6 +616,54 @@ TEST_CASE("a loop wrap restores its walk and only replays the distance beyond it
 
         CHECK(session.replayRemainingSamples == loopStart);
     }
+}
+
+TEST_CASE("a note preview started while a replay is catching up shows its highlight at once and leaves the replay recording", "[playback]")
+{
+    constexpr int blockSize = 512;
+
+    constexpr double sampleRate    = 48000.0;
+    constexpr double replaySeconds = 60.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    TraversalSession& session = processor.playback.traversalSession;
+
+    juce::MidiBuffer midi;
+
+    std::vector<BridgeCommands::HighlightCommand> shown;
+
+    addPlayedChain(processor);
+
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    const Snapshot* const snapshot = processor.snapshots.getPublished();
+
+    const int previewedId = snapshot->globalNodes->startRootId;
+
+    DispatchContext context        { *snapshot->globalNodes, session.traversals,        midi, sampleRate };
+    DispatchContext previewContext { *snapshot->globalNodes, session.previewTraversals, midi, sampleRate };
+
+    context.graphGeneration = snapshot->generation;
+
+    session.setTraversalScript(snapshot->traversalScript.get());
+    session.beginReplay(context, replaySeconds * sampleRate, false);
+
+    REQUIRE(session.playback == TraversalSession::Playback::Replaying);
+
+    processor.bridge.highlights.drain([](const BridgeCommands::HighlightCommand&) {});
+
+    session.previewRequests.push({ EditorCommands::Preview::Kind::Start, previewedId, 1, TraversalInfo::Settings {}, false });
+    session.playPreview(previewContext, blockSize);
+
+    processor.bridge.highlights.drain([&shown](const BridgeCommands::HighlightCommand& command) {
+        if (command.kind == BridgeCommands::HighlightKind::Show) {
+            shown.push_back(command);
+        }
+    });
+
+    CHECK(std::ranges::any_of(shown, [previewedId](const BridgeCommands::HighlightCommand& command) { return command.nodeId == previewedId; }));
+    CHECK(processor.bridge.delivery == CommandDelivery::Record);
 }
 
 TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes that are", "[playback]")

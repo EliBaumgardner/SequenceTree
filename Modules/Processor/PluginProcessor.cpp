@@ -313,6 +313,10 @@ void SequenceTreeAudioProcessor::applyRestoredState()
 
     snapshots.publishActiveTraversalRule();
 
+    if (snapshots.getPublished() != nullptr) {
+        playback.resetAtGeneration.store(snapshots.getPublished()->generation);
+    }
+
     document.stateCopy.handleAsyncUpdate();
 
     {
@@ -373,6 +377,27 @@ bool SequenceTreeAudioProcessor::savePatchFile()
     }
 
     return written;
+}
+
+juce::MemoryBlock SequenceTreeAudioProcessor::lastSavedState()
+{
+    const PatchProperties patchProperties(document.patch);
+
+    const juce::File patchFile(patchProperties.patchFile.get());
+
+    juce::MemoryBlock state;
+
+    if (! document.unsavedChanges.hasChanges.load()) {
+        getStateInformation(state);
+
+        return state;
+    }
+
+    if (patchFile.existsAsFile() && ! patchFile.loadFileAsData(state)) {
+        state.reset();
+    }
+
+    return state;
 }
 
 void SequenceTreeAudioProcessor::changeListenerCallback(juce::ChangeBroadcaster*)

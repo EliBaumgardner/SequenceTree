@@ -401,6 +401,44 @@ TEST_CASE("what a playing script prints reaches the bridge as one line of text, 
     CHECK_FALSE(processor.bridge.faults.hasPending());
 }
 
+TEST_CASE("a global advance inside a script's advance returns nil and leaves current where it was", "[graph][script][console]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    const std::string nestedAdvance = "local Traversal = {}\n"
+                                      "function Traversal.advance(self, numSteps)\n"
+                                      "    local here = current\n"
+                                      "    local moved = advance(1)\n"
+                                      "    print(moved == nil, current == here)\n"
+                                      "    for _, child in children(current) do\n"
+                                      "        if child ~= nil then return child end\n"
+                                      "    end\n"
+                                      "    return nil\n"
+                                      "end\n"
+                                      "return Traversal\n";
+
+    ScriptCompileResult compiled = compileTraversalScript(nestedAdvance);
+
+    std::vector<BridgeCommands::ConsoleCommand> received;
+
+    REQUIRE(compiled.succeeded());
+
+    addPlayedChain(processor);
+
+    processor.snapshots.publishScript(compiled.program);
+
+    playProcessor(processor);
+
+    processor.bridge.console.drain([&received](const BridgeCommands::ConsoleCommand& command) { received.push_back(command); });
+
+    REQUIRE_FALSE(received.empty());
+
+    const juce::String firstLine = processor.bridge.consoleText.read(received[0].textStart, received[0].textLength);
+
+    CHECK(firstLine == "true true");
+    CHECK_FALSE(processor.bridge.faults.hasPending());
+}
+
 TEST_CASE("what a script's advance prints reaches the bridge, and a node's duration still reads 0 there", "[graph][script][console]")
 {
     SequenceTreeAudioProcessor processor;

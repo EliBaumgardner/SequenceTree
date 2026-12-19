@@ -20,6 +20,12 @@ import :TraversalSession;
 
     When playback follows the host and the host jumps to a new position, the engine can advance
     the walks silently to reconstruct the notes due there.
+
+    Opening another patch or restoring a state stores the restored snapshot's generation in
+    PlaybackEngine::resetAtGeneration. The first block that sees that snapshot or a later one
+    resets playback as the reset button does, so the old walks and their notes stop and never run
+    inside the new graph. When the host has moved in that block, the replay to its new position
+    restarts the walks from the root instead.
 */
 
 export class PlaybackEngine
@@ -74,6 +80,8 @@ public:
     std::atomic<bool> isPlaying            { false };
     std::atomic<bool> resetRequested       { false };
     std::atomic<bool> playbackStateChanged { false };
+
+    std::atomic<std::uint64_t> resetAtGeneration { 0 };
 
     bool wasLivePlaying       = false;
     bool previewToolWasActive = false;

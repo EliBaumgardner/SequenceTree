@@ -19,6 +19,10 @@ import :TraversalRule;
     call suppresses console output and fault reports. It runs on copies of self and shared that
     include every table inside them, so the script finds its tables as they were afterwards.
     Tables held in a script's own top-level local variables are not copied.
+
+    A fault's frames name only the rule's own functions: the Luau wrapper that table.sort runs
+    through (loaded as ScriptRun::sortChunkName) is left out, so an error in a comparator points
+    at the comparator's line and then at the line that sorted.
 */
 
 export enum class ScriptWrites { Commit, Trial };
@@ -60,6 +64,8 @@ public:
     virtual void playNote    (const ScriptNote& note)          noexcept [[clang::nonblocking]] = 0;
     virtual void logConsole  (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] = 0;
     virtual void reportFault (const ScriptFault& fault)        noexcept [[clang::nonblocking]] = 0;
+
+    static constexpr int cannotAdvance = -2;
 };
 
 export struct ScriptGlobals
@@ -116,26 +122,19 @@ public:
     ScriptRun           (const ScriptRun&) = delete;
     ScriptRun& operator=(const ScriptRun&) = delete;
 
-    struct TrialWrite
-    {
-        NodeStateSlot slot = NodeStateSlot::Count;
-
-        int nodeId = -1;
-        int value  = 0;
-    };
-
     struct Trial
     {
         static constexpr int writeCapacity = 64;
 
-        std::array<TrialWrite, writeCapacity> writes {};
+        std::array<NodeStateWrite, writeCapacity> writes {};
 
         int writeCount = 0;
 
         bool overflowed = false;
     };
 
-    static constexpr std::string_view runnerName = "scriptRunner";
+    static constexpr std::string_view runnerName    = "scriptRunner";
+    static constexpr std::string_view sortChunkName = "=sort";
 
     ScriptRunContext context;
 

@@ -451,45 +451,30 @@ TraversalLogic::StepResult TraversalLogic::stepActive(const GraphSnapshot::NodeM
 
 void TraversalLogic::handleLoopReset(const GraphSnapshot::NodeMap& nodes, StepResult& result)
 {
-    const GraphSnapshot::Node* const returnNode = nodes.find(loop.returnId);
+    int restartId = childSelector.advanceSubRoot(nodes, primary);
 
-    loop.count++;
+    result.leftId            = primary.target;
+    result.leftAlternativeId = primary.alternativeTarget;
+    result.clearTrail        = true;
 
-    if (loop.limit > 0 && loop.count >= loop.limit) {
-        state                    = TraversalState::End;
+    if (restartId == -1 || restartId == rootId) {
+        restartId = finishPass(nodes);
+    }
 
-        result.kind              = StepResult::Kind::Ended;
-        result.leftId            = primary.target;
-        result.leftAlternativeId = primary.alternativeTarget;
-        result.clearTrail        = true;
+    if (restartId == -1) {
+        state       = TraversalState::End;
+        result.kind = StepResult::Kind::Ended;
 
         return;
     }
 
-    result.kind              = StepResult::Kind::LoopedToRoot;
-    result.leftId            = primary.target;
-    result.leftAlternativeId = primary.alternativeTarget;
-
-    primary.target = rootId;
-
-    if (returnNode != nullptr) {
-        rootId         = returnNode->graphID;
-        primary.target = returnNode->nodeID;
-    }
-
-    if (primary.subRootNode != -1) {
-        const int subRootTarget = childSelector.advanceSubRoot(nodes, primary);
-
-        if (subRootTarget != -1) {
-            primary.target = subRootTarget;
-        }
-    }
+    result.kind    = StepResult::Kind::LoopedToRoot;
+    primary.target = restartId;
 
     childSelector.advanceAlternative(nodes, primary, Walk::Primary, primary.target);
 
     result.enteredId            = primary.target;
     result.enteredAlternativeId = primary.alternativeTarget;
-    result.clearTrail = true;
 
     const GraphSnapshot::Node* const enteredNode = nodes.find(primary.target);
 
@@ -521,7 +506,7 @@ void TraversalLogic::handleTreeJump(const GraphSnapshot::NodeMap& nodes, StepRes
     rootId = jumpTargetNode->nodeID;
 
     primary.target            = rootId;
-    primary.subRootNode       = -1;
+    primary.subLoops          = {};
     primary.alternativeTarget = -1;
     primary.alternativeLast   = -1;
 
@@ -546,6 +531,25 @@ void TraversalLogic::fillEndedResult(StepResult& result) const
     result.leftAlternativeId = primary.alternativeTarget;
     result.referenceOffId    = referenceTargetId;
     result.clearTrail        = true;
+}
+
+int TraversalLogic::finishPass(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
+{
+    const GraphSnapshot::Node* const returnNode = nodes.find(loop.returnId);
+
+    loop.count++;
+
+    if (loop.limit > 0 && loop.count >= loop.limit) {
+        return -1;
+    }
+
+    if (returnNode == nullptr) {
+        return rootId;
+    }
+
+    rootId = returnNode->graphID;
+
+    return returnNode->nodeID;
 }
 
 void TraversalLogic::advanceByScript(const GraphSnapshot::NodeMap& nodes, const GraphSnapshot::Node& leavingNode, int steps,

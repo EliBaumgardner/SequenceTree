@@ -71,8 +71,8 @@ juce::File PluginDocument::claimUntitledPatch() const
 
     const juce::ScopedLock lock(claimLock);
 
-    const auto taken = [&untitledPatch](const auto& destination) {
-        return destination.second == untitledPatch;
+    const auto taken = [this, &untitledPatch](const auto& destination) {
+        return destination.first != this && destination.second == untitledPatch;
     };
 
     while (untitledPatch.exists() || std::ranges::any_of(destinations, taken)) {
@@ -112,6 +112,24 @@ static void applySettingDefaults(const juce::ValueTree& canvasSettings)
 
     if (settings.arrowYTarget.isUsingDefault()) {
         settings.arrowYTarget.setValue(settings.arrowYTarget.getDefault(), nullptr);
+    }
+}
+
+static void clampGridMultipliers(const juce::ValueTree& canvasSettings)
+{
+    CanvasSettingsProperties settings(canvasSettings);
+
+    for (juce::CachedValue<double>* multiplier : { &settings.graphGridMultiplier, &settings.ornamentGridMultiplier }) {
+        const double stored  = multiplier->get();
+        double       clamped = CanvasSettingsProperties::minimumGridMultiplier;
+
+        if (std::isfinite(stored)) {
+            clamped = std::clamp(stored, CanvasSettingsProperties::minimumGridMultiplier, CanvasSettingsProperties::maximumGridMultiplier);
+        }
+
+        if (clamped != stored) {
+            multiplier->setValue(clamped, nullptr);
+        }
     }
 }
 
@@ -224,6 +242,8 @@ void PluginDocument::restore(const juce::ValueTree& savedTree)
         restoredLibraries      = restoredTree.getChildWithName(ValueTreeIdentifiers::OrnamentLibraries);
     }
 
+    workspaceSync.beginDocumentReplace();
+
     graphState.replaceState(restoredNodeMap, restoredTraversalMap);
     traversalRuleState.replaceState(restoredRules, restoredFolders);
     ornamentLibraries.replaceState(restoredLibraries);
@@ -236,12 +256,15 @@ void PluginDocument::restore(const juce::ValueTree& savedTree)
         canvasSettings.copyPropertiesFrom(restoredCanvasSettings, nullptr);
 
         applySettingDefaults(canvasSettings);
+        clampGridMultipliers(canvasSettings);
     }
     else {
         applyNewPatchSettings(canvasSettings);
     }
 
     restorePatchFile(restoredPatch);
+
+    workspaceSync.endDocumentReplace();
 
     if (restoredLibraries.isValid()) {
         return;

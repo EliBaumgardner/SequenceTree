@@ -190,4 +190,6 @@ export struct CanvasSettingsProperties
 
     static constexpr double defaultGraphGridMultiplier    = 1.0;
     static constexpr double defaultOrnamentGridMultiplier = 1.0;
+    static constexpr double minimumGridMultiplier         = 1.0;
+    static constexpr double maximumGridMultiplier         = 4.0;
 };

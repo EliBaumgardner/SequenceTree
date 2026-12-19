@@ -26,6 +26,12 @@ import :CommandFifo;
     MIDI message at its scheduled time through SequenceTree's virtual
     MIDI port to applications that have selected the virtual MIDI port
     as a MIDI input.
+
+    Each port takes the first free name among SequenceTree, SequenceTree 2
+    and so on (VirtualMidiOutput::portName). CoreMIDI reports a new port to
+    the device list only later, so VirtualMidiOutput::claimPortName also
+    skips the names held by the other ports in this process, and two
+    instances loaded together never share a name.
 */
 
 export class VirtualMidiOutput : private juce::Thread
@@ -36,9 +42,12 @@ public:
 
     void mirrorBlock(const juce::MidiBuffer& midiMessages, const int sampleCount, const double sampleRate) noexcept [[clang::nonblocking]];
 
+    juce::String portName;
+
 private:
 
-    juce::String availablePortName();
+    static juce::String claimPortName  ();
+    static void         releasePortName(const juce::String& name);
 
     void queueBlock         (const juce::MidiBuffer& midiMessages, const double blockStartMs, const double sampleRate) noexcept [[clang::nonblocking]];
     void run                () override;
@@ -83,4 +92,7 @@ private:
     std::atomic<bool> senderAsleep { false };
 
     double awakeUntilMs = 0.0;
+
+    static std::set<juce::String> claimedPortNames;
+    static std::mutex             claimedPortNamesLock;
 };

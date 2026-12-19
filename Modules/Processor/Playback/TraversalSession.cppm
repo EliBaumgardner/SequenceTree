@@ -18,7 +18,9 @@ import :FlagScheduler;
 
     After a change in host position, TraversalSession::beginReplay reconstructs playback without
     sending the intervening notes to the host. A saved position can supply the starting state when
-    the graph, script and playback settings still match.
+    the graph, script and playback settings still match. The preview shares the walk's
+    AudioUIBridge, so TraversalSession::playPreview delivers its highlights and prints at once even
+    while a replay is recording the walk's.
 */
 
 export class EventManager;

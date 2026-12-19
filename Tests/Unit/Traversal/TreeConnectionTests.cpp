@@ -25,6 +25,26 @@ TEST_CASE("a stepped into tree loops as many times as its loop limit, then retur
     }
 }
 
+TEST_CASE("a tree stepped into from inside a sub loop finishes its loops before the sub loop repeats", "[traversal]")
+{
+    GraphSnapshot::Node loopEntry   = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 5 });
+    GraphSnapshot::Node foreignRoot = makeNode(5, 2, NodeInfo::Kind::Root, 1, { 6 });
+
+    loopEntry.subLoopCountLimit   = 2;
+    foreignRoot.subLoopCountLimit = 2;
+
+    const GraphSnapshot::NodeMap nodes = makeMap({
+        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        loopEntry,
+        foreignRoot,
+        makeNode(6, 5, NodeInfo::Kind::Node, 1, {})
+    });
+
+    const std::vector<int> expected { 1, 2, 5, 6, 5, 6, 2, 5, 6, 5, 6, 1 };
+
+    CHECK(walkPrimary(nodes, 1, 11) == expected);
+}
+
 TEST_CASE("a traversal arrow relocates the walker onto the other tree for good", "[traversal]")
 {
     GraphSnapshot::Node leaving = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 5 });

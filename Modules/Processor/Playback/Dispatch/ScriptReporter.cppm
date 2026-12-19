@@ -13,7 +13,8 @@ import :AudioUIBridge;
 
     TraversalSession uses ScriptReporter for calls that may report results but cannot advance
     playback or play a note. TraversalStepper provides those additional operations while running a
-    script's main function.
+    script's main function. ScriptReporter's advance answers ScriptHost::cannotAdvance, so a global
+    advance() inside Traversal.advance or Traversal.init returns nil and leaves current where it is.
 */
 
 export class ScriptReporter : public ScriptHost

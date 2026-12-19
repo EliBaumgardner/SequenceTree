@@ -1,3 +1,4 @@
+#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include <ArsNovaUI/Canvas/NodeManager.h>
 #include <ArsNovaUI/Editors/ValueEditor.h>
 #include <catch2/catch_test_macros.hpp>
@@ -76,4 +77,41 @@ TEST_CASE("undoing traversals typed on a root puts the root's traversals back, a
 
     CHECK(remaining.traversalId       == 4);
     CHECK(remaining.traversalInstance == 0);
+}
+
+TEST_CASE("a traversal typed on a flag is created inside the typing's undo step", "[gestures][roots][undo]")
+{
+    GestureCanvas fixture;
+
+    const int rootId = fixture.addRoot(100);
+
+    const juce::ValueTree flag = NodeFactory(fixture.graph, nullptr).createTraversalFlagNode(rootId, { 200, GestureCanvas::nodeRowY, GestureCanvas::nodeRadius });
+
+    const int flagId = flag.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    const int typedTraversalId = 7;
+
+    ArsNovaUI::ValueEditor* flagEditor = nullptr;
+
+    fixture.canvas.handleAsyncUpdate();
+
+    for (juce::Component* child : fixture.nodeComponent(flagId).getChildren()) {
+        ArsNovaUI::ValueEditor* const editor = dynamic_cast<ArsNovaUI::ValueEditor*>(child);
+
+        if (editor != nullptr && editor->getTooltip().startsWith("Type +N")) {
+            flagEditor = editor;
+        }
+    }
+
+    REQUIRE(flagEditor != nullptr);
+
+    flagEditor->commitText("+" + juce::String(typedTraversalId));
+
+    flagEditor->boundValue.getValueSource().sendChangeMessage(true);
+
+    REQUIRE(fixture.graph.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, typedTraversalId).isValid());
+
+    fixture.processor.document.undoManager.undo();
+
+    CHECK_FALSE(fixture.graph.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, typedTraversalId).isValid());
 }

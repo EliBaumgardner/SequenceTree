@@ -365,6 +365,66 @@ TEST_CASE("a saved patch keeps its workspace beside the patch file, and saving i
     CHECK(movedRule.loadFileAsString() == ruleState.activeRuleSource());
 }
 
+TEST_CASE("opening another patch never applies the old workspace's unread edits to it", "[workspace]")
+{
+    TemporaryFolder temporary;
+
+    const juce::File songFile  = temporary.folder.getChildFile("Song.sqtree");
+    const juce::File otherFile = temporary.folder.getChildFile("Other.sqtree");
+
+    const juce::String otherSource  = "local Run = {} function Run.main(self) advance(1) end return Run";
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+    const juce::String extraSource  = "local Extra = {} function Extra.main(self) advance(2) end return Extra";
+
+    PluginDocument document;
+
+    juce::ValueTree otherState;
+
+    int otherRuleCount = 0;
+
+    songFile.create();
+    otherFile.create();
+
+    {
+        PluginDocument other;
+
+        const int runId = other.traversalRuleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+        other.traversalRuleState.setRuleName(runId, "Run", nullptr);
+        other.traversalRuleState.setRuleSource(runId, otherSource, nullptr);
+
+        PatchProperties(other.patch).patchName.setValue("Other", nullptr);
+        PatchProperties(other.patch).patchFile.setValue(otherFile.getFullPathName(), nullptr);
+
+        otherState     = other.createState(juce::ValueTree { "Parameters" });
+        otherRuleCount = other.traversalRuleState.rules.getNumChildren();
+    }
+
+    const int walkId = document.traversalRuleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    document.traversalRuleState.setRuleName(walkId, "Walk", nullptr);
+
+    PatchProperties(document.patch).patchName.setValue("Song", nullptr);
+    PatchProperties(document.patch).patchFile.setValue(songFile.getFullPathName(), nullptr);
+
+    document.workspaceSync.open();
+
+    const juce::File songWorkspace = document.workspaceSync.directory;
+    const juce::File walkFile      = songWorkspace.getChildFile(document.workspaceSync.relativePathOf(walkId));
+
+    REQUIRE(walkFile.replaceWithText(editedSource));
+    REQUIRE(walkFile.getSiblingFile("Extra.luau").replaceWithText(extraSource));
+
+    document.restore(otherState);
+
+    const RuleProperties run(ruleNamed(document.traversalRuleState, "Run"));
+
+    CHECK(document.traversalRuleState.rules.getNumChildren() == otherRuleCount);
+    CHECK(run.ruleSource.get() == otherSource);
+    CHECK_FALSE(ruleNamed(document.traversalRuleState, "Extra").isValid());
+    CHECK(document.workspaceSync.directory != songWorkspace);
+}
+
 TEST_CASE("a new document's untitled workspace stays under the configured music folder", "[workspace]")
 {
     const juce::File musicFolder = PluginDocument::musicFolder;
@@ -521,6 +581,63 @@ TEST_CASE("a rule file that cannot be written is not read back as a deleted or a
     CHECK_FALSE(ruleNamed(ruleState, "Walk").isValid());
 }
 
+TEST_CASE("a rule file that cannot be written fails at once and does not stop external edits coming in", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+
+    const juce::uint32 fastWriteMs    = 250;
+    const juce::uint32 readDeadlineMs = 5000;
+    const int          pollIntervalMs = 50;
+
+    ruleState.ensureDefaultRule();
+
+    const int folderId = ruleState.addFolder(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
+    const int walkId   = ruleState.addRule(folderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    ruleState.setFolderName(folderId, "Bass", nullptr);
+    ruleState.setRuleName(walkId, "Walk", nullptr);
+
+    workspace.open();
+
+    const juce::File bassFolder = workspace.directory.getChildFile(workspace.relativePathOf(walkId)).getParentDirectory();
+    const juce::File activeFile = workspace.directory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId));
+
+    REQUIRE(bassFolder.setReadOnly(true, false));
+
+    ruleState.setRuleSource(walkId, "return {}\n", nullptr);
+
+    const juce::uint32 writeStartMs = juce::Time::getMillisecondCounter();
+
+    workspace.writeRules();
+
+    const juce::uint32 writeMs = juce::Time::getMillisecondCounter() - writeStartMs;
+
+    REQUIRE(activeFile.replaceWithText(editedSource));
+
+    const juce::uint32 deadlineMs = juce::Time::getMillisecondCounter() + readDeadlineMs;
+
+    while (ruleState.activeRuleSource() != editedSource && juce::Time::getMillisecondCounter() < deadlineMs) {
+        juce::Thread::sleep(pollIntervalMs);
+
+        juce::Timer::callPendingTimersSynchronously();
+    }
+
+    bassFolder.setReadOnly(false, false);
+
+    CHECK(writeMs < fastWriteMs);
+    CHECK(ruleState.activeRuleSource() == editedSource);
+}
+
 TEST_CASE("two rules whose names differ only in case keep a file each", "[workspace]")
 {
     TraversalRuleState ruleState;
@@ -553,6 +670,38 @@ TEST_CASE("two rules whose names differ only in case keep a file each", "[worksp
     CHECK_FALSE(upperPath.equalsIgnoreCase(lowerPath));
     CHECK(workspace.directory.getChildFile(upperPath).existsAsFile());
     CHECK(workspace.directory.getChildFile(lowerPath).existsAsFile());
+}
+
+TEST_CASE("renaming a rule by letter case alone keeps its file and the rule", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    ruleState.ensureDefaultRule();
+
+    const int kickId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    ruleState.setRuleName(kickId, "kick", nullptr);
+
+    const int ruleCount = ruleState.rules.getNumChildren();
+
+    workspace.open();
+
+    ruleState.setRuleName(kickId, "Kick", nullptr);
+
+    workspace.writeRules();
+    workspace.readRules();
+
+    CHECK(ruleState.rules.getNumChildren() == ruleCount);
+    CHECK(ruleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, kickId).isValid());
+    CHECK(workspace.directory.getChildFile(workspace.relativePathOf(kickId)).existsAsFile());
 }
 
 TEST_CASE("renaming a rule's file renames the rule and keeps its id", "[workspace]")

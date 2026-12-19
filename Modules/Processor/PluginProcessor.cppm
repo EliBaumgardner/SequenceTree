@@ -28,6 +28,11 @@ import :VirtualMidiOutput;
     listening to SequenceTree's virtual MIDI port. When a host exports a song to a file, the host
     can process the song faster than listeners would hear it. When the host signals this mode
     through isNonRealtime, processBlock skips the virtual port.
+
+    SequenceTreeAudioProcessor::lastSavedState gives the state as the user last saved it: the
+    current state when nothing is unsaved, otherwise the open patch's file, or no data for a patch
+    never saved. The standalone application stores it when the user quits without saving, so the
+    discarded edits do not come back on the next launch.
 */
 
 export class SequenceTreeAudioProcessor  : public juce::AudioProcessor, private juce::ChangeListener
@@ -70,6 +75,8 @@ public:
     [[nodiscard]] juce::String loadPatchData(const juce::MemoryBlock& data);
 
     [[nodiscard]] bool savePatchFile ();
+
+    [[nodiscard]] juce::MemoryBlock lastSavedState();
 
     struct BlockScope
     {

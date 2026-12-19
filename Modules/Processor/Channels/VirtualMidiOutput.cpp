@@ -8,12 +8,16 @@ import SequenceTree.Core;
 import SequenceTree.Libraries;
 import std;
 
+std::set<juce::String> VirtualMidiOutput::claimedPortNames;
+std::mutex             VirtualMidiOutput::claimedPortNamesLock;
+
 VirtualMidiOutput::VirtualMidiOutput()
-    : juce::Thread(JucePlugin_Name " MIDI port")
+    : juce::Thread(JucePlugin_Name " MIDI port"),
+      portName    (claimPortName())
 {
     const juce::Thread::RealtimeOptions senderTiming = juce::Thread::RealtimeOptions().withPeriodMs(drainIntervalMs);
 
-    port = juce::MidiOutput::createNewDevice(availablePortName());
+    port = juce::MidiOutput::createNewDevice(portName);
 
     if (port == nullptr) {
         return;
@@ -32,6 +36,8 @@ VirtualMidiOutput::~VirtualMidiOutput()
     senderAsleep.notify_one();
 
     stopThread(noStopTimeout);
+
+    releasePortName(portName);
 
     if (port == nullptr) {
         return;
@@ -70,19 +76,36 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
     }
 }
 
-juce::String VirtualMidiOutput::availablePortName()
+juce::String VirtualMidiOutput::claimPortName()
 {
     const juce::Array<juce::MidiDeviceInfo> existingPorts = juce::MidiInput::getAvailableDevices();
 
-    juce::String portName = JucePlugin_Name;
+    const std::scoped_lock lock(claimedPortNamesLock);
+
+    juce::String name = JucePlugin_Name;
 
     int portNumber = 2;
 
-    while (std::any_of(existingPorts.begin(), existingPorts.end(), [&portName](const juce::MidiDeviceInfo& existing) { return existing.name == portName; })) {
-        portName = juce::String(JucePlugin_Name) + " " + juce::String(portNumber++);
+    const auto taken = [&existingPorts, &name]() {
+        const auto sameName = [&name](const juce::MidiDeviceInfo& existing) { return existing.name == name; };
+
+        return claimedPortNames.contains(name) || std::ranges::any_of(existingPorts, sameName);
+    };
+
+    while (taken()) {
+        name = juce::String(JucePlugin_Name) + " " + juce::String(portNumber++);
     }
 
-    return portName;
+    claimedPortNames.insert(name);
+
+    return name;
+}
+
+void VirtualMidiOutput::releasePortName(const juce::String& name)
+{
+    const std::scoped_lock lock(claimedPortNamesLock);
+
+    claimedPortNames.erase(name);
 }
 
 void VirtualMidiOutput::queueBlock(const juce::MidiBuffer& midiMessages, const double blockStartMs, const double sampleRate) noexcept [[clang::nonblocking]]

@@ -42,4 +42,6 @@ private:
 
     ArsNovaUI::ValueEditor traversalNumEditor;
     GraphState& graphState;
+
+    juce::UndoManager& undoManager;
 };

@@ -20,7 +20,8 @@ import :ValueFieldRenderer;
 
     ValueField::paintStroke changes the intensity under the brush. ValueField::densityUnderNode
     selects the highest intensity inside a node when painting and the lowest when erasing. That
-    intensity determines the new value. One stroke is one undo step.
+    intensity determines the new value. One stroke is one undo step. A node that is not visible,
+    such as a member of a collapsed group, is neither painted nor read.
 */
 
 class ValueField : public juce::Timer, public CanvasToolHandler

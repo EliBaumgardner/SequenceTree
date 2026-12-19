@@ -13,7 +13,18 @@ import :NodeRowSlab;
     If NodeStateTable cannot reserve another row, the table discards updates that need new rows.
     Until the table is cleared, NodeStateTable::get treats unrecorded counts as having reached
     their limits so loops can still end.
+
+    A NodeStateWrite is one count written but not yet stored in the table, such as a count a
+    script's look-ahead changed (ScriptRun::Trial).
 */
+
+export struct NodeStateWrite
+{
+    NodeStateSlot slot = NodeStateSlot::Count;
+
+    int nodeId = -1;
+    int value  = 0;
+};
 
 export class NodeStateTable
 {

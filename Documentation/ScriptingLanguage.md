@@ -41,7 +41,7 @@ The table name is up to you. SequenceTree recognizes four optional functions.
 | `init(self)` | When initializing a traversal's private state, including after a reset or a change of program. |
 | `initShared(shared)` | When initializing state for a group of traversals, including after the group is cleared or a new program takes effect. |
 
-The global function `advance(1)` asks SequenceTree to move. If you supply `Traversal.advance`, SequenceTree asks that function to choose the destination. Inside `Traversal.advance`, return the node directly. Calls to the global `advance` and `playNote` there cannot move the traversal or schedule a note.
+The global function `advance(1)` asks SequenceTree to move. If you supply `Traversal.advance`, SequenceTree asks that function to choose the destination. Inside `Traversal.advance`, return the node directly. Calls to the global `advance` and `playNote` there cannot move the traversal or schedule a note: `advance` returns `nil` and leaves `current` where it was. The same holds in `Traversal.init`.
 
 ### Choosing where to keep a value
 
@@ -49,7 +49,7 @@ Use `local` for a value you need during one call. Use `self` for a value that on
 
 ### How look-ahead affects your rule
 
-SequenceTree sometimes calls `Traversal.advance` to find the interval before the next note. It tries the choice before the voice actually moves. During this trial, the function sees its own counter changes. SequenceTree discards the counter changes, console output and fault reports when the trial ends.
+SequenceTree sometimes calls `Traversal.advance` to find the interval before the next note. It tries the choice before the voice actually moves. During this trial, the function sees its own counter changes, and `children()` leaves out a child whose trigger count the trial raised to its limit. SequenceTree discards the counter changes, console output and fault reports when the trial ends.
 
 The trial makes **shallow copies** of `self` and `shared`. Assigning `self.steps += 1` changes only the copy. If `self.history` holds a table, the copy still points to that same table. Appending to `self.history` during look-ahead can record a visit twice. Update nested tables in `main`.
 
@@ -125,9 +125,9 @@ SequenceTree runs a rule's top-level code when it compiles the rule. That code m
 
 An execution check is a point where Luau can interrupt a script, such as a loop iteration. Comparisons in `table.sort` also count. The limit measures work in the interpreter, so one line of code can use many checks.
 
-- **Compile errors** prevent the new program from going live. Check the indicated line and column. Errors while running the top level, including exceeding a limit, also prevent publication.
+- **Compile errors** prevent the new program from going live. Check the indicated line and column. Errors while running the top level, including exceeding a limit, also prevent publication, and name the line that was running.
 - **Warnings** let the program run. The strict type checker can catch a misspelt property. Declare a counter with `function Traversal.main(self: { steps: number })` and an optional node result with `function Traversal.advance(self, numSteps): Node?`. The editor also flags duplicate conditions and unreachable code. A first-line comment such as `--!nolint DuplicateCondition` or `--!nolint UnreachableCode` suppresses that lint check.
-- **Runtime faults** interrupt a call in a running program. Check **Errors** for the reason, function, line and call history. If `main` stops before requesting a note, that step is silent. A runtime fault does not reinstate an older program.
+- **Runtime faults** interrupt a call in a running program. Check **Errors** for the reason, function, line and call history. An error in a `table.sort` comparator names the comparator's line, then the line that called `table.sort`. If `main` stops before requesting a note, that step is silent. A runtime fault does not reinstate an older program.
 
 ## Editing rule files
 

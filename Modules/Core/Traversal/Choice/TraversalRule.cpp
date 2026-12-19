@@ -33,7 +33,7 @@ const GraphSnapshot::Node* RuleContext::eligibleChild(int childId) const noexcep
     }
 
     if (child.triggerLimit > 0) {
-        if (nodeState.get(NodeStateSlot::Trigger, childId) >= child.triggerLimit) {
+        if (stateOf(NodeStateSlot::Trigger, childId) >= child.triggerLimit) {
             return nullptr;
         }
     }
@@ -51,6 +51,17 @@ const GraphSnapshot::Node* RuleContext::eligibleChild(int childId) const noexcep
     }
 
     return &child;
+}
+
+int RuleContext::stateOf(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]]
+{
+    for (const NodeStateWrite& write : pendingWrites) {
+        if (write.slot == slot && write.nodeId == nodeId) {
+            return write.value;
+        }
+    }
+
+    return nodeState.get(slot, nodeId);
 }
 
 int TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) noexcept [[clang::nonblocking]]

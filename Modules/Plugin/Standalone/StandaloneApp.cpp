@@ -98,7 +98,36 @@ void StandaloneApp::systemRequestedQuit()
         return;
     }
 
-    editor->workspace.titleBar.patchControls.leavePatch(quitAfterSaving);
+    editor->workspace.titleBar.patchControls.leavePatch([this]() {
+        storeLastSavedState();
+
+        quit();
+    });
+}
+
+void StandaloneApp::storeLastSavedState()
+{
+    juce::StandalonePluginHolder& holder = *mainWindow->pluginHolder;
+
+    auto* const processor = dynamic_cast<SequenceTreeAudioProcessor*>(holder.processor.get());
+
+    juce::MemoryBlock state;
+
+    if (processor == nullptr || holder.settings == nullptr) {
+        holder.savePluginState();
+
+        return;
+    }
+
+    state = processor->lastSavedState();
+
+    if (state.isEmpty()) {
+        holder.settings->removeValue(filterStateKey);
+
+        return;
+    }
+
+    holder.settings->setValue(filterStateKey, state.toBase64Encoding());
 }
 
 JUCE_CREATE_APPLICATION_DEFINE(StandaloneApp)

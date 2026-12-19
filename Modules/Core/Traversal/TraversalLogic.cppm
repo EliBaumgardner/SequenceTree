@@ -123,6 +123,8 @@ private:
     void handleTreeJump (const GraphSnapshot::NodeMap& nodes, StepResult& result);
     void fillEndedResult(StepResult& result) const;
 
+    [[nodiscard]] int finishPass(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
+
     void advanceByScript(const GraphSnapshot::NodeMap& nodes, const GraphSnapshot::Node& leavingNode, int steps, TraversalState deadEndState);
     void skipAhead      (const GraphSnapshot::NodeMap& nodes, int steps);
 

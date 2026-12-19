@@ -11,7 +11,7 @@ ScriptReporter::ScriptReporter(AudioUIBridge& audioBridge)
 
 int ScriptReporter::advance(int) noexcept [[clang::nonblocking]]
 {
-    return -1;
+    return cannotAdvance;
 }
 
 double ScriptReporter::noteDuration(int) noexcept [[clang::nonblocking]]
@@ -39,7 +39,7 @@ void ScriptReporter::logConsole(const ScriptConsoleEvent& event) noexcept [[clan
         command.textLength = static_cast<int>(event.text.size());
     }
     else {
-        command.printKind = ScriptPrintKind::Throttled;
+        command.printKind = ScriptPrintKind::Dropped;
         textStart         = bridge.consoleText.write({});
     }
 
