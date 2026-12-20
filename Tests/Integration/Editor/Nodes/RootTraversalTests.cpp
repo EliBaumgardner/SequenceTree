@@ -1,9 +1,6 @@
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include <ArsNovaUI/Canvas/NodeManager.h>
-#include <ArsNovaUI/Editors/ValueEditor.h>
 #include <catch2/catch_test_macros.hpp>
-#include <juce_gui_basics/juce_gui_basics.h>
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;

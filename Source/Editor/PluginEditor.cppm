@@ -1,14 +1,6 @@
-module;
-
-#include <ArsNovaUI/Buttons/IconButton.h>
-#include <ArsNovaUI/PopupWindow.h>
-#include <ArsNovaUI/ScaledView.h>
-#include <ArsNovaUI/Terminal/TerminalSession.h>
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-#include <juce_audio_processors/juce_audio_processors.h>
-
 export module SequenceTree.Editor:PluginEditor;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;

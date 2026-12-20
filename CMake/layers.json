@@ -1,29 +1,5 @@
 {
   "roots": ["Source"],
-  "ranks": [
-    ["Plugin"],
-    ["Plugin/Standalone"],
-    ["Editor"],
-    ["Editor/Bars", "Editor/Menus", "Editor/Ornaments", "Editor/Rules"],
-    ["Editor/Canvas/Gestures", "Editor/Ornaments/Builder", "Editor/Rules/Console"],
-    ["Editor/Canvas", "Editor/Ornaments/Library"],
-    ["Editor/Encapsulation", "Editor/Ornaments/Marks", "Editor/Paint"],
-    ["Editor/Arrows"],
-    ["Editor/Nodes"],
-    ["Editor/Canvas/Tools"],
-    ["Libraries/Interface"],
-    ["Processor"],
-    ["Processor/Document", "Processor/Playback"],
-    ["Processor/AudioModel", "Processor/Playback/Dispatch"],
-    ["Processor/Bridge","Processor/Document/Ornaments", "Processor/Document/Rules"],
-    ["Processor/Document/Graph"],
-    ["Processor/Document/Schema"],
-    ["Libraries"],
-    ["Core/Traversal"],
-    ["Core/Script"],
-    ["Core", "Core/Traversal/Choice"],
-    ["Core/Model"]
-  ],
   "external": {
     "Core": {
       "deny": [

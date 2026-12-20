@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:EncapsulationView;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 import SequenceTree.Processor;
 import std;
 

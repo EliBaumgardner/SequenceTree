@@ -1,4 +1,3 @@
-#include <ArsNovaUI/Terminal/PtySession.h>
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
@@ -7,6 +6,8 @@
 #include <string>
 #include <thread>
 #include <unistd.h>
+
+import "Libraries/JuceInterface.h";
 
 static constexpr int attempts      = 300;
 static constexpr int attemptWaitMs = 10;

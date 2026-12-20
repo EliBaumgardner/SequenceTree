@@ -1,12 +1,8 @@
-#include <ArsNovaUI/Bars/BottomDrawer.h>
-#include <ArsNovaUI/Editors/LogConsoleView.h>
-#include <ArsNovaUI/Terminal/TerminalSession.h>
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include <catch2/catch_test_macros.hpp>
-#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <signal.h>
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;

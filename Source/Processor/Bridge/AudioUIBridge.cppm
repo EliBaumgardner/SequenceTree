@@ -1,7 +1,7 @@
 export module SequenceTree.Processor:AudioUIBridge;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
-import SequenceTree.Libraries;
 import std;
 
 import :BridgeCommands;

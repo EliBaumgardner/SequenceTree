@@ -1,11 +1,7 @@
-module;
-
-#include <juce_graphics/juce_graphics.h>
-
 module SequenceTree.Processor;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
-import SequenceTree.Libraries;
 import std;
 
 TraversalState::TraversalState(GraphState& graphState) : graphState(graphState)

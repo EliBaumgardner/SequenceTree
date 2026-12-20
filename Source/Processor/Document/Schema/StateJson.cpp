@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 juce::var StateJson::toVar(const juce::XmlElement& element)

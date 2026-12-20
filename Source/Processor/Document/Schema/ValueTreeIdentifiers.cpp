@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 
 const juce::Identifier ValueTreeIdentifiers::PluginState            {"PluginState"};
 const juce::Identifier ValueTreeIdentifiers::SchemaVersion          {"SchemaVersion"};

@@ -1,6 +1,6 @@
 export module SequenceTree.ProcessorTestSupport:OrnamentFigures;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Processor;
 
 /*

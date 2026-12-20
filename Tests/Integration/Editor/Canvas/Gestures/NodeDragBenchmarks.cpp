@@ -1,17 +1,7 @@
-#include <ArsNovaUI/Buttons/IconButton.h>
-#include <ArsNovaUI/Canvas/CanvasArrow.h>
-#include <ArsNovaUI/Canvas/CanvasController.h>
-#include <ArsNovaUI/Canvas/CanvasDocument.h>
-#include <ArsNovaUI/Canvas/CanvasHitTester.h>
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include <ArsNovaUI/Canvas/CanvasNode.h>
-#include <ArsNovaUI/Canvas/EditCanvas.h>
-#include <ArsNovaUI/Canvas/NodeManager.h>
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <juce_audio_processors/juce_audio_processors.h>
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;

@@ -5,5 +5,4 @@ export module SequenceTree.EditorTestSupport;
     processor (EditorHarness) and a canvas driven by simulated mouse gestures (GestureCanvas).
 */
 
-export import :EditorHarness;
-export import :GestureCanvas;
+export import :Exports;

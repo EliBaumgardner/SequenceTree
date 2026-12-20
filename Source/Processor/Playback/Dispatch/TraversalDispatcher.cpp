@@ -1,11 +1,7 @@
-module;
-
-#include "Libraries/JuceMacros.h"
-
 module SequenceTree.Processor;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
-import SequenceTree.Libraries;
 import std;
 
 TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)

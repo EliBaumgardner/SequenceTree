@@ -1,7 +1,7 @@
 export module SequenceTree.Editor:TraversalRulesWindow;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
-import SequenceTree.Interface;
 import SequenceTree.Processor;
 import std;
 

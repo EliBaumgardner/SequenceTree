@@ -1,9 +1,7 @@
-#include <ArsNovaUI/Theme/Visuals.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <juce_data_structures/juce_data_structures.h>
-#include <juce_graphics/juce_graphics.h>
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;

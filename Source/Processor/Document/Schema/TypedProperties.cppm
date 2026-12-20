@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:TypedProperties;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 /*

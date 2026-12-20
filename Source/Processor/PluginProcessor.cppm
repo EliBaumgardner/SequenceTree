@@ -1,9 +1,6 @@
-module;
-
-#include <juce_audio_processors/juce_audio_processors.h>
-
 export module SequenceTree.Processor:PluginProcessor;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 

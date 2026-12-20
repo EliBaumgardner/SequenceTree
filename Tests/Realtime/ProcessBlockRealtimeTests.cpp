@@ -2,17 +2,9 @@
 
 #include "lua.h"
 #include "tlsf.h"
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
 #include <catch2/catch_test_macros.hpp>
-#include <juce_audio_basics/juce_audio_basics.h>
-#include <juce_audio_devices/juce_audio_devices.h>
-#include <juce_audio_processors/juce_audio_processors.h>
-#include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
-#include <juce_events/juce_events.h>
-#include <juce_graphics/juce_graphics.h>
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;

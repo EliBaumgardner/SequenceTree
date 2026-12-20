@@ -1,7 +1,7 @@
 export module SequenceTree.ProcessorTestSupport:ProcessorHarness;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
-import SequenceTree.Libraries;
 import SequenceTree.Processor;
 import std;
 

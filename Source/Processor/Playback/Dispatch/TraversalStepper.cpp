@@ -4,8 +4,8 @@ module;
 
 module SequenceTree.Processor;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
-import SequenceTree.Libraries;
 import std;
 
 TraversalStepper::TraversalStepper(TraversalDisplay& d, AudioUIBridge& b)

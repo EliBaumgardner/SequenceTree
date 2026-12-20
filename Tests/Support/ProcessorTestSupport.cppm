@@ -7,7 +7,4 @@ export module SequenceTree.ProcessorTestSupport;
     (TemporaryFolder).
 */
 
-export import :GraphBuilders;
-export import :OrnamentFigures;
-export import :ProcessorHarness;
-export import :TemporaryFolder;
+export import :Exports;

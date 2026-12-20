@@ -1,11 +1,7 @@
-module;
-
-#include <juce_graphics/juce_graphics.h>
-
 export module SequenceTree.Editor:PaintToolSettings;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
-import SequenceTree.Interface;
 import std;
 
 import :ValueField;

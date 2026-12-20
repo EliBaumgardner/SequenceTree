@@ -1,8 +1,7 @@
 #include "lua.h"
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include <catch2/catch_test_macros.hpp>
-#include <juce_graphics/juce_graphics.h>
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;

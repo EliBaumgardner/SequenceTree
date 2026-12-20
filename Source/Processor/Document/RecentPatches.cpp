@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 
 juce::Array<juce::File> RecentPatches::files() const
 {

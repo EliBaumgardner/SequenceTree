@@ -1,7 +1,7 @@
 module SequenceTree.Processor;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
-import SequenceTree.Libraries;
 import std;
 
 CrossRootScheduler::CrossRootScheduler(TraversalDispatcher& owner, NoteScheduler& s, AudioUIBridge& b)

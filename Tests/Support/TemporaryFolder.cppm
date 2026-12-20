@@ -1,6 +1,6 @@
 export module SequenceTree.ProcessorTestSupport:TemporaryFolder;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 
 /*
     TemporaryFolder gives a test a unique directory for patch or ornament files. The directory

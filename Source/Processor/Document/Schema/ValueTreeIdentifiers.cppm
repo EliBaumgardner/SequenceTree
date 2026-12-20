@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:ValueTreeIdentifiers;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 
 /*
     ValueTreeIdentifiers defines the names used to store tree types and properties in patches and

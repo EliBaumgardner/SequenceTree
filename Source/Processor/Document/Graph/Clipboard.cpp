@@ -1,7 +1,7 @@
 module SequenceTree.Processor;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
-import SequenceTree.Libraries;
 import std;
 
 void Clipboard::copy(std::span<const int> selectedIds)

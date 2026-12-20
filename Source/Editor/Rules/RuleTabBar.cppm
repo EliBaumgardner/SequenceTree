@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:RuleTabBar;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 
 /*
     RuleTabBar lays out the open rule tabs and the playback and editing controls above the script

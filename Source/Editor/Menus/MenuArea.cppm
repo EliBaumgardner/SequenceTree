@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:MenuArea;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 import std;
 
 /*

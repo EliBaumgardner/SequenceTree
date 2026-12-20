@@ -1,7 +1,7 @@
 module SequenceTree.Editor;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
-import SequenceTree.Interface;
 import SequenceTree.Processor;
 
 FigureDocument::FigureDocument(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)

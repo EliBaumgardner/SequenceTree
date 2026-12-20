@@ -1,10 +1,6 @@
-module;
-
-#include <juce_graphics/juce_graphics.h>
-
 module SequenceTree.Editor;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 import std;
 
 RuleTreePanel::RuleTreePanel(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)

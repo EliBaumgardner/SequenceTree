@@ -1,16 +1,11 @@
 module;
 
-#include "Libraries/JuceMacros.h"
-
-#if ! JUCE_WINDOWS
- #include <unistd.h>
-#endif
+#include <unistd.h>
 
 module SequenceTree.Processor;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
-
 
 #if JUCE_WINDOWS
 static const int thisProcessId = 0;

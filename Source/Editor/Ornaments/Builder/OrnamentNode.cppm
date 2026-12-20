@@ -1,7 +1,7 @@
 module SequenceTree.Editor:OrnamentNode;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
-import SequenceTree.Interface;
 import std;
 
 import :Node;

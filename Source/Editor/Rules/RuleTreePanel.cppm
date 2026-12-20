@@ -1,7 +1,6 @@
 export module SequenceTree.Editor:RuleTreePanel;
 
-import SequenceTree.Interface;
-
+import "Libraries/JuceInterface.h";
 import :RuleTreeView;
 
 /*

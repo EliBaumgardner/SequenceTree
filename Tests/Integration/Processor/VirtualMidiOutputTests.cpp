@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
-#include <juce_audio_devices/juce_audio_devices.h>
 
-#if JUCE_MAC
+#if defined(__APPLE__)
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Processor;
 import std;
 

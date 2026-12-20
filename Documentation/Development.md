@@ -57,22 +57,37 @@ cmake --build build --target SequenceTree_Tests
 build/SequenceTree_Tests
 ```
 
-clang 21 and clang 22 sometimes crash while compiling a module interface that includes a JUCE header, such as `Source/Libraries/Libraries.cppm`: a segmentation fault during code generation, in about one compile of such a file in twenty. The file is not at fault and the next attempt usually succeeds, so run the build command again; it continues from the file that failed. The Linux job builds the app up to three times for the same reason. Homebrew's clang 23 on macOS has not shown the crash.
+clang 21 and clang 22 sometimes crashed while compiling a module interface whose `module;` section included JUCE, the way the project took JUCE before its header units: a segmentation fault during code generation, in about one compile of such a file in twenty. Whether the header units meet the same crash on Linux is not yet known. If a build stops with a segmentation fault, run the build command again; it continues from the file that failed. The Linux job builds the app up to three times for the same reason. Homebrew's clang 23 on macOS has not shown the crash.
 
 `SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs them on macOS only, and they are not yet known to pass on Linux: the two virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
 
-### Working with ArsNovaUI
+### Working with ArsNova
 
-CMake reads `ARSNOVAUI_PATH` to locate the shared UI library. The default is the pinned [ArsNovaUI submodule](../External/ArsNovaUI). SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
+CMake reads `ARSNOVA_PATH` to locate ArsNova, the shared library that holds the ArsNovaUI components and the build tooling. The default is the pinned [ArsNova submodule](../External/ArsNova). Its `CMake/` folder holds the toolchain file the macOS build uses (`LLVMToolchain.cmake`), the build functions the root `CMakeLists.txt` calls (`ArsNova.cmake`) and the layer and header checks. SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
 
-Make library changes in the ArsNovaUI repository. To try a sibling checkout with the existing Debug configuration, set the path explicitly.
+Make library changes in the ArsNova repository. To try a sibling checkout with the existing Debug configuration, set the path explicitly. The toolchain file is read only when a build directory is first configured, so a directory that already exists keeps the toolchain it was configured with.
 
 ```bash
-cmake -S . -B cmake-build-debug -DARSNOVAUI_PATH="$PWD/../ArsNovaUI"
+cmake -S . -B cmake-build-debug -DARSNOVA_PATH="$PWD/../ArsNovaUI"
 cmake --build cmake-build-debug --target SequenceTree_Standalone
 ```
 
-To return to the submodule, run `cmake -S . -B cmake-build-debug -U ARSNOVAUI_PATH`. After the library change is available in its repository, update the submodule revision and verify the build against that revision. A sibling checkout can hide a missing submodule update.
+To return to the submodule, run `cmake -S . -B cmake-build-debug -U ARSNOVA_PATH`. After the library change is available in its repository, update the submodule revision and verify the build against that revision. A sibling checkout can hide a missing submodule update.
+
+### JUCE and ArsNovaUI as header units
+
+The project's modules never include a JUCE or ArsNovaUI header. They import one of two headers in `Source/Libraries/`, each of which the build compiles once as a header unit:
+
+| Header | Import it in | Holds |
+|---|---|---|
+| `JuceProcessor.h` | the processor and its tests | the JUCE modules the processor uses (core, events, data structures, graphics, audio basics, audio devices, audio processors) and the three ArsNovaUI identifier headers |
+| `JuceInterface.h` | the editor, the plugin and the tests that open a window | everything in `JuceProcessor.h`, which it imports, plus `juce_gui_basics`, `juce_gui_extra` and every ArsNovaUI header |
+
+A header unit is a header compiled on its own, once, and imported with `import "Libraries/JuceProcessor.h";`. The import gives the unit JUCE's declarations and also its macros (`jassert`, `JUCE_WINDOWS`, `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR`) and its constants with internal linkage (`juce::Colours`), which a named module cannot carry. Nothing is generated: when the processor or the editor needs another JUCE module, such as `juce_dsp`, or ArsNova gains a header, add its `#include` to the header that should hold it.
+
+The processor's targets are given only `JuceProcessor.h`, so a processor file that imports `JuceInterface.h` fails to compile. A file names JUCE only after its import: a condition such as `#if JUCE_MAC` above the imports is never true, so a platform test there uses the compiler's own macro (`__APPLE__`).
+
+Both headers import `std` before their includes. Without that, clang keeps the header unit's own copy of `std::string` and the rest of the standard library, and a file that imports `std` but reaches the unit only through another module is refused their definitions.
 
 ## Tests
 
@@ -97,18 +112,18 @@ For example, if a count limit of four selects the wrong branch, start with [`Wal
 
 Choose the smallest test that exposes the decision, regression or invariant. Confirm that the test fails when the behavior it protects breaks. Keep setup, action and expected result visible in that order. Check visual placement in the running editor.
 
-1. Add the case to the feature's existing file. For a new file, mirror the feature's path in the appropriate test directory and register the file on its target in the root `CMakeLists.txt`.
+1. Add the case to the feature's existing file. For a new file, mirror the feature's path in the appropriate test directory. The root `CMakeLists.txt` finds test files by folder (`Tests/Unit/` for `SequenceTree_Tests`, `Tests/Integration/Editor/` for `SequenceTree_GraphTests` and `Tests/Integration/Processor/` for `SequenceTree_ProcessorTests`), so the next build compiles the new file.
 2. Reuse [`Tests/Support`](../Tests/Support) for setup needed by multiple files. `TraversalShapes` builds small graphs, `ScriptFixture` supplies a script context, and `ProcessorHarness` and `EditorHarness` construct larger fixtures. Saved inputs live in `Tests/Fixtures` and are located through `SEQUENCETREE_TEST_FIXTURES`.
 3. For a hand-built node, set `subLoopCountLimit` and `switchCountLimit` to 1 to match the document defaults. A zero sub-loop limit would repeat the branch indefinitely. [`walkPrimary`](../Tests/Support/TraversalWalks.cpp) shows how to bind the count table to a `NodeRowSlab` before starting a traversal. The storage must outlive the traversal using it.
 
 ### Check headers and includes
 
 ```bash
-python3 CMake/CheckHeaderOverviews.py
-python3 CMake/CheckLayers.py --check
+python3 External/ArsNova/CMake/CheckHeaderOverviews.py Source Tests
+python3 External/ArsNova/CMake/CheckLayers.py --check --layers CMake/layers.json
 ```
 
-CTest runs both checks and their fixture tests. For a dependency cycle, `python3 CMake/CheckLayers.py --json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
+CTest runs both checks and their fixture tests. For a dependency cycle, `python3 External/ArsNova/CMake/CheckLayers.py --json --layers CMake/layers.json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
 
 ### RealtimeSanitizer
 
@@ -134,7 +149,7 @@ Load the intended format in a DAW and [connect the virtual port](../README.md#ge
 
 ### Directory Responsibilities
 
-Each folder under `Source/` is a C++20 named module with its own static library. The root `CMakeLists.txt` lists every file explicitly: a class's interface file (`.cppm`) under its library's `FILE_SET CXX_MODULES`, and its `.cpp` as a private source of the same library. A file left out of the list is left out of the build.
+Each folder under `Source/` is a C++20 named module with its own static library. The root `CMakeLists.txt` names each module's folder, not its files: `arsnova_module` collects every `.cppm` and `.cpp` under the folder whose module line names the module, so a new file is in the next build and a file whose first module line names another module, or no module, is left out.
 
 | Directory | What belongs here |
 |---|---|
@@ -142,21 +157,19 @@ Each folder under `Source/` is a C++20 named module with its own static library.
 | `Source/Processor` | `SequenceTree.Processor` owns the document, builds snapshots, schedules MIDI events and communicates with the editor. `PluginProcessor.cppm` declares the processor. |
 | `Source/Editor` | `SequenceTree.Editor` draws the graph and translates gestures into document edits. `PluginEditor.cppm` declares the editor window. |
 | `Source/Plugin` | `SequenceTree.Plugin` holds `SequenceTreePlugin`, the processor that creates the editor, and `createPluginFilter`. `Standalone/` holds the standalone application and its window. |
-| `Source/Libraries` | `SequenceTree.Libraries` and `SequenceTree.Interface` export JUCE and ArsNovaUI to the other modules. `GenerateLibraryModules.py` in `CMake/` writes them. |
+| `Source/Libraries` | `JuceProcessor.h` and `JuceInterface.h`, the two headers the build compiles as header units to give the other modules JUCE and ArsNovaUI: see [JUCE and ArsNovaUI as header units](#juce-and-arsnovaui-as-header-units). |
 
 ### Add a class
 
-A class is two files in the folder of the system it serves. `GraphState.cppm` is the interface: it declares `export module SequenceTree.Processor:GraphState;`, imports what it needs (`import std;` for the standard library) and then carries the overview block. A `module;` section before the declaration holds only the headers that bring macros. `GraphState.cpp` starts with `module SequenceTree.Processor;` and defines the functions. Add `export import :GraphState;` to the module's primary interface, `Processor.cppm` at the top of the module's folder, and list both files in CMake.
+A class is two files in the folder of the system it serves. `GraphState.cppm` is the interface: it declares `export module SequenceTree.Processor:GraphState;`, imports what it needs (`import "Libraries/JuceProcessor.h";` for JUCE, `import std;` for the standard library) and then carries the overview block. `GraphState.cpp` starts with `module SequenceTree.Processor;` and defines the functions. Nothing else names the files: the next build finds them, and the module's primary interface (`Processor.cppm`) re-exports every interface partition through `export import :Exports;`, a partition the build writes from the module lines it finds. A file whose module line changes to another module, or from an internal partition to an exported one, is picked up when CMake runs again.
 
 Mark a declaration `export` only when another module names it. Inside the module every declaration is visible to any unit that imports its partition (`import :GraphState;`). Another module imports the whole module (`import SequenceTree.Processor;`) and sees only the exported declarations. A declaration exported only so tests can reach it is listed under `testOnly` in `CMake/layers.json`, and the layer check refuses it to every other module.
 
-JUCE and ArsNovaUI come from `import SequenceTree.Libraries;`, or `import SequenceTree.Interface;` in the editor, never from an `#include` in the unit. An include would copy the library into the unit, and every importer of the unit would load the copy. Macros do not cross an import, so a unit that uses `jassert` or another JUCE macro includes `"Libraries/JuceMacros.h"`. A unit that names a `juce::Colours` constant also includes `<juce_graphics/juce_graphics.h>`: JUCE gives those constants internal linkage, and no module can export them. After moving JUCE or ArsNovaUI, run `python3 CMake/GenerateLibraryModules.py` to rewrite the library modules. The script reads the headers as they compile on the machine it runs on. A name JUCE declares only under a platform condition, such as `NSViewComponent` under `JUCE_MAC`, is exported under the same `#if`, so the modules written on macOS compile on Linux.
+A partition that only the module's own `.cpp` files use is internal: it declares `module SequenceTree.Processor:Detail;`, without `export`, and is not re-exported. Each implementation unit that needs it imports it by name (`import :Detail;`).
 
-The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. `import std;` gives every standard name, so nothing is listed or regenerated when code names a new one. A unit that uses a standard macro still includes the header that defines it: `<cassert>` for `assert`, `<clocale>` for `LC_NUMERIC`. The root `CMakeLists.txt` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: `CMake/LLVMToolchain.cmake` sets that on macOS, and a build with another toolchain passes the path of its `libc++.modules.json`. CMake 4.5 and later build the module themselves from the same file, so the project's own `SequenceTreeStandard` target is built only by older CMake.
+The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. A unit that uses a standard macro still includes the header that defines it: `<cassert>` for `assert`, `<clocale>` for `LC_NUMERIC`. `arsnova_standard_library` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: ArsNova's `LLVMToolchain.cmake` sets that on macOS, and a build with another toolchain passes the path of its `libc++.modules.json`.
 
-Read `CMake/layers.json` from top to bottom. A unit can import a partition in the same directory or in a directory on a later row, and another module only when that module ranks below it. Distinct directories on the same row are independent. Give each new directory its own place in the list, including subdirectories. `python3 CMake/CheckLayers.py --check` reports a violation.
-
-For example, `Editor/Canvas/Gestures` can use `Editor/Canvas`. A canvas that needs to call the active tool can use the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. This keeps the canvas independent of the gesture router.
+No two directories may depend on each other, directly or through other directories. The order a reader sees in the folders follows from that: `Editor/Canvas/Gestures` can use `Editor/Canvas`, so `Editor/Canvas` cannot use it back, and a canvas that needs to call the active tool uses the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. `python3 External/ArsNova/CMake/CheckLayers.py --check --layers CMake/layers.json` reports a cycle with the include sites that close it. `CMake/layers.json` names the folders to scan, the library headers each folder may not include and the declarations exported only for tests.
 
 ### Find the code that makes a decision
 

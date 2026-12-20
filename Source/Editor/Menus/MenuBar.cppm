@@ -1,7 +1,6 @@
 module SequenceTree.Editor:MenuBar;
 
-import SequenceTree.Interface;
-
+import "Libraries/JuceInterface.h";
 import :NodeCanvas;
 
 /*

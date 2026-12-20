@@ -1,12 +1,6 @@
-#include <ArsNovaUI/Bars/BottomDrawer.h>
-#include <ArsNovaUI/Buttons/IconButton.h>
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include <ArsNovaUI/Editors/FilePage.h>
-#include <ArsNovaUI/Terminal/TerminalSession.h>
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include <catch2/catch_test_macros.hpp>
-#include <juce_audio_processors/juce_audio_processors.h>
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;

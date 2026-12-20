@@ -4,8 +4,8 @@ module;
 
 module SequenceTree.ProcessorTestSupport;
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
-import SequenceTree.Libraries;
 import SequenceTree.Processor;
 
 juce::ValueTree buildLowerGrace(OrnamentLibraries& libraries, const juce::ValueTree& library)

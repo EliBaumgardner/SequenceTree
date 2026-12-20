@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:TransportControls;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 import std;
 
 /*

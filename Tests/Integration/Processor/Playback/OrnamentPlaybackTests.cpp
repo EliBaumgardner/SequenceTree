@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
-#include <juce_audio_processors/juce_audio_processors.h>
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;

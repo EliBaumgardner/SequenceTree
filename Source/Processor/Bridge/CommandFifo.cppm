@@ -4,7 +4,7 @@ module;
 
 export module SequenceTree.Processor:CommandFifo;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 /*

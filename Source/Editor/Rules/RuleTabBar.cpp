@@ -1,6 +1,6 @@
 module SequenceTree.Editor;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 
 RuleTabBar::RuleTabBar()
     : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio)

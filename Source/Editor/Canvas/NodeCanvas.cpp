@@ -1,11 +1,7 @@
-module;
-
-#include <juce_graphics/juce_graphics.h>
-
 module SequenceTree.Editor;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
-import SequenceTree.Interface;
 import SequenceTree.Processor;
 import std;
 

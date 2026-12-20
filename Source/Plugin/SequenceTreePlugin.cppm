@@ -1,10 +1,6 @@
-module;
-
-#include <ArsNovaUI/Terminal/TerminalSession.h>
-#include <juce_audio_processors/juce_audio_processors.h>
-
 export module SequenceTree.Plugin:SequenceTreePlugin;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;

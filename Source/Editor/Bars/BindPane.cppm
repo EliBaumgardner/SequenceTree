@@ -1,7 +1,7 @@
 export module SequenceTree.Editor:BindPane;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
-import SequenceTree.Interface;
 import std;
 
 /*

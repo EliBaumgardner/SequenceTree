@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:OrnamentCanvas;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 import std;
 
 import :NodeArrowCanvas;

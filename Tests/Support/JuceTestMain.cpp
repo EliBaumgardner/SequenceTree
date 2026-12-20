@@ -1,6 +1,6 @@
 #include <catch2/catch_session.hpp>
-#include <juce_gui_basics/juce_gui_basics.h>
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;

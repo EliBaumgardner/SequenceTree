@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:RootRectangle;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 
 /*
     RootRectangle is the text field beside a RootNode. The user enters the traversal numbers and

@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:CanvasFrame;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 
 /*
     CanvasFrame draws the outline around NodeCanvas and fills the gap between the canvas and the

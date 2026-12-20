@@ -1,7 +1,7 @@
 export module SequenceTree.Editor:DurationArrowView;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
-import SequenceTree.Interface;
 import SequenceTree.Processor;
 import std;
 

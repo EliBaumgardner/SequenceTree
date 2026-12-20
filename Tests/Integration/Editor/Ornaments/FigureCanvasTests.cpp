@@ -1,12 +1,6 @@
-#include <ArsNovaUI/Canvas/CanvasArrow.h>
-#include <ArsNovaUI/Canvas/CanvasDocument.h>
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include <ArsNovaUI/Canvas/CanvasNode.h>
-#include <ArsNovaUI/Canvas/EditCanvas.h>
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 #include <catch2/catch_test_macros.hpp>
-#include <juce_gui_basics/juce_gui_basics.h>
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;

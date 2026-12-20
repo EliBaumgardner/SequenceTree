@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:CanvasToolHandler;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 
 /*
     CanvasToolHandler defines how a graph editing tool responds to selection and mouse input.

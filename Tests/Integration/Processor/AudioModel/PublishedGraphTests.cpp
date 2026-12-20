@@ -1,7 +1,6 @@
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
 #include <catch2/catch_test_macros.hpp>
-#include <juce_data_structures/juce_data_structures.h>
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;

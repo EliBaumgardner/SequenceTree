@@ -1,8 +1,8 @@
 module SequenceTree.EditorTestSupport;
 
+import "Libraries/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
-import SequenceTree.Interface;
 import SequenceTree.Plugin;
 import SequenceTree.Processor;
 import std;

@@ -1,6 +1,6 @@
 module SequenceTree.ProcessorTestSupport;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 
 TemporaryFolder::~TemporaryFolder()
 {

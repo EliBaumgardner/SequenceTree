@@ -1,5 +1,6 @@
-#include <ArsNovaUI/Terminal/TerminalEmulator.h>
 #include <catch2/catch_test_macros.hpp>
+
+import "Libraries/JuceInterface.h";
 
 TEST_CASE("a terminal emulator shows the text a shell writes and moves its cursor", "[terminal]")
 {

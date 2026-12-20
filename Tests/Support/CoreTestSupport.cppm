@@ -6,6 +6,4 @@ export module SequenceTree.CoreTestSupport;
     script with its node state (ScriptFixture).
 */
 
-export import :ScriptFixture;
-export import :TraversalShapes;
-export import :TraversalWalks;
+export import :Exports;

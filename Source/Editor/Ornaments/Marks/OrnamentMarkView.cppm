@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:OrnamentMarkView;
 
-import SequenceTree.Interface;
+import "Libraries/JuceInterface.h";
 
 /*
     OrnamentMarkView draws the symbol above a node that carries an ornament. OrnamentMarks

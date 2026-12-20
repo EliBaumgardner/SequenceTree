@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;

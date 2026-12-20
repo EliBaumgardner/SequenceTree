@@ -1,6 +1,6 @@
 module SequenceTree.Editor;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 import SequenceTree.Processor;
 import std;
 

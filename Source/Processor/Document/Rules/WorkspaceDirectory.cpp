@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import SequenceTree.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 WorkspaceDirectory::WorkspaceDirectory(juce::File& current, const juce::File& userFolder)

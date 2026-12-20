@@ -5,7 +5,7 @@
 	path = External/Catch2
 	url = https://github.com/catchorg/Catch2.git
 [submodule "ArsNovaUI"]
-	path = External/ArsNovaUI
+	path = External/ArsNova
 	url = https://github.com/EliBaumgardner/ArsNovaUI.git
 [submodule "Luau"]
 	path = External/Luau

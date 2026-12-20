@@ -7,4 +7,4 @@ export module SequenceTree.Plugin;
     wrappers call, creates it.
 */
 
-export import :SequenceTreePlugin;
+export import :Exports;
