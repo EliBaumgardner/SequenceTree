@@ -168,13 +168,13 @@ For example, `Editor/Canvas/Gestures` can use `Editor/Canvas`. A canvas that nee
 
 ### Editor components
 
-Start in `Source/Editor/`. The window, keyboard commands and warnings live at this level. `Bars/` holds the title bar, bottom bar and canvas frame. `Menus/` holds `MenuArea`, `MenuBar`, `NodeMenu` and `TraversalMenu`.
+Start in `Source/Editor/`. The window, keyboard commands and warnings live at this level. `Bars/` holds the title bar, the bottom bar, the canvas frame and the panes and controls they show (`BindPane`, `OrnamentPane`, `PaintSettingsPane`, `PatchControls`, `TransportControls`). `Menus/` holds the side `MenuBar`, the `MenuArea` panel it opens and the menus shown there (`NodeMenu` with `NodePropertyEditors`, `TraversalMenu`).
 
 `Canvas/` contains the graph view and its document adapter. `Canvas/Gestures/` contains `NodeController`, `SelectionGestures` and `NotePreviewGestures`. The interface in `Canvas/Tools/CanvasToolHandler.h` defines how each tool handles activation and mouse events.
 
-Keep a feature beside the system it edits. For example, `Nodes/` contains the root and traversal flag components, and `Arrows/` contains arrow bindings, menus and duration gestures. `Encapsulation/` owns the grouping gestures and view. `Paint/` holds the field and its settings.
+A system folder holds what lives on or acts on the canvas for that system. For example, `Nodes/` contains the node, modulator, root and traversal flag components, and `Arrows/` contains the arrow, its right-click menu and duration gestures. `Encapsulation/` owns the grouping gestures and view. `Paint/` holds the field and its settings.
 
-In `Ornaments/`, look in `Library/` for selecting a figure, `Builder/` for editing one, `Bar/` for the shared toolbar and `Marks/` for applying the figure to the graph. `Rules/` holds the script editor and `Rules/BottomPanel/` holds the console, error log and project terminal.
+In `Ornaments/`, look in `Library/` for selecting a figure and the toolbar beside the list, `Builder/` for editing one and `Marks/` for applying the figure to the graph. `Rules/` holds the script editor and `Rules/Console/` holds the console, error log and project terminal.
 
 ### How components get what they need
 

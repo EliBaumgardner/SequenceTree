@@ -81,7 +81,7 @@ From the repository root, run the first command for all headers and module inter
 
 ```bash
 python3 CMake/CheckHeaderOverviews.py
-python3 CMake/CheckHeaderOverviews.py Source/Processor/Channels/VirtualMidiOutput.cppm
+python3 CMake/CheckHeaderOverviews.py Source/Processor/VirtualMidiOutput.cppm
 ```
 
 You can also pass a directory or a `.cpp` file. The checker selects the matching header or module interface beside the implementation when one exists. Include any other header whose explanation depends on the changed behavior.

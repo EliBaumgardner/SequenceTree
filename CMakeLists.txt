@@ -198,7 +198,7 @@ target_sources(SequenceTreeCore
         Source/Core/Script/ScriptProgram.cpp
         Source/Core/Script/ScriptRun.cpp
         Source/Core/Script/ScriptTypeChecker.cpp
-        Source/Core/Traversal/ChildSelector.cpp
+        Source/Core/Traversal/Choice/ChildSelector.cpp
         Source/Core/Traversal/Choice/NodeRowSlab.cpp
         Source/Core/Traversal/Choice/NodeStateTable.cpp
         Source/Core/Traversal/Choice/TraversalRule.cpp
@@ -224,7 +224,7 @@ target_sources(SequenceTreeCore
         Source/Core/Script/ScriptProgram.cppm
         Source/Core/Script/ScriptRun.cppm
         Source/Core/Script/ScriptTypeChecker.cppm
-        Source/Core/Traversal/ChildSelector.cppm
+        Source/Core/Traversal/Choice/ChildSelector.cppm
         Source/Core/Traversal/Choice/NodeRowSlab.cppm
         Source/Core/Traversal/Choice/NodeStateTable.cppm
         Source/Core/Traversal/Choice/TraversalRule.cppm
@@ -267,9 +267,9 @@ target_sources(SequenceTreeProcessor
         Source/Processor/AudioModel/AudioSnapshotPublisher.cpp
         Source/Processor/AudioModel/RTGraphBuilder.cpp
         Source/Processor/AudioModel/RTGraphConverter.cpp
-        Source/Processor/Channels/AudioUIBridge.cpp
-        Source/Processor/Channels/ConsoleTextRing.cpp
-        Source/Processor/Channels/VirtualMidiOutput.cpp
+        Source/Processor/Bridge/AudioUIBridge.cpp
+        Source/Processor/Bridge/ConsoleTextRing.cpp
+        Source/Processor/VirtualMidiOutput.cpp
         Source/Processor/Document/Graph/ArrowBindingOps.cpp
         Source/Processor/Document/Graph/Clipboard.cpp
         Source/Processor/Document/Graph/EncapsulationOps.cpp
@@ -308,14 +308,14 @@ target_sources(SequenceTreeProcessor
         Source/Processor/AudioModel/AudioSnapshotPublisher.cppm
         Source/Processor/AudioModel/RTGraphBuilder.cppm
         Source/Processor/AudioModel/RTGraphConverter.cppm
-        Source/Processor/Channels/AudioUIBridge.cppm
-        Source/Processor/Channels/BridgeCommands.cppm
-        Source/Processor/Channels/BridgeRecording.cppm
-        Source/Processor/Channels/CommandFifo.cppm
-        Source/Processor/Channels/ConsoleTextRing.cppm
-        Source/Processor/Channels/EditorCommands.cppm
-        Source/Processor/Channels/HostTestPort.cppm
-        Source/Processor/Channels/VirtualMidiOutput.cppm
+        Source/Processor/Bridge/AudioUIBridge.cppm
+        Source/Processor/Bridge/BridgeCommands.cppm
+        Source/Processor/Bridge/BridgeRecording.cppm
+        Source/Processor/Bridge/CommandFifo.cppm
+        Source/Processor/Bridge/ConsoleTextRing.cppm
+        Source/Processor/Bridge/EditorCommands.cppm
+        Source/Processor/HostTestPort.cppm
+        Source/Processor/VirtualMidiOutput.cppm
         Source/Processor/Document/Graph/ArrowBindingOps.cppm
         Source/Processor/Document/Graph/Clipboard.cppm
         Source/Processor/Document/Graph/EncapsulationOps.cppm
@@ -362,7 +362,7 @@ target_link_libraries(SequenceTreeProcessor PUBLIC SequenceTreeCore SequenceTree
 # hostTestPort member. Every other build leaves both out, so a shipped plugin carries no socket that
 # could read or replace its state. SEQUENCETREE_HOST_TEST_PORT is 1 or 0 to match.
 set(host_test_port $<AND:$<NOT:$<PLATFORM_ID:Windows>>,$<OR:$<CONFIG:Debug>,$<BOOL:${SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE}>>>)
-target_sources(SequenceTreeProcessor PRIVATE $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Source/Processor/Channels/HostTestPort.cpp>)
+target_sources(SequenceTreeProcessor PRIVATE $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Source/Processor/HostTestPort.cpp>)
 target_compile_definitions(SequenceTreeProcessor PRIVATE SEQUENCETREE_HOST_TEST_PORT=${host_test_port})
 
 # SequenceTree.Editor: the plugin window - the canvas, its gestures, the bars, menus and panes.
@@ -372,7 +372,7 @@ target_sources(SequenceTreeEditor
         Source/Editor/Arrows/Arrow.cpp
         Source/Editor/Arrows/ArrowMenu.cpp
         Source/Editor/Arrows/ArrowTraversalGate.cpp
-        Source/Editor/Arrows/BindPane.cpp
+        Source/Editor/Bars/BindPane.cpp
         Source/Editor/Arrows/DurationArrowGestures.cpp
         Source/Editor/Arrows/DurationArrowView.cpp
         Source/Editor/Bars/BottomBar.cpp
@@ -394,9 +394,9 @@ target_sources(SequenceTreeEditor
         Source/Editor/Menus/MenuBar.cpp
         Source/Editor/Nodes/Modulator.cpp
         Source/Editor/Nodes/Node.cpp
-        Source/Editor/Nodes/NodeMenu.cpp
-        Source/Editor/Nodes/NodePropertyEditors.cpp
-        Source/Editor/Ornaments/Bar/OrnamentToolBar.cpp
+        Source/Editor/Menus/NodeMenu.cpp
+        Source/Editor/Menus/NodePropertyEditors.cpp
+        Source/Editor/Ornaments/Library/OrnamentToolBar.cpp
         Source/Editor/Ornaments/Builder/FigureDocument.cpp
         Source/Editor/Ornaments/Builder/OrnamentBuildPanel.cpp
         Source/Editor/Ornaments/Builder/OrnamentCanvas.cpp
@@ -409,37 +409,37 @@ target_sources(SequenceTreeEditor
         Source/Editor/Ornaments/Marks/OrnamentApplier.cpp
         Source/Editor/Ornaments/Marks/OrnamentMarkView.cpp
         Source/Editor/Ornaments/Marks/OrnamentMarks.cpp
-        Source/Editor/Ornaments/Marks/OrnamentPane.cpp
+        Source/Editor/Bars/OrnamentPane.cpp
         Source/Editor/Ornaments/OrnamentWindow.cpp
-        Source/Editor/Paint/PaintSettingsPane.cpp
+        Source/Editor/Bars/PaintSettingsPane.cpp
         Source/Editor/Paint/PaintToolSettings.cpp
         Source/Editor/Paint/ValueField.cpp
         Source/Editor/Paint/ValueFieldRenderer.cpp
         Source/Editor/PluginEditor.cpp
-        Source/Editor/Rules/BottomPanel/ErrorLogPane.cpp
-        Source/Editor/Rules/BottomPanel/ProjectTerminalPane.cpp
-        Source/Editor/Rules/BottomPanel/RulesBottomPanel.cpp
-        Source/Editor/Rules/BottomPanel/RulesDebugSession.cpp
-        Source/Editor/Rules/BottomPanel/ScriptConsolePane.cpp
+        Source/Editor/Rules/Console/ErrorLogPane.cpp
+        Source/Editor/Rules/Console/ProjectTerminalPane.cpp
+        Source/Editor/Rules/Console/RulesBottomPanel.cpp
+        Source/Editor/Rules/Console/RulesDebugSession.cpp
+        Source/Editor/Rules/Console/ScriptConsolePane.cpp
         Source/Editor/Rules/RuleReorderGestures.cpp
         Source/Editor/Rules/RuleTabBar.cpp
         Source/Editor/Rules/RuleTreePanel.cpp
         Source/Editor/Rules/RuleTreeView.cpp
         Source/Editor/Rules/TraversalRulesWindow.cpp
-        Source/Editor/Traversals/DroppedNotesWarning.cpp
-        Source/Editor/Traversals/NodeLimitWarning.cpp
-        Source/Editor/Traversals/NotePreviewGestures.cpp
-        Source/Editor/Traversals/Roots/RootNode.cpp
-        Source/Editor/Traversals/Roots/RootRectangle.cpp
-        Source/Editor/Traversals/Roots/TraversalFlagFormat.cpp
-        Source/Editor/Traversals/Roots/TraversalFlagNode.cpp
-        Source/Editor/Traversals/TransportControls.cpp
-        Source/Editor/Traversals/TraversalMenu.cpp
+        Source/Editor/DroppedNotesWarning.cpp
+        Source/Editor/NodeLimitWarning.cpp
+        Source/Editor/Canvas/Gestures/NotePreviewGestures.cpp
+        Source/Editor/Nodes/RootNode.cpp
+        Source/Editor/Nodes/RootRectangle.cpp
+        Source/Editor/Nodes/TraversalFlagFormat.cpp
+        Source/Editor/Nodes/TraversalFlagNode.cpp
+        Source/Editor/Bars/TransportControls.cpp
+        Source/Editor/Menus/TraversalMenu.cpp
         PUBLIC FILE_SET CXX_MODULES BASE_DIRS Source/Editor FILES
         Source/Editor/Arrows/Arrow.cppm
         Source/Editor/Arrows/ArrowMenu.cppm
         Source/Editor/Arrows/ArrowTraversalGate.cppm
-        Source/Editor/Arrows/BindPane.cppm
+        Source/Editor/Bars/BindPane.cppm
         Source/Editor/Arrows/DurationArrowGestures.cppm
         Source/Editor/Arrows/DurationArrowView.cppm
         Source/Editor/Bars/BottomBar.cppm
@@ -463,9 +463,9 @@ target_sources(SequenceTreeEditor
         Source/Editor/Menus/MenuBar.cppm
         Source/Editor/Nodes/Modulator.cppm
         Source/Editor/Nodes/Node.cppm
-        Source/Editor/Nodes/NodeMenu.cppm
-        Source/Editor/Nodes/NodePropertyEditors.cppm
-        Source/Editor/Ornaments/Bar/OrnamentToolBar.cppm
+        Source/Editor/Menus/NodeMenu.cppm
+        Source/Editor/Menus/NodePropertyEditors.cppm
+        Source/Editor/Ornaments/Library/OrnamentToolBar.cppm
         Source/Editor/Ornaments/Builder/FigureDocument.cppm
         Source/Editor/Ornaments/Builder/OrnamentBuildPanel.cppm
         Source/Editor/Ornaments/Builder/OrnamentCanvas.cppm
@@ -478,32 +478,32 @@ target_sources(SequenceTreeEditor
         Source/Editor/Ornaments/Marks/OrnamentApplier.cppm
         Source/Editor/Ornaments/Marks/OrnamentMarkView.cppm
         Source/Editor/Ornaments/Marks/OrnamentMarks.cppm
-        Source/Editor/Ornaments/Marks/OrnamentPane.cppm
+        Source/Editor/Bars/OrnamentPane.cppm
         Source/Editor/Ornaments/OrnamentWindow.cppm
-        Source/Editor/Paint/PaintSettingsPane.cppm
+        Source/Editor/Bars/PaintSettingsPane.cppm
         Source/Editor/Paint/PaintToolSettings.cppm
         Source/Editor/Paint/ValueField.cppm
         Source/Editor/Paint/ValueFieldRenderer.cppm
         Source/Editor/PluginEditor.cppm
-        Source/Editor/Rules/BottomPanel/ErrorLogPane.cppm
-        Source/Editor/Rules/BottomPanel/ProjectTerminalPane.cppm
-        Source/Editor/Rules/BottomPanel/RulesBottomPanel.cppm
-        Source/Editor/Rules/BottomPanel/RulesDebugSession.cppm
-        Source/Editor/Rules/BottomPanel/ScriptConsolePane.cppm
+        Source/Editor/Rules/Console/ErrorLogPane.cppm
+        Source/Editor/Rules/Console/ProjectTerminalPane.cppm
+        Source/Editor/Rules/Console/RulesBottomPanel.cppm
+        Source/Editor/Rules/Console/RulesDebugSession.cppm
+        Source/Editor/Rules/Console/ScriptConsolePane.cppm
         Source/Editor/Rules/RuleReorderGestures.cppm
         Source/Editor/Rules/RuleTabBar.cppm
         Source/Editor/Rules/RuleTreePanel.cppm
         Source/Editor/Rules/RuleTreeView.cppm
         Source/Editor/Rules/TraversalRulesWindow.cppm
-        Source/Editor/Traversals/DroppedNotesWarning.cppm
-        Source/Editor/Traversals/NodeLimitWarning.cppm
-        Source/Editor/Traversals/NotePreviewGestures.cppm
-        Source/Editor/Traversals/Roots/RootNode.cppm
-        Source/Editor/Traversals/Roots/RootRectangle.cppm
-        Source/Editor/Traversals/Roots/TraversalFlagFormat.cppm
-        Source/Editor/Traversals/Roots/TraversalFlagNode.cppm
-        Source/Editor/Traversals/TransportControls.cppm
-        Source/Editor/Traversals/TraversalMenu.cppm
+        Source/Editor/DroppedNotesWarning.cppm
+        Source/Editor/NodeLimitWarning.cppm
+        Source/Editor/Canvas/Gestures/NotePreviewGestures.cppm
+        Source/Editor/Nodes/RootNode.cppm
+        Source/Editor/Nodes/RootRectangle.cppm
+        Source/Editor/Nodes/TraversalFlagFormat.cppm
+        Source/Editor/Nodes/TraversalFlagNode.cppm
+        Source/Editor/Bars/TransportControls.cppm
+        Source/Editor/Menus/TraversalMenu.cppm
 )
 sequencetree_juce_module(SequenceTreeEditor)
 target_link_libraries(SequenceTreeEditor PUBLIC SequenceTreeProcessor SequenceTreeInterface)
@@ -668,20 +668,20 @@ add_executable(SequenceTree_GraphTests
         Tests/Integration/Editor/EditorOpeningTests.cpp
         Tests/Integration/Editor/Encapsulation/EncapsulationGestureTests.cpp
         Tests/Integration/Editor/Menus/MenuLayoutTests.cpp
-        Tests/Integration/Editor/Nodes/NodeMenuTests.cpp
+        Tests/Integration/Editor/Menus/NodeMenuTests.cpp
         Tests/Integration/Editor/Ornaments/FigureCanvasTests.cpp
         Tests/Integration/Editor/Ornaments/OrnamentWindowTests.cpp
         Tests/Integration/Editor/Paint/PaintToolTests.cpp
-        Tests/Integration/Editor/Rules/BottomPanel/BottomDrawerTests.cpp
-        Tests/Integration/Editor/Rules/BottomPanel/ErrorLogPaneTests.cpp
-        Tests/Integration/Editor/Rules/BottomPanel/LogConsoleViewTests.cpp
-        Tests/Integration/Editor/Rules/BottomPanel/PtySessionTests.cpp
-        Tests/Integration/Editor/Rules/BottomPanel/RulesBottomPanelTests.cpp
-        Tests/Integration/Editor/Rules/BottomPanel/TerminalEmulatorTests.cpp
+        Tests/Integration/Editor/Rules/Console/BottomDrawerTests.cpp
+        Tests/Integration/Editor/Rules/Console/ErrorLogPaneTests.cpp
+        Tests/Integration/Editor/Rules/Console/LogConsoleViewTests.cpp
+        Tests/Integration/Editor/Rules/Console/PtySessionTests.cpp
+        Tests/Integration/Editor/Rules/Console/RulesBottomPanelTests.cpp
+        Tests/Integration/Editor/Rules/Console/TerminalEmulatorTests.cpp
         Tests/Integration/Editor/Rules/RulesWindowTests.cpp
-        Tests/Integration/Editor/Traversals/NotePreviewGestureTests.cpp
-        Tests/Integration/Editor/Traversals/RootTraversalTests.cpp
-        Tests/Integration/Editor/Traversals/TraversalMenuTests.cpp
+        Tests/Integration/Editor/Canvas/Gestures/NotePreviewGestureTests.cpp
+        Tests/Integration/Editor/Nodes/RootTraversalTests.cpp
+        Tests/Integration/Editor/Menus/TraversalMenuTests.cpp
         Tests/Integration/Processor/Document/Graph/CanvasSettingsTests.cpp
 )
 sequencetree_test(SequenceTree_GraphTests)
@@ -698,8 +698,8 @@ add_executable(SequenceTree_ProcessorTests
         ${ARSNOVAUI_PATH}/ArsNovaUI/Canvas/CanvasIdentifiers.cpp
         ${ARSNOVAUI_PATH}/ArsNovaUI/Theme/InterfaceIdentifiers.cpp
         Tests/Integration/Processor/AudioModel/PublishedGraphTests.cpp
-        $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Tests/Integration/Processor/Channels/HostTestPortTests.cpp>
-        Tests/Integration/Processor/Channels/VirtualMidiOutputTests.cpp
+        $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Tests/Integration/Processor/HostTestPortTests.cpp>
+        Tests/Integration/Processor/VirtualMidiOutputTests.cpp
         Tests/Integration/Processor/Document/Graph/ClipboardTests.cpp
         Tests/Integration/Processor/Document/Graph/EncapsulatorTests.cpp
         Tests/Integration/Processor/Document/Graph/GraphUndoTests.cpp

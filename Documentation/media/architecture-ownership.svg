@@ -85,7 +85,7 @@
 <text x="526" y="656" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" fill="#1f1f1f" text-anchor="start">FlagScheduler</text>
 <text x="526" y="672" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#555" text-anchor="start">traversal flags, delayed starts</text>
 <rect x="40" y="742" width="720" height="124" rx="10" fill="#e4f5f1" stroke="#2a9a82" stroke-width="1.4"/>
-<text x="56" y="762" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#2a9a82" text-anchor="start">4  Output channels in Source/Processor/Channels</text>
+<text x="56" y="762" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#2a9a82" text-anchor="start">4  Output channels in Source/Processor/Bridge</text>
 <rect x="56" y="774" width="420" height="80" rx="8" fill="#ffffff" stroke="#2a9a82" stroke-width="1.4"/>
 <text x="68" y="794" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" fill="#1f1f1f" text-anchor="start">AudioUIBridge</text>
 <text x="68" y="810" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Queues playback updates for the editor</text>
