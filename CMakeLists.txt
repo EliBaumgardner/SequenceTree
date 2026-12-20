@@ -1,13 +1,13 @@
 cmake_minimum_required(VERSION 3.28)
 
 if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/LLVMToolchain.cmake)
+    set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/CMake/LLVMToolchain.cmake)
 endif()
 
 project(SequenceTree VERSION 1.0.0)
 
 option(SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE "Build HostTestPort, the local socket a test program uses to inspect and load the plugin's state inside a host, into release configurations as well as Debug; never for a build that is shipped" OFF)
-option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which cmake/LLVMToolchain.cmake provides" OFF)
+option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which CMake/LLVMToolchain.cmake provides" OFF)
 
 set(SEQUENCETREE_COPY_PLUGIN TRUE)
 
@@ -157,7 +157,7 @@ target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 # std: the C++ standard library's own module, which every unit takes with `import std;` instead of
 # including the standard headers. A C++ library ships the module as source, to be compiled with the
 # project's flags, and a file beside the library that says where the source is.
-# CMAKE_CXX_STDLIB_MODULES_JSON is that file: cmake/LLVMToolchain.cmake sets it on macOS, and a
+# CMAKE_CXX_STDLIB_MODULES_JSON is that file: CMake/LLVMToolchain.cmake sets it on macOS, and a
 # build with another toolchain passes it on the command line. CMake 4.5 and later build the module
 # themselves for every target that scans for modules, and a second module named std beside theirs
 # fails the build, so SequenceTreeStandard is built only by older CMake. Every module library links
@@ -237,7 +237,7 @@ sequencetree_module(SequenceTreeCore)
 target_link_libraries(SequenceTreeCore PUBLIC $<TARGET_NAME_IF_EXISTS:SequenceTreeStandard> Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
 
 # SequenceTree.Libraries and SequenceTree.Interface: JUCE and ArsNovaUI as two modules, written by
-# cmake/GenerateLibraryModules.py. A partition that included JUCE in its global module fragment
+# CMake/GenerateLibraryModules.py. A partition that included JUCE in its global module fragment
 # carried its own copy of JUCE's declarations, and every importer had to load and merge all of
 # them; each partition imports one of these modules instead, so the headers are parsed once.
 # Libraries holds what the processor may use, Interface adds JUCE's interface modules and ArsNovaUI.
@@ -569,7 +569,7 @@ include(Catch)
 enable_testing()
 
 find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
-set(layer_dir "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+set(layer_dir "${CMAKE_CURRENT_SOURCE_DIR}/CMake")
 foreach(layer_file IN ITEMS CheckLayers.py TestLayers.py layers.json)
     if(NOT EXISTS "${layer_dir}/${layer_file}")
         message(FATAL_ERROR "Missing layer check input ${layer_dir}/${layer_file}")

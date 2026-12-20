@@ -19,7 +19,7 @@ export module SequenceTree.Libraries;
     ArsNovaUI identifier headers the processor may read. A partition imports this module
     instead of including the headers, so JUCE is parsed once for the whole program.
 
-    cmake/GenerateLibraryModules.py writes this file from the headers. Run it again after
+    CMake/GenerateLibraryModules.py writes this file from the headers. Run it again after
     moving JUCE or ArsNovaUI rather than editing the names here.
 */
 

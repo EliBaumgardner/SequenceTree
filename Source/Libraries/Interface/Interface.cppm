@@ -67,10 +67,10 @@ export import SequenceTree.Libraries;
 /*
     SequenceTree.Interface exports the names of JUCE's interface modules (gui_basics and
     gui_extra) and of every ArsNovaUI header, and re-exports SequenceTree.Libraries. The
-    editor and the plugin import it; the processor's rank in cmake/layers.json keeps it out
+    editor and the plugin import it; the processor's rank in CMake/layers.json keeps it out
     of the processor.
 
-    cmake/GenerateLibraryModules.py writes this file from the headers. Run it again after
+    CMake/GenerateLibraryModules.py writes this file from the headers. Run it again after
     moving JUCE or ArsNovaUI rather than editing the names here.
 */
 

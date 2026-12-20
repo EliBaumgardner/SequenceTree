@@ -21,7 +21,7 @@ compile_commands.json
 
 # Agent tooling, local scripts and generated reports
 tooling/
-/cmake/__pycache__/
+/CMake/__pycache__/
 .claude/
 .codebox/
 .codex/
