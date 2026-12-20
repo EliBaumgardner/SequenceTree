@@ -33,7 +33,7 @@ TEST_CASE("a node added to the chain does not get a dangling arrow and assumes t
 
     juce::ValueTree ornament = libraries.addOrnament({}, nullptr);
 
-    const juce::ValueTree first = OrnamentFigure::addNode(ornament, -1, { 0, 0 }, nullptr);
+    const juce::ValueTree first = OrnamentFigure::addNode(ornament, std::nullopt, { 0, 0 }, nullptr);
 
     const int firstId = first.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
@@ -83,7 +83,7 @@ TEST_CASE("a figure stays one chain", "[ornament]")
     const int hostId = figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
     CHECK(! OrnamentFigure::addNode(ornament, noteId, { 50, 0 }, nullptr).isValid());
-    CHECK(! OrnamentFigure::addNode(ornament, -1, { 0, 100 }, nullptr).isValid());
+    CHECK(! OrnamentFigure::addNode(ornament, std::nullopt, { 0, 100 }, nullptr).isValid());
     CHECK(OrnamentFigure::addNode(ornament, hostId, { 300, 0 }, nullptr).isValid());
     CHECK(figure.getNumChildren() == 3);
 }
@@ -133,7 +133,7 @@ TEST_CASE("removing the middle of three nodes joins its neighbours", "[ornament]
 
     juce::ValueTree ornament = libraries.addOrnament({}, nullptr);
 
-    const juce::ValueTree first  = OrnamentFigure::addNode(ornament, -1, { 0, 0 }, nullptr);
+    const juce::ValueTree first  = OrnamentFigure::addNode(ornament, std::nullopt, { 0, 0 }, nullptr);
     const juce::ValueTree middle = OrnamentFigure::addNode(ornament, first.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 100, 0 }, nullptr);
     const juce::ValueTree last   = OrnamentFigure::addNode(ornament, middle.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 300, 0 }, nullptr);
 

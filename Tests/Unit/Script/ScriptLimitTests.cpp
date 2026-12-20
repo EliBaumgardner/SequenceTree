@@ -36,7 +36,7 @@ TEST_CASE("endless recursion faults and the next call runs", "[script]")
     recursing.call(program->mainRef, {});
 
     CHECK(recursing.fault.kind != ScriptFaultKind::None);
-    CHECK(ScriptRun(context).call(program->advanceRef, arguments) == 1);
+    CHECK(ScriptRun(context).call(program->advanceRef, arguments) == NodeInfo::Id { 1 });
 }
 
 TEST_CASE("a script whose top level keeps more memory than one call may take does not compile", "[script]")
@@ -66,7 +66,7 @@ TEST_CASE("a call that takes more memory than its cap faults and the next call r
     growing.call(program->mainRef, {});
 
     CHECK(growing.fault.kind == ScriptFaultKind::MemoryExceeded);
-    CHECK(ScriptRun(context).call(program->advanceRef, arguments) == 1);
+    CHECK(ScriptRun(context).call(program->advanceRef, arguments) == NodeInfo::Id { 1 });
 }
 
 TEST_CASE("sorting in table.sort's own order counts against the budget", "[script]")

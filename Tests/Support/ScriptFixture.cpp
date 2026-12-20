@@ -21,13 +21,13 @@ GraphSnapshot::NodeMap twoNodeGraph()
     GraphSnapshot::Node parent;
     GraphSnapshot::Node child;
 
-    connection.childId  = 2;
+    connection.childId = NodeInfo::Id { 2 };
     connection.duration = 500;
     note.pitch          = 60;
     note.velocity       = 100;
-    parent.nodeID       = 1;
-    child.nodeID        = 2;
-    child.parentId      = 1;
+    parent.nodeID = NodeInfo::Id { 1 };
+    child.nodeID = NodeInfo::Id { 2 };
+    child.parentId = NodeInfo::Id { 1 };
     child.countLimit    = 1;
 
     parent.connections.push_back(connection);
@@ -56,6 +56,6 @@ ScriptFixture::ScriptFixture()
 
 ScriptRunContext ScriptFixture::context(ScriptProgram& program, ScriptWrites writes, ScriptHost* host)
 {
-    return { program, nodes, nodeState, TraversalInfo::Key {}, 0, 1, NodeStateSlot::Count,
+    return { program, nodes, nodeState, TraversalInfo::Key {}, 0, NodeInfo::Id { 1 }, NodeStateSlot::Count,
              [] (NodeInfo::Kind) noexcept [[clang::nonblocking]] { return true; }, writes, host, 0, 0, &safepointsTaken };
 }

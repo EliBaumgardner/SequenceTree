@@ -24,12 +24,17 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
 
     traversal.advanceCrossTreeCounts(nodes, crossTreeScratch);
 
-    for (int crossTreeRootId : crossTreeScratch)
+    const AlternativeVoice activeVoice = traversal.childSelector.nodeState.getVoice(node.nodeID);
+
+    const NodeInfo::Id* const activeAlternativeId = std::get_if<NodeInfo::Id>(&activeVoice);
+
+    for (NodeInfo::Id crossTreeRootId : crossTreeScratch)
     {
         const GraphSnapshot::Node* crossTreeNode = nodes.find(crossTreeRootId);
 
         double connectionDuration = NodeInfo::defaultNoteDurationMs;
-        int progressSourceId   = node.nodeID;
+
+        NodeInfo::Id progressSourceId = node.nodeID;
 
         if (crossTreeNode == nullptr) {
             continue;
@@ -45,18 +50,18 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
 
         const GraphSnapshot::Connection* const crossTreeConnection = node.findConnection(crossTreeRootId);
 
-        if (crossTreeConnection != nullptr && crossTreeConnection->duration >= 0) {
-            connectionDuration = crossTreeConnection->duration;
+        if (crossTreeConnection != nullptr && crossTreeConnection->duration.has_value()) {
+            connectionDuration = *crossTreeConnection->duration;
         }
-        else if (traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, node.nodeID) != -1) {
-            const GraphSnapshot::Node* altNode = nodes.find(traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, node.nodeID));
+        else if (activeAlternativeId != nullptr) {
+            const GraphSnapshot::Node* altNode = nodes.find(*activeAlternativeId);
 
             if (altNode != nullptr) {
                 const GraphSnapshot::Connection* const alternativeConnection = altNode->findConnection(crossTreeRootId);
 
-                if (alternativeConnection != nullptr && alternativeConnection->duration >= 0) {
-                    connectionDuration = alternativeConnection->duration;
-                    progressSourceId   = traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, node.nodeID);
+                if (alternativeConnection != nullptr && alternativeConnection->duration.has_value()) {
+                    connectionDuration = *alternativeConnection->duration;
+                    progressSourceId   = *activeAlternativeId;
                 }
             }
         }
@@ -76,13 +81,13 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
         const int wallClockMs = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration));
 
         bridge.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::Connection, .parentNodeId = progressSourceId,
-                                                   .childNodeId = crossTreeRootId, .durationMs = wallClockMs,
+                                                   .target = crossTreeRootId, .durationMs = wallClockMs,
                                                    .trailId = BridgeCommands::primaryTrail(dispatch.runId), .traversalId = dispatch.typeId,
                                                    .source = dispatch.source });
     }
 }
 
-void CrossRootScheduler::finishConnection(int rootNodeId, const TraversalLogic& hostTraversal, int runId, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]]
+void CrossRootScheduler::finishConnection(NodeInfo::Id rootNodeId, const TraversalLogic& hostTraversal, int runId, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Node* rootNode = context.nodes.find(rootNodeId);
 
@@ -109,14 +114,18 @@ void CrossRootScheduler::finishConnection(int rootNodeId, const TraversalLogic& 
 
 void CrossRootScheduler::startTraversal(const GraphSnapshot::Node& targetRootNode, const TraversalInfo::Settings& traversal, double sample, const DispatchContext& context)
 {
-    const int rootId = targetRootNode.nodeID;
+    const NodeInfo::Id rootId = targetRootNode.nodeID;
 
-    int runId = context.traversalMap.findRunFor(rootId, traversal.key);
+    const std::optional<int> existingRunId = context.traversalMap.findRunFor(rootId, traversal.key);
 
-    if (runId == -1) {
+    int runId = 0;
+
+    if (! existingRunId.has_value()) {
         runId = context.traversalMap.nextRunId();
     }
     else {
+        runId = *existingRunId;
+
         const TraversalPool::Instance* const existingInstance = context.traversalMap.find(runId);
 
         if (existingInstance != nullptr && existingInstance->logic.shouldTraverse()) {

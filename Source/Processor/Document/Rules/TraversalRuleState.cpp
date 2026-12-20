@@ -167,16 +167,20 @@ void TraversalRuleState::setFolderName(int folderId, const juce::String& name, j
     }
 }
 
-void TraversalRuleState::moveRule(int ruleId, int folderId, int beforeRuleId, juce::UndoManager* undoManager)
+void TraversalRuleState::moveRule(int ruleId, int folderId, std::optional<int> beforeRuleId, juce::UndoManager* undoManager)
 {
-    juce::ValueTree       rule   = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
-    const juce::ValueTree anchor = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, beforeRuleId);
+    juce::ValueTree rule = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree anchor;
 
     RuleProperties properties(rule);
 
     int targetIndex = rules.getNumChildren() - 1;
 
-    if (! rule.isValid() || ruleId == beforeRuleId) {
+    if (beforeRuleId.has_value()) {
+        anchor = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, *beforeRuleId);
+    }
+
+    if (! rule.isValid() || beforeRuleId == ruleId) {
         return;
     }
 
@@ -193,16 +197,20 @@ void TraversalRuleState::moveRule(int ruleId, int folderId, int beforeRuleId, ju
     rules.moveChild(rules.indexOf(rule), targetIndex, undoManager);
 }
 
-void TraversalRuleState::moveFolder(int folderId, int parentFolderId, int beforeFolderId, juce::UndoManager* undoManager)
+void TraversalRuleState::moveFolder(int folderId, int parentFolderId, std::optional<int> beforeFolderId, juce::UndoManager* undoManager)
 {
-    juce::ValueTree       folder = folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, folderId);
-    const juce::ValueTree anchor = folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, beforeFolderId);
+    juce::ValueTree folder = folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, folderId);
+    juce::ValueTree anchor;
 
     FolderProperties properties(folder);
 
     int targetIndex = folders.getNumChildren() - 1;
 
-    if (! folder.isValid() || folderId == beforeFolderId || isInsideFolder(parentFolderId, folderId)) {
+    if (beforeFolderId.has_value()) {
+        anchor = folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, *beforeFolderId);
+    }
+
+    if (! folder.isValid() || beforeFolderId == folderId || isInsideFolder(parentFolderId, folderId)) {
         return;
     }
 

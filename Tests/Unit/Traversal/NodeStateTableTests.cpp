@@ -17,23 +17,28 @@ TEST_CASE("every row of the state table holds its own value when the ids are far
     const int spreadStride = ownRowCapacity * NodeRowSlab::bucketsPerRow;
 
     for (int row = 0; row < ownRowCapacity; ++row) {
-        const int nodeId = row * spreadStride;
-        const int count  = row + 1;
+        const NodeInfo::Id nodeId { row * spreadStride };
+        const NodeInfo::Id lastId { row };
+
+        const int count = row + 1;
 
         table.set(NodeStateSlot::Count, nodeId, count);
-        table.set(NodeStateSlot::LastNode, nodeId, row);
+        table.setChoice(NodeChoiceSlot::LastNode, nodeId, lastId);
     }
 
     for (int row = 0; row < ownRowCapacity; ++row) {
-        if (table.get(NodeStateSlot::Count, row * spreadStride) != row + 1
-            || table.get(NodeStateSlot::LastNode, row * spreadStride) != row
-            || table.get(NodeStateSlot::Trigger, row * spreadStride) != 0) {
+        const NodeInfo::Id nodeId { row * spreadStride };
+        const NodeInfo::Id lastId { row };
+
+        if (table.get(NodeStateSlot::Count, nodeId) != row + 1
+            || table.getChoice(NodeChoiceSlot::LastNode, nodeId) != lastId
+            || table.get(NodeStateSlot::Trigger, nodeId) != 0) {
             mismatches = mismatches + 1;
         }
     }
 
     CHECK(mismatches == 0);
-    CHECK(table.get(NodeStateSlot::Count, 1) == 0);
+    CHECK(table.get(NodeStateSlot::Count, NodeInfo::Id { 1 }) == 0);
 }
 
 TEST_CASE("clearing the state table restores every default and frees every row", "[state]")
@@ -44,57 +49,63 @@ TEST_CASE("clearing the state table restores every default and frees every row",
 
     const int freshIdOffset = 100000;
 
+    const NodeInfo::Id firstNode {};
+    const NodeInfo::Id firstFreshNode { freshIdOffset };
+    const NodeInfo::Id lastFreshNode { freshIdOffset + ownRowCapacity - 1 };
+
     table.bind(rows, 0);
 
-    for (int nodeId = 0; nodeId < ownRowCapacity; ++nodeId) {
+    for (int node = 0; node < ownRowCapacity; ++node) {
+        const NodeInfo::Id nodeId { node };
+
         table.set(NodeStateSlot::Count, nodeId, 5);
-        table.set(NodeStateSlot::ActiveAlternative, nodeId, 9);
+        table.setVoice(nodeId, NodeInfo::Id { 9 });
     }
 
     table.clear();
 
-    CHECK(table.get(NodeStateSlot::Count, 0) == 0);
-    CHECK(table.get(NodeStateSlot::ActiveAlternative, 0) == -1);
-    CHECK(table.get(NodeStateSlot::SwitchCandidate, 0) == -1);
+    CHECK(table.get(NodeStateSlot::Count, firstNode) == 0);
+    CHECK(std::holds_alternative<NoVoiceChosen>(table.getVoice(firstNode)));
+    CHECK(table.getChoice(NodeChoiceSlot::SwitchCandidate, firstNode) == std::nullopt);
 
-    for (int nodeId = 0; nodeId < ownRowCapacity; ++nodeId) {
-        const int freshNodeId = nodeId + freshIdOffset;
+    for (int node = 0; node < ownRowCapacity; ++node) {
+        const NodeInfo::Id freshNodeId { node + freshIdOffset };
 
         table.increment(NodeStateSlot::Count, freshNodeId);
     }
 
-    CHECK(table.get(NodeStateSlot::Count, freshIdOffset) == 1);
-    CHECK(table.get(NodeStateSlot::Count, freshIdOffset + ownRowCapacity - 1) == 1);
-    CHECK(table.get(NodeStateSlot::Count, 0) == 0);
+    CHECK(table.get(NodeStateSlot::Count, firstFreshNode) == 1);
+    CHECK(table.get(NodeStateSlot::Count, lastFreshNode) == 1);
+    CHECK(table.get(NodeStateSlot::Count, firstNode) == 0);
 }
 
 TEST_CASE("an unprepared state table drops every write and reads defaults", "[state]")
 {
     NodeStateTable table;
 
-    table.set(NodeStateSlot::Count, 5, 3);
-    table.ref(NodeStateSlot::CrossTree, 5) = 7;
+    table.set(NodeStateSlot::Count, NodeInfo::Id { 5 }, 3);
+    table.ref(NodeStateSlot::CrossTree, NodeInfo::Id { 5 }) = 7;
 
-    CHECK(table.increment(NodeStateSlot::Count, 5) == 0);
-    CHECK(table.get(NodeStateSlot::Count, 5) == 0);
-    CHECK(table.get(NodeStateSlot::CrossTree, 5) == 0);
-    CHECK(table.get(NodeStateSlot::LastNode, 5) == -1);
+    CHECK(table.increment(NodeStateSlot::Count, NodeInfo::Id { 5 }) == 0);
+    CHECK(table.get(NodeStateSlot::Count, NodeInfo::Id { 5 }) == 0);
+    CHECK(table.get(NodeStateSlot::CrossTree, NodeInfo::Id { 5 }) == 0);
+    CHECK(table.getChoice(NodeChoiceSlot::LastNode, NodeInfo::Id { 5 }) == std::nullopt);
 }
 
 TEST_CASE("ref on an unaddressable node does not alias between different slots", "[state]")
 {
     NodeStateTable table;
 
-    int& count       = table.ref(NodeStateSlot::CrossTree, 5);
-    int& switchCount = table.ref(NodeStateSlot::CrossTreeSwitch, 5);
+    int& count       = table.ref(NodeStateSlot::CrossTree, NodeInfo::Id { 5 });
+    int& switchCount = table.ref(NodeStateSlot::CrossTreeSwitch, NodeInfo::Id { 5 });
 
     count       = 42;
     switchCount = 99;
 
     CHECK(count == 42);
     CHECK(switchCount == 99);
-    CHECK(table.get(NodeStateSlot::CrossTree, 5) == 0);
-    CHECK(table.get(NodeStateSlot::CrossTreeSwitch, 5) == 0);
+    CHECK(table.get(NodeStateSlot::CrossTree, NodeInfo::Id { 5 }) == 0);
+    CHECK(table.get(NodeStateSlot::CrossTreeSwitch, NodeInfo::Id { 5 }) == 0);
 }
 
 TEST_CASE("binding a state table to a reset slab restores its defaults", "[state]")
@@ -103,20 +114,20 @@ TEST_CASE("binding a state table to a reset slab restores its defaults", "[state
 
     NodeStateTable table;
 
-    table.set(NodeStateSlot::Count, 10, 50);
+    table.set(NodeStateSlot::Count, NodeInfo::Id { 10 }, 50);
 
-    CHECK(table.get(NodeStateSlot::Count, 10) == 0);
+    CHECK(table.get(NodeStateSlot::Count, NodeInfo::Id { 10 }) == 0);
 
     table.bind(rows, 0);
-    table.set(NodeStateSlot::Count, 10, 50);
+    table.set(NodeStateSlot::Count, NodeInfo::Id { 10 }, 50);
 
-    CHECK(table.get(NodeStateSlot::Count, 10) == 50);
+    CHECK(table.get(NodeStateSlot::Count, NodeInfo::Id { 10 }) == 50);
 
     rows.resetAll();
 
     table.bind(rows, 0);
 
-    CHECK(table.get(NodeStateSlot::Count, 10) == 0);
+    CHECK(table.get(NodeStateSlot::Count, NodeInfo::Id { 10 }) == 0);
 }
 
 TEST_CASE("incrementing a count already at the largest int leaves it there", "[state]")
@@ -128,10 +139,10 @@ TEST_CASE("incrementing a count already at the largest int leaves it there", "[s
     NodeStateTable table;
 
     table.bind(rows, 0);
-    table.set(NodeStateSlot::Count, 10, largestInt);
+    table.set(NodeStateSlot::Count, NodeInfo::Id { 10 }, largestInt);
 
-    CHECK(table.increment(NodeStateSlot::Count, 10) == largestInt);
-    CHECK(table.get(NodeStateSlot::Count, 10) == largestInt);
+    CHECK(table.increment(NodeStateSlot::Count, NodeInfo::Id { 10 }) == largestInt);
+    CHECK(table.get(NodeStateSlot::Count, NodeInfo::Id { 10 }) == largestInt);
 }
 
 TEST_CASE("a traversal on shared rows keeps a count for every node past 1,024", "[state]")
@@ -146,11 +157,15 @@ TEST_CASE("a traversal on shared rows keeps a count for every node past 1,024", 
 
     table.bind(rows, 0);
 
-    for (int nodeId = 0; nodeId < nodeTotal; ++nodeId) {
+    for (int node = 0; node < nodeTotal; ++node) {
+        const NodeInfo::Id nodeId { node };
+
         table.increment(NodeStateSlot::Count, nodeId);
     }
 
-    for (int nodeId = 0; nodeId < nodeTotal; ++nodeId) {
+    for (int node = 0; node < nodeTotal; ++node) {
+        const NodeInfo::Id nodeId { node };
+
         if (table.get(NodeStateSlot::Count, nodeId) == 1) {
             countedNodes = countedNodes + 1;
         }
@@ -162,7 +177,7 @@ TEST_CASE("a traversal on shared rows keeps a count for every node past 1,024", 
 
 TEST_CASE("traversals sharing rows keep their own values for one node, and clearing one leaves the other", "[state]")
 {
-    const int nodeId = 7;
+    const NodeInfo::Id nodeId { 7 };
 
     NodeRowSlab rows(ownRowCapacity);
 
@@ -204,7 +219,8 @@ TEST_CASE("giving back one traversal's rows from a full slab keeps every row of 
     kept    .bind(rows, keptOwner);
 
     for (int node = 0; node < nodesEach; ++node) {
-        const int nodeId        = node * spreadStride;
+        const NodeInfo::Id nodeId { node * spreadStride };
+
         const int releasedValue = node + 1;
         const int keptValue     = node + keptOffset;
 
@@ -215,7 +231,8 @@ TEST_CASE("giving back one traversal's rows from a full slab keeps every row of 
     released.clear();
 
     for (int node = 0; node < nodesEach; ++node) {
-        const int nodeId    = node * spreadStride;
+        const NodeInfo::Id nodeId { node * spreadStride };
+
         const int keptValue = node + keptOffset;
 
         if (kept.get(NodeStateSlot::Count, nodeId) != keptValue || released.get(NodeStateSlot::Count, nodeId) != 0) {
@@ -230,11 +247,12 @@ TEST_CASE("giving back one traversal's rows from a full slab keeps every row of 
 TEST_CASE("once every shared row is taken further writes are dropped, a count without a row reads as having reached its limit, and the rows already held keep their values", "[state]")
 {
     const int rowCapacity    = 4;
-    const int starvedNode    = 9;
     const int heldValue      = 2;
     const int droppedValue   = 5;
     const int sinkValue      = 6;
-    const int lastFilledNode = rowCapacity - 1;
+
+    const NodeInfo::Id starvedNode    { 9 };
+    const NodeInfo::Id lastFilledNode { rowCapacity - 1 };
 
     NodeRowSlab rows(rowCapacity);
 
@@ -244,7 +262,9 @@ TEST_CASE("once every shared row is taken further writes are dropped, a count wi
     filling.bind(rows, 0);
     starved.bind(rows, 1);
 
-    for (int nodeId = 0; nodeId < rowCapacity; ++nodeId) {
+    for (int node = 0; node < rowCapacity; ++node) {
+        const NodeInfo::Id nodeId { node };
+
         filling.set(NodeStateSlot::Count, nodeId, heldValue);
     }
 
@@ -265,8 +285,9 @@ TEST_CASE("once every shared row is taken further writes are dropped, a count wi
 TEST_CASE("a pool gives a traversal's rows back when it is erased or cleared, and an ended one keeps them", "[state]")
 {
     const int poolCapacity = 4;
-    const int nodeId       = 5;
-    const int rootId       = 1;
+    const NodeInfo::Id nodeId { 5 };
+    const NodeInfo::Id rootId { 1 };
+
     const int erasedRunId  = 1;
     const int endedRunId   = 2;
     const int reusedRunId  = 3;

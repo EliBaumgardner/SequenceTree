@@ -44,12 +44,12 @@ TEST_CASE("Moving rules and folders keeps their order and never puts a folder in
     CHECK(static_cast<int>(state.rules.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id)) == movedId);
     CHECK(static_cast<int>(state.rules.getChild(0).getProperty(ValueTreeIdentifiers::RuleFolderId)) == folderId);
 
-    state.moveRule(movedId, 0, -1, nullptr);
+    state.moveRule(movedId, 0, std::nullopt, nullptr);
 
     CHECK(static_cast<int>(state.rules.getChild(2).getProperty(ArsNovaUI::CanvasIdentifiers::Id)) == movedId);
     CHECK(static_cast<int>(state.rules.getChild(2).getProperty(ValueTreeIdentifiers::RuleFolderId)) == 0);
 
-    state.moveFolder(folderId, childId, -1, nullptr);
+    state.moveFolder(folderId, childId, std::nullopt, nullptr);
 
     CHECK(static_cast<int>(state.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, folderId).getProperty(ValueTreeIdentifiers::FolderParentId)) == 0);
     CHECK(state.isInsideFolder(childId, folderId));

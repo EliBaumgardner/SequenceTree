@@ -20,8 +20,8 @@ TEST_CASE("an ornament is a draft until published, publishing writes it to its l
     juce::ValueTree hostOnly    = libraries.addOrnament({}, nullptr);
     juce::ValueTree withoutHost = libraries.addOrnament({}, nullptr);
 
-    OrnamentFigure::addNode(hostOnly,    -1, { 0, 0 }, nullptr);
-    OrnamentFigure::addNode(withoutHost, -1, { 0, 0 }, nullptr);
+    OrnamentFigure::addNode(hostOnly,    std::nullopt, { 0, 0 }, nullptr);
+    OrnamentFigure::addNode(withoutHost, std::nullopt, { 0, 0 }, nullptr);
 
     OrnamentFigure::toggleHost(hostOnly, hostOnly.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
 

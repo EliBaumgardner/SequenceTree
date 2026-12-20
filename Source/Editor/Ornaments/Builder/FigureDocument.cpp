@@ -33,7 +33,7 @@ int FigureDocument::growFrom(int nodeId) const
 
 void FigureDocument::addRootNode(juce::Point<int> position)
 {
-    OrnamentFigure::addNode(ornament, -1, position, &undoManager);
+    OrnamentFigure::addNode(ornament, std::nullopt, position, &undoManager);
 }
 
 void FigureDocument::moveNode(juce::ValueTree nodeTree, juce::Point<int> position)

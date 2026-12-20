@@ -88,5 +88,5 @@ private:
     std::set<int> collapsedFolders;
 
     ItemRef selected;
-    ItemRef renaming;
+    std::optional<ItemRef> renaming {};
 };

@@ -2,19 +2,13 @@ module SequenceTree.Core;
 
 import std;
 
-void ChildSelector::advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walker& walker, Walk walk, int parentId) noexcept [[clang::nonblocking]]
+void ChildSelector::advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walker& walker, Walk walk, std::optional<NodeInfo::Id> parentId) noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Node* const parentNode = nodes.find(parentId);
-
-    const int currentAltId = nodeState.get(NodeStateSlot::ActiveAlternative, parentId);
 
     ChildPredicate isAlternative = &isAlternativeChild;
 
     NodeStateSlot countSlot = NodeStateSlot::Count;
-
-    int count               = 0;
-    int selectingId         = currentAltId;
-    int activeAlternativeId = NodeStateTable::hostPlays;
 
     if (walk == Walk::Modulator) {
         isAlternative = &isAlternativeModulatorChild;
@@ -22,63 +16,75 @@ void ChildSelector::advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walk
     }
 
     if (parentNode == nullptr) {
-        walker.alternativeTarget = -1;
+        walker.alternativeTarget.reset();
 
         return;
     }
 
-    if (parentNode->alternativeRootId == -1) {
-        nodeState.set(NodeStateSlot::ActiveAlternative, parentId, -1);
+    const NodeInfo::Id hostId = parentNode->nodeID;
 
-        walker.alternativeTarget = -1;
+    const AlternativeVoice currentVoice = nodeState.getVoice(hostId);
+
+    const NodeInfo::Id* const currentAlternative = std::get_if<NodeInfo::Id>(&currentVoice);
+
+    NodeInfo::Id selectingId = hostId;
+
+    AlternativeVoice nextVoice = HostVoice {};
+
+    int count = 0;
+
+    if (! parentNode->alternativeRootId.has_value()) {
+        nodeState.setVoice(hostId, NoVoiceChosen {});
+
+        walker.alternativeTarget.reset();
 
         return;
     }
 
-    if (currentAltId == -1) {
-        nodeState.set(NodeStateSlot::ActiveAlternative, parentId, NodeStateTable::hostPlays);
+    if (std::holds_alternative<NoVoiceChosen>(currentVoice)) {
+        nodeState.setVoice(hostId, HostVoice {});
 
-        walker.alternativeTarget = -1;
+        walker.alternativeTarget.reset();
 
         return;
     }
 
-    if (currentAltId != NodeStateTable::hostPlays) {
-        const GraphSnapshot::Node* const currentAltNode = nodes.find(currentAltId);
+    if (currentAlternative != nullptr) {
+        const GraphSnapshot::Node* const currentAltNode = nodes.find(*currentAlternative);
 
         if (currentAltNode != nullptr) {
             const int switchCountLimit = currentAltNode->switchCountLimit;
-            const int switchCount      = nodeState.increment(NodeStateSlot::SwitchCount, currentAltId);
+            const int switchCount      = nodeState.increment(NodeStateSlot::SwitchCount, *currentAlternative);
 
             if (switchCount < switchCountLimit && switchCountLimit > 1) {
-                walker.alternativeTarget = currentAltId;
+                walker.alternativeTarget = *currentAlternative;
 
                 return;
             }
 
-            nodeState.set(NodeStateSlot::SwitchCount, currentAltId, 0);
+            nodeState.set(NodeStateSlot::SwitchCount, *currentAlternative, 0);
         }
     }
 
-    if (currentAltId == NodeStateTable::hostPlays) {
-        count       = nodeState.get(countSlot, parentId) + 1;
-        selectingId = parentId;
+    if (currentAlternative == nullptr) {
+        count = nodeState.get(countSlot, hostId) + 1;
     }
     else {
-        count = nodeState.increment(countSlot, currentAltId);
+        count       = nodeState.increment(countSlot, *currentAlternative);
+        selectingId = *currentAlternative;
     }
 
-    const int chosen = selectNextChild(nodes, selectingId, count, isAlternative);
+    const std::optional<NodeInfo::Id> chosen = selectNextChild(nodes, selectingId, count, isAlternative);
 
-    if (currentAltId != NodeStateTable::hostPlays) {
-        nodeState.set(NodeStateSlot::LastNode, currentAltId, chosen);
+    if (currentAlternative != nullptr) {
+        nodeState.setChoice(NodeChoiceSlot::LastNode, *currentAlternative, chosen);
     }
 
-    if (chosen != -1) {
-        activeAlternativeId = chosen;
+    if (chosen.has_value()) {
+        nextVoice = *chosen;
     }
 
-    nodeState.set(NodeStateSlot::ActiveAlternative, parentId, activeAlternativeId);
+    nodeState.setVoice(hostId, nextVoice);
 
     walker.alternativeTarget = chosen;
 }
@@ -86,7 +92,7 @@ void ChildSelector::advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walk
 void ChildSelector::armSubLoop(Walker& walker, const GraphSnapshot::Node& enteredNode, TraversalMode mode) noexcept [[clang::nonblocking]]
 {
     const bool nodeSubLoops = enteredNode.subLoopCountLimit != 1 && mode == TraversalMode::Live;
-    const bool alreadyArmed = subLoopIndex(walker, enteredNode.nodeID) != -1;
+    const bool alreadyArmed = subLoopIndex(walker, enteredNode.nodeID).has_value();
 
     if (! nodeSubLoops || alreadyArmed || walker.subLoops.depth == SubLoopStack::capacity) {
         return;
@@ -98,45 +104,50 @@ void ChildSelector::armSubLoop(Walker& walker, const GraphSnapshot::Node& entere
     nodeState.set(NodeStateSlot::SubRootCount, enteredNode.nodeID, 0);
 }
 
-int ChildSelector::chooseChild(const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeStateSlot countSlot, ChildPredicate isEligible) noexcept [[clang::nonblocking]]
+std::optional<NodeInfo::Id> ChildSelector::chooseChild(const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeStateSlot countSlot, ChildPredicate isEligible) noexcept [[clang::nonblocking]]
 {
-    const int targetId = walker.target;
+    if (! walker.target.has_value()) {
+        return std::nullopt;
+    }
 
-    int chosenNodeId = -1;
+    const NodeInfo::Id targetId = *walker.target;
 
-    selectSwitchNode(nodes, targetId, chosenNodeId);
+    const std::optional<NodeInfo::Id> switchNodeId = selectSwitchNode(nodes, targetId);
 
-    if (chosenNodeId != -1) {
-        return chosenNodeId;
+    if (switchNodeId.has_value()) {
+        return switchNodeId;
     }
 
     const int count = nodeState.increment(countSlot, targetId);
 
-    chosenNodeId = selectNextChild(nodes, targetId, count, isEligible);
+    const std::optional<NodeInfo::Id> chosenNodeId = selectNextChild(nodes, targetId, count, isEligible);
 
-    nodeState.set(NodeStateSlot::SwitchCandidate, targetId, chosenNodeId);
-    nodeState.set(NodeStateSlot::LastNode, targetId, chosenNodeId);
+    nodeState.setChoice(NodeChoiceSlot::SwitchCandidate, targetId, chosenNodeId);
+    nodeState.setChoice(NodeChoiceSlot::LastNode, targetId, chosenNodeId);
 
-    if (chosenNodeId == -1) {
-        return -1;
+    if (! chosenNodeId.has_value()) {
+        return std::nullopt;
     }
 
-    const int encapsulationEntryId = encapsulationLoopTarget(nodes, walker, targetId, chosenNodeId);
+    const std::optional<NodeInfo::Id> encapsulationEntryId = encapsulationLoopTarget(nodes, walker, targetId, *chosenNodeId);
 
-    if (encapsulationEntryId != -1) {
-        chosenNodeId = encapsulationEntryId;
+    NodeInfo::Id enteredId = *chosenNodeId;
+
+    if (encapsulationEntryId.has_value()) {
+        enteredId = *encapsulationEntryId;
     }
 
-    registerTrigger(nodes, chosenNodeId);
+    registerTrigger(nodes, enteredId);
 
-    return chosenNodeId;
+    return enteredId;
 }
 
-int ChildSelector::advanceSubRoot(const GraphSnapshot::NodeMap& nodes, Walker& walker) noexcept [[clang::nonblocking]]
+std::optional<NodeInfo::Id> ChildSelector::advanceSubRoot(const GraphSnapshot::NodeMap& nodes, Walker& walker) noexcept [[clang::nonblocking]]
 {
     while (walker.subLoops.depth > 0) {
         const int innermostDepth = walker.subLoops.depth - 1;
-        const int subRootId      = walker.subLoops.nodeIds[static_cast<std::size_t>(innermostDepth)];
+
+        const NodeInfo::Id subRootId = walker.subLoops.nodeIds[static_cast<std::size_t>(innermostDepth)];
 
         const GraphSnapshot::Node* const subRoot = nodes.find(subRootId);
 
@@ -152,15 +163,16 @@ int ChildSelector::advanceSubRoot(const GraphSnapshot::NodeMap& nodes, Walker& w
         finishSubLoops(walker, innermostDepth);
     }
 
-    return -1;
+    return std::nullopt;
 }
 
-int ChildSelector::selectNextChild(const GraphSnapshot::NodeMap& nodes, int parentId, int parentCount, ChildPredicate isEligible) const noexcept [[clang::nonblocking]]
+std::optional<NodeInfo::Id> ChildSelector::selectNextChild(const GraphSnapshot::NodeMap& nodes, std::optional<NodeInfo::Id> parentId, int parentCount,
+                                                           ChildPredicate isEligible) const noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Node* const parentNode = nodes.find(parentId);
 
     if (parentNode == nullptr) {
-        return -1;
+        return std::nullopt;
     }
 
     const RuleContext context { nodes, *parentNode, parentCount, traversalKey, isEligible, nodeState, static_cast<int>(selectionRandom >> 1) };
@@ -168,7 +180,7 @@ int ChildSelector::selectNextChild(const GraphSnapshot::NodeMap& nodes, int pare
     return TraversalRule::selectChild(context);
 }
 
-int ChildSelector::selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, const Walker& walker, const GraphSnapshot::Node& host) const noexcept [[clang::nonblocking]]
+std::optional<NodeInfo::Id> ChildSelector::selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, const Walker& walker, const GraphSnapshot::Node& host) const noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Node*       parent            = &host;
     const GraphSnapshot::Node* const voicedAlternative = nodes.find(walker.alternativeTarget);
@@ -179,13 +191,14 @@ int ChildSelector::selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, cons
 
     const int parentCount = nodeState.get(NodeStateSlot::Count, parent->nodeID) + 1;
 
-    int chosen   = -1;
+    std::optional<NodeInfo::Id> chosen;
+
     int maxLimit = 0;
 
     const RuleContext context { nodes, *parent, parentCount, traversalKey, &isTreeJumpChild, nodeState, static_cast<int>(selectionRandom >> 1), true };
 
     for (const GraphSnapshot::Connection& connection : parent->connections) {
-        const int childId = connection.childId;
+        const NodeInfo::Id childId = connection.childId;
 
         if (!connection.isTreeJump) {
             continue;
@@ -206,7 +219,8 @@ int ChildSelector::selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, cons
     return chosen;
 }
 
-const GraphSnapshot::Node* ChildSelector::subLoopEntryFor(const GraphSnapshot::NodeMap& nodes, const Walker& walker, int leavingNodeId, int chosenNodeId) noexcept [[clang::nonblocking]]
+const GraphSnapshot::Node* ChildSelector::subLoopEntryFor(const GraphSnapshot::NodeMap& nodes, const Walker& walker, std::optional<NodeInfo::Id> leavingNodeId,
+                                                          std::optional<NodeInfo::Id> chosenNodeId) noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Node* const leavingNode = nodes.find(leavingNodeId);
 
@@ -214,9 +228,9 @@ const GraphSnapshot::Node* ChildSelector::subLoopEntryFor(const GraphSnapshot::N
         return nullptr;
     }
 
-    const int entryId = leavingNode->encapsulationEntryId;
+    const std::optional<NodeInfo::Id> entryId = leavingNode->encapsulationEntryId;
 
-    if (entryId == -1 || subLoopIndex(walker, entryId) == -1) {
+    if (! entryId.has_value() || ! subLoopIndex(walker, *entryId).has_value()) {
         return nullptr;
     }
 
@@ -229,7 +243,7 @@ const GraphSnapshot::Node* ChildSelector::subLoopEntryFor(const GraphSnapshot::N
     return nodes.find(entryId);
 }
 
-int ChildSelector::subLoopIndex(const Walker& walker, int nodeId) noexcept [[clang::nonblocking]]
+std::optional<int> ChildSelector::subLoopIndex(const Walker& walker, NodeInfo::Id nodeId) noexcept [[clang::nonblocking]]
 {
     for (int index = 0; index < walker.subLoops.depth; ++index) {
         if (walker.subLoops.nodeIds[static_cast<std::size_t>(index)] == nodeId) {
@@ -237,7 +251,7 @@ int ChildSelector::subLoopIndex(const Walker& walker, int nodeId) noexcept [[cla
         }
     }
 
-    return -1;
+    return std::nullopt;
 }
 
 bool ChildSelector::isModulatorChild(NodeInfo::Kind kind) noexcept [[clang::nonblocking]]
@@ -255,29 +269,7 @@ bool ChildSelector::isAudibleChild(NodeInfo::Kind kind) noexcept [[clang::nonblo
     return NodeInfo::kindTraits[kind].isAudibleChild;
 }
 
-void ChildSelector::selectSwitchNode(const GraphSnapshot::NodeMap& nodes, int targetId, int& chosenNodeId)
-{
-    if (nodeState.get(NodeStateSlot::SwitchCandidate, targetId) != -1) {
-        const int switchCount = nodeState.increment(NodeStateSlot::SwitchCount, targetId);
-
-        const GraphSnapshot::Node* const switchEntry = nodes.find(nodeState.get(NodeStateSlot::SwitchCandidate, targetId));
-
-        if (switchEntry != nullptr) {
-            const GraphSnapshot::Node& switchNode = *switchEntry;
-
-            const int switchCountLimit = switchNode.switchCountLimit;
-
-            if (switchCount < switchCountLimit && switchCountLimit > 1) {
-                chosenNodeId = switchNode.nodeID;
-            }
-            else {
-                nodeState.set(NodeStateSlot::SwitchCount, targetId, 0);
-            }
-        }
-    }
-}
-
-void ChildSelector::registerTrigger(const GraphSnapshot::NodeMap& nodes, int nodeId)
+void ChildSelector::registerTrigger(const GraphSnapshot::NodeMap& nodes, NodeInfo::Id nodeId)
 {
     const GraphSnapshot::Node* const node = nodes.find(nodeId);
 
@@ -301,26 +293,60 @@ void ChildSelector::finishSubLoops(Walker& walker, int keptDepth) noexcept [[cla
     walker.subLoops.depth = keptDepth;
 }
 
-int ChildSelector::encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, Walker& walker, int leavingNodeId, int chosenNodeId)
+std::optional<NodeInfo::Id> ChildSelector::selectSwitchNode(const GraphSnapshot::NodeMap& nodes, NodeInfo::Id targetId)
+{
+    const std::optional<NodeInfo::Id> switchCandidate = nodeState.getChoice(NodeChoiceSlot::SwitchCandidate, targetId);
+
+    if (! switchCandidate.has_value()) {
+        return std::nullopt;
+    }
+
+    const int switchCount = nodeState.increment(NodeStateSlot::SwitchCount, targetId);
+
+    const GraphSnapshot::Node* const switchEntry = nodes.find(switchCandidate);
+
+    if (switchEntry == nullptr) {
+        return std::nullopt;
+    }
+
+    const int switchCountLimit = switchEntry->switchCountLimit;
+
+    if (switchCount < switchCountLimit && switchCountLimit > 1) {
+        return switchEntry->nodeID;
+    }
+
+    nodeState.set(NodeStateSlot::SwitchCount, targetId, 0);
+
+    return std::nullopt;
+}
+
+std::optional<NodeInfo::Id> ChildSelector::encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeInfo::Id leavingNodeId, NodeInfo::Id chosenNodeId)
 {
     const GraphSnapshot::Node* const entryNode = subLoopEntryFor(nodes, walker, leavingNodeId, chosenNodeId);
 
     if (entryNode == nullptr) {
-        return -1;
+        return std::nullopt;
     }
 
-    const int entryId      = entryNode->nodeID;
-    const int entryDepth   = subLoopIndex(walker, entryId);
+    const NodeInfo::Id entryId = entryNode->nodeID;
+
+    const std::optional<int> entryDepth = subLoopIndex(walker, entryId);
+
     const int subLoopLimit = entryNode->subLoopCountLimit;
+
+    if (! entryDepth.has_value()) {
+        return std::nullopt;
+    }
+
     const int subLoopCount = nodeState.increment(NodeStateSlot::SubRootCount, entryId);
 
     if (subLoopLimit > 0 && subLoopCount >= subLoopLimit) {
-        finishSubLoops(walker, entryDepth);
+        finishSubLoops(walker, *entryDepth);
 
-        return -1;
+        return std::nullopt;
     }
 
-    finishSubLoops(walker, entryDepth + 1);
+    finishSubLoops(walker, *entryDepth + 1);
 
     return entryId;
 }

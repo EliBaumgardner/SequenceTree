@@ -53,12 +53,14 @@ void AudioCommandDrainer::drainAll()
 void AudioCommandDrainer::drainHighlights()
 {
     bridge.highlights.drain([this](const BridgeCommands::HighlightCommand& command) {
+        const int canvasNodeId = std::to_underlying(command.nodeId);
+
         if (command.kind == BridgeCommands::HighlightKind::ClearEveryNode) {
             nodeCanvas.clearHighlights();
             return;
         }
 
-        Node* const node = static_cast<Node*>(nodeCanvas.nodeManager.find(command.nodeId));
+        Node* const node = static_cast<Node*>(nodeCanvas.nodeManager.find(canvasNodeId));
 
         if (node == nullptr) {
             return;
@@ -80,25 +82,40 @@ void AudioCommandDrainer::drainHighlights()
 void AudioCommandDrainer::drainArrows()
 {
     bridge.arrows.drain([this](const BridgeCommands::ArrowCommand& command) {
-        if (command.kind == BridgeCommands::ArrowKind::TrailReset) {
-            if (command.trailId == BridgeCommands::allTrails) {
-                nodeCanvas.resetAllProgress();
-                return;
-            }
+        const int canvasParentId = std::to_underlying(command.parentNodeId);
 
+        const NodeInfo::Id*                  const childId  = std::get_if<NodeInfo::Id>(&command.target);
+        const BridgeCommands::DanglingArrow* const dangling = std::get_if<BridgeCommands::DanglingArrow>(&command.target);
+
+        int canvasArrowKey = 0;
+
+        if (command.kind == BridgeCommands::ArrowKind::EveryTrailReset) {
+            nodeCanvas.resetAllProgress();
+            return;
+        }
+
+        if (command.kind == BridgeCommands::ArrowKind::TrailReset) {
             nodeCanvas.resetTrail(command.trailId);
             return;
         }
 
-        ArsNovaUI::CanvasNode* const parentNode = nodeCanvas.nodeManager.find(command.parentNodeId);
+        ArsNovaUI::CanvasNode* const parentNode = nodeCanvas.nodeManager.find(canvasParentId);
 
         if (parentNode == nullptr) {
             return;
         }
 
+        if (childId != nullptr) {
+            canvasArrowKey = std::to_underlying(*childId);
+        }
+
+        if (dangling != nullptr) {
+            canvasArrowKey = -(static_cast<int>(dangling->index) + 1);
+        }
+
         const juce::Colour progressColour = getTraversalColour(command.traversalId);
         const bool         isConnection   = command.kind == BridgeCommands::ArrowKind::Connection;
-        const auto         arrowRange     = parentNode->nodeArrows.equal_range(command.childNodeId);
+        const auto         arrowRange     = parentNode->nodeArrows.equal_range(canvasArrowKey);
 
         for (auto entry = arrowRange.first; entry != arrowRange.second; ++entry) {
             Arrow* const arrow = static_cast<Arrow*>(entry->second);
@@ -125,7 +142,9 @@ void AudioCommandDrainer::drainArrows()
 void AudioCommandDrainer::drainCounts()
 {
     bridge.counts.drain([this](const BridgeCommands::CountCommand& command) {
-        Node* const node = static_cast<Node*>(nodeCanvas.nodeManager.find(command.nodeId));
+        const int canvasNodeId = std::to_underlying(command.nodeId);
+
+        Node* const node = static_cast<Node*>(nodeCanvas.nodeManager.find(canvasNodeId));
 
         if (node == nullptr) {
             return;
@@ -138,10 +157,13 @@ void AudioCommandDrainer::drainCounts()
     });
 }
 
-juce::Colour AudioCommandDrainer::getTraversalColour(int traversalId) const
+juce::Colour AudioCommandDrainer::getTraversalColour(std::optional<int> traversalId) const
 {
-    const juce::ValueTree traversalData = graphState.traversals.map
-        .getChildWithProperty(ValueTreeIdentifiers::TraversalId, traversalId);
+    juce::ValueTree traversalData;
+
+    if (traversalId.has_value()) {
+        traversalData = graphState.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, *traversalId);
+    }
 
     if (!traversalData.isValid()) {
         return juce::Colours::white;

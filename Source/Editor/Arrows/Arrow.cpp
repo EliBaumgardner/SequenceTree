@@ -115,11 +115,11 @@ void Arrow::watchDurationEdit()
     const std::function<void()> finishEdit = labelEditor->onEditFinished;
 
     labelEditor->onEditFinished = [this, finishEdit] {
-        const int seed = seededDuration;
+        const std::optional<int> seed = seededDuration;
 
-        seededDuration = ArrowInfo::noDurationOverride;
+        seededDuration.reset();
 
-        if (seed != ArrowInfo::noDurationOverride && arrowTree.isValid()) {
+        if (seed.has_value() && arrowTree.isValid()) {
             ArrowProperties arrow(arrowTree);
 
             const int durationOverride = arrow.durationOverride;

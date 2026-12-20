@@ -194,7 +194,7 @@ juce::Point<int> EncapsulationView::collapsedSpanShift(int nodeId) const
 
                 const int encapsulatorId = parent.encapsulatorId;
 
-                if (encapsulatorId < 0 || encapsulatorId == ownEncapsulatorId) {
+                if (encapsulatorId == NodeProperties::noEncapsulatorId || encapsulatorId == ownEncapsulatorId) {
                     continue;
                 }
 

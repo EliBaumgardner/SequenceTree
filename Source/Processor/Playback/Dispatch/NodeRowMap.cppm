@@ -1,5 +1,6 @@
 export module SequenceTree.Processor:NodeRowMap;
 
+import SequenceTree.Core;
 import std;
 
 /*
@@ -21,19 +22,14 @@ public:
 
     void clear() noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] int  find    (int nodeId) const noexcept [[clang::nonblocking]];
-    [[nodiscard]] int  claim   (int nodeId) noexcept       [[clang::nonblocking]];
-
-    [[nodiscard]] bool contains(int nodeId) const noexcept [[clang::nonblocking]]
-    {
-        return find(nodeId) >= 0;
-    }
+    [[nodiscard]] std::optional<int> find (NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<int> claim(NodeInfo::Id nodeId) noexcept       [[clang::nonblocking]];
 
     [[nodiscard]] int getRowCount() const noexcept { return rowCount; }
 
 private:
 
-    [[nodiscard]] std::size_t findSlot(int nodeId) const noexcept;
+    [[nodiscard]] std::size_t findSlot(int nodeKey) const noexcept;
 
     static constexpr std::uint32_t hashMultiplier = 2654435761u;
 

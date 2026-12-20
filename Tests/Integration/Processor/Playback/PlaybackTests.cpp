@@ -30,7 +30,6 @@ TEST_CASE("a graph with a chord, an alternative, a modulator, a flag, a dangling
 TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swapped into its place", "[audio]")
 {
     constexpr int childOffset   = 100;
-    constexpr int deletedNodeId = 999;
     constexpr int orphanedRunId = 1;
     constexpr int keptRunId     = 2;
     constexpr int poolCapacity  = 4;
@@ -51,8 +50,13 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
     NoteScheduler::ActiveNote orphanedNote;
     NoteScheduler::ActiveNote keptNote;
 
-    const int rootId  = createRoot(graph, 0, 0);
-    const int childId = createChild(graph, rootId, childOffset, 0);
+    constexpr NodeInfo::Id deletedNodeId { 999 };
+
+    const int storedRootId  = createRoot(graph, 0, 0);
+    const int storedChildId = createChild(graph, storedRootId, childOffset, 0);
+
+    const NodeInfo::Id rootId  { storedRootId };
+    const NodeInfo::Id childId { storedChildId };
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
@@ -65,8 +69,8 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    TraversalPool::Instance* const orphanedWalk = pool.acquire(orphanedRunId, rootId, rootNode->traversals.front());
-    TraversalPool::Instance* const keptWalk     = pool.acquire(keptRunId, rootId, rootNode->traversals.front());
+    TraversalPool::Instance* const orphanedWalk = pool.acquire(orphanedRunId, rootNode->nodeID, rootNode->traversals.front());
+    TraversalPool::Instance* const keptWalk     = pool.acquire(keptRunId, rootNode->nodeID, rootNode->traversals.front());
 
     REQUIRE(orphanedWalk != nullptr);
     REQUIRE(keptWalk != nullptr);
@@ -94,7 +98,6 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
 TEST_CASE("a connection trigger whose target root was deleted is dropped without restarting the walk that fired it", "[audio]")
 {
     constexpr int childOffset       = 100;
-    constexpr int deletedRootId     = 999;
     constexpr int runId             = 1;
     constexpr int poolCapacity      = 4;
     constexpr int blockSize         = 512;
@@ -115,8 +118,13 @@ TEST_CASE("a connection trigger whose target root was deleted is dropped without
     NoteScheduler::ActiveNote steppingNote;
     NoteScheduler::ActiveNote connectionTrigger;
 
-    const int rootId  = createRoot(graph, 0, 0);
-    const int childId = createChild(graph, rootId, childOffset, 0);
+    constexpr NodeInfo::Id deletedRootId { 999 };
+
+    const int storedRootId  = createRoot(graph, 0, 0);
+    const int storedChildId = createChild(graph, storedRootId, childOffset, 0);
+
+    const NodeInfo::Id rootId  { storedRootId };
+    const NodeInfo::Id childId { storedChildId };
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
@@ -131,7 +139,7 @@ TEST_CASE("a connection trigger whose target root was deleted is dropped without
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+    TraversalPool::Instance* const walk = pool.acquire(runId, rootNode->nodeID, rootNode->traversals.front());
 
     REQUIRE(walk != nullptr);
 
@@ -462,8 +470,11 @@ TEST_CASE("preparing to play again keeps the per-node counts of the walks that c
     GraphState&    graph = processor.document.graphState;
     TraversalPool& walks = processor.playback.traversalSession.traversals;
 
-    const int rootId  = createRoot(graph, 0, 0);
-    const int childId = createChild(graph, rootId, 100, 0);
+    const int storedRootId  = createRoot(graph, 0, 0);
+    const int storedChildId = createChild(graph, storedRootId, 100, 0);
+
+    const NodeInfo::Id rootId  { storedRootId };
+    const NodeInfo::Id childId { storedChildId };
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
@@ -547,7 +558,7 @@ TEST_CASE("a full traversal pool reports a dropped walk and preserves the existi
 
     DispatchContext context { nodes, session.traversals, midi, sampleRate };
 
-    const int root = nodes.startRootId;
+    const NodeInfo::Id root = nodes.startRootId.value();
 
     const TraversalInfo::Settings settings;
 
@@ -639,7 +650,7 @@ TEST_CASE("a note preview started while a replay is catching up shows its highli
 
     const Snapshot* const snapshot = processor.snapshots.getPublished();
 
-    const int previewedId = snapshot->globalNodes->startRootId;
+    const NodeInfo::Id previewedId = snapshot->globalNodes->startRootId.value();
 
     DispatchContext context        { *snapshot->globalNodes, session.traversals,        midi, sampleRate };
     DispatchContext previewContext { *snapshot->globalNodes, session.previewTraversals, midi, sampleRate };
@@ -842,7 +853,7 @@ TEST_CASE("resuming after a pause sends nothing for a note whose node was delete
 
     const DispatchContext resumedBlock { nodesAfterDelete, pool, midi, sampleRate };
 
-    deletedNode.nodeID = deletedNodeId;
+    deletedNode.nodeID = NodeInfo::Id { deletedNodeId };
     timing.duration    = noteDuration;
 
     eventManager.scheduler.scheduleNote(deletedNode, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, resumedBlock, voicing);
@@ -882,11 +893,13 @@ TEST_CASE("a note whose node is deleted after its first block is ended by the fi
     const int rootId  = createRoot(graph, 0, 0);
     const int childId = createChild(graph, rootId, childOffset, 0);
 
-    auto isNoteOfDeletedNode = [childId](const NoteScheduler::ActiveNote& note) { return note.nodeId == childId; };
+    const NodeInfo::Id childNodeId { childId };
+
+    auto isNoteOfDeletedNode = [childNodeId](const NoteScheduler::ActiveNote& note) { return note.nodeId == childNodeId; };
 
     const GraphSnapshot::NodeMap& playedNodes = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Node* const rootNode = playedNodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = playedNodes.find(NodeInfo::Id { rootId });
 
     DispatchContext playedBlock { playedNodes, pool, midi, sampleRate };
 
@@ -895,14 +908,14 @@ TEST_CASE("a note whose node is deleted after its first block is ended by the fi
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+    TraversalPool::Instance* const walk = pool.acquire(runId, rootNode->nodeID, rootNode->traversals.front());
 
     REQUIRE(walk != nullptr);
 
-    walk->logic.primary.target   = childId;
+    walk->logic.primary.target   = childNodeId;
     walk->logic.state            = TraversalLogic::TraversalState::Active;
     heldNote.runId               = runId;
-    heldNote.nodeId              = childId;
+    heldNote.nodeId              = childNodeId;
     heldNote.remainingSamples    = noteLengthSamples;
     playedBlock.graphGeneration  = processor.snapshots.getPublished()->generation;
 
@@ -956,7 +969,7 @@ TEST_CASE("a delayed flag that finds every waiting place taken starts its traver
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Node* const stepNode = nodes.find(stepId);
+    const GraphSnapshot::Node* const stepNode = nodes.find(NodeInfo::Id { stepId });
 
     const DispatchContext context { nodes, pool, midi, sampleRate };
 

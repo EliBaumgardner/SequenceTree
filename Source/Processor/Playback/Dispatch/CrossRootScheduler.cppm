@@ -27,7 +27,7 @@ public:
     CrossRootScheduler(TraversalDispatcher& owner, NoteScheduler& scheduler, AudioUIBridge& bridge);
 
     void scheduleConnections(const NoteDispatch& dispatch, const DispatchContext& context)                                                          noexcept [[clang::nonblocking]];
-    void finishConnection   (int rootNodeId, const TraversalLogic& hostTraversal, int runId, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]];
+    void finishConnection   (NodeInfo::Id rootNodeId, const TraversalLogic& hostTraversal, int runId, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]];
 
 private:
 
@@ -37,5 +37,5 @@ private:
     NoteScheduler&       scheduler;
     AudioUIBridge&       bridge;
 
-    BoundedList<int> crossTreeScratch { TraversalLogic::maxCrossTreeTargets };
+    BoundedList<NodeInfo::Id> crossTreeScratch { TraversalLogic::maxCrossTreeTargets };
 };

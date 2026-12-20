@@ -2,6 +2,7 @@ export module SequenceTree.Editor:AudioCommandDrainer;
 
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import std;
 
 /*
     AudioCommandDrainer applies playback updates to NodeCanvas on the message thread. Each display
@@ -28,7 +29,7 @@ private:
     void drainArrows    ();
     void drainCounts    ();
 
-    [[nodiscard]] juce::Colour getTraversalColour(int traversalId) const;
+    [[nodiscard]] juce::Colour getTraversalColour(std::optional<int> traversalId) const;
 
     NodeCanvas&    nodeCanvas;
     AudioUIBridge& bridge;

@@ -64,7 +64,7 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
 
     auto merged = std::make_shared<GraphSnapshot::NodeMap>();
 
-    std::unordered_set<int> replacedGraphIds;
+    std::unordered_set<NodeInfo::Id> replacedGraphIds;
 
     std::vector<std::shared_ptr<const GraphSnapshot::Node>> replacementNodes;
 
@@ -273,9 +273,9 @@ void AudioSnapshotPublisher::collectRetiredSnapshots()
     std::erase_if(retiredSnapshots, isUnreachableByAudioThread);
 }
 
-int AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)
+std::optional<NodeInfo::Id> AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)
 {
-    std::vector<int> linkedRootIds;
+    std::vector<NodeInfo::Id> linkedRootIds;
 
     auto isGraphRoot = [](const GraphSnapshot::Node& node) {
         return node.nodeID == node.graphID && node.nodeType == NodeInfo::Kind::Root;
@@ -283,7 +283,7 @@ int AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)
 
     for (const auto& node : nodes.sortedById) {
         for (const GraphSnapshot::Connection& connection : node->connections) {
-            const int childId = connection.childId;
+            const NodeInfo::Id childId = connection.childId;
 
             const GraphSnapshot::Node* const childNode = nodes.find(childId);
 
@@ -307,11 +307,11 @@ int AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)
         }
     }
 
-    return -1;
+    return std::nullopt;
 }
 
 void AudioSnapshotPublisher::mergeReplacementNodes(const Snapshot& edit, GraphSnapshot::NodeMap& merged, std::vector<std::shared_ptr<const GraphSnapshot::Node>>& replacementNodes,
-                                                   const std::unordered_set<int>& replacedGraphIds)
+                                                   const std::unordered_set<NodeInfo::Id>& replacedGraphIds)
 {
     if (edit.globalNodes == nullptr) {
         merged.sortedById = std::move(replacementNodes);

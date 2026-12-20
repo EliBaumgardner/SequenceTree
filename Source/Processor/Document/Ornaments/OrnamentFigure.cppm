@@ -28,7 +28,7 @@ public:
     static void removeDanglingArrow(juce::ValueTree ornament, juce::UndoManager* undoManager);
     static void setLastNodeLength  (juce::ValueTree ornament, juce::Point<int> tipOffset, juce::UndoManager* undoManager);
 
-    static juce::ValueTree addNode(juce::ValueTree ornament, int parentNodeId, juce::Point<int> position, juce::UndoManager* undoManager);
+    static juce::ValueTree addNode(juce::ValueTree ornament, std::optional<int> parentNodeId, juce::Point<int> position, juce::UndoManager* undoManager);
 
     static bool isComplete(const juce::ValueTree& ornament);
 

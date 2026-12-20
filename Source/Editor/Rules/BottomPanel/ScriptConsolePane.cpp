@@ -132,10 +132,10 @@ void ScriptConsolePane::configureControls()
 
 void ScriptConsolePane::addPrint(const BridgeCommands::ConsoleCommand& command, const juce::String& text)
 {
-    juce::String runCategory = "run " + juce::String(command.runId);
+    juce::String runCategory = scriptCategory;
 
-    if (command.runId < 0) {
-        runCategory = scriptCategory;
+    if (command.runId.has_value()) {
+        runCategory = "run " + juce::String(*command.runId);
     }
 
     if (command.printKind == ScriptPrintKind::Throttled) {
@@ -155,11 +155,19 @@ void ScriptConsolePane::addPrint(const BridgeCommands::ConsoleCommand& command, 
 
 void ScriptConsolePane::addTrace(const BridgeCommands::ConsoleCommand& command)
 {
-    const juce::String runCategory = "run " + juce::String(command.runId);
-    const juce::String nodeText    = "node #" + juce::String(command.nodeId);
-    const juce::String valueText   = juce::String(command.intValue);
+    const juce::String valueText = juce::String(command.intValue);
 
+    juce::String runCategory = scriptCategory;
+    juce::String nodeText    = "no node";
     juce::String text;
+
+    if (command.runId.has_value()) {
+        runCategory = "run " + juce::String(*command.runId);
+    }
+
+    if (command.nodeId.has_value()) {
+        nodeText = "node #" + juce::String(std::to_underlying(*command.nodeId));
+    }
 
     if (command.kind == BridgeCommands::ConsoleKind::RunStarted) {
         text = "started at " + nodeText;

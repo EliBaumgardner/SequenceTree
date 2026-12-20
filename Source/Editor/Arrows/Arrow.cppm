@@ -82,7 +82,7 @@ public:
 
     double pausedAtMs = 0.0;
 
-    int seededDuration = ArrowInfo::noDurationOverride;
+    std::optional<int> seededDuration {};
 
     bool sourceHovered    = false;
     bool proximityHovered = false;

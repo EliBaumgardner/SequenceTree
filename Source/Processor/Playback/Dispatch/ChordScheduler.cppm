@@ -29,7 +29,7 @@ public:
 
 private:
 
-    [[nodiscard]] bool markChordVisited(int nodeId) noexcept [[clang::nonblocking]];
+    [[nodiscard]] bool markChordVisited(NodeInfo::Id nodeId) noexcept [[clang::nonblocking]];
 
     NoteScheduler& scheduler;
     AudioUIBridge& bridge;
@@ -38,5 +38,5 @@ private:
 
     static constexpr int chordFrontierCapacity = NodeRowMap::maxRows + 1;
 
-    BoundedList<std::pair<int, int>> chordFrontier { chordFrontierCapacity };
+    BoundedList<std::pair<NodeInfo::Id, int>> chordFrontier { chordFrontierCapacity };
 };

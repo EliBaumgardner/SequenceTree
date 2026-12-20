@@ -38,5 +38,5 @@ private:
 
     NodePropertyEditors propertyEditors;
 
-    int selectedNodeId = -1;
+    std::optional<int> selectedNodeId {};
 };

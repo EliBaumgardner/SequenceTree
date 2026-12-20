@@ -33,7 +33,7 @@ TEST_CASE("undo and redo keep the node index, parent links and published graph i
     CHECK_FALSE(graph.getConnection(rootId, childId).isValid());
 
     CHECK(graph.parentIdsOf.count(childId) == 0);
-    CHECK(rebuildAndPublish(processor).find(childId) == nullptr);
+    CHECK(rebuildAndPublish(processor).find(NodeInfo::Id { childId }) == nullptr);
 
     undoManager.undo();
 
@@ -41,7 +41,7 @@ TEST_CASE("undo and redo keep the node index, parent links and published graph i
 
     CHECK(graph.getConnection(rootId, childId).isValid());
     CHECK(graph.parentIdsOf[childId] == rootOnly);
-    CHECK(rebuildAndPublish(processor).find(childId) != nullptr);
+    CHECK(rebuildAndPublish(processor).find(NodeInfo::Id { childId }) != nullptr);
 
     undoManager.undo();
 
@@ -93,7 +93,7 @@ TEST_CASE("undoing a move restores the arrow's duration and keeps the move redoa
 
     CHECK(graph.getNodePosition(childId).xPosition == 100);
     CHECK(static_cast<int>(connection.getProperty(ValueTreeIdentifiers::ArrowDuration)) == 700);
-    CHECK(processor.snapshots.getPublished()->globalNodes->find(rootId)->findConnection(childId)->duration == 700);
+    CHECK(processor.snapshots.getPublished()->globalNodes->find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 700);
 
     undoManager.redo();
 
@@ -101,5 +101,5 @@ TEST_CASE("undoing a move restores the arrow's duration and keeps the move redoa
 
     CHECK(graph.getNodePosition(childId).xPosition == 200);
     CHECK(static_cast<int>(connection.getProperty(ValueTreeIdentifiers::ArrowDuration)) == ArrowInfo::noDurationOverride);
-    CHECK(processor.snapshots.getPublished()->globalNodes->find(rootId)->findConnection(childId)->duration == 500);
+    CHECK(processor.snapshots.getPublished()->globalNodes->find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 500);
 }

@@ -252,12 +252,12 @@ void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& no
         note.event.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, noteData.midiChannel);
     }
 
-    if (takesVoicing && voicing.pitchOverride >= 0) {
-        note.event.pitch = voicing.pitchOverride;
+    if (takesVoicing && voicing.pitchOverride.has_value()) {
+        note.event.pitch = *voicing.pitchOverride;
     }
 
-    if (takesVoicing && voicing.velocityOverride >= 0) {
-        note.event.velocity = voicing.velocityOverride;
+    if (takesVoicing && voicing.velocityOverride.has_value()) {
+        note.event.velocity = *voicing.velocityOverride;
     }
 
     if (voicing.channel >= 1) {

@@ -20,45 +20,53 @@ void NodeRowMap::clear() noexcept [[clang::nonblocking]]
     rowCount = 0;
 }
 
-std::size_t NodeRowMap::findSlot(int nodeId) const noexcept
+std::size_t NodeRowMap::findSlot(int nodeKey) const noexcept
 {
-    std::size_t slot = (static_cast<std::uint32_t>(nodeId) * hashMultiplier) & (keyCapacity - 1);
+    std::size_t slot = (static_cast<std::uint32_t>(nodeKey) * hashMultiplier) & (keyCapacity - 1);
 
-    while (keys[slot] != emptyKey && keys[slot] != nodeId) {
+    while (keys[slot] != emptyKey && keys[slot] != nodeKey) {
         slot = (slot + 1) & (keyCapacity - 1);
     }
 
     return slot;
 }
 
-int NodeRowMap::find(int nodeId) const noexcept [[clang::nonblocking]]
+std::optional<int> NodeRowMap::find(NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]]
 {
-    if (nodeId < 0) {
-        return -1;
+    const int nodeKey = std::to_underlying(nodeId);
+
+    if (nodeKey < 0) {
+        return std::nullopt;
     }
 
-    const std::size_t slot = findSlot(nodeId);
+    const std::size_t slot = findSlot(nodeKey);
 
-    return (keys[slot] == nodeId) ? rowOfKey[slot] : -1;
+    if (keys[slot] != nodeKey) {
+        return std::nullopt;
+    }
+
+    return rowOfKey[slot];
 }
 
-int NodeRowMap::claim(int nodeId) noexcept [[clang::nonblocking]]
+std::optional<int> NodeRowMap::claim(NodeInfo::Id nodeId) noexcept [[clang::nonblocking]]
 {
-    if (nodeId < 0) {
-        return -1;
+    const int nodeKey = std::to_underlying(nodeId);
+
+    if (nodeKey < 0) {
+        return std::nullopt;
     }
 
-    const std::size_t slot = findSlot(nodeId);
+    const std::size_t slot = findSlot(nodeKey);
 
-    if (keys[slot] == nodeId) {
+    if (keys[slot] == nodeKey) {
         return rowOfKey[slot];
     }
 
     if (rowCount == maxRows) {
-        return -1;
+        return std::nullopt;
     }
 
-    keys    [slot]  = nodeId;
+    keys    [slot]  = nodeKey;
 
     rowOfKey[slot] = rowCount;
     keyOfRow[static_cast<std::size_t>(rowCount)]  = static_cast<int>(slot);

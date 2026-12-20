@@ -15,11 +15,11 @@ NodeMenu::NodeMenu(ArsNovaUI::NodeManager& nodeManager, GraphState& graphState, 
     colourLabel.setText("COL", juce::dontSendNotification);
 
     colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
-        if (selectedNodeId < 0) {
+        if (! selectedNodeId.has_value()) {
             return;
         }
 
-        this->graphState.setNodeColour(selectedNodeId, pickedColour.toString(), &this->undoManager);
+        this->graphState.setNodeColour(*selectedNodeId, pickedColour.toString(), &this->undoManager);
     };
 
     addChildComponent(propertyEditors);
@@ -40,7 +40,7 @@ void NodeMenu::paint(juce::Graphics& graphics)
 
     const int spacing = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuSpacingRatio);
 
-    if (selectedNodeId >= 0) {
+    if (selectedNodeId.has_value()) {
         lookAndFeel.drawPane(graphics, getLocalBounds().toFloat());
 
         return;
@@ -108,7 +108,7 @@ void NodeMenu::nodeSelectionChanged(ArsNovaUI::CanvasNode* canvasNode, bool sele
         propertyEditors.showNode(*node);
     }
     else {
-        selectedNodeId = -1;
+        selectedNodeId.reset();
     }
 
     colourLabel.setVisible(hasSelection);

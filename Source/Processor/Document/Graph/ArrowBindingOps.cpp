@@ -117,6 +117,8 @@ void ArrowBindingOps::setArrowInfo(juce::ValueTree arrowTree, const ArrowInfo::S
     const int xBindingValue = static_cast<int>(arrowInfo.xBinding);
     const int yBindingValue = static_cast<int>(arrowInfo.yBinding);
 
+    const int durationOverrideValue = arrowInfo.durationOverride.value_or(ArrowInfo::noDurationOverride);
+
     ArrowProperties properties(arrowTree);
 
     properties.arrowType       .setValue(typeValue,                  undoManager);
@@ -127,7 +129,7 @@ void ArrowBindingOps::setArrowInfo(juce::ValueTree arrowTree, const ArrowInfo::S
     properties.xSemitonesPerSpace   .setValue(arrowInfo.xSemitonesPerSpace,    undoManager);
     properties.ySemitonesPerSpace   .setValue(arrowInfo.ySemitonesPerSpace,    undoManager);
     properties.isSynced        .setValue(arrowInfo.isSynced,         undoManager);
-    properties.durationOverride.setValue(arrowInfo.durationOverride, undoManager);
+    properties.durationOverride.setValue(durationOverrideValue,      undoManager);
     properties.durationRatio   .setValue(arrowInfo.durationRatio,    undoManager);
 }
 
@@ -144,6 +146,9 @@ ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTr
     const int storedType     = properties.arrowType;
     const int storedXBinding = properties.xBinding;
     const int storedYBinding = properties.yBinding;
+
+    const int storedDurationOverride = properties.durationOverride;
+
     const int nodeType       = static_cast<int>(ArrowInfo::Type::Node);
     const int traversalType  = static_cast<int>(ArrowInfo::Type::Traversal);
     const int crossRootType  = static_cast<int>(ArrowInfo::Type::CrossRootTree);
@@ -171,9 +176,12 @@ ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTr
     arrowInfo.yMillisecondsPerSpace = std::clamp<int>(properties.yMillisecondsPerSpace, ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace);
     arrowInfo.xSemitonesPerSpace    = std::clamp<int>(properties.xSemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
     arrowInfo.ySemitonesPerSpace    = std::clamp<int>(properties.ySemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
-    arrowInfo.isSynced         = properties.isSynced;
-    arrowInfo.durationOverride = properties.durationOverride;
-    arrowInfo.durationRatio    = std::max<double>(properties.durationRatio, ArrowInfo::minimumDurationRatio);
+    arrowInfo.isSynced      = properties.isSynced;
+    arrowInfo.durationRatio = std::max<double>(properties.durationRatio, ArrowInfo::minimumDurationRatio);
+
+    if (storedDurationOverride != ArrowInfo::noDurationOverride) {
+        arrowInfo.durationOverride = storedDurationOverride;
+    }
 
     return arrowInfo;
 }

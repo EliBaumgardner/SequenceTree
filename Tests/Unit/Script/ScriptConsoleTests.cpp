@@ -8,12 +8,12 @@ class ConsoleHost : public ScriptHost
 {
 public:
 
-    int advance(int steps) noexcept override
+    AdvanceResult advance(int steps) noexcept override
     {
-        return 2;
+        return NodeInfo::Id { 2 };
     }
 
-    double noteDuration(int nodeId) noexcept override
+    double noteDuration(NodeInfo::Id nodeId) noexcept override
     {
         return 0;
     }
@@ -64,7 +64,7 @@ TEST_CASE("a trial run prints nothing", "[script][console]")
 
     ScriptRunContext context = fixture.context(*program, ScriptWrites::Trial, &host);
 
-    CHECK(ScriptRun(context).call(program->advanceRef, arguments) == 1);
+    CHECK(ScriptRun(context).call(program->advanceRef, arguments) == NodeInfo::Id { 1 });
     CHECK(host.lines.empty());
 }
 
@@ -267,6 +267,6 @@ TEST_CASE("a fault in a trial run is not reported", "[script][console]")
 
     const std::array<int, 1> arguments { 1 };
 
-    CHECK(ScriptRun(fixture.context(*program, ScriptWrites::Trial, &host)).call(program->advanceRef, arguments) == -1);
+    CHECK(ScriptRun(fixture.context(*program, ScriptWrites::Trial, &host)).call(program->advanceRef, arguments) == std::nullopt);
     CHECK(host.faults.empty());
 }

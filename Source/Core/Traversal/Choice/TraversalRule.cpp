@@ -2,7 +2,7 @@ module SequenceTree.Core;
 
 import std;
 
-const GraphSnapshot::Node* RuleContext::eligibleChild(int childId) const noexcept [[clang::nonblocking]]
+const GraphSnapshot::Node* RuleContext::eligibleChild(NodeInfo::Id childId) const noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Connection* const connection = parent.findConnection(childId);
 
@@ -53,7 +53,7 @@ const GraphSnapshot::Node* RuleContext::eligibleChild(int childId) const noexcep
     return &child;
 }
 
-int RuleContext::stateOf(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]]
+int RuleContext::stateOf(NodeStateSlot slot, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]]
 {
     for (const NodeStateWrite& write : pendingWrites) {
         if (write.slot == slot && write.nodeId == nodeId) {
@@ -64,9 +64,10 @@ int RuleContext::stateOf(NodeStateSlot slot, int nodeId) const noexcept [[clang:
     return nodeState.get(slot, nodeId);
 }
 
-int TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) noexcept [[clang::nonblocking]]
+std::optional<std::size_t> TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) noexcept [[clang::nonblocking]]
 {
-    int chosen   = -1;
+    std::optional<std::size_t> chosen;
+
     int maxLimit = 0;
 
     for (std::size_t index = 0; index < node.danglingArrows.size(); ++index) {
@@ -83,7 +84,7 @@ int TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int coun
         }
 
         if (count % dangling.countLimit == 0 && dangling.countLimit > maxLimit) {
-            chosen   = static_cast<int>(index);
+            chosen   = index;
             maxLimit = dangling.countLimit;
         }
     }
@@ -91,7 +92,7 @@ int TraversalRule::selectDanglingArrow(const GraphSnapshot::Node& node, int coun
     return chosen;
 }
 
-int TraversalRule::selectChild(const RuleContext& context) noexcept [[clang::nonblocking]]
+std::optional<NodeInfo::Id> TraversalRule::selectChild(const RuleContext& context) noexcept [[clang::nonblocking]]
 {
     WeightedPick weightedPick;
 
@@ -110,7 +111,7 @@ int TraversalRule::selectChild(const RuleContext& context) noexcept [[clang::non
     }
 
     if (! weightedPick.draw(context.randomValue)) {
-        return -1;
+        return std::nullopt;
     }
 
     for (const GraphSnapshot::Connection& connection : context.parent.connections) {
@@ -129,5 +130,5 @@ int TraversalRule::selectChild(const RuleContext& context) noexcept [[clang::non
         }
     }
 
-    return -1;
+    return std::nullopt;
 }

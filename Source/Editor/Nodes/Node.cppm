@@ -30,7 +30,7 @@ public:
     void setDisplayMode    (Node::DisplayMode mode);
 
     void setHoverVisual    (bool isHovered) override;
-    void setHighlightVisual(int runId, bool isHighlighted, juce::Colour colour);
+    void setHighlightVisual(std::optional<int> runId, bool isHighlighted, juce::Colour colour);
     void advancePulse      (double frameSec);
 
     void mouseMove(const juce::MouseEvent& event) override;

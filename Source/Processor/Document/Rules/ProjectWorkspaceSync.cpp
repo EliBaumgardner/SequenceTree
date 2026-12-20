@@ -442,7 +442,7 @@ void ProjectWorkspaceSync::renameFoundRule(const FoundRule& found, const juce::S
     folderId = folderForPath(found.path);
 
     if (folderId != currentFolderId) {
-        traversalRuleState.moveRule(ruleId, folderId, lastPosition, &undoManager);
+        traversalRuleState.moveRule(ruleId, folderId, std::nullopt, &undoManager);
     }
 
     traversalRuleState.setRuleName(ruleId, name, &undoManager);
@@ -736,7 +736,7 @@ int ProjectWorkspaceSync::folderForPath(const juce::String& path)
     for (const juce::String& folderName : folderNames) {
         const juce::String diskName = diskNameOf(folderName);
 
-        int matchedId = -1;
+        std::optional<int> matchedId;
 
         for (const juce::ValueTree& folder : traversalRuleState.folders) {
             const FolderProperties properties(folder);
@@ -744,17 +744,17 @@ int ProjectWorkspaceSync::folderForPath(const juce::String& path)
             const juce::String folderDiskName = diskNameOf(properties.folderName.get());
 
             if (properties.parentFolderId == parentId && folderDiskName == diskName) {
-                matchedId = properties.folderId;
+                matchedId = properties.folderId.get();
             }
         }
 
-        if (matchedId < 0) {
-            matchedId = traversalRuleState.addFolder(parentId, &undoManager).getProperty(ValueTreeIdentifiers::FolderId);
+        if (! matchedId.has_value()) {
+            matchedId = static_cast<int>(traversalRuleState.addFolder(parentId, &undoManager).getProperty(ValueTreeIdentifiers::FolderId));
 
-            traversalRuleState.setFolderName(matchedId, folderName, &undoManager);
+            traversalRuleState.setFolderName(*matchedId, folderName, &undoManager);
         }
 
-        parentId = matchedId;
+        parentId = *matchedId;
     }
 
     return parentId;

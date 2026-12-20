@@ -23,7 +23,8 @@ void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
 
     const int dropItem = reorderGestures.dropItem;
 
-    int lineY = -1;
+    std::optional<int> lineY;
+
     int lineX = rowInset;
 
     switch (placement) {
@@ -42,8 +43,8 @@ void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
         lineX = rowInset + items[static_cast<std::size_t>(dropItem)].depth * indentWidth;
     }
 
-    if (lineY >= 0) {
-        const int dropLineTop   = lineY - dropLineHeight / 2;
+    if (lineY.has_value()) {
+        const int dropLineTop   = *lineY - dropLineHeight / 2;
         const int dropLineWidth = getWidth() - lineX - rowInset;
 
         graphics.setColour(theme.accentColour);
@@ -58,7 +59,7 @@ void RuleTreeView::resized()
 
         const int left = rowInset + item.depth * indentWidth + leadingWidth;
 
-        if (renaming.id >= 0 && item.kind == renaming.kind && item.id == renaming.id) {
+        if (renaming == ItemRef { item.kind, item.id }) {
             const int renameTop   = index * rowHeight;
             const int renameWidth = juce::jmax(0, getWidth() - left - rowInset);
 
@@ -68,8 +69,8 @@ void RuleTreeView::resized()
         }
     }
 
-    if (renaming.id >= 0) {
-        renaming.id = -1;
+    if (renaming.has_value()) {
+        renaming.reset();
 
         renameEditor.setVisible(false);
     }
@@ -273,11 +274,11 @@ void RuleTreeView::beginRename(RuleItemKind kind, int id)
 
     renameEditor.commitValue();
 
-    renaming = { kind, id };
+    renaming = ItemRef { kind, id };
 
     rebuild();
 
-    if (renaming.id < 0) {
+    if (! renaming.has_value()) {
         return;
     }
 
@@ -344,7 +345,7 @@ void RuleTreeView::configureRenameEditor()
     renameEditor.setJustification(juce::Justification::centredLeft);
 
     renameEditor.onEditFinished = [this] {
-        renaming.id = -1;
+        renaming.reset();
 
         renameEditor.setVisible(false);
 
@@ -382,7 +383,7 @@ void RuleTreeView::styleRows()
 
         const bool isSelected   = item.kind == selected.kind && item.id == selected.id;
         const bool isDropTarget = reorderGestures.dropPlacement == RuleReorderGestures::DropPlacement::Inside && index == reorderGestures.dropItem;
-        const bool isRenaming   = renaming.id >= 0 && item.kind == renaming.kind && item.id == renaming.id;
+        const bool isRenaming   = renaming == ItemRef { item.kind, item.id };
         const bool isViewed     = item.kind == RuleItemKind::Rule && item.id == viewedRuleId;
 
         row.style    = RowStyle::Item;

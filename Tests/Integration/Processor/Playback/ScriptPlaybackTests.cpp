@@ -203,7 +203,7 @@ TEST_CASE("a main that never plays is silent, and the walk still keeps time", "[
 
 TEST_CASE("a script's pitch and velocity reach a node that holds no notes of its own", "[playback]")
 {
-    constexpr int playedNodeId   = 1;
+    constexpr NodeInfo::Id playedNodeId { 1 };
     constexpr int scriptPitch    = 70;
     constexpr int scriptVelocity = 90;
 
@@ -271,7 +271,7 @@ TEST_CASE("positive velocity remains audible at the lowest positive master level
 
 TEST_CASE("a note a script plays at velocity 0 sends no MIDI, neither as it starts nor as it ends", "[playback]")
 {
-    constexpr int playedNodeId  = 1;
+    constexpr NodeInfo::Id playedNodeId { 1 };
     constexpr int mutedVelocity = 0;
     constexpr int noteDuration  = 1000;
 
@@ -329,17 +329,20 @@ TEST_CASE("a note a script played on another node repeats that node, not the nod
 
     NoteScheduler::ActiveNote playedNote;
 
-    const int rootId     = createRoot(graph, 0, 0);
-    const int standingId = createChild(graph, rootId, childOffset, 0);
-    const int playedId   = createChild(graph, rootId, childOffset, childOffset);
+    const int rootId           = createRoot(graph, 0, 0);
+    const int storedStandingId = createChild(graph, rootId, childOffset, 0);
+    const int storedPlayedId   = createChild(graph, rootId, childOffset, childOffset);
+
+    const NodeInfo::Id standingId { storedStandingId };
+    const NodeInfo::Id playedId   { storedPlayedId };
 
     auto isNoteOfPlayedNode = [playedId](const NoteScheduler::ActiveNote& note) { return note.nodeId == playedId; };
 
-    graph.getNode(playedId).setProperty(ValueTreeIdentifiers::RepeatValue, repeatedTimes, nullptr);
+    graph.getNode(storedPlayedId).setProperty(ValueTreeIdentifiers::RepeatValue, repeatedTimes, nullptr);
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = nodes.find(NodeInfo::Id { rootId });
 
     const DispatchContext context { nodes, pool, midi, sampleRate };
 
@@ -348,7 +351,7 @@ TEST_CASE("a note a script played on another node repeats that node, not the nod
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+    TraversalPool::Instance* const walk = pool.acquire(runId, rootNode->nodeID, rootNode->traversals.front());
 
     REQUIRE(walk != nullptr);
 
@@ -590,7 +593,7 @@ TEST_CASE("a block stops working through notes once their scripts have used its 
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = nodes.find(NodeInfo::Id { rootId });
 
     const DispatchContext context { nodes, pool, midi, sampleRate };
 
@@ -600,17 +603,17 @@ TEST_CASE("a block stops working through notes once their scripts have used its 
     processor.prepareToPlay(sampleRate, blockSize);
 
     pool.script               = compiled.program.get();
-    dueNote.nodeId            = rootId;
+    dueNote.nodeId            = rootNode->nodeID;
     dueNote.remainingSamples  = dueSample;
     dueNote.sound             = NoteScheduler::Sound::Silent;
     budget.eventsDeferred     = false;
 
     for (int runId = 1; runId <= walkCount; ++runId) {
-        TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+        TraversalPool::Instance* const walk = pool.acquire(runId, rootNode->nodeID, rootNode->traversals.front());
 
         REQUIRE(walk != nullptr);
 
-        walk->logic.primary.target = rootId;
+        walk->logic.primary.target = rootNode->nodeID;
         walk->logic.state          = TraversalLogic::TraversalState::Active;
         dueNote.runId              = runId;
 
@@ -657,7 +660,7 @@ TEST_CASE("a block rendered offline works through every due note, however many s
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = nodes.find(NodeInfo::Id { rootId });
 
     DispatchContext context { nodes, pool, midi, sampleRate };
 
@@ -667,18 +670,18 @@ TEST_CASE("a block rendered offline works through every due note, however many s
     processor.prepareToPlay(sampleRate, blockSize);
 
     pool.script              = compiled.program.get();
-    dueNote.nodeId           = rootId;
+    dueNote.nodeId           = rootNode->nodeID;
     dueNote.remainingSamples = dueSample;
     dueNote.sound            = NoteScheduler::Sound::Silent;
     budget.eventsDeferred    = false;
     context.renderedOffline  = true;
 
     for (int runId = 1; runId <= walkCount; ++runId) {
-        TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+        TraversalPool::Instance* const walk = pool.acquire(runId, rootNode->nodeID, rootNode->traversals.front());
 
         REQUIRE(walk != nullptr);
 
-        walk->logic.primary.target = rootId;
+        walk->logic.primary.target = rootNode->nodeID;
         walk->logic.state          = TraversalLogic::TraversalState::Active;
         dueNote.runId              = runId;
 

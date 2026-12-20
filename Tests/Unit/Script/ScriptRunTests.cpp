@@ -10,17 +10,25 @@ class RecordingHost : public ScriptHost
 {
 public:
 
-    int advance(int steps) noexcept override
+    AdvanceResult advance(int steps) noexcept override
     {
         const std::array<int, 1> arguments { steps };
+
+        std::optional<NodeInfo::Id> reachedId;
 
         advancedSteps.push_back(steps);
 
         if (! nestedContext.has_value()) {
-            return 2;
+            return NodeInfo::Id { 2 };
         }
 
-        return ScriptRun(*nestedContext).call(nestedContext->program.advanceRef, arguments);
+        reachedId = ScriptRun(*nestedContext).call(nestedContext->program.advanceRef, arguments);
+
+        if (! reachedId.has_value()) {
+            return TraversalEnded {};
+        }
+
+        return *reachedId;
     }
 
     void playNote(const ScriptNote& note) noexcept override
@@ -28,9 +36,9 @@ public:
         played.push_back(note);
     }
 
-    double noteDuration(int nodeId) noexcept override
+    double noteDuration(NodeInfo::Id nodeId) noexcept override
     {
-        return 480 + nodeId;
+        return 480 + std::to_underlying(nodeId);
     }
 
     void logConsole (const ScriptConsoleEvent& event) noexcept override {}
@@ -119,7 +127,7 @@ TEST_CASE("main reads the node advance lands on and hands playNote its values", 
     REQUIRE(host.played.size() == 1);
 
     CHECK(host.advancedSteps == std::vector<int> { 3 });
-    CHECK(host.played.front().nodeId == 2);
+    CHECK(host.played.front().nodeId == NodeInfo::Id { 2 });
     CHECK(host.played.front().pitch == 48);
     CHECK(host.played.front().duration == 482);
     CHECK(host.played.front().velocity == 110);
@@ -153,7 +161,7 @@ TEST_CASE("a node reads its traversal, its parent and its counts, and a root's p
     CHECK(host.played.front().pitch == 7);
     CHECK(host.played.front().duration == 2);
     CHECK(host.played.front().velocity == 1);
-    CHECK(fixture.nodeState.get(NodeStateSlot::Count, 2) == 2);
+    CHECK(fixture.nodeState.get(NodeStateSlot::Count, NodeInfo::Id { 2 }) == 2);
 }
 
 TEST_CASE("advance returns the child it chooses", "[script]")
@@ -170,7 +178,7 @@ TEST_CASE("advance returns the child it chooses", "[script]")
 
     const std::array<int, 1> arguments { 1 };
 
-    CHECK(ScriptRun(fixture.context(*program, ScriptWrites::Commit, nullptr)).call(program->advanceRef, arguments) == 2);
+    CHECK(ScriptRun(fixture.context(*program, ScriptWrites::Commit, nullptr)).call(program->advanceRef, arguments) == NodeInfo::Id { 2 });
 }
 
 TEST_CASE("self keeps its values between calls, and starting the traversal runs init on a fresh table", "[script]")
@@ -266,7 +274,7 @@ TEST_CASE("a trial run reads its own count changes and leaves self, shared and t
     ScriptRun(commitContext).start(ScriptTable::Shared);
     ScriptRun(commitContext).start(ScriptTable::Traversal);
 
-    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == 2);
+    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == NodeInfo::Id { 2 });
 
     ScriptRun(commitContext).call(program->mainRef, {});
 
@@ -275,7 +283,7 @@ TEST_CASE("a trial run reads its own count changes and leaves self, shared and t
     CHECK(host.played.front().pitch == 0);
     CHECK(host.played.front().duration == 0);
     CHECK(host.played.front().velocity == 0);
-    CHECK(fixture.nodeState.get(NodeStateSlot::Count, 1) == 0);
+    CHECK(fixture.nodeState.get(NodeStateSlot::Count, NodeInfo::Id { 1 }) == 0);
 }
 
 TEST_CASE("a trial run leaves the tables inside self and shared as they were, and two names for one table stay one table", "[script]")
@@ -310,7 +318,7 @@ TEST_CASE("a trial run leaves the tables inside self and shared as they were, an
     ScriptRun(commitContext).start(ScriptTable::Shared);
     ScriptRun(commitContext).start(ScriptTable::Traversal);
 
-    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == 2);
+    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == NodeInfo::Id { 2 });
 
     ScriptRun(commitContext).call(program->mainRef, {});
 
@@ -338,13 +346,15 @@ TEST_CASE("a look-ahead that spends a child's trigger count no longer finds that
 
     const ScriptRunContext trialContext = fixture.context(*program, ScriptWrites::Trial, nullptr);
 
-    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == -1);
-    CHECK(fixture.nodeState.get(NodeStateSlot::Trigger, 2) == 0);
+    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == std::nullopt);
+    CHECK(fixture.nodeState.get(NodeStateSlot::Trigger, NodeInfo::Id { 2 }) == 0);
 }
 
 TEST_CASE("a trial run that changes more counts than its log holds faults, and a committed run does not", "[script]")
 {
     constexpr int chainLength = 100;
+
+    constexpr NodeInfo::Id lastNodeId { chainLength };
 
     const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(
         "function Traversal.advance(self, numSteps)\n"
@@ -365,8 +375,8 @@ TEST_CASE("a trial run that changes more counts than its log holds faults, and a
     for (int id = 1; id <= chainLength; ++id) {
         GraphSnapshot::Node node;
 
-        node.nodeID   = id;
-        node.parentId = id - 1;
+        node.nodeID   = NodeInfo::Id { id };
+        node.parentId = NodeInfo::Id { id - 1 };
 
         chain.sortedById.push_back(std::make_shared<const GraphSnapshot::Node>(node));
     }
@@ -376,13 +386,13 @@ TEST_CASE("a trial run that changes more counts than its log holds faults, and a
     ScriptRunContext trialContext  = fixture.context(*program, ScriptWrites::Trial, nullptr);
     ScriptRunContext commitContext = fixture.context(*program, ScriptWrites::Commit, nullptr);
 
-    trialContext.currentNodeId  = chainLength;
-    commitContext.currentNodeId = chainLength;
+    trialContext.currentNodeId  = lastNodeId;
+    commitContext.currentNodeId = lastNodeId;
 
-    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == -1);
-    CHECK(ScriptRun(commitContext).call(program->advanceRef, arguments) == chainLength);
-    CHECK(fixture.nodeState.get(NodeStateSlot::Count, 1) == 1);
-    CHECK(fixture.nodeState.get(NodeStateSlot::Count, chainLength) == 1);
+    CHECK(ScriptRun(trialContext).call(program->advanceRef, arguments) == std::nullopt);
+    CHECK(ScriptRun(commitContext).call(program->advanceRef, arguments) == lastNodeId);
+    CHECK(fixture.nodeState.get(NodeStateSlot::Count, NodeInfo::Id { 1 }) == 1);
+    CHECK(fixture.nodeState.get(NodeStateSlot::Count, lastNodeId) == 1);
 }
 
 TEST_CASE("a script cannot set a global while it plays", "[script]")
@@ -429,7 +439,7 @@ TEST_CASE("a run the host starts while main runs keeps its own tables, and main'
 
     REQUIRE(host.played.size() == 1);
 
-    CHECK(host.played.front().nodeId == 2);
+    CHECK(host.played.front().nodeId == NodeInfo::Id { 2 });
     CHECK(host.played.front().pitch == 1);
     CHECK(host.played.front().duration == 2);
     CHECK(host.played.front().velocity == 2);

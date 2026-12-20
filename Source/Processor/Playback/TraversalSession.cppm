@@ -89,7 +89,7 @@ private:
 
     bool restoreCheckpoint(const DispatchContext& context, double targetSamples) noexcept [[clang::nonblocking]];
 
-    static int homeRootId(const TraversalPool::Instance& instance) noexcept [[clang::nonblocking]];
+    static NodeInfo::Id homeRootId(const TraversalPool::Instance& instance) noexcept [[clang::nonblocking]];
 
     friend class PlaybackEngine;
 
@@ -129,9 +129,9 @@ private:
     static constexpr int maxPreviewTraversals    = 16;
     static constexpr int previewRunIdBase        = 1 << 24;
 
-    BoundedList<int> activeRootIdScratch { scratchCapacity };
-    BoundedList<int> restartRootScratch  { scratchCapacity };
-    BoundedList<int> removedRunIdScratch { maxConcurrentTraversals };
+    BoundedList<NodeInfo::Id> activeRootIdScratch { scratchCapacity };
+    BoundedList<NodeInfo::Id> restartRootScratch  { scratchCapacity };
+    BoundedList<int>          removedRunIdScratch { maxConcurrentTraversals };
 
     static constexpr int replayMidiCapacityBytes = 65536;
 

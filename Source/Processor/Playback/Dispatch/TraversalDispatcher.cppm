@@ -33,7 +33,8 @@ public:
     void pushNote         (const GraphSnapshot::Node& node, int runId, const DispatchContext& context, double sample, bool isPrimaryRepeat = false) noexcept [[clang::nonblocking]];
     void handleExpiredNote(const NoteScheduler::ActiveNote& expiredNote, double expiryTime, const DispatchContext& context)                         noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] TraversalPool::Instance* prepareTraversal(int runId, int rootId, int startNodeId, const TraversalInfo::Settings& traversal, const DispatchContext& context) noexcept [[clang::nonblocking]];
+    [[nodiscard]] TraversalPool::Instance* prepareTraversal(int runId, NodeInfo::Id rootId, NodeInfo::Id startNodeId, const TraversalInfo::Settings& traversal,
+                                                            const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     FlagScheduler flagScheduler;
 

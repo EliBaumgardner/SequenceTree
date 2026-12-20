@@ -14,7 +14,7 @@ void FlagScheduler::dispatchFlags(const GraphSnapshot::Node& node, const Travers
                                   const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     for (const GraphSnapshot::Connection& connection : node.connections) {
-        const int childId = connection.childId;
+        const NodeInfo::Id childId = connection.childId;
 
         const GraphSnapshot::Node* childNode = context.nodes.find(childId);
 
@@ -44,7 +44,7 @@ void FlagScheduler::dispatchFlags(const GraphSnapshot::Node& node, const Travers
             continue;
         }
 
-        const double delayMs = connection.duration;
+        const double delayMs = connection.duration.value_or(0.0);
 
         if (delayMs <= 0) {
             startFlagTraversal(flagNode, hostKey, timing.sample, context);
@@ -186,14 +186,18 @@ void FlagScheduler::startFlagTraversal(const GraphSnapshot::Node& flagNode, cons
 
     const GraphSnapshot::Node& startNode = *startEntry;
 
-    const int rootId = startNode.graphID;
+    const NodeInfo::Id rootId = startNode.graphID;
 
-    int runId = context.traversalMap.findRunFor(rootId, spawnKey);
+    const std::optional<int> existingRunId = context.traversalMap.findRunFor(rootId, spawnKey);
 
-    if (runId == -1) {
+    int runId = 0;
+
+    if (! existingRunId.has_value()) {
         runId = context.traversalMap.nextRunId();
     }
     else {
+        runId = *existingRunId;
+
         const TraversalPool::Instance* const existingInstance = context.traversalMap.find(runId);
 
         if (existingInstance != nullptr && existingInstance->logic.shouldTraverse()) {

@@ -11,7 +11,7 @@ TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
     heldOnSecondCount.switchCountLimit = 3;
 
     const GraphSnapshot::NodeMap countGap = makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2, 3 }),
         heldOnSecondCount,
         makeNode(3, 1, NodeInfo::Kind::Node,     3, {})
     });
@@ -23,20 +23,20 @@ TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
 
         TraversalLogic logic;
 
-        std::vector<int> peekedTargets;
-        std::vector<int> enteredTargets;
+        VisitedIds peekedTargets;
+        VisitedIds enteredTargets;
 
         logic.childSelector.nodeState.bind(rows, 0);
 
-        logic.reset(1, TraversalInfo::Settings {});
-        logic.begin(nodes, 1, 0);
+        logic.reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
+        logic.begin(nodes, NodeInfo::Id { 1 }, 0);
 
         for (int step = 0; step < steps; ++step) {
             const GraphSnapshot::Node* const peeked = logic.peekNextTarget(nodes);
 
             const TraversalLogic::StepResult result = logic.handleNodeEvent(nodes);
 
-            int peekedId = -1;
+            std::optional<NodeInfo::Id> peekedId;
 
             if (result.kind != TraversalLogic::StepResult::Kind::Advanced) {
                 continue;
@@ -46,8 +46,8 @@ TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
                 peekedId = peeked->nodeID;
             }
 
-            peekedTargets.push_back(peekedId);
-            enteredTargets.push_back(result.enteredId);
+            peekedTargets.push_back(visitedId(peekedId));
+            enteredTargets.push_back(visitedId(result.enteredId));
         }
 
         CHECK(peekedTargets == enteredTargets);
@@ -63,13 +63,13 @@ TEST_CASE("peeking at the next target leaves the walk unchanged", "[traversal]")
     heldOnTie        .switchCountLimit = 3;
 
     const GraphSnapshot::NodeMap countGap = makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2, 3 }),
         heldOnSecondCount,
         makeNode(3, 1, NodeInfo::Kind::Node,     3, {})
     });
 
     const GraphSnapshot::NodeMap tiedLimits = makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2, 3 }),
         heldOnTie,
         makeNode(3, 1, NodeInfo::Kind::Node,     1, {})
     });
@@ -83,25 +83,25 @@ TEST_CASE("peeking at the next target leaves the walk unchanged", "[traversal]")
         TraversalLogic stepped;
         TraversalLogic peeked;
 
-        std::vector<int> steppedWalk;
-        std::vector<int> peekedWalk;
+        VisitedIds steppedWalk;
+        VisitedIds peekedWalk;
 
         int owner = 0;
 
         for (TraversalLogic* logic : { &stepped, &peeked }) {
             logic->childSelector.nodeState.bind(rows, owner++);
 
-            logic->reset(1, TraversalInfo::Settings {});
-            logic->begin(nodes, 1, 0);
+            logic->reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
+            logic->begin(nodes, NodeInfo::Id { 1 }, 0);
         }
 
         for (int step = 0; step < steps; ++step) {
             peeked.peekNextTarget(nodes);
 
-            steppedWalk.push_back(stepped.handleNodeEvent(nodes).enteredId);
-            steppedWalk.push_back(stepped.childSelector.nodeState.get(NodeStateSlot::Count, 1));
-            peekedWalk .push_back(peeked.handleNodeEvent(nodes).enteredId);
-            peekedWalk .push_back(peeked.childSelector.nodeState.get(NodeStateSlot::Count, 1));
+            steppedWalk.push_back(visitedId(stepped.handleNodeEvent(nodes).enteredId));
+            steppedWalk.push_back(stepped.childSelector.nodeState.get(NodeStateSlot::Count, NodeInfo::Id { 1 }));
+            peekedWalk.push_back(visitedId(peeked.handleNodeEvent(nodes).enteredId));
+            peekedWalk .push_back(peeked.childSelector.nodeState.get(NodeStateSlot::Count, NodeInfo::Id { 1 }));
         }
 
         CHECK(peekedWalk == steppedWalk);

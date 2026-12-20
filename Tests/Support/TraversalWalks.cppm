@@ -14,6 +14,10 @@ export constexpr int maxPreviewSteps = 64;
 
 export extern const char* const countingAdvanceSource;
 
-export std::vector<int> walkPrimary  (const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script = nullptr);
-export std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, ScriptProgram* script = nullptr);
-export std::vector<int> walkPreview  (const GraphSnapshot::NodeMap& nodes, int startId, int alternativeId, int visitCount);
+export using VisitedIds = std::vector<std::optional<int>>;
+
+export std::optional<int> visitedId(std::optional<NodeInfo::Id> nodeId);
+
+export VisitedIds walkPrimary  (const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script = nullptr);
+export VisitedIds walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, ScriptProgram* script = nullptr);
+export VisitedIds walkPreview  (const GraphSnapshot::NodeMap& nodes, int startId, std::optional<int> alternativeId, int visitCount);

@@ -8,7 +8,7 @@ import std;
 
 TEST_CASE("a note that finds every note slot taken raises the dropped-notes warning", "[playback]")
 {
-    constexpr int playedNodeId = 1;
+    constexpr NodeInfo::Id playedNodeId { 1 };
 
     constexpr double sampleRate = 48000.0;
 
@@ -71,7 +71,7 @@ TEST_CASE("a walk whose next note finds every note slot taken ends instead of wa
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = nodes.find(NodeInfo::Id { rootId });
 
     const DispatchContext context { nodes, pool, midi, sampleRate };
 
@@ -80,11 +80,11 @@ TEST_CASE("a walk whose next note finds every note slot taken ends instead of wa
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+    TraversalPool::Instance* const walk = pool.acquire(runId, rootNode->nodeID, rootNode->traversals.front());
 
     REQUIRE(walk != nullptr);
 
-    walk->logic.begin(nodes, rootId, rootNode->graphLoopLimit);
+    walk->logic.begin(nodes, rootNode->nodeID, rootNode->graphLoopLimit);
 
     const std::size_t noteSlots = eventManager.scheduler.activeNotes.capacity();
 
@@ -174,7 +174,7 @@ TEST_CASE("a block with more notes due than it may work through plays the rest a
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = nodes.find(NodeInfo::Id { rootId });
 
     const DispatchContext firstBlock  { nodes, pool, firstBlockMidi, oneSampleNoteRate };
     const DispatchContext secondBlock { nodes, pool, secondBlockMidi, oneSampleNoteRate };
@@ -184,11 +184,11 @@ TEST_CASE("a block with more notes due than it may work through plays the rest a
 
     processor.prepareToPlay(sampleRate, lateBlock);
 
-    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+    TraversalPool::Instance* const walk = pool.acquire(runId, rootNode->nodeID, rootNode->traversals.front());
 
     REQUIRE(walk != nullptr);
 
-    walk->logic.begin(nodes, rootId, rootNode->graphLoopLimit);
+    walk->logic.begin(nodes, rootNode->nodeID, rootNode->graphLoopLimit);
 
     budget.eventsDeferred = false;
 
@@ -232,7 +232,7 @@ TEST_CASE("a block whose notes due fill exactly the passes it may make raises no
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
+    const GraphSnapshot::Node* const rootNode = nodes.find(NodeInfo::Id { rootId });
 
     const DispatchContext context { nodes, pool, midi, oneSampleNoteRate };
 
@@ -241,11 +241,11 @@ TEST_CASE("a block whose notes due fill exactly the passes it may make raises no
 
     processor.prepareToPlay(sampleRate, fullBlock);
 
-    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
+    TraversalPool::Instance* const walk = pool.acquire(runId, rootNode->nodeID, rootNode->traversals.front());
 
     REQUIRE(walk != nullptr);
 
-    walk->logic.begin(nodes, rootId, rootNode->graphLoopLimit);
+    walk->logic.begin(nodes, rootNode->nodeID, rootNode->graphLoopLimit);
 
     budget.eventsDeferred = false;
 

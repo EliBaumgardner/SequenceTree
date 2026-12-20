@@ -58,9 +58,13 @@ TEST_CASE("a chain built through the graph walks in order and loops", "[graph][t
 
     GraphState& graph = processor.document.graphState;
 
-    const int rootId   = createRoot(graph, 0, 0);
-    const int middleId = createChild(graph, rootId, 100, 0);
-    const int leafId   = createChild(graph, middleId, 200, 0);
+    const int storedRootId   = createRoot(graph, 0, 0);
+    const int storedMiddleId = createChild(graph, storedRootId, 100, 0);
+    const int storedLeafId   = createChild(graph, storedMiddleId, 200, 0);
+
+    const NodeInfo::Id rootId   { storedRootId };
+    const NodeInfo::Id middleId { storedMiddleId };
+    const NodeInfo::Id leafId   { storedLeafId };
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
@@ -73,13 +77,13 @@ TEST_CASE("a chain built through the graph walks in order and loops", "[graph][t
     logic.reset(rootId, TraversalInfo::Settings {});
     logic.begin(nodes, rootId, 0);
 
-    std::vector<int> visited { logic.primary.target };
+    std::vector<std::optional<NodeInfo::Id>> visited { logic.primary.target };
 
     for (int step = 0; step < 6; ++step) {
         visited.push_back(logic.handleNodeEvent(nodes).enteredId);
     }
 
-    const std::vector<int> expected { rootId, middleId, leafId, rootId, middleId, leafId, rootId };
+    const std::vector<std::optional<NodeInfo::Id>> expected { rootId, middleId, leafId, rootId, middleId, leafId, rootId };
 
     CHECK(visited == expected);
 }
@@ -90,21 +94,28 @@ TEST_CASE("a modulator chain built through the graph walks like a node chain", "
 
     GraphState& graph = processor.document.graphState;
 
-    const int rootId   = createRoot(graph, 0, 0);
-    const int middleId = createChild(graph, rootId, 100, 0);
-    const int leafId   = createChild(graph, middleId, 200, 0);
+    const int storedRootId   = createRoot(graph, 0, 0);
+    const int storedMiddleId = createChild(graph, storedRootId, 100, 0);
+    const int storedLeafId   = createChild(graph, storedMiddleId, 200, 0);
 
-    const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 200, 25 });
+    const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, storedRootId, NodeInfo::Position { 0, 200, 25 });
 
-    const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int storedModulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-    const juce::ValueTree modulatorMiddle = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 100, 200, 25 });
+    const juce::ValueTree modulatorMiddle = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, storedModulatorRootId, NodeInfo::Position { 100, 200, 25 });
 
-    const int modulatorMiddleId = modulatorMiddle.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int storedModulatorMiddleId = modulatorMiddle.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
-    const juce::ValueTree modulatorLeaf = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, modulatorMiddleId, NodeInfo::Position { 200, 200, 25 });
+    const juce::ValueTree modulatorLeaf = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, storedModulatorMiddleId, NodeInfo::Position { 200, 200, 25 });
 
-    const int modulatorLeafId = modulatorLeaf.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int storedModulatorLeafId = modulatorLeaf.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+
+    const NodeInfo::Id rootId            { storedRootId };
+    const NodeInfo::Id middleId          { storedMiddleId };
+    const NodeInfo::Id leafId            { storedLeafId };
+    const NodeInfo::Id modulatorRootId   { storedModulatorRootId };
+    const NodeInfo::Id modulatorMiddleId { storedModulatorMiddleId };
+    const NodeInfo::Id modulatorLeafId   { storedModulatorLeafId };
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
@@ -120,7 +131,7 @@ TEST_CASE("a modulator chain built through the graph walks like a node chain", "
 
     logic.childSelector.advanceAlternative(nodes, logic.mod.walker, Walk::Modulator, modulatorRootId);
 
-    std::vector<int> visited { logic.mod.walker.target };
+    std::vector<std::optional<NodeInfo::Id>> visited { logic.mod.walker.target };
 
     for (int step = 0; step < 6; ++step) {
         logic.decideNextModulator(nodes);
@@ -132,8 +143,8 @@ TEST_CASE("a modulator chain built through the graph walks like a node chain", "
         visited.push_back(logic.mod.walker.target);
     }
 
-    const std::vector<int> expected { modulatorRootId, modulatorMiddleId, modulatorLeafId,
-                                      modulatorRootId, modulatorMiddleId, modulatorLeafId, modulatorRootId };
+    const std::vector<std::optional<NodeInfo::Id>> expected { modulatorRootId, modulatorMiddleId, modulatorLeafId,
+                                                              modulatorRootId, modulatorMiddleId, modulatorLeafId, modulatorRootId };
 
     CHECK(visited == expected);
     CHECK(nodes.find(middleId) != nullptr);
@@ -151,21 +162,24 @@ TEST_CASE("the published graph starts from its first unlinked root, or its first
     const int firstChildId  = createChild(graph, firstRootId, 100, 0);
     const int secondChildId = createChild(graph, secondRootId, 100, 400);
 
+    const NodeInfo::Id firstRoot  { firstRootId };
+    const NodeInfo::Id secondRoot { secondRootId };
+
     REQUIRE(firstRootId < secondRootId);
 
-    CHECK(rebuildAndPublish(processor).startRootId == firstRootId);
+    CHECK(rebuildAndPublish(processor).startRootId == firstRoot);
 
     graph.connectNodes(firstChildId, secondRootId, nullptr);
 
-    CHECK(rebuildAndPublish(processor).startRootId == firstRootId);
+    CHECK(rebuildAndPublish(processor).startRootId == firstRoot);
 
     graph.connectNodes(secondChildId, firstRootId, nullptr);
 
-    CHECK(rebuildAndPublish(processor).startRootId == firstRootId);
+    CHECK(rebuildAndPublish(processor).startRootId == firstRoot);
 
     graph.disconnectNodes(firstChildId, secondRootId, nullptr);
 
-    CHECK(rebuildAndPublish(processor).startRootId == secondRootId);
+    CHECK(rebuildAndPublish(processor).startRootId == secondRoot);
 }
 
 TEST_CASE("a child still reachable from a different tree keeps receiving pitch edits", "[graph]")
@@ -193,7 +207,7 @@ TEST_CASE("a child still reachable from a different tree keeps receiving pitch e
 
     processor.rtGraphBuilder.handleAsyncUpdate();
 
-    const auto* published = processor.snapshots.getPublished()->globalNodes->find(child);
+    const auto* published = processor.snapshots.getPublished()->globalNodes->find(NodeInfo::Id { child });
 
     REQUIRE(published != nullptr);
     REQUIRE_FALSE(published->notes.empty());
@@ -218,12 +232,12 @@ TEST_CASE("a cross root arrow keeps each root's nodes in the published graph onc
 
     const GraphSnapshot::NodeMap& published = rebuildAndPublish(processor);
 
-    const GraphSnapshot::Connection* const crossRootConnection = published.find(firstChildId)->findConnection(secondRootId);
+    const GraphSnapshot::Connection* const crossRootConnection = published.find(NodeInfo::Id { firstChildId })->findConnection(NodeInfo::Id { secondRootId });
 
     REQUIRE(crossRootConnection != nullptr);
 
     CHECK(std::ranges::adjacent_find(published.sortedById, sameNodeId) == published.sortedById.end());
-    CHECK(published.find(secondChildId) != nullptr);
+    CHECK(published.find(NodeInfo::Id { secondChildId }) != nullptr);
     CHECK(crossRootConnection->isCrossRoot);
 }
 
@@ -232,19 +246,23 @@ TEST_CASE("a restored graph indexes, numbers and walks like the one it was saved
     SequenceTreeAudioProcessor original;
     SequenceTreeAudioProcessor restored;
 
-    std::vector<std::vector<int>> walks;
+    std::vector<std::vector<std::optional<NodeInfo::Id>>> walks;
 
-    const int rootId   = createRoot(original.document.graphState, 0, 0);
-    const int everyId  = createChild(original.document.graphState, rootId, 100, 0);
-    const int secondId = createChild(original.document.graphState, rootId, 100, 100);
+    const int storedRootId   = createRoot(original.document.graphState, 0, 0);
+    const int storedEveryId  = createChild(original.document.graphState, storedRootId, 100, 0);
+    const int storedSecondId = createChild(original.document.graphState, storedRootId, 100, 100);
 
-    original.document.graphState.getNode(secondId).setProperty(ValueTreeIdentifiers::CountLimit, 2, nullptr);
+    const NodeInfo::Id rootId   { storedRootId };
+    const NodeInfo::Id everyId  { storedEveryId };
+    const NodeInfo::Id secondId { storedSecondId };
+
+    original.document.graphState.getNode(storedSecondId).setProperty(ValueTreeIdentifiers::CountLimit, 2, nullptr);
 
     restored.document.graphState.replaceState(original.document.graphState.nodeMap, original.document.graphState.traversals.map);
 
     CHECK(restored.document.graphState.allocateNodeId() == original.document.graphState.allocateNodeId());
     CHECK(restored.document.graphState.parentIdsOf      == original.document.graphState.parentIdsOf);
-    CHECK(restored.document.graphState.getNode(everyId).isValid());
+    CHECK(restored.document.graphState.getNode(storedEveryId).isValid());
 
     for (SequenceTreeAudioProcessor* processor : { &original, &restored }) {
         const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(*processor);
@@ -258,7 +276,7 @@ TEST_CASE("a restored graph indexes, numbers and walks like the one it was saved
         logic.reset(rootId, TraversalInfo::Settings {});
         logic.begin(nodes, rootId, 0);
 
-        std::vector<int> visited { logic.primary.target };
+        std::vector<std::optional<NodeInfo::Id>> visited { logic.primary.target };
 
         for (int step = 0; step < 8; ++step) {
             visited.push_back(logic.handleNodeEvent(nodes).enteredId);
@@ -267,7 +285,7 @@ TEST_CASE("a restored graph indexes, numbers and walks like the one it was saved
         walks.push_back(visited);
     }
 
-    const std::vector<int> expected { rootId, everyId, rootId, secondId, rootId, everyId, rootId, secondId, rootId };
+    const std::vector<std::optional<NodeInfo::Id>> expected { rootId, everyId, rootId, secondId, rootId, everyId, rootId, secondId, rootId };
 
     CHECK(walks[0] == expected);
     CHECK(walks[1] == expected);

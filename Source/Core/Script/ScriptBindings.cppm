@@ -6,6 +6,7 @@ module SequenceTree.Core:ScriptBindings;
 
 import std;
 
+import :NodeInfo;
 import :ScriptProgram;
 
 /*
@@ -21,8 +22,9 @@ namespace ScriptBindings
 {
     bool install(ScriptProgram& program);
 
-    void pushNode (lua_State* state, int nodeId) noexcept;
-    int  nodeIdAt (lua_State* state, int index)  noexcept;
+    void pushNode(lua_State* state, std::optional<NodeInfo::Id> nodeId) noexcept;
+
+    std::optional<NodeInfo::Id> nodeIdAt(lua_State* state, int index) noexcept;
 
     constexpr int nodeTag = 1;
 }

@@ -42,7 +42,7 @@ private:
     bool wasChordMember      (const juce::ValueTree& source) const;
     bool hasParentOutsideCopy(int nodeId) const;
 
-    int chooseComponentHead(const PasteLayout& layout, const std::set<int>& component) const;
+    std::optional<int> chooseComponentHead(const PasteLayout& layout, const std::set<int>& component) const;
 
     PasteLayout buildPasteLayout() const;
 

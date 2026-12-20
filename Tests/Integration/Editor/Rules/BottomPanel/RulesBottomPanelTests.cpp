@@ -22,8 +22,9 @@ static const char* const printingRule = "local Walk = {}\n"
 static BridgeCommands::ConsoleCommand printedLine(AudioUIBridge& bridge, std::string_view text, std::uint64_t generation, std::uint64_t sequence)
 {
     const int runId      = 3;
-    const int nodeId     = 1;
     const int textLength = static_cast<int>(text.size());
+
+    const NodeInfo::Id nodeId { 1 };
 
     BridgeCommands::ConsoleCommand command { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Line, generation, runId, 0, nodeId };
 
@@ -595,12 +596,11 @@ TEST_CASE("a rule that stops compiling is noted in the Console once for each cha
 
 TEST_CASE("a print from a script that no walk is stepping is labelled script in the Console", "[editor][rules][bottompanel][console]")
 {
-    const int noRun = -1;
     const int pitch = 60;
 
     ScriptConsolePane consolePane;
 
-    const BridgeCommands::ConsoleCommand line { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Line, 0, noRun, 0, 1 };
+    const BridgeCommands::ConsoleCommand line { BridgeCommands::ConsoleKind::Print, ScriptPrintKind::Line, 0, std::nullopt, 0, NodeInfo::Id { 1 } };
 
     consolePane.addCommand(line, juce::String(pitch));
 

@@ -9,12 +9,12 @@ ScriptReporter::ScriptReporter(AudioUIBridge& audioBridge)
 {
 }
 
-int ScriptReporter::advance(int) noexcept [[clang::nonblocking]]
+AdvanceResult ScriptReporter::advance(int) noexcept [[clang::nonblocking]]
 {
-    return cannotAdvance;
+    return AdvanceRefused {};
 }
 
-double ScriptReporter::noteDuration(int) noexcept [[clang::nonblocking]]
+double ScriptReporter::noteDuration(NodeInfo::Id) noexcept [[clang::nonblocking]]
 {
     return 0;
 }

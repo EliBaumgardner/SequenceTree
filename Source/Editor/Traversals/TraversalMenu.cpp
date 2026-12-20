@@ -238,7 +238,7 @@ void TraversalMenu::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree& chi
 
 void TraversalMenu::populateTraversalItems(const juce::ValueTree& traversalMap)
 {
-    int firstTraversalId = -1;
+    std::optional<int> firstTraversalId;
 
     for (int traversalIndex = 0; traversalIndex < traversalMap.getNumChildren(); ++traversalIndex) {
         const juce::ValueTree traversalData = traversalMap.getChild(traversalIndex);
@@ -253,13 +253,13 @@ void TraversalMenu::populateTraversalItems(const juce::ValueTree& traversalMap)
 
         displayMenu.addItem(traversalId, "Traversal " + juce::String(traversalId));
 
-        if (firstTraversalId == -1) {
+        if (! firstTraversalId.has_value()) {
             firstTraversalId = traversalId;
         }
     }
 
-    if (firstTraversalId != -1) {
-        selectTraversal(firstTraversalId);
+    if (firstTraversalId.has_value()) {
+        selectTraversal(*firstTraversalId);
     }
 }
 

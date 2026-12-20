@@ -1,6 +1,7 @@
 export module SequenceTree.Processor:TraversalRuleState;
 
 import SequenceTree.Libraries;
+import std;
 
 /*
     TraversalRuleState stores the patch's Luau rules and their folder hierarchy.
@@ -27,8 +28,8 @@ public:
     void setRuleName  (int ruleId, const juce::String& name, juce::UndoManager* undoManager);
     void setFolderName(int folderId, const juce::String& name, juce::UndoManager* undoManager);
 
-    void moveRule  (int ruleId, int folderId, int beforeRuleId, juce::UndoManager* undoManager);
-    void moveFolder(int folderId, int parentFolderId, int beforeFolderId, juce::UndoManager* undoManager);
+    void moveRule  (int ruleId, int folderId, std::optional<int> beforeRuleId, juce::UndoManager* undoManager);
+    void moveFolder(int folderId, int parentFolderId, std::optional<int> beforeFolderId, juce::UndoManager* undoManager);
 
     void ensureDefaultRule ();
     void replaceState(const juce::ValueTree& restoredRules, const juce::ValueTree& restoredFolders);

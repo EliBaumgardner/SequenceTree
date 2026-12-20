@@ -17,10 +17,10 @@ void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchC
     const NoteScheduler::NoteTiming chordTiming { .runId = dispatch.runId, .duration = dispatch.soundingDuration, .sample = dispatch.sample,
                                                   .tempoMultiplier = dispatch.tempoMultiplier };
 
-    auto scheduleChordMember = [&](int childId, int chainCount) noexcept [[clang::nonblocking]] {
+    auto scheduleChordMember = [&](std::optional<NodeInfo::Id> childId, int chainCount) noexcept [[clang::nonblocking]] {
         NoteScheduler::NoteVoicing chordVoicing;
 
-        if (!markChordVisited(childId)) {
+        if (! childId.has_value() || !markChordVisited(*childId)) {
             return;
         }
 
@@ -84,11 +84,11 @@ void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchC
     }
 }
 
-bool ChordScheduler::markChordVisited(int nodeId) noexcept [[clang::nonblocking]]
+bool ChordScheduler::markChordVisited(NodeInfo::Id nodeId) noexcept [[clang::nonblocking]]
 {
-    if (chordVisits.contains(nodeId)) {
+    if (chordVisits.find(nodeId).has_value()) {
         return false;
     }
 
-    return chordVisits.claim(nodeId) >= 0;
+    return chordVisits.claim(nodeId).has_value();
 }

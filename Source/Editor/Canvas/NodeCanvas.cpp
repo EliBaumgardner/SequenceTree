@@ -364,7 +364,7 @@ void NodeCanvas::clearHighlights()
 {
     for (auto& [nodeId, node] : nodeManager.all()) {
         if (node != nullptr) {
-            static_cast<Node*>(node.get())->setHighlightVisual(-1, false, juce::Colours::white);
+            static_cast<Node*>(node.get())->setHighlightVisual(std::nullopt, false, juce::Colours::white);
         }
     }
 }

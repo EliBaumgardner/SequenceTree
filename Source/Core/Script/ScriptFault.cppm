@@ -2,6 +2,8 @@ export module SequenceTree.Core:ScriptFault;
 
 import std;
 
+import :NodeInfo;
+
 /*
     ScriptFault records why a traversal script stopped and which functions and source lines led to
     the error. ScriptRun fills this fixed-size record on the audio thread so ScriptReporter can
@@ -48,6 +50,7 @@ export struct ScriptFault
     std::array<ScriptFaultFrame, maxFrames> frames {};
     std::array<char, messageCapacity>       message {};
 
+    std::optional<NodeInfo::Id> nodeId {};
+
     int frameCount = 0;
-    int nodeId     = -1;
 };

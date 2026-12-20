@@ -86,7 +86,6 @@ public:
 
     static constexpr int tickMs       = 100;
     static constexpr int rootFolderId = 0;
-    static constexpr int lastPosition = -1;
 
     static constexpr const char* rulesFolderName   = "rules";
     static constexpr const char* reportsFolderName = ".sequencetree";

@@ -2,54 +2,56 @@ module SequenceTree.Core;
 
 import std;
 
-void ModulatorWalk::activate(int rootId, int hostId)
+void ModulatorWalk::activate(NodeInfo::Id rootId, NodeInfo::Id hostId)
 {
     gate.activeRootId = rootId;
     gate.hostId       = hostId;
     gate.repeatCount  = 0;
 
-    walker            = { .target = rootId };
-    decidedTarget     = -1;
-    decidedRestart    = false;
+    walker         = { .target = rootId };
+    decidedRestart = false;
+
+    decidedTarget.reset();
 }
 
 void ModulatorWalk::deactivate()
 {
-    gate           = {};
-    walker         = {};
-    decidedTarget  = -1;
+    gate   = {};
+    walker = {};
+
+    decidedTarget.reset();
 
     decidedRestart = false;
 }
 
-void ModulatorWalk::decide(const GraphSnapshot::NodeMap& nodes, ChildSelector& selector, TraversalMode mode, std::optional<int> scriptChoice) noexcept [[clang::nonblocking]]
+void ModulatorWalk::decide(const GraphSnapshot::NodeMap& nodes, ChildSelector& selector, TraversalMode mode, std::optional<ScriptChoice> scriptChoice) noexcept [[clang::nonblocking]]
 {
-    int chosen = -1;
+    std::optional<NodeInfo::Id> chosen;
 
     decidedRestart = false;
 
     if (scriptChoice.has_value()) {
-        if (nodes.find(*scriptChoice) != nullptr) {
-            chosen = *scriptChoice;
+        if (nodes.find(scriptChoice->nodeId) != nullptr) {
+            chosen = scriptChoice->nodeId;
         }
     }
     else {
         chosen = selector.chooseChild(nodes, walker, NodeStateSlot::ModulatorCount, &ChildSelector::isModulatorChild);
     }
 
-    if (chosen == -1) {
+    if (! chosen.has_value()) {
         decidedRestart = true;
         decidedTarget  = gate.activeRootId;
 
-        const int subRootTarget = selector.advanceSubRoot(nodes, walker);
+        const std::optional<NodeInfo::Id> subRootTarget = selector.advanceSubRoot(nodes, walker);
 
-        if (subRootTarget != -1) {
+        if (subRootTarget.has_value()) {
             decidedTarget = subRootTarget;
         }
 
         const GraphSnapshot::Node* const restartNode = nodes.find(decidedTarget);
 
-        if (restartNode != nullptr && restartNode->encapsulationEntryId == decidedTarget) {
+        if (restartNode != nullptr && restartNode->encapsulationEntryId == restartNode->nodeID) {
             selector.armSubLoop(walker, *restartNode, mode);
         }
 
@@ -68,18 +70,19 @@ void ModulatorWalk::decide(const GraphSnapshot::NodeMap& nodes, ChildSelector& s
 ModulatorWalk::Change ModulatorWalk::followMainWalk(const GraphSnapshot::NodeMap& nodes, ChildSelector& selector, const GraphSnapshot::Node& enteredNode,
                                                     bool isPrimaryRepeat) noexcept [[clang::nonblocking]]
 {
-    const int triggeredRootId = findActiveModulatorRoot(nodes, selector, enteredNode.nodeID);
+    const std::optional<NodeInfo::Id> triggeredRootId = findActiveModulatorRoot(nodes, selector, enteredNode.nodeID);
 
     const bool isHost       = enteredNode.nodeID == gate.hostId;
     const bool isDescendant = isDescendantOf(nodes, enteredNode.nodeID, gate.hostId);
 
     bool advancesOnHost = false;
 
-    int repeatSourceId       = walker.target;
+    std::optional<NodeInfo::Id> repeatSourceId = walker.target;
+
     int modulatorRepeatValue = 1;
 
-    if (triggeredRootId != -1) {
-        activate(triggeredRootId, enteredNode.nodeID);
+    if (triggeredRootId.has_value()) {
+        activate(*triggeredRootId, enteredNode.nodeID);
 
         selector.advanceAlternative(nodes, walker, Walk::Modulator, walker.target);
 
@@ -97,7 +100,7 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const GraphSnapshot::NodeMap
     }
 
     if (isHost) {
-        const GraphSnapshot::Connection* const modRootConnection = enteredNode.findConnection(gate.activeRootId);
+        const GraphSnapshot::Connection* const modRootConnection = enteredNode.findConnection(*gate.activeRootId);
 
         if (modRootConnection != nullptr && ! modRootConnection->isSynced) {
             advancesOnHost = true;
@@ -108,7 +111,7 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const GraphSnapshot::NodeMap
         return Change::None;
     }
 
-    if (walker.alternativeTarget != -1) {
+    if (walker.alternativeTarget.has_value()) {
         repeatSourceId = walker.alternativeTarget;
     }
 
@@ -122,7 +125,7 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const GraphSnapshot::NodeMap
         return Change::None;
     }
 
-    const bool advances  = decidedTarget != -1;
+    const bool advances  = decidedTarget.has_value();
     const bool restarted = step();
 
     if (advances) {
@@ -140,12 +143,13 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const GraphSnapshot::NodeMap
     return Change::None;
 }
 
-int ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const noexcept [[clang::nonblocking]]
+std::optional<NodeInfo::Id> ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector,
+                                                                   NodeInfo::Id regularNodeId) const noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Node* const hostNode = nodes.find(regularNodeId);
 
     if (hostNode == nullptr) {
-        return -1;
+        return std::nullopt;
     }
 
     const GraphSnapshot::Node& host = *hostNode;
@@ -168,7 +172,7 @@ int ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, 
     }
 
     if (! weightedPick.draw(randomValue)) {
-        return -1;
+        return std::nullopt;
     }
 
     for (const GraphSnapshot::Connection& connection : host.connections) {
@@ -186,7 +190,7 @@ int ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, 
     }
 
     if (chosenRoot == nullptr) {
-        return -1;
+        return std::nullopt;
     }
 
     const GraphSnapshot::Connection* const modRootConnection = host.findConnection(chosenRoot->nodeID);
@@ -194,7 +198,7 @@ int ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, 
     const bool alreadyWalking = gate.activeRootId == chosenRoot->nodeID && gate.hostId == regularNodeId;
 
     if (modRootConnection != nullptr && ! modRootConnection->isSynced && alreadyWalking) {
-        return -1;
+        return std::nullopt;
     }
 
     return chosenRoot->nodeID;
@@ -202,14 +206,14 @@ int ModulatorWalk::findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, 
 
 bool ModulatorWalk::isActive() const noexcept [[clang::nonblocking]]
 {
-    return gate.activeRootId != -1;
+    return gate.activeRootId.has_value();
 }
 
 bool ModulatorWalk::step()
 {
     const bool restarted = decidedRestart;
 
-    if (decidedTarget == -1) {
+    if (! decidedTarget.has_value()) {
         return false;
     }
 
@@ -217,7 +221,8 @@ bool ModulatorWalk::step()
     walker.alternativeLast = walker.alternativeTarget;
     walker.target          = decidedTarget;
 
-    decidedTarget  = -1;
+    decidedTarget.reset();
+
     decidedRestart = false;
 
     return restarted;
@@ -266,23 +271,24 @@ const GraphSnapshot::Node* ModulatorWalk::eligibleModulatorRoot(const GraphSnaps
     return childNode;
 }
 
-bool ModulatorWalk::isDescendantOf(const GraphSnapshot::NodeMap& nodes, int nodeId, int ancestorId)
+bool ModulatorWalk::isDescendantOf(const GraphSnapshot::NodeMap& nodes, NodeInfo::Id nodeId, std::optional<NodeInfo::Id> ancestorId)
 {
-    int current = nodeId;
-    int guard   = 0;
+    std::optional<NodeInfo::Id> current = nodeId;
 
-    if (ancestorId == -1 || nodeId == ancestorId) {
+    int guard = 0;
+
+    if (! ancestorId.has_value() || nodeId == *ancestorId) {
         return false;
     }
 
-    while (current != 0 && guard++ < maximumAncestorSteps) {
+    while (current.has_value() && guard++ < maximumAncestorSteps) {
         const GraphSnapshot::Node* const currentNode = nodes.find(current);
 
         if (currentNode == nullptr) {
             return false;
         }
 
-        const int parent = currentNode->parentId;
+        const std::optional<NodeInfo::Id> parent = currentNode->parentId;
 
         if (parent == ancestorId) {
             return true;

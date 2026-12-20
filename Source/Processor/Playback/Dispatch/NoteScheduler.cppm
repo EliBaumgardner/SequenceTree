@@ -88,8 +88,9 @@ public:
         NoteRole  role          = NoteRole::Stepping;
         NodeInfo::Kind nodeType = NodeInfo::Kind::Node;
 
-        int runId  = 0;
-        int nodeId = 0;
+        int runId = 0;
+
+        NodeInfo::Id nodeId {};
 
         double remainingSamples = 0.0;
 
@@ -103,10 +104,11 @@ public:
 
     struct NoteVoicing
     {
-        int channel          = -1;
-        int transpose        =  0;
-        int pitchOverride    = -1;
-        int velocityOverride = -1;
+        int channel   = -1;
+        int transpose =  0;
+
+        std::optional<int> pitchOverride {};
+        std::optional<int> velocityOverride {};
 
         double velocityMultiplier = 1.0;
 

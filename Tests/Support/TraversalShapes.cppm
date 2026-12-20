@@ -9,7 +9,7 @@ import std;
     connections with modulator nodes so a test can compare the two walks step by step.
 */
 
-export GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds);
+export GraphSnapshot::Node makeNode(int id, std::optional<int> parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds);
 
 export GraphSnapshot::NodeMap makeMap           (const std::vector<GraphSnapshot::Node>& nodes);
 export GraphSnapshot::NodeMap mirrorAsModulators(const GraphSnapshot::NodeMap& tree);

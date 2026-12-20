@@ -32,7 +32,9 @@ bool NotePreviewGestures::respondToToolMouse(const juce::MouseEvent& event, Mous
         return false;
     }
 
-    traversalSession.previewRequests.push({ EditorCommands::Preview::Kind::Start, clickedNode->nodeId, previewCount, settings, repeat });
+    const NodeInfo::Id previewNodeId { clickedNode->nodeId };
+
+    traversalSession.previewRequests.push({ EditorCommands::Preview::Kind::Start, previewNodeId, previewCount, settings, repeat });
 
     return true;
 }

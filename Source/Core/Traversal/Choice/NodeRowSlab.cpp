@@ -12,13 +12,14 @@ NodeRowSlab::NodeRowSlab(int capacity)
 
     const std::size_t rowTotal    = static_cast<std::size_t>(capacity);
     const std::size_t bucketTotal = std::bit_ceil(rowTotal * bucketsPerRow);
-    const std::size_t valueTotal  = rowTotal * slotCount;
+    const std::size_t valueTotal  = rowTotal * cellsPerRow;
 
     values     .assign(valueTotal, 0);
     rowOfBucket.assign(bucketTotal, noRow);
     ownerOfRow .assign(rowTotal, noRow);
-    nodeOfRow  .assign(rowTotal, noRow);
     nextRow    .assign(rowTotal, noRow);
+
+    nodeOfRow.assign(rowTotal, NodeInfo::Id {});
 
     bucketMask   = bucketTotal - 1;
     bucketShift  = keyBits - std::countr_zero(bucketTotal);
@@ -70,15 +71,14 @@ void NodeRowSlab::resetAll() noexcept [[clang::nonblocking]]
     rowsInUse      = 0;
 }
 
-int NodeRowSlab::find(int owner, int nodeId) const noexcept [[clang::nonblocking]]
+int NodeRowSlab::find(int owner, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]]
 {
     const std::size_t bucket = findBucket(owner, nodeId);
     return rowOfBucket[bucket];
 }
 
-int NodeRowSlab::claim(int owner, int nodeId, int& firstRow) noexcept [[clang::nonblocking]]
+int NodeRowSlab::claim(int owner, NodeInfo::Id nodeId, int& firstRow) noexcept [[clang::nonblocking]]
 {
-
     const std::size_t bucket = findBucket(owner, nodeId);
 
     const int foundRow = rowOfBucket[bucket];
@@ -92,7 +92,7 @@ int NodeRowSlab::claim(int owner, int nodeId, int& firstRow) noexcept [[clang::n
     }
 
     const std::size_t rowIndex    = static_cast<std::size_t>(firstFreeRow);
-    const std::size_t valueOffset = rowIndex * slotCount;
+    const std::size_t valueOffset = rowIndex * cellsPerRow;
 
     const int claimedRow = firstFreeRow;
 
@@ -106,14 +106,16 @@ int NodeRowSlab::claim(int owner, int nodeId, int& firstRow) noexcept [[clang::n
     firstRow             = claimedRow;
     rowsInUse            = rowsInUse + 1;
 
-    std::copy_n(defaultRowValues.values.data(), slotCount, rowValues);
+    std::copy_n(defaultRowValues.data(), cellsPerRow, rowValues);
 
     return claimedRow;
 }
 
-std::size_t NodeRowSlab::findBucket(int owner, int nodeId) const noexcept [[clang::nonblocking]]
+std::size_t NodeRowSlab::findBucket(int owner, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]]
 {
-    const std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(owner)) << ownerKeyShift) | static_cast<std::uint32_t>(nodeId);
+    const std::uint32_t nodeKey = static_cast<std::uint32_t>(std::to_underlying(nodeId));
+
+    const std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(owner)) << ownerKeyShift) | nodeKey;
 
     std::size_t bucket = (key * keyHashMultiplier) >> bucketShift;
 
@@ -140,7 +142,9 @@ void NodeRowSlab::eraseBucket(std::size_t bucket) noexcept [[clang::nonblocking]
     while (rowOfBucket[next] != noRow) {
         const std::size_t row = static_cast<std::size_t>(rowOfBucket[next]);
 
-        const std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(ownerOfRow[row])) << ownerKeyShift) | static_cast<std::uint32_t>(nodeOfRow[row]);
+        const std::uint32_t nodeKey = static_cast<std::uint32_t>(std::to_underlying(nodeOfRow[row]));
+
+        const std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(ownerOfRow[row])) << ownerKeyShift) | nodeKey;
 
         const std::size_t home             = (key * keyHashMultiplier) >> bucketShift;
         const std::size_t distanceFromHome = (next - home) & bucketMask;

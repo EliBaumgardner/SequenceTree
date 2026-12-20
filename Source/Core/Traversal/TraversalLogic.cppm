@@ -25,15 +25,15 @@ public:
 
     constexpr TraversalLogic() = default;
 
-    void reset       (int root, const TraversalInfo::Settings& newTraversal)                    noexcept [[clang::nonblocking]];
-    void begin       (const GraphSnapshot::NodeMap& nodes, int startNodeId, int graphLoopLimit) noexcept [[clang::nonblocking]];
-    void beginPreview(const GraphSnapshot::NodeMap& nodes, int startNodeId, int alternativeId)  noexcept [[clang::nonblocking]];
+    void reset       (NodeInfo::Id root, const TraversalInfo::Settings& newTraversal)                    noexcept [[clang::nonblocking]];
+    void begin       (const GraphSnapshot::NodeMap& nodes, NodeInfo::Id startNodeId, int graphLoopLimit) noexcept [[clang::nonblocking]];
+    void beginPreview(const GraphSnapshot::NodeMap& nodes, NodeInfo::Id startNodeId, std::optional<NodeInfo::Id> alternativeId) noexcept [[clang::nonblocking]];
 
     void restoreFrom(const TraversalLogic& source) noexcept [[clang::nonblocking]];
 
     void advance(const GraphSnapshot::NodeMap& nodes, int steps = 1);
 
-    void advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes, BoundedList<int>& traverserIds) noexcept [[clang::nonblocking]];
+    void advanceCrossTreeCounts(const GraphSnapshot::NodeMap& nodes, BoundedList<NodeInfo::Id>& traverserIds) noexcept [[clang::nonblocking]];
 
     StepResult handleNodeEvent(const GraphSnapshot::NodeMap& nodes, int steps = 1) noexcept [[clang::nonblocking]];
 
@@ -48,9 +48,10 @@ public:
     {
         bool active = false;
 
-        int count    = 0;
-        int limit    = 0;
-        int returnId = -1;
+        int count = 0;
+        int limit = 0;
+
+        std::optional<NodeInfo::Id> returnId {};
     };
 
     enum class TraversalState { Active, End, Reset, Jump };
@@ -61,20 +62,18 @@ public:
 
         Kind kind = Kind::None;
 
-        int leftId         = -1;
-        int enteredId      = -1;
-        int referenceOffId = -1;
+        std::optional<NodeInfo::Id> leftId {};
+        std::optional<NodeInfo::Id> enteredId {};
+        std::optional<NodeInfo::Id> referenceOffId {};
+        std::optional<NodeInfo::Id> jumpedFromRootId {};
+        std::optional<NodeInfo::Id> leftAlternativeId {};
+        std::optional<NodeInfo::Id> enteredAlternativeId {};
+        std::optional<NodeInfo::Id> countSourceNodeId {};
 
         bool clearTrail = false;
-
-        int jumpedFromRootId     = -1;
-        int leftAlternativeId    = -1;
-        int enteredAlternativeId = -1;
-
         bool pushCounts = false;
 
-        int countSourceNodeId = -1;
-        int countSourceCount  = 0;
+        int countSourceCount = 0;
     };
 
     TraversalInfo::Settings   traversal;
@@ -86,7 +85,7 @@ public:
 
     ModulatorWalk mod;
 
-    int rootId = 0;
+    NodeInfo::Id rootId {};
 
     TraversalState state = TraversalState::End;
 
@@ -123,7 +122,7 @@ private:
     void handleTreeJump (const GraphSnapshot::NodeMap& nodes, StepResult& result);
     void fillEndedResult(StepResult& result) const;
 
-    [[nodiscard]] int finishPass(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<NodeInfo::Id> finishPass(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
 
     void advanceByScript(const GraphSnapshot::NodeMap& nodes, const GraphSnapshot::Node& leavingNode, int steps, TraversalState deadEndState);
     void skipAhead      (const GraphSnapshot::NodeMap& nodes, int steps);
@@ -132,6 +131,6 @@ private:
     void seedVisitCounts       (const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
     void seedAlternativeChoices(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
 
-    int referenceTargetId   = -1;
-    int pendingJumpTargetId = -1;
+    std::optional<NodeInfo::Id> referenceTargetId {};
+    std::optional<NodeInfo::Id> pendingJumpTargetId {};
 };

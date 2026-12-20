@@ -110,21 +110,21 @@ void Node::setHoverVisual(bool isHovered)
     }
 }
 
-void Node::setHighlightVisual(int runId, bool shouldHighlight, juce::Colour colour)
+void Node::setHighlightVisual(std::optional<int> runId, bool shouldHighlight, juce::Colour colour)
 {
-    if (shouldHighlight) {
+    if (shouldHighlight && runId.has_value()) {
         for (int pendingId : pendingHighlightOffIds) {
             activeHighlights.erase(pendingId);
         }
 
         pendingHighlightOffIds.clear();
 
-        activeHighlights[runId] = colour;
+        activeHighlights[*runId] = colour;
         pulsePhase = 0.0f;
 
         pulseFrames.start(frameClock, [this](double frameSec) { advancePulse(frameSec); });
     }
-    else if (runId == -1) {
+    else if (! runId.has_value()) {
         if (pulseFrames.isActive()) {
             for (const auto& entry : activeHighlights) {
                 pendingHighlightOffIds.insert(entry.first);
@@ -135,10 +135,10 @@ void Node::setHighlightVisual(int runId, bool shouldHighlight, juce::Colour colo
         }
     }
     else if (pulseFrames.isActive()) {
-        pendingHighlightOffIds.insert(runId);
+        pendingHighlightOffIds.insert(*runId);
     }
     else {
-        activeHighlights.erase(runId);
+        activeHighlights.erase(*runId);
     }
 
     isHighlighted = ! activeHighlights.empty();

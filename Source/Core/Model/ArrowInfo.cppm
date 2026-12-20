@@ -49,7 +49,7 @@ struct Settings {
     int xSemitonesPerSpace = defaultSemitonesPerSpace;
     int ySemitonesPerSpace = defaultSemitonesPerSpace;
 
-    int durationOverride = noDurationOverride;
+    std::optional<int> durationOverride {};
 
     double durationRatio = defaultDurationRatio;
 
@@ -67,8 +67,8 @@ struct Settings {
 
         double milliseconds = 0.0;
 
-        if (info.durationOverride != noDurationOverride) {
-            return std::clamp<double>(info.durationOverride, 0.0, NodeInfo::maximumDurationMs);
+        if (info.durationOverride.has_value()) {
+            return std::clamp<double>(*info.durationOverride, 0.0, NodeInfo::maximumDurationMs);
         }
 
         if (info.xBinding == Binding::DurationBind) {

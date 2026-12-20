@@ -25,8 +25,8 @@ public:
 
     NotePlan(const GraphSnapshot::Node& node, const DispatchContext& context, TraversalLogic& traversalLogic, const ScriptNote& scriptNote) noexcept [[clang::nonblocking]];
 
-    static ArrowTiming resolveDuration(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget, int lastTargetId, const GraphSnapshot::NodeMap& nodes,
-                                       int danglingIndex) noexcept [[clang::nonblocking]];
+    static ArrowTiming resolveDuration(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget, std::optional<NodeInfo::Id> lastTargetId,
+                                       const GraphSnapshot::NodeMap& nodes, std::optional<std::size_t> danglingIndex) noexcept [[clang::nonblocking]];
 
     static void applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, const TraversalInfo::Settings& traversal, const DispatchContext& context, int transpose) noexcept [[clang::nonblocking]];
 
@@ -51,9 +51,9 @@ public:
 
     int nodeCount = 1;
 
-    int danglingIndex            = -1;
-    int alternativeDanglingIndex = -1;
-    int modulatorDanglingIndex   = -1;
+    std::optional<std::size_t> danglingIndex {};
+    std::optional<std::size_t> alternativeDanglingIndex {};
+    std::optional<std::size_t> modulatorDanglingIndex {};
 
     double tempoMultiplier = 1.0;
 
@@ -67,5 +67,5 @@ private:
 
     static double traversalTempoMultiplier(const TraversalLogic& traversalLogic, const DispatchContext& context);
 
-    static void fillTimingToNext(const GraphSnapshot::Node& node, ArrowTiming& connectionTiming, const GraphSnapshot::Node* nextTarget) noexcept [[clang::nonblocking]];
+    static std::optional<ArrowTiming> timingToNext(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget) noexcept [[clang::nonblocking]];
 };

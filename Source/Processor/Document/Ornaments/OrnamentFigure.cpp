@@ -200,12 +200,12 @@ void OrnamentFigure::setLastNodeLength(juce::ValueTree ornament, juce::Point<int
     }
 }
 
-juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, int parentNodeId, juce::Point<int> position, juce::UndoManager* undoManager)
+juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, std::optional<int> parentNodeId, juce::Point<int> position, juce::UndoManager* undoManager)
 {
     OrnamentProperties properties(ornament);
 
     juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
-    juce::ValueTree parent = figure.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, parentNodeId);
+    juce::ValueTree parent;
     juce::ValueTree node   {ValueTreeIdentifiers::OrnamentNoteData};
 
     const int nodeId           = properties.nextFigureNodeId;
@@ -215,12 +215,16 @@ juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, int parentNode
 
     FigureNoteProperties noteProperties(node);
 
-    if (! figure.isValid() || (parentNodeId == -1 && figure.getNumChildren() > 0)) {
+    if (! figure.isValid() || (! parentNodeId.has_value() && figure.getNumChildren() > 0)) {
         return {};
     }
 
-    if (parentNodeId != -1 && (! parent.isValid() || parent.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() > 0)) {
-        return {};
+    if (parentNodeId.has_value()) {
+        parent = figure.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, *parentNodeId);
+
+        if (! parent.isValid() || parent.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() > 0) {
+            return {};
+        }
     }
 
     arrowInfo.xBinding = ArrowInfo::Binding::DurationBind;

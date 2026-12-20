@@ -57,19 +57,27 @@ static int advanceWalk(lua_State* state)
 
     const int steps = wholeNumberAt(state, 1);
 
-    int destinationId = ScriptHost::cannotAdvance;
+    AdvanceResult destination = AdvanceRefused {};
+
+    const NodeInfo::Id* reachedId = nullptr;
 
     if (run != nullptr && run->context.host != nullptr) {
-        destinationId = run->context.host->advance(steps);
+        destination = run->context.host->advance(steps);
     }
 
-    if (destinationId == ScriptHost::cannotAdvance) {
+    if (std::holds_alternative<AdvanceRefused>(destination)) {
         lua_pushnil(state);
 
         return 1;
     }
 
-    run->context.currentNodeId = destinationId;
+    reachedId = std::get_if<NodeInfo::Id>(&destination);
+
+    run->context.currentNodeId.reset();
+
+    if (reachedId != nullptr) {
+        run->context.currentNodeId = *reachedId;
+    }
 
     lua_getref(state, run->context.program.sharedTablesRef);
     lua_rawgeti(state, -1, run->context.sharedSlot);
@@ -87,7 +95,8 @@ static int playNote(lua_State* state)
 {
     ScriptRun* const run = static_cast<ScriptRun*>(lua_getthreaddata(state));
 
-    const int nodeId   = ScriptBindings::nodeIdAt(state, 1);
+    const std::optional<NodeInfo::Id> nodeId = ScriptBindings::nodeIdAt(state, 1);
+
     const int pitch    = wholeNumberAt(state, 2);
     const int velocity = wholeNumberAt(state, 4);
 
@@ -114,7 +123,7 @@ static int listChildren(lua_State* state)
         luaL_error(state, "children can only be walked while the script plays");
     }
 
-    int parentId = run->context.currentNodeId;
+    std::optional<NodeInfo::Id> parentId = run->context.currentNodeId;
 
     if (lua_gettop(state) >= 1) {
         parentId = ScriptBindings::nodeIdAt(state, 1);
@@ -133,7 +142,8 @@ static int nextChild(lua_State* state)
 {
     ScriptRun* const run = static_cast<ScriptRun*>(lua_getthreaddata(state));
 
-    const int parentId   = ScriptBindings::nodeIdAt(state, 1);
+    const std::optional<NodeInfo::Id> parentId = ScriptBindings::nodeIdAt(state, 1);
+
     const int childIndex = wholeNumberAt(state, 2);
 
     const GraphSnapshot::Node* parent = nullptr;
@@ -153,10 +163,11 @@ static int nextChild(lua_State* state)
     const RuleContext ruleContext { run->context.nodes, *parent, 0, run->context.traversalKey, run->context.isEligible,
                                     run->context.nodeState, run->context.randomValue, false, trialWrites };
 
-    const int childId   = parent->connections[static_cast<std::size_t>(childIndex)].childId;
+    const NodeInfo::Id childId = parent->connections[static_cast<std::size_t>(childIndex)].childId;
+
     const int nextIndex = childIndex + 1;
 
-    int eligibleId = -1;
+    std::optional<NodeInfo::Id> eligibleId;
 
     if (ruleContext.eligibleChild(childId) != nullptr) {
         eligibleId = childId;
@@ -268,17 +279,22 @@ static int spreadRandomly(lua_State* state)
 
 static int noteValue(const ScriptRun& run, ScriptName name, const GraphSnapshot::Node& node)
 {
-    const int alternativeId = run.readState(NodeStateSlot::ActiveAlternative, node.nodeID);
+    const AlternativeVoice voice = run.context.nodeState.getVoice(node.nodeID);
 
-    const GraphSnapshot::Node* const alternative = run.context.nodes.find(alternativeId);
-    const GraphSnapshot::Node*       voiced      = &node;
+    const NodeInfo::Id* const alternativeId = std::get_if<NodeInfo::Id>(&voice);
+
+    const GraphSnapshot::Node* voiced = &node;
 
     if (node.notes.empty()) {
         return GraphSnapshot::Note::fallbackValue;
     }
 
-    if (alternative != nullptr && !alternative->notes.empty()) {
-        voiced = alternative;
+    if (alternativeId != nullptr) {
+        const GraphSnapshot::Node* const alternative = run.context.nodes.find(*alternativeId);
+
+        if (alternative != nullptr && !alternative->notes.empty()) {
+            voiced = alternative;
+        }
     }
 
     if (name == ScriptName::Pitch) {
@@ -288,7 +304,7 @@ static int noteValue(const ScriptRun& run, ScriptName name, const GraphSnapshot:
     return voiced->notes[0].velocity;
 }
 
-static double noteDuration(lua_State* state, ScriptRun& run, int nodeId)
+static double noteDuration(lua_State* state, ScriptRun& run, NodeInfo::Id nodeId)
 {
     double duration = 0.0;
 
@@ -310,11 +326,12 @@ static double noteDuration(lua_State* state, ScriptRun& run, int nodeId)
 
 static void pushNodeField(lua_State* state, ScriptRun& run, ScriptName name, const GraphSnapshot::Node& node)
 {
-    const int nodeId     = node.nodeID;
+    const NodeInfo::Id nodeId = node.nodeID;
+
     const int childCount = static_cast<int>(node.connections.size());
 
     switch (name) {
-        case ScriptName::Id:           lua_pushinteger(state, nodeId);                                               return;
+        case ScriptName::Id:           lua_pushinteger(state, std::to_underlying(nodeId));                           return;
         case ScriptName::Pitch:        lua_pushinteger(state, noteValue(run, name, node));                           return;
         case ScriptName::Velocity:     lua_pushinteger(state, noteValue(run, name, node));                           return;
         case ScriptName::Duration:     lua_pushnumber(state, noteDuration(state, run, nodeId));                     return;
@@ -332,10 +349,10 @@ static void pushNodeField(lua_State* state, ScriptRun& run, ScriptName name, con
         case ScriptName::ChildCount:   lua_pushinteger(state, childCount);                                            return;
         case ScriptName::Eligible:     lua_pushinteger(state, 1);                                                     return;
         case ScriptName::TraversalId:  lua_pushinteger(state, run.context.traversalKey.typeId);                       return;
-        case ScriptName::LastChild:    ScriptBindings::pushNode(state, run.readState(NodeStateSlot::LastNode, nodeId)); return;
+        case ScriptName::LastChild:    ScriptBindings::pushNode(state, run.context.nodeState.getChoice(NodeChoiceSlot::LastNode, nodeId)); return;
 
         case ScriptName::Parent: {
-            int parentId = -1;
+            std::optional<NodeInfo::Id> parentId;
 
             if (run.context.nodes.find(node.parentId) != nullptr) {
                 parentId = node.parentId;
@@ -357,7 +374,7 @@ static int readNodeField(lua_State* state)
 {
     ScriptRun* const run = static_cast<ScriptRun*>(lua_getthreaddata(state));
 
-    const int nodeId = ScriptBindings::nodeIdAt(state, 1);
+    const std::optional<NodeInfo::Id> nodeId = ScriptBindings::nodeIdAt(state, 1);
 
     int atom = -1;
 
@@ -395,8 +412,9 @@ static int writeNodeField(lua_State* state)
 {
     ScriptRun* const run = static_cast<ScriptRun*>(lua_getthreaddata(state));
 
-    const int nodeId = ScriptBindings::nodeIdAt(state, 1);
-    const int value  = wholeNumberAt(state, 3);
+    const std::optional<NodeInfo::Id> nodeId = ScriptBindings::nodeIdAt(state, 1);
+
+    const int value = wholeNumberAt(state, 3);
 
     int atom = -1;
 
@@ -425,7 +443,7 @@ static int writeNodeField(lua_State* state)
         return 0;
     }
 
-    run->writeState(slot, nodeId, value);
+    run->writeState(slot, *nodeId, value);
 
     if (run->trial.overflowed) {
         luaL_error(state, "a look-ahead changed more than %d counts", ScriptRun::Trial::writeCapacity);
@@ -436,9 +454,15 @@ static int writeNodeField(lua_State* state)
 
 static int describeNode(lua_State* state)
 {
-    const int nodeId = ScriptBindings::nodeIdAt(state, 1);
+    const std::optional<NodeInfo::Id> nodeId = ScriptBindings::nodeIdAt(state, 1);
 
-    lua_pushfstringL(state, "node #%d", nodeId);
+    int shownId = 0;
+
+    if (nodeId.has_value()) {
+        shownId = std::to_underlying(*nodeId);
+    }
+
+    lua_pushfstringL(state, "node #%d", shownId);
 
     return 1;
 }
@@ -538,7 +562,7 @@ static void registerFunctions(lua_State* state)
 
 static void registerNode(lua_State* state)
 {
-    ScriptBindings::pushNode(state, 0);
+    ScriptBindings::pushNode(state, NodeInfo::Id {});
 
     lua_createtable(state, 0, 3);
 
@@ -620,28 +644,28 @@ bool ScriptBindings::install(ScriptProgram& program)
     return true;
 }
 
-void ScriptBindings::pushNode(lua_State* state, int nodeId) noexcept
+void ScriptBindings::pushNode(lua_State* state, std::optional<NodeInfo::Id> nodeId) noexcept
 {
-    const std::intptr_t nodeValue = nodeId;
-
-    void* const nodeAddress = reinterpret_cast<void*>(nodeValue);
-
-    if (nodeId < 0) {
+    if (! nodeId.has_value()) {
         lua_pushnil(state);
 
         return;
     }
 
+    const std::intptr_t nodeValue = std::to_underlying(*nodeId);
+
+    void* const nodeAddress = reinterpret_cast<void*>(nodeValue);
+
     lua_pushlightuserdatatagged(state, nodeAddress, nodeTag);
 }
 
-int ScriptBindings::nodeIdAt(lua_State* state, int index) noexcept
+std::optional<NodeInfo::Id> ScriptBindings::nodeIdAt(lua_State* state, int index) noexcept
 {
     if (lua_lightuserdatatag(state, index) != nodeTag) {
-        return -1;
+        return std::nullopt;
     }
 
     const std::intptr_t nodeValue = reinterpret_cast<std::intptr_t>(lua_tolightuserdata(state, index));
 
-    return static_cast<int>(nodeValue);
+    return NodeInfo::Id { static_cast<int>(nodeValue) };
 }

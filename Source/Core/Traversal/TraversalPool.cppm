@@ -19,9 +19,10 @@ export struct TraversalRuntime
     bool asCrossTree    = false;
     bool pendingRemoval = false;
 
-    int sourceNodeId = -1;
-    int originRootId = -1;
-    int repeatCount  = 0;
+    std::optional<NodeInfo::Id> sourceNodeId {};
+    std::optional<NodeInfo::Id> originRootId {};
+
+    int repeatCount = 0;
 
     ScriptNote scriptNote;
 
@@ -53,12 +54,12 @@ public:
     [[nodiscard]] Instance*       find(int runId)       noexcept [[clang::nonblocking]];
     [[nodiscard]] const Instance* find(int runId) const noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
+    [[nodiscard]] Instance* acquire(int runId, NodeInfo::Id rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
 
     [[nodiscard]] bool empty() const noexcept [[clang::nonblocking]];
     [[nodiscard]] bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode)       const noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] int  findRunFor                (int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<int> findRunFor(NodeInfo::Id rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
 
     [[nodiscard]] int nextRunId() noexcept [[clang::nonblocking]];
 
@@ -95,8 +96,8 @@ public:
 
 private:
 
-    [[nodiscard]] int slotCount () const noexcept [[clang::nonblocking]];
-    [[nodiscard]] int findSlotIndex(int runId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] int                        slotCount    ()          const noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<std::size_t> findSlotIndex(int runId) const noexcept [[clang::nonblocking]];
 
     std::vector<Slot> slots;
 

@@ -38,12 +38,12 @@ export struct RuleContext
 
     std::span<const NodeStateWrite> pendingWrites {};
 
-    [[nodiscard]] const GraphSnapshot::Node* eligibleChild(int childId)                    const noexcept [[clang::nonblocking]];
-    [[nodiscard]] int                        stateOf      (NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] const GraphSnapshot::Node* eligibleChild(NodeInfo::Id childId)                    const noexcept [[clang::nonblocking]];
+    [[nodiscard]] int                        stateOf      (NodeStateSlot slot, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
 };
 
 export namespace TraversalRule
 {
-    [[nodiscard]] int selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) noexcept [[clang::nonblocking]];
-    [[nodiscard]] int selectChild        (const RuleContext& context)                                                         noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<std::size_t>  selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<NodeInfo::Id> selectChild        (const RuleContext& context)                                                         noexcept [[clang::nonblocking]];
 }

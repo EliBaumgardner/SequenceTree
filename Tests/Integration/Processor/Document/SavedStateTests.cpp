@@ -472,7 +472,7 @@ TEST_CASE("a patch saved with arrow multipliers keeps each arrow's duration and 
     CHECK_FALSE(settings.hasProperty(ValueTreeIdentifiers::LegacyArrowXMultiplier));
 
     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier)) == 1.0);
-    CHECK(rebuildAndPublish(restored).find(rootId)->findConnection(childId)->duration == 1000);
+    CHECK(rebuildAndPublish(restored).find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 1000);
 }
 
 TEST_CASE("a new patch starts its arrows at 250 ms and 1 semitone per grid square and its grid at 1x, whatever the last patch used", "[graph][state]")

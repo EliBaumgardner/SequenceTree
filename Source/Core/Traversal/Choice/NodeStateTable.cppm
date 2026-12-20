@@ -3,6 +3,7 @@ export module SequenceTree.Core:NodeStateTable;
 import std;
 
 import :EnumArray;
+import :NodeInfo;
 import :NodeRowSlab;
 
 /*
@@ -22,9 +23,20 @@ export struct NodeStateWrite
 {
     NodeStateSlot slot = NodeStateSlot::Count;
 
-    int nodeId = -1;
-    int value  = 0;
+    NodeInfo::Id nodeId {};
+
+    int value = 0;
 };
+
+export struct NoVoiceChosen
+{
+};
+
+export struct HostVoice
+{
+};
+
+export using AlternativeVoice = std::variant<NoVoiceChosen, HostVoice, NodeInfo::Id>;
 
 export class NodeStateTable
 {
@@ -39,40 +51,32 @@ public:
     void clear      () noexcept [[clang::nonblocking]];
     void restoreFrom(const NodeStateTable& source) noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] int  get(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]];
-    [[nodiscard]] int& ref(NodeStateSlot slot, int nodeId)       noexcept [[clang::nonblocking]];
+    [[nodiscard]] int  get(NodeStateSlot slot, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] int& ref(NodeStateSlot slot, NodeInfo::Id nodeId)       noexcept [[clang::nonblocking]];
 
-    int  increment(NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
-    void set      (NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]];
+    int  increment(NodeStateSlot slot, NodeInfo::Id nodeId)            noexcept [[clang::nonblocking]];
+    void set      (NodeStateSlot slot, NodeInfo::Id nodeId, int value) noexcept [[clang::nonblocking]];
 
-    static constexpr std::size_t indexOf(NodeStateSlot slot, int row) noexcept
-    {
-        const std::size_t rowStart  = static_cast<std::size_t>(row) * slotCount;
-        const std::size_t slotIndex = static_cast<std::size_t>(slot);
+    [[nodiscard]] std::optional<NodeInfo::Id> getChoice(NodeChoiceSlot slot, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] AlternativeVoice            getVoice (NodeInfo::Id hostId)                      const noexcept [[clang::nonblocking]];
 
-        return rowStart + slotIndex;
-    }
+    void setChoice(NodeChoiceSlot slot, NodeInfo::Id nodeId, std::optional<NodeInfo::Id> choice) noexcept [[clang::nonblocking]];
+    void setVoice (NodeInfo::Id hostId, AlternativeVoice voice)                                  noexcept [[clang::nonblocking]];
 
-    static constexpr int hostPlays         = -2;
-    static constexpr int slotCount         = NodeRowSlab::slotCount;
+    static constexpr int cellsPerRow       = NodeRowSlab::cellsPerRow;
     static constexpr int limitReachedCount = std::numeric_limits<int>::max() - 1;
-
-    static constexpr auto valuesWithoutRow = [] {
-        const std::array countSlots { NodeStateSlot::Count, NodeStateSlot::SwitchCount, NodeStateSlot::SubRootCount, NodeStateSlot::ModulatorCount,
-                                      NodeStateSlot::Trigger, NodeStateSlot::Chord, NodeStateSlot::CrossTree, NodeStateSlot::CrossTreeSwitch };
-
-        auto values = NodeRowSlab::defaultRowValues;
-
-        for (const NodeStateSlot countSlot : countSlots) {
-            values[countSlot] = limitReachedCount;
-        }
-
-        return values;
-    }();
 
 private:
 
-    [[nodiscard]] bool isAddressable(int nodeId) const noexcept;
+    [[nodiscard]] const int* findCell (std::size_t cell, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] int*       claimCell(std::size_t cell, NodeInfo::Id nodeId)       noexcept [[clang::nonblocking]];
+
+    [[nodiscard]] bool isAddressable(NodeInfo::Id nodeId) const noexcept;
+
+    static constexpr std::size_t choiceCellStart = NodeRowSlab::countCellCount;
+    static constexpr std::size_t voiceCell       = NodeRowSlab::countCellCount + NodeRowSlab::choiceCellCount;
+
+    static constexpr int hostVoiceCell = -2;
 
     NodeRowSlab* rows = nullptr;
 
@@ -81,5 +85,5 @@ private:
 
     bool outOfRows = false;
 
-    EnumArray<NodeStateSlot, int, slotCount> outOfRangeSinks = NodeRowSlab::defaultRowValues;
+    EnumArray<NodeStateSlot, int, NodeRowSlab::countCellCount> outOfRangeSinks {};
 };

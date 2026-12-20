@@ -34,8 +34,9 @@ export struct ScriptNote
 
     Kind kind = Kind::Default;
 
-    int nodeId   = -1;
-    int pitch    = 0;
+    std::optional<NodeInfo::Id> nodeId {};
+
+    int pitch = 0;
 
     double duration = 0.0;
 
@@ -50,8 +51,13 @@ export struct ScriptConsoleEvent
 
     std::string_view text;
 
-    int nodeId = -1;
+    std::optional<NodeInfo::Id> nodeId {};
 };
+
+export struct AdvanceRefused {};
+export struct TraversalEnded {};
+
+export using AdvanceResult = std::variant<AdvanceRefused, TraversalEnded, NodeInfo::Id>;
 
 export class ScriptHost
 {
@@ -59,14 +65,13 @@ public:
 
     virtual ~ScriptHost() = default;
 
-    virtual double noteDuration (int nodeId)                      noexcept [[clang::nonblocking]] = 0;
+    virtual double noteDuration (NodeInfo::Id nodeId)             noexcept [[clang::nonblocking]] = 0;
 
-    virtual int  advance        (int steps)                       noexcept [[clang::nonblocking]] = 0;
+    virtual AdvanceResult advance(int steps) noexcept [[clang::nonblocking]] = 0;
+
     virtual void playNote       (const ScriptNote& note)          noexcept [[clang::nonblocking]] = 0;
     virtual void logConsole     (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] = 0;
     virtual void reportFault    (const ScriptFault& fault)        noexcept [[clang::nonblocking]] = 0;
-
-    static constexpr int cannotAdvance = -2;
 };
 
 export struct ScriptGlobals
@@ -85,8 +90,9 @@ export struct ScriptRunContext
 
     TraversalInfo::Key traversalKey;
 
-    int randomValue   = 0;
-    int currentNodeId = -1;
+    int randomValue = 0;
+
+    std::optional<NodeInfo::Id> currentNodeId {};
 
     NodeStateSlot  countSlot  = NodeStateSlot::Count;
     ChildPredicate isEligible = nullptr;
@@ -107,13 +113,13 @@ public:
 
     explicit ScriptRun(const ScriptRunContext& runContext) noexcept [[clang::nonblocking]];
 
-    int call(int functionRef, std::span<const int> callArguments) noexcept [[clang::nonblocking]];
+    std::optional<NodeInfo::Id> call(int functionRef, std::span<const int> callArguments) noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] int readState(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] int readState(NodeStateSlot slot, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
 
-    void start           (ScriptTable table)                          noexcept [[clang::nonblocking]];
-    void writeState      (NodeStateSlot slot, int nodeId, int value)  noexcept [[clang::nonblocking]];
-    void enterEnvironment(lua_State* state, int sharedIndex)    const noexcept;
+    void start           (ScriptTable table)                                   noexcept [[clang::nonblocking]];
+    void writeState      (NodeStateSlot slot, NodeInfo::Id nodeId, int value)  noexcept [[clang::nonblocking]];
+    void enterEnvironment(lua_State* state, int sharedIndex)             const noexcept;
 
     static int runFunction  (lua_State* state);
     static int collectFrames(lua_State* state);
@@ -146,8 +152,9 @@ public:
 
     ScriptTable freshTable = ScriptTable::None;
 
+    std::optional<NodeInfo::Id> result {};
+
     int functionRef    = LUA_NOREF;
-    int result         = -1;
     int safepointsLeft = ScriptProgram::safepointBudget;
     int printCount     = 0;
 

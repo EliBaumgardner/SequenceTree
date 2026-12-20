@@ -267,7 +267,9 @@ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
 
     GraphSnapshot::NodeMap graphNodes = converter.convert(rootNodeValueTree);
 
-    const auto foreignNode = [rootNodeId](const auto& node) { return node->graphID != rootNodeId; };
+    const NodeInfo::Id rootId { rootNodeId };
+
+    const auto foreignNode = [rootId](const auto& node) { return node->graphID != rootId; };
 
     if (std::ranges::any_of(graphNodes.sortedById, foreignNode)) {
         sharedGraphIds.insert(rootNodeId);
@@ -291,9 +293,11 @@ void RTGraphBuilder::discardGraph(int graphId)
 
 void RTGraphBuilder::queueGraph(int graphId, GraphSnapshot::NodeMap graphNodes)
 {
-    std::erase_if(queuedGraphs, [graphId](const GraphUpdate& queued) { return queued.graphId == graphId; });
+    const NodeInfo::Id queuedGraphId { graphId };
 
-    queuedGraphs.push_back({ graphId, std::move(graphNodes) });
+    std::erase_if(queuedGraphs, [queuedGraphId](const GraphUpdate& queued) { return queued.graphId == queuedGraphId; });
+
+    queuedGraphs.push_back({ queuedGraphId, std::move(graphNodes) });
 }
 
 void RTGraphBuilder::rebuildGraphsForTraversal(int traversalId)
@@ -342,7 +346,9 @@ void RTGraphBuilder::publishQueuedGraphs()
     const auto sharedRoots = sharedGraphIds;
 
     for (const int rootId : sharedRoots) {
-        const auto queued = [rootId](const GraphUpdate& update) { return update.graphId == rootId; };
+        const NodeInfo::Id sharedRootId { rootId };
+
+        const auto queued = [sharedRootId](const GraphUpdate& update) { return update.graphId == sharedRootId; };
 
         if (std::ranges::none_of(queuedGraphs, queued)) {
             makeRTGraph(graphState.getNode(rootId));
@@ -457,15 +463,17 @@ bool RTGraphBuilder::refreshDurations(GraphSnapshot::NodeMap& globalNodes)
     bool refreshedAny = false;
 
     for (int targetId : durationRefreshScratch) {
+        const NodeInfo::Id targetNodeId { targetId };
+
         const juce::ValueTree targetTree = graphState.getNode(targetId);
 
-        const auto globalNode = std::ranges::lower_bound(sortedNodes, targetId, {}, GraphSnapshot::NodeMap::idOf);
+        const auto globalNode = std::ranges::lower_bound(sortedNodes, targetNodeId, {}, GraphSnapshot::NodeMap::idOf);
 
         if (! targetTree.isValid()) {
             continue;
         }
 
-        if (globalNode == sortedNodes.end() || (*globalNode)->nodeID != targetId) {
+        if (globalNode == sortedNodes.end() || (*globalNode)->nodeID != targetNodeId) {
             continue;
         }
 

@@ -20,9 +20,9 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes 
 
     const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
-    REQUIRE(built.find(rootId)->findConnection(childId) != nullptr);
+    REQUIRE(built.find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId }) != nullptr);
 
-    CHECK(built.find(rootId)->findConnection(childId)->duration == 250);
+    CHECK(built.find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 250);
 
     graph.setNodePosition(graph.getNode(childId), NodeInfo::Position { 200, 0, 25 }, nullptr);
 
@@ -30,7 +30,7 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes 
 
     const GraphSnapshot::NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
 
-    CHECK(moved.find(rootId)->findConnection(childId)->duration == 500);
+    CHECK(moved.find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 500);
 }
 
 TEST_CASE("a node the build reaches through its second parent first still takes its first parent as its parent", "[graph]")
@@ -51,9 +51,9 @@ TEST_CASE("a node the build reaches through its second parent first still takes 
     const int expectedParentId = graph.getNodeParent(sharedChildId).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 
     REQUIRE(expectedParentId == firstParentId);
-    REQUIRE(built.find(sharedChildId) != nullptr);
+    REQUIRE(built.find(NodeInfo::Id { sharedChildId }) != nullptr);
 
-    CHECK(built.find(sharedChildId)->parentId == firstParentId);
+    CHECK(built.find(NodeInfo::Id { sharedChildId })->parentId == NodeInfo::Id { firstParentId });
 }
 
 TEST_CASE("moving a node retimes the arrow to its alternative", "[graph]")
@@ -75,14 +75,14 @@ TEST_CASE("moving a node retimes the arrow to its alternative", "[graph]")
 
     ArrowBindingOps::setArrowInfo(graph.getConnection(hostId, alternativeId), alternativeArrow, nullptr);
 
-    const int builtDuration = rebuildAndPublish(processor).find(alternativeId)->alternativeArrowDuration;
+    const std::optional<double> builtDuration = rebuildAndPublish(processor).find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
 
     graph.setNodePosition(graph.getNode(hostId), NodeInfo::Position { 100, -150, 25 }, nullptr);
 
     processor.rtGraphBuilder.updateDurationMaps(movedIds);
 
-    const int movedDuration   = processor.snapshots.getPublished()->globalNodes->find(alternativeId)->alternativeArrowDuration;
-    const int rebuiltDuration = rebuildAndPublish(processor).find(alternativeId)->alternativeArrowDuration;
+    const std::optional<double> movedDuration   = processor.snapshots.getPublished()->globalNodes->find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
+    const std::optional<double> rebuiltDuration = rebuildAndPublish(processor).find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
 
     REQUIRE(rebuiltDuration != builtDuration);
 
@@ -106,10 +106,10 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
 
     const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
-    REQUIRE(built.find(secondParentId)->findConnection(sharedChildId) != nullptr);
+    REQUIRE(built.find(NodeInfo::Id { secondParentId })->findConnection(NodeInfo::Id { sharedChildId }) != nullptr);
 
-    CHECK(built.find(firstParentId) ->findConnection(sharedChildId)->duration == 250);
-    CHECK(built.find(secondParentId)->findConnection(sharedChildId)->duration == 250);
+    CHECK(built.find(NodeInfo::Id { firstParentId }) ->findConnection(NodeInfo::Id { sharedChildId })->duration == 250);
+    CHECK(built.find(NodeInfo::Id { secondParentId })->findConnection(NodeInfo::Id { sharedChildId })->duration == 250);
 
     graph.setNodePosition(graph.getNode(sharedChildId), NodeInfo::Position { 300, 0, 25 }, nullptr);
 
@@ -117,8 +117,8 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
 
     const GraphSnapshot::NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
 
-    CHECK(moved.find(firstParentId) ->findConnection(sharedChildId)->duration == 500);
-    CHECK(moved.find(secondParentId)->findConnection(sharedChildId)->duration == 500);
+    CHECK(moved.find(NodeInfo::Id { firstParentId }) ->findConnection(NodeInfo::Id { sharedChildId })->duration == 500);
+    CHECK(moved.find(NodeInfo::Id { secondParentId })->findConnection(NodeInfo::Id { sharedChildId })->duration == 500);
 }
 
 TEST_CASE("a child directly below its parent is a chord link and is never stepped into", "[graph]")
@@ -127,8 +127,11 @@ TEST_CASE("a child directly below its parent is a chord link and is never steppe
 
     GraphState& graph = processor.document.graphState;
 
-    const int rootId  = createRoot(graph, 0, 0);
-    const int chordId = createChild(graph, rootId, 0, 100);
+    const int storedRootId  = createRoot(graph, 0, 0);
+    const int storedChordId = createChild(graph, storedRootId, 0, 100);
+
+    const NodeInfo::Id rootId  { storedRootId };
+    const NodeInfo::Id chordId { storedChordId };
 
     NodeRowSlab rows(NodeRowSlab::previewRowCapacity);
 
@@ -166,8 +169,8 @@ TEST_CASE("a created child inherits its parent's limits", "[graph]")
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    CHECK(nodes.find(childId)->countLimit       == 3);
-    CHECK(nodes.find(childId)->switchCountLimit == 2);
+    CHECK(nodes.find(NodeInfo::Id { childId })->countLimit       == 3);
+    CHECK(nodes.find(NodeInfo::Id { childId })->switchCountLimit == 2);
 }
 
 TEST_CASE("every node property in the table is set on creation or inherited exactly as its row says", "[graph][properties]")
@@ -262,9 +265,9 @@ TEST_CASE("moving a pitch-bound node transposes around the pitch last typed", "[
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    REQUIRE_FALSE(nodes.find(childId)->notes.empty());
+    REQUIRE_FALSE(nodes.find(NodeInfo::Id { childId })->notes.empty());
 
-    CHECK(nodes.find(childId)->notes.front().pitch == 69);
+    CHECK(nodes.find(NodeInfo::Id { childId })->notes.front().pitch == 69);
 }
 
 TEST_CASE("a node's parent is found through a chain of traversal flags", "[graph]")

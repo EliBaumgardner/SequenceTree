@@ -26,14 +26,15 @@ public:
     void showModulatorStep(const Walker& shownWalker, ModulatorWalk::Change change, const ModulatorWalk& mod, const GraphSnapshot::NodeMap& nodes, int runId, int typeId) noexcept [[clang::nonblocking]];
     void showNoteProgress (const NoteDispatch& dispatch, const NotePlan& plan, const GraphSnapshot::NodeMap& nodes)                                                          noexcept [[clang::nonblocking]];
 
-    void hideModulator(const Walker& walker, int runId, int typeId)                    noexcept [[clang::nonblocking]];
-    void clearWalk    (const TraversalLogic& traversal, int shownNodeId, int runId) noexcept [[clang::nonblocking]];
+    void hideModulator(const Walker& walker, int runId, int typeId)                            noexcept [[clang::nonblocking]];
+    void clearWalk    (const TraversalLogic& traversal, NodeInfo::Id shownNodeId, int runId) noexcept [[clang::nonblocking]];
 
 private:
 
     void showPrimaryArrow  (const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative,
-                            const GraphSnapshot::Node* nextTarget, int danglingIndex) noexcept [[clang::nonblocking]];
-    void showModulatorArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node* modulatorNode, const GraphSnapshot::Node* nextModulatorTarget, int danglingIndex);
+                            const GraphSnapshot::Node* nextTarget, std::optional<std::size_t> danglingIndex) noexcept [[clang::nonblocking]];
+    void showModulatorArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node* modulatorNode, const GraphSnapshot::Node* nextModulatorTarget,
+                            std::optional<std::size_t> danglingIndex);
 
     AudioUIBridge& bridge;
 };

@@ -1,6 +1,7 @@
 export module SequenceTree.Processor:EditorCommands;
 
 import SequenceTree.Core;
+import std;
 
 /*
     EditorCommands::Preview describes a request to start or stop a note preview or change whether
@@ -18,7 +19,8 @@ struct Preview {
 
     Kind kind = Kind::Stop;
 
-    int nodeId     = -1;
+    std::optional<NodeInfo::Id> nodeId {};
+
     int visitCount = 1;
 
     TraversalInfo::Settings traversal;

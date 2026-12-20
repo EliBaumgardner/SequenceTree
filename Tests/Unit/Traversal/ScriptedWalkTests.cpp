@@ -66,18 +66,18 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
         TraversalLogic stepped;
         TraversalLogic peeked;
 
-        std::vector<int> steppedWalk;
-        std::vector<int> peekedWalk;
+        VisitedIds steppedWalk;
+        VisitedIds peekedWalk;
 
         int owner = 0;
 
         for (TraversalLogic* logic : { &stepped, &peeked }) {
             logic->childSelector.nodeState.bind(rows, owner);
 
-            logic->reset(1, TraversalInfo::Settings {});
+            logic->reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
             logic->script     = script.get();
             logic->scriptSlot = owner++;
-            logic->begin(nodes, 1, 0);
+            logic->begin(nodes, NodeInfo::Id { 1 }, 0);
         }
 
         for (int step = 0; step < steps; ++step) {
@@ -85,10 +85,10 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
 
             const TraversalLogic::StepResult peekedStep = peeked.handleNodeEvent(nodes);
 
-            steppedWalk.push_back(stepped.handleNodeEvent(nodes).enteredId);
-            steppedWalk.push_back(stepped.childSelector.nodeState.get(NodeStateSlot::Count, 1));
-            peekedWalk .push_back(peekedStep.enteredId);
-            peekedWalk .push_back(peeked.childSelector.nodeState.get(NodeStateSlot::Count, 1));
+            steppedWalk.push_back(visitedId(stepped.handleNodeEvent(nodes).enteredId));
+            steppedWalk.push_back(stepped.childSelector.nodeState.get(NodeStateSlot::Count, NodeInfo::Id { 1 }));
+            peekedWalk.push_back(visitedId(peekedStep.enteredId));
+            peekedWalk .push_back(peeked.childSelector.nodeState.get(NodeStateSlot::Count, NodeInfo::Id { 1 }));
 
             if (peekedTarget != nullptr) {
                 CHECK(peekedTarget->nodeID == peekedStep.enteredId);
@@ -116,7 +116,7 @@ TEST_CASE("a scripted advance receives the number of steps to take", "[traversal
         "end\n"));
 
     const GraphSnapshot::NodeMap nodes = makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         makeNode(2, 1, NodeInfo::Kind::Node,     1, { 3 }),
         makeNode(3, 2, NodeInfo::Kind::Node,     1, {})
     });
@@ -129,12 +129,12 @@ TEST_CASE("a scripted advance receives the number of steps to take", "[traversal
 
     logic.childSelector.nodeState.bind(rows, 0);
 
-    logic.reset(1, TraversalInfo::Settings {});
+    logic.reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
     logic.script           = script.get();
     logic.scriptSafepoints = &safepoints;
-    logic.begin(nodes, 1, 0);
+    logic.begin(nodes, NodeInfo::Id { 1 }, 0);
 
-    CHECK(logic.handleNodeEvent(nodes, 2).enteredId == 3);
+    CHECK(logic.handleNodeEvent(nodes, 2).enteredId == NodeInfo::Id { 3 });
     CHECK(logic.handleNodeEvent(nodes, 1).kind == TraversalLogic::StepResult::Kind::LoopedToRoot);
 }
 
@@ -142,7 +142,7 @@ TEST_CASE("a script whose advance returns nil sends the walker back to its root"
 {
     const std::shared_ptr<ScriptProgram> script = compileProgram(scriptWith("function Traversal.advance(self, numSteps) return nil end\n"));
 
-    const std::vector<int> expected { 1, 1, 1, 1 };
+    const VisitedIds expected { 1, 1, 1, 1 };
 
     CHECK(walkPrimary(chainShape(), 1, 3, script.get()) == expected);
 }
@@ -161,11 +161,11 @@ TEST_CASE("a scripted advance never lands on an alternative, and alternatives st
     GraphSnapshot::Node host        = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 10, 3 });
     GraphSnapshot::Node alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
 
-    host.alternativeRootId        = 10;
-    alternative.alternativeRootId = 10;
+    host.alternativeRootId = NodeInfo::Id { 10 };
+    alternative.alternativeRootId = NodeInfo::Id { 10 };
 
     const GraphSnapshot::NodeMap nodes = makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         host,
         makeNode(3, 2, NodeInfo::Kind::Node,     1, {}),
         alternative
@@ -181,17 +181,17 @@ TEST_CASE("a scripted advance never lands on an alternative, and alternatives st
 
     logic.childSelector.nodeState.bind(rows, 0);
 
-    logic.reset(1, TraversalInfo::Settings {});
+    logic.reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
     logic.script           = script.get();
     logic.scriptSafepoints = &safepoints;
-    logic.begin(nodes, 1, 0);
+    logic.begin(nodes, NodeInfo::Id { 1 }, 0);
 
     for (int step = 0; step < 24; ++step) {
         const TraversalLogic::StepResult result = logic.handleNodeEvent(nodes);
 
-        CHECK(result.enteredId != 10);
+        CHECK(result.enteredId != NodeInfo::Id { 10 });
 
-        if (result.enteredAlternativeId == 10) {
+        if (result.enteredAlternativeId == NodeInfo::Id { 10 }) {
             alternativeVoiced = true;
         }
     }

@@ -25,7 +25,7 @@ static juce::ValueTree buildOrnamentedGraph(SequenceTreeAudioProcessor& processo
 
     juce::ValueTree library  = ornaments.addLibrary("Realtime tests", nullptr);
     juce::ValueTree ornament = ornaments.addOrnament(library, nullptr);
-    juce::ValueTree grace    = OrnamentFigure::addNode(ornament, -1, { 0, 0 }, nullptr);
+    juce::ValueTree grace    = OrnamentFigure::addNode(ornament, std::nullopt, { 0, 0 }, nullptr);
 
     const juce::ValueTree host = OrnamentFigure::addNode(ornament, grace.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 100, 0 }, nullptr);
 
@@ -111,9 +111,10 @@ TEST_CASE("claiming, reading and giving back shared node state rows stays realti
 {
     const int poolCapacity   = 8;
     const int nodeTotal      = 2000;
-    const int rootId         = 1;
     const int erasedRunId    = 1;
     const int rowsAfterErase = nodeTotal * (poolCapacity - 1);
+
+    const NodeInfo::Id rootId { 1 };
 
     TraversalPool pool(poolCapacity, NodeRowSlab::playbackRowCapacity);
 
@@ -124,7 +125,9 @@ TEST_CASE("claiming, reading and giving back shared node state rows stays realti
 
         NodeStateTable& nodeState = instance->logic.childSelector.nodeState;
 
-        for (int nodeId = 0; nodeId < nodeTotal; ++nodeId) {
+        for (int node = 0; node < nodeTotal; ++node) {
+            const NodeInfo::Id nodeId { node };
+
             nodeState.increment(NodeStateSlot::Count, nodeId);
             nodeState.ref(NodeStateSlot::CrossTree, nodeId) = runId;
         }
@@ -141,8 +144,9 @@ TEST_CASE("claiming, reading and giving back shared node state rows stays realti
 
 TEST_CASE("looping back to an encapsulated root stays realtime-safe", "[realtime][traversal]")
 {
-    constexpr int rootId    = 1;
     constexpr int loopLimit = 2;
+
+    constexpr NodeInfo::Id rootId { 1 };
 
     GraphSnapshot::Node    root;
     GraphSnapshot::NodeMap nodes;
@@ -808,6 +812,8 @@ TEST_CASE("processBlock stays realtime-safe through flags, alternatives, groups,
 
     const PlaybackMechanicIds mechanics = addEveryPlaybackMechanic(processor);
 
+    const NodeInfo::Id previewedHostId { mechanics.hostId };
+
     const juce::ValueTree jumpArrow = graph.getConnection(mechanics.stepId, mechanics.otherRootId);
 
     const int groupedId = createChild(graph, mechanics.otherStepId, groupedX, groupedY);
@@ -838,7 +844,7 @@ TEST_CASE("processBlock stays realtime-safe through flags, alternatives, groups,
 
     session.previewToolActive.store(true);
 
-    session.previewRequests.push({ EditorCommands::Preview::Kind::Start, mechanics.hostId, previewVisits, TraversalInfo::Settings {}, false });
+    session.previewRequests.push({ EditorCommands::Preview::Kind::Start, previewedHostId, previewVisits, TraversalInfo::Settings {}, false });
 
     host.play(playedBlocks);
 

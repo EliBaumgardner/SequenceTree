@@ -75,7 +75,7 @@ ArrowProperties::ArrowProperties(juce::ValueTree arrow)
     xSemitonesPerSpace   .referTo(arrow, ValueTreeIdentifiers::ArrowXSemitonesPerSpace,    nullptr, defaults.xSemitonesPerSpace);
     ySemitonesPerSpace   .referTo(arrow, ValueTreeIdentifiers::ArrowYSemitonesPerSpace,    nullptr, defaults.ySemitonesPerSpace);
     isSynced             .referTo(arrow, ValueTreeIdentifiers::ArrowSync,                  nullptr, defaults.isSynced);
-    durationOverride     .referTo(arrow, ValueTreeIdentifiers::ArrowDuration,              nullptr, defaults.durationOverride);
+    durationOverride     .referTo(arrow, ValueTreeIdentifiers::ArrowDuration,              nullptr, ArrowInfo::noDurationOverride);
     durationRatio        .referTo(arrow, ValueTreeIdentifiers::ArrowDurationRatio,         nullptr, defaults.durationRatio);
     pitchOffset          .referTo(arrow, ValueTreeIdentifiers::ArrowPitchOffset,           nullptr);
     countLimit           .referTo(arrow, ValueTreeIdentifiers::CountLimit,                 nullptr, NodePropertyTable::defaultNodeCountLimit);

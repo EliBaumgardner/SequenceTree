@@ -3,8 +3,19 @@ module SequenceTree.CoreTestSupport;
 import SequenceTree.Core;
 import std;
 
-std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script)
+std::optional<int> visitedId(std::optional<NodeInfo::Id> nodeId)
 {
+    if (! nodeId.has_value()) {
+        return std::nullopt;
+    }
+
+    return std::to_underlying(*nodeId);
+}
+
+VisitedIds walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, int steps, ScriptProgram* script)
+{
+    const NodeInfo::Id root { rootId };
+
     std::int64_t safepoints = 0;
 
     NodeRowSlab rows(ownRowCapacity);
@@ -13,34 +24,35 @@ std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int rootId, in
 
     logic.childSelector.nodeState.bind(rows, 0);
 
-    logic.reset(rootId, TraversalInfo::Settings {});
+    logic.reset(root, TraversalInfo::Settings {});
 
     logic.script           = script;
     logic.scriptSafepoints = &safepoints;
-    logic.begin(nodes, rootId, 0);
+    logic.begin(nodes, root, 0);
 
-    std::vector<int> visited { logic.primary.target };
+    VisitedIds visited { visitedId(logic.primary.target) };
 
-    if (logic.primary.alternativeTarget != -1) {
-        visited.push_back(logic.primary.alternativeTarget);
+    if (logic.primary.alternativeTarget.has_value()) {
+        visited.push_back(visitedId(logic.primary.alternativeTarget));
     }
 
     for (int step = 0; step < steps; ++step) {
         const TraversalLogic::StepResult result = logic.handleNodeEvent(nodes);
 
-        visited.push_back(result.enteredId);
+        visited.push_back(visitedId(result.enteredId));
 
-        if (result.enteredAlternativeId != -1) {
-            visited.push_back(result.enteredAlternativeId);
+        if (result.enteredAlternativeId.has_value()) {
+            visited.push_back(visitedId(result.enteredAlternativeId));
         }
     }
 
     return visited;
 }
 
-std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, ScriptProgram* script)
+VisitedIds walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootId, int steps, ScriptProgram* script)
 {
-    const int hostId = 0;
+    const NodeInfo::Id hostId {};
+    const NodeInfo::Id modulatorRoot { modulatorRootId };
 
     std::int64_t safepoints = 0;
 
@@ -54,14 +66,14 @@ std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulato
     logic.script           = script;
     logic.scriptSafepoints = &safepoints;
 
-    logic.mod.activate(modulatorRootId, hostId);
+    logic.mod.activate(modulatorRoot, hostId);
 
-    logic.childSelector.advanceAlternative(nodes, logic.mod.walker, Walk::Modulator, modulatorRootId);
+    logic.childSelector.advanceAlternative(nodes, logic.mod.walker, Walk::Modulator, modulatorRoot);
 
-    std::vector<int> visited { logic.mod.walker.target };
+    VisitedIds visited { visitedId(logic.mod.walker.target) };
 
-    if (logic.mod.walker.alternativeTarget != -1) {
-        visited.push_back(logic.mod.walker.alternativeTarget);
+    if (logic.mod.walker.alternativeTarget.has_value()) {
+        visited.push_back(visitedId(logic.mod.walker.alternativeTarget));
     }
 
     for (int step = 0; step < steps; ++step) {
@@ -71,33 +83,41 @@ std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int modulato
 
         logic.childSelector.advanceAlternative(nodes, logic.mod.walker, Walk::Modulator, logic.mod.walker.target);
 
-        visited.push_back(logic.mod.walker.target);
+        visited.push_back(visitedId(logic.mod.walker.target));
 
-        if (logic.mod.walker.alternativeTarget != -1) {
-            visited.push_back(logic.mod.walker.alternativeTarget);
+        if (logic.mod.walker.alternativeTarget.has_value()) {
+            visited.push_back(visitedId(logic.mod.walker.alternativeTarget));
         }
     }
 
     return visited;
 }
 
-std::vector<int> walkPreview(const GraphSnapshot::NodeMap& nodes, int startId, int alternativeId, int visitCount)
+VisitedIds walkPreview(const GraphSnapshot::NodeMap& nodes, int startId, std::optional<int> alternativeId, int visitCount)
 {
+    const NodeInfo::Id start { startId };
+
+    std::optional<NodeInfo::Id> alternative;
+
     NodeRowSlab rows(ownRowCapacity);
 
     TraversalLogic logic;
 
     logic.childSelector.nodeState.bind(rows, 0);
 
-    logic.reset(1, TraversalInfo::Settings {});
+    if (alternativeId.has_value()) {
+        alternative = NodeInfo::Id { *alternativeId };
+    }
+
+    logic.reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
     logic.mode              = TraversalMode::Preview;
     logic.previewVisitCount = visitCount;
-    logic.beginPreview(nodes, startId, alternativeId);
+    logic.beginPreview(nodes, start, alternative);
 
-    std::vector<int> visited { logic.primary.target };
+    VisitedIds visited { visitedId(logic.primary.target) };
 
-    if (logic.primary.alternativeTarget != -1) {
-        visited.push_back(logic.primary.alternativeTarget);
+    if (logic.primary.alternativeTarget.has_value()) {
+        visited.push_back(visitedId(logic.primary.alternativeTarget));
     }
 
     for (int step = 0; step < maxPreviewSteps && logic.shouldTraverse(); ++step) {
@@ -107,10 +127,10 @@ std::vector<int> walkPreview(const GraphSnapshot::NodeMap& nodes, int startId, i
             break;
         }
 
-        visited.push_back(result.enteredId);
+        visited.push_back(visitedId(result.enteredId));
 
-        if (result.enteredAlternativeId != -1) {
-            visited.push_back(result.enteredAlternativeId);
+        if (result.enteredAlternativeId.has_value()) {
+            visited.push_back(visitedId(result.enteredAlternativeId));
         }
     }
 

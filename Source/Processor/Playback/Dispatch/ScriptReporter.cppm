@@ -13,8 +13,8 @@ import :AudioUIBridge;
 
     TraversalSession uses ScriptReporter for calls that may report results but cannot advance
     playback or play a note. TraversalStepper provides those additional operations while running a
-    script's main function. ScriptReporter's advance answers ScriptHost::cannotAdvance, so a global
-    advance() inside Traversal.advance or Traversal.init returns nil and leaves current where it is.
+    script's main function. ScriptReporter's advance answers AdvanceRefused, so a global advance()
+    inside Traversal.advance or Traversal.init returns nil and leaves current where it is.
 */
 
 export class ScriptReporter : public ScriptHost
@@ -23,8 +23,9 @@ public:
 
     explicit ScriptReporter(AudioUIBridge& audioBridge);
 
-    int advance     (int steps)  noexcept [[clang::nonblocking]] override;
-    double noteDuration(int nodeId) noexcept [[clang::nonblocking]] override;
+    AdvanceResult advance(int steps) noexcept [[clang::nonblocking]] override;
+
+    double noteDuration(NodeInfo::Id nodeId) noexcept [[clang::nonblocking]] override;
 
     void playNote   (const ScriptNote& note)          noexcept [[clang::nonblocking]] override;
     void logConsole (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] override;
@@ -32,6 +33,6 @@ public:
 
     AudioUIBridge& bridge;
 
-    int runId       = -1;
-    int traversalId = -1;
+    std::optional<int> runId {};
+    std::optional<int> traversalId {};
 };

@@ -76,7 +76,7 @@ private:
     void valueTreePropertyChanged  (juce::ValueTree& tree, const juce::Identifier& property) override;
 
     int clampPanelWidth(int newWidth) const;
-    int outlineEntryAt (int line) const;
+    std::optional<std::size_t> outlineEntryAt(int line) const;
 
     bool removeStalePages(TraversalRuleState& state);
 

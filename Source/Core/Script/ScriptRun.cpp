@@ -19,7 +19,7 @@ ScriptRun::ScriptRun(const ScriptRunContext& runContext) noexcept [[clang::nonbl
     randomState = (seed * randomSeedMultiplier ^ randomSeedOffset) | 1u;
 }
 
-int ScriptRun::call(int ref, std::span<const int> callArguments) noexcept [[clang::nonblocking]]
+std::optional<NodeInfo::Id> ScriptRun::call(int ref, std::span<const int> callArguments) noexcept [[clang::nonblocking]]
 {
     lua_State* const  state = context.program.state;
     ScriptMemoryPool& pool  = context.program.pool;
@@ -30,12 +30,13 @@ int ScriptRun::call(int ref, std::span<const int> callArguments) noexcept [[clan
     int stackTop = 0;
 
     if (ref == LUA_NOREF && freshTable == ScriptTable::None) {
-        return -1;
+        return std::nullopt;
     }
 
-    functionRef    = ref;
-    arguments      = callArguments;
-    result         = -1;
+    functionRef = ref;
+    arguments   = callArguments;
+
+    result.reset();
 
     const bool startsCall = !pool.capsCall;
 
@@ -78,7 +79,7 @@ int ScriptRun::call(int ref, std::span<const int> callArguments) noexcept [[clan
     return result;
 }
 
-int ScriptRun::readState(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]]
+int ScriptRun::readState(NodeStateSlot slot, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]]
 {
     for (int index = trial.writeCount; index > 0; --index) {
         const NodeStateWrite& write = trial.writes[static_cast<std::size_t>(index - 1)];
@@ -104,7 +105,7 @@ void ScriptRun::start(ScriptTable table) noexcept [[clang::nonblocking]]
     call(initRef, {});
 }
 
-void ScriptRun::writeState(NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]]
+void ScriptRun::writeState(NodeStateSlot slot, NodeInfo::Id nodeId, int value) noexcept [[clang::nonblocking]]
 {
     if (context.writes == ScriptWrites::Commit) {
         context.nodeState.set(slot, nodeId, value);

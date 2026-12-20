@@ -24,17 +24,17 @@ export struct SubLoopStack
 {
     static constexpr int capacity = 16;
 
-    std::array<int, capacity> nodeIds {};
+    std::array<NodeInfo::Id, capacity> nodeIds {};
 
     int depth = 0;
 };
 
 export struct Walker
 {
-    int target            = -1;
-    int last              = -1;
-    int alternativeTarget = -1;
-    int alternativeLast   = -1;
+    std::optional<NodeInfo::Id> target {};
+    std::optional<NodeInfo::Id> last {};
+    std::optional<NodeInfo::Id> alternativeTarget {};
+    std::optional<NodeInfo::Id> alternativeLast {};
 
     SubLoopStack subLoops {};
 };
@@ -47,17 +47,18 @@ export class ChildSelector
 {
 public:
 
-    void advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walker& walker, Walk walk, int parentId) noexcept [[clang::nonblocking]];
-    void armSubLoop        (Walker& walker, const GraphSnapshot::Node& enteredNode, TraversalMode mode)   noexcept [[clang::nonblocking]];
+    void advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walker& walker, Walk walk, std::optional<NodeInfo::Id> parentId) noexcept [[clang::nonblocking]];
+    void armSubLoop        (Walker& walker, const GraphSnapshot::Node& enteredNode, TraversalMode mode)                          noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] int chooseChild        (const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeStateSlot countSlot, ChildPredicate isEligible) noexcept [[clang::nonblocking]];
-    [[nodiscard]] int advanceSubRoot     (const GraphSnapshot::NodeMap& nodes, Walker& walker) noexcept [[clang::nonblocking]];
-    [[nodiscard]] int selectNextChild    (const GraphSnapshot::NodeMap& nodes, int parentId, int parentCount, ChildPredicate isEligible) const noexcept [[clang::nonblocking]];
-    [[nodiscard]] int selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, const Walker& walker, const GraphSnapshot::Node& host)    const noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<NodeInfo::Id> chooseChild        (const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeStateSlot countSlot, ChildPredicate isEligible) noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<NodeInfo::Id> advanceSubRoot     (const GraphSnapshot::NodeMap& nodes, Walker& walker) noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<NodeInfo::Id> selectNextChild    (const GraphSnapshot::NodeMap& nodes, std::optional<NodeInfo::Id> parentId, int parentCount, ChildPredicate isEligible) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::optional<NodeInfo::Id> selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, const Walker& walker, const GraphSnapshot::Node& host) const noexcept [[clang::nonblocking]];
 
-    static const GraphSnapshot::Node* subLoopEntryFor(const GraphSnapshot::NodeMap& nodes, const Walker& walker, int leavingNodeId, int chosenNodeId) noexcept [[clang::nonblocking]];
+    static const GraphSnapshot::Node* subLoopEntryFor(const GraphSnapshot::NodeMap& nodes, const Walker& walker, std::optional<NodeInfo::Id> leavingNodeId,
+                                                      std::optional<NodeInfo::Id> chosenNodeId) noexcept [[clang::nonblocking]];
 
-    static int subLoopIndex(const Walker& walker, int nodeId) noexcept [[clang::nonblocking]];
+    static std::optional<int> subLoopIndex(const Walker& walker, NodeInfo::Id nodeId) noexcept [[clang::nonblocking]];
 
     static bool isModulatorChild  (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
     static bool isAdvanceableChild(NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
@@ -71,11 +72,11 @@ public:
 
 private:
 
-    void selectSwitchNode(const GraphSnapshot::NodeMap& nodes, int targetId, int& chosenNodeId);
-    void registerTrigger (const GraphSnapshot::NodeMap& nodes, int nodeId);
-    void finishSubLoops  (Walker& walker, int keptDepth) noexcept [[clang::nonblocking]];
+    void registerTrigger(const GraphSnapshot::NodeMap& nodes, NodeInfo::Id nodeId);
+    void finishSubLoops (Walker& walker, int keptDepth) noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] int encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, Walker& walker, int leavingNodeId, int chosenNodeId);
+    [[nodiscard]] std::optional<NodeInfo::Id> selectSwitchNode       (const GraphSnapshot::NodeMap& nodes, NodeInfo::Id targetId);
+    [[nodiscard]] std::optional<NodeInfo::Id> encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeInfo::Id leavingNodeId, NodeInfo::Id chosenNodeId);
 
     static bool isAlternativeChild         (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
     static bool isAlternativeModulatorChild(NodeInfo::Kind kind) noexcept [[clang::nonblocking]];

@@ -2,7 +2,7 @@ export module SequenceTree.Core:NodeRowSlab;
 
 import std;
 
-import :EnumArray;
+import :NodeInfo;
 
 /*
     NodeRowSlab reserves storage for the node counts of all traversals in one TraversalPool. Each
@@ -23,7 +23,11 @@ export enum class NodeStateSlot
     Chord,
     CrossTree,
     CrossTreeSwitch,
-    ActiveAlternative,
+    Total
+};
+
+export enum class NodeChoiceSlot
+{
     LastNode,
     SwitchCandidate,
     Total
@@ -39,24 +43,24 @@ public:
     void release(int owner, int firstRow) noexcept [[clang::nonblocking]];
     void resetAll ()                      noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] int find (int owner, int nodeId) const          noexcept [[clang::nonblocking]];
-    [[nodiscard]] int claim(int owner, int nodeId, int& firstRow) noexcept [[clang::nonblocking]];
+    [[nodiscard]] int find (int owner, NodeInfo::Id nodeId) const          noexcept [[clang::nonblocking]];
+    [[nodiscard]] int claim(int owner, NodeInfo::Id nodeId, int& firstRow) noexcept [[clang::nonblocking]];
 
-    static constexpr int slotCount           = static_cast<int>(NodeStateSlot::Total);
+    static constexpr int countCellCount  = static_cast<int>(NodeStateSlot::Total);
+    static constexpr int choiceCellCount = static_cast<int>(NodeChoiceSlot::Total);
+    static constexpr int voiceCellCount  = 1;
+    static constexpr int cellsPerRow     = countCellCount + choiceCellCount + voiceCellCount;
 
     static constexpr int bucketsPerRow       = 2;
     static constexpr int noRow               = -1;
+    static constexpr int emptyNodeCell       = -1;
     static constexpr int playbackRowCapacity = 32768;
     static constexpr int previewRowCapacity  = 4096;
 
     static constexpr auto defaultRowValues = [] {
-        const int noNode = -1;
+        std::array<int, cellsPerRow> defaults {};
 
-        EnumArray<NodeStateSlot, int, slotCount> defaults {};
-
-        defaults[NodeStateSlot::ActiveAlternative] = noNode;
-        defaults[NodeStateSlot::LastNode]          = noNode;
-        defaults[NodeStateSlot::SwitchCandidate]   = noNode;
+        std::fill(defaults.begin() + countCellCount, defaults.end(), emptyNodeCell);
 
         return defaults;
     }();
@@ -69,7 +73,7 @@ private:
 
     friend class NodeStateTable;
 
-    [[nodiscard]] std::size_t findBucket(int owner, int nodeId) const noexcept [[clang::nonblocking]];
+    [[nodiscard]] std::size_t findBucket(int owner, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
 
     void eraseBucket(std::size_t bucket) noexcept [[clang::nonblocking]];
 
@@ -80,8 +84,9 @@ private:
 
     std::vector<int> rowOfBucket;
     std::vector<int> ownerOfRow;
-    std::vector<int> nodeOfRow;
     std::vector<int> nextRow;
+
+    std::vector<NodeInfo::Id> nodeOfRow;
 
     std::size_t bucketMask = 0;
 

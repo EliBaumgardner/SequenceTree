@@ -31,9 +31,9 @@ struct Note {
 
 struct Connection {
 
-    int childId = 0;
+    NodeInfo::Id childId {};
 
-    double duration = -1;
+    std::optional<double> duration {};
 
     double durationRatio = ArrowInfo::defaultDurationRatio;
 
@@ -46,7 +46,7 @@ struct Connection {
 
 struct Node {
 
-    [[nodiscard]] const Connection* findConnection(int childId) const noexcept [[clang::nonblocking]]
+    [[nodiscard]] const Connection* findConnection(NodeInfo::Id childId) const noexcept [[clang::nonblocking]]
     {
         for (const Connection& connection : connections) {
             if (connection.childId == childId) {
@@ -72,22 +72,24 @@ struct Node {
     {
         TraversalInfo::Settings traversal;
 
-        int targetId = -1;
+        std::optional<NodeInfo::Id> targetId {};
 
         bool removesTraversal = false;
     };
 
     NodeInfo::Kind nodeType = NodeInfo::Kind::Node;
 
-    int nodeID                   = 0;
-    int parentId                 = 0;
-    int graphID                  = 0;
-    int alternativeRootId        = -1;
-    int encapsulationEntryId     = -1;
+    NodeInfo::Id nodeID  {};
+    NodeInfo::Id graphID {};
 
-    int modulatorPitchOffset     = 0;
+    std::optional<NodeInfo::Id> parentId {};
+    std::optional<NodeInfo::Id> alternativeRootId {};
+    std::optional<NodeInfo::Id> encapsulationEntryId {};
 
-    double alternativeArrowDuration      = -1.0;
+    int modulatorPitchOffset = 0;
+
+    std::optional<double> alternativeArrowDuration {};
+
     double alternativeArrowDurationRatio = ArrowInfo::defaultDurationRatio;
 
     int countLimit       = 0;
@@ -114,15 +116,19 @@ struct NodeMap {
 
     std::vector<std::shared_ptr<const Node>> sortedById;
 
-    int startRootId = -1;
+    std::optional<NodeInfo::Id> startRootId {};
 
     static constexpr auto idOf = [](const std::shared_ptr<const Node>& node) noexcept [[clang::nonblocking]] { return node->nodeID; };
 
-    [[nodiscard]] const Node* find(int nodeId) const noexcept [[clang::nonblocking]]
+    [[nodiscard]] const Node* find(std::optional<NodeInfo::Id> nodeId) const noexcept [[clang::nonblocking]]
     {
-        const auto position = std::ranges::lower_bound(sortedById, nodeId, {}, idOf);
+        if (! nodeId.has_value()) {
+            return nullptr;
+        }
 
-        if (position == sortedById.end() || (*position)->nodeID != nodeId) {
+        const auto position = std::ranges::lower_bound(sortedById, *nodeId, {}, idOf);
+
+        if (position == sortedById.end() || (*position)->nodeID != *nodeId) {
             return nullptr;
         }
 

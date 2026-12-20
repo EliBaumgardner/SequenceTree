@@ -3,6 +3,7 @@ export module SequenceTree.Editor:EncapsulationGestures;
 import SequenceTree.Core;
 import SequenceTree.Interface;
 import SequenceTree.Processor;
+import std;
 
 import :CanvasToolHandler;
 import :Node;
@@ -30,7 +31,7 @@ public:
     void switchTool       (juce::Component& canvas, ToolSwitch toolSwitch) override;
     void adoptCreatedChild(int parentNodeId, const juce::ValueTree& child);
 
-    int spanAnchorNodeId = -1;
+    std::optional<int> spanAnchorNodeId {};
 
 private:
 

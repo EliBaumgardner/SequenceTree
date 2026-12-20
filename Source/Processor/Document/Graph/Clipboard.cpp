@@ -275,9 +275,9 @@ namespace {
     }
 }
 
-int Clipboard::chooseComponentHead(const PasteLayout& layout, const std::set<int>& component) const
+std::optional<int> Clipboard::chooseComponentHead(const PasteLayout& layout, const std::set<int>& component) const
 {
-    int firstPromotable = -1;
+    std::optional<int> firstPromotable;
 
     for (const juce::ValueTree& node : pastedSources(layout)) {
         const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
@@ -290,7 +290,7 @@ int Clipboard::chooseComponentHead(const PasteLayout& layout, const std::set<int
             return nodeId;
         }
 
-        if (firstPromotable < 0) {
+        if (! firstPromotable.has_value()) {
             firstPromotable = nodeId;
         }
     }
@@ -681,10 +681,10 @@ std::set<int> Clipboard::findRootlessHeads(const PasteLayout& layout) const
             }
         }
 
-        const int head = chooseComponentHead(layout, component);
+        const std::optional<int> head = chooseComponentHead(layout, component);
 
-        if (head >= 0) {
-            heads.insert(head);
+        if (head.has_value()) {
+            heads.insert(*head);
         }
     }
 

@@ -15,7 +15,7 @@ TraversalDisplay::TraversalDisplay(AudioUIBridge& b)
 
 void TraversalDisplay::showStep(const TraversalLogic::StepResult& step, const GraphSnapshot::NodeMap& nodes, int runId, int typeId) noexcept [[clang::nonblocking]]
 {
-    auto highlight = [&](int nodeId, BridgeCommands::HighlightKind kind) {
+    auto highlight = [&](std::optional<NodeInfo::Id> nodeId, BridgeCommands::HighlightKind kind) {
         const GraphSnapshot::Node* highlightedNode = nodes.find(nodeId);
 
         jassert(highlightedNode != nullptr || kind == BridgeCommands::HighlightKind::Hide);
@@ -25,19 +25,19 @@ void TraversalDisplay::showStep(const TraversalLogic::StepResult& step, const Gr
         }
     };
 
-    if (step.leftAlternativeId != -1) {
+    if (step.leftAlternativeId.has_value()) {
         highlight(step.leftAlternativeId, BridgeCommands::HighlightKind::Hide);
-    } else if (step.leftId != -1) {
+    } else if (step.leftId.has_value()) {
         highlight(step.leftId, BridgeCommands::HighlightKind::Hide);
     }
 
-    if (step.enteredAlternativeId != -1) {
+    if (step.enteredAlternativeId.has_value()) {
         highlight(step.enteredAlternativeId, BridgeCommands::HighlightKind::Show);
-    } else if (step.enteredId != -1) {
+    } else if (step.enteredId.has_value()) {
         highlight(step.enteredId, BridgeCommands::HighlightKind::Show);
     }
 
-    if (step.referenceOffId != -1) {
+    if (step.referenceOffId.has_value()) {
         highlight(step.referenceOffId, BridgeCommands::HighlightKind::Hide);
     }
 
@@ -45,14 +45,14 @@ void TraversalDisplay::showStep(const TraversalLogic::StepResult& step, const Gr
         bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
     }
 
-    if (step.pushCounts && step.countSourceNodeId != -1) {
+    if (step.pushCounts && step.countSourceNodeId.has_value()) {
         const GraphSnapshot::Node* countSourceNode = nodes.find(step.countSourceNodeId);
 
-        bridge.pushCount(step.countSourceNodeId, 0, 1);
+        bridge.pushCount(*step.countSourceNodeId, 0, 1);
 
         if (countSourceNode != nullptr) {
             for (const GraphSnapshot::Connection& connection : countSourceNode->connections) {
-                const int childId = connection.childId;
+                const NodeInfo::Id childId = connection.childId;
 
                 const GraphSnapshot::Node* childNode = nodes.find(childId);
 
@@ -83,7 +83,7 @@ void TraversalDisplay::showModulatorStep(const Walker& shownWalker, ModulatorWal
 {
     switch (change) {
         case ModulatorWalk::Change::Started:
-            if (shownWalker.target != -1) {
+            if (shownWalker.target.has_value()) {
                 hideModulator(shownWalker, runId, typeId);
             }
 
@@ -105,16 +105,16 @@ void TraversalDisplay::showModulatorStep(const Walker& shownWalker, ModulatorWal
             break;
     }
 
-    if (!mod.isActive() || mod.walker.target == -1) {
+    if (!mod.isActive() || ! mod.walker.target.has_value()) {
         return;
     }
 
     const GraphSnapshot::Node* const modulatorNode = nodes.find(mod.walker.target);
 
-    int displayedId     = mod.walker.target;
-    int lastDisplayedId = mod.walker.last;
+    std::optional<NodeInfo::Id> displayedId     = mod.walker.target;
+    std::optional<NodeInfo::Id> lastDisplayedId = mod.walker.last;
 
-    if (mod.walker.alternativeTarget != -1) {
+    if (mod.walker.alternativeTarget.has_value()) {
         displayedId = mod.walker.alternativeTarget;
     }
 
@@ -126,11 +126,11 @@ void TraversalDisplay::showModulatorStep(const Walker& shownWalker, ModulatorWal
         }
     }
 
-    if (mod.walker.alternativeLast != -1) {
+    if (mod.walker.alternativeLast.has_value()) {
         lastDisplayedId = mod.walker.alternativeLast;
     }
 
-    if (lastDisplayedId != -1 && lastDisplayedId != displayedId) {
+    if (lastDisplayedId.has_value() && lastDisplayedId != displayedId) {
         const GraphSnapshot::Node* lastNode = nodes.find(lastDisplayedId);
 
         if (lastNode != nullptr) {
@@ -164,25 +164,25 @@ void TraversalDisplay::showNoteProgress(const NoteDispatch& dispatch, const Note
 
 void TraversalDisplay::hideModulator(const Walker& walker, int runId, int typeId) noexcept [[clang::nonblocking]]
 {
-    int displayedId = walker.target;
+    std::optional<NodeInfo::Id> displayedId = walker.target;
 
-    if (walker.alternativeTarget != -1) {
+    if (walker.alternativeTarget.has_value()) {
         displayedId = walker.alternativeTarget;
     }
 
-    if (displayedId != -1) {
-        bridge.highlightNode(displayedId, BridgeCommands::HighlightKind::Hide, runId, typeId);
+    if (displayedId.has_value()) {
+        bridge.highlightNode(*displayedId, BridgeCommands::HighlightKind::Hide, runId, typeId);
     }
 }
 
-void TraversalDisplay::clearWalk(const TraversalLogic& traversal, int shownNodeId, int runId) noexcept [[clang::nonblocking]]
+void TraversalDisplay::clearWalk(const TraversalLogic& traversal, NodeInfo::Id shownNodeId, int runId) noexcept [[clang::nonblocking]]
 {
     const int removedTypeId = traversal.traversal.key.typeId;
 
     bridge.highlightNode(shownNodeId, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
 
-    if (traversal.primary.alternativeTarget != -1) {
-        bridge.highlightNode(traversal.primary.alternativeTarget, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
+    if (traversal.primary.alternativeTarget.has_value()) {
+        bridge.highlightNode(*traversal.primary.alternativeTarget, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
     }
 
     if (traversal.mod.isActive()) {
@@ -194,12 +194,13 @@ void TraversalDisplay::clearWalk(const TraversalLogic& traversal, int shownNodeI
 }
 
 void TraversalDisplay::showPrimaryArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative,
-                                        const GraphSnapshot::Node* nextTarget, int danglingIndex) noexcept [[clang::nonblocking]]
+                                        const GraphSnapshot::Node* nextTarget, std::optional<std::size_t> danglingIndex) noexcept [[clang::nonblocking]]
 {
-    int sourceId = arrowNode.nodeID;
-    int targetId = (-(danglingIndex + 1));
+    NodeInfo::Id sourceId = arrowNode.nodeID;
 
-    if (nextTarget == nullptr && danglingIndex < 0) {
+    BridgeCommands::ArrowTarget target;
+
+    if (nextTarget == nullptr && ! danglingIndex.has_value()) {
         return;
     }
 
@@ -212,34 +213,40 @@ void TraversalDisplay::showPrimaryArrow(const NoteDispatch& dispatch, const Grap
     }
 
     if (nextTarget != nullptr) {
-        targetId = nextTarget->nodeID;
+        target = nextTarget->nodeID;
+    }
+    else {
+        target = BridgeCommands::DanglingArrow { *danglingIndex };
     }
 
-    bridge.send(BridgeCommands::ArrowCommand { .parentNodeId = sourceId, .childNodeId = targetId, .durationMs = dispatch.wallClockMs,
+    bridge.send(BridgeCommands::ArrowCommand { .parentNodeId = sourceId, .target = target, .durationMs = dispatch.wallClockMs,
                                                .trailId = BridgeCommands::primaryTrail(dispatch.runId), .traversalId = dispatch.typeId,
                                                .source = dispatch.source });
 }
 
 void TraversalDisplay::showModulatorArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node* modulatorNode, const GraphSnapshot::Node* nextModulatorTarget,
-                                          int danglingIndex)
+                                          std::optional<std::size_t> danglingIndex)
 {
-    int targetId = (-(danglingIndex + 1));
+    BridgeCommands::ArrowTarget target;
 
     if (modulatorNode == nullptr) {
         return;
     }
 
-    if (nextModulatorTarget == nullptr && danglingIndex < 0) {
+    if (nextModulatorTarget == nullptr && ! danglingIndex.has_value()) {
         bridge.pushArrowReset(BridgeCommands::modulatorTrail(dispatch.runId));
 
         return;
     }
 
     if (nextModulatorTarget != nullptr) {
-        targetId = nextModulatorTarget->nodeID;
+        target = nextModulatorTarget->nodeID;
+    }
+    else {
+        target = BridgeCommands::DanglingArrow { *danglingIndex };
     }
 
-    bridge.send(BridgeCommands::ArrowCommand { .parentNodeId = modulatorNode->nodeID, .childNodeId = targetId, .durationMs = dispatch.wallClockMs,
+    bridge.send(BridgeCommands::ArrowCommand { .parentNodeId = modulatorNode->nodeID, .target = target, .durationMs = dispatch.wallClockMs,
                                                .trailId = BridgeCommands::modulatorTrail(dispatch.runId), .traversalId = dispatch.typeId,
                                                .source = dispatch.source });
 }

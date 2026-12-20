@@ -97,7 +97,7 @@ TEST_CASE("an option-click on a node turns the note preview tool on and starts a
 
     TraversalSession& traversalSession = fixture.processor.playback.traversalSession;
 
-    std::vector<int> startedNodeIds;
+    std::vector<std::optional<NodeInfo::Id>> startedNodeIds;
 
     auto recordStart = [&startedNodeIds](const EditorCommands::Preview& request) {
         if (request.kind == EditorCommands::Preview::Kind::Start) {
@@ -109,6 +109,8 @@ TEST_CASE("an option-click on a node turns the note preview tool on and starts a
 
     const int rootId  = fixture.addRoot(100);
     const int childId = fixture.addChild(rootId, 300);
+
+    const std::vector<std::optional<NodeInfo::Id>> expectedStarts { NodeInfo::Id { rootId }, NodeInfo::Id { childId } };
 
     fixture.canvas.handleAsyncUpdate();
 
@@ -127,7 +129,7 @@ TEST_CASE("an option-click on a node turns the note preview tool on and starts a
 
     traversalSession.previewRequests.drain(recordStart);
 
-    CHECK(startedNodeIds == std::vector<int> { rootId, childId });
+    CHECK(startedNodeIds == expectedStarts);
 }
 
 TEST_CASE("while the note preview tool is on, nodes are added and selected as without it, the tool stays on and no preview starts", "[gestures][preview]")

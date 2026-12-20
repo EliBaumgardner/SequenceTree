@@ -18,6 +18,9 @@ TEST_CASE("removing an encapsulator removes its members and every link to them",
     const int lastId  = createChild(graph, firstId, 200, 0);
     const int afterId = createChild(graph, lastId, 300, 0);
 
+    const NodeInfo::Id firstNodeId { firstId };
+    const NodeInfo::Id lastNodeId  { lastId };
+
     const std::vector<int> memberIds { firstId, lastId };
 
     const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
@@ -37,8 +40,8 @@ TEST_CASE("removing an encapsulator removes its members and every link to them",
     CHECK(graph.parentIdsOf.count(firstId) == 0);
     CHECK(graph.parentIdsOf.count(lastId)  == 0);
     CHECK(graph.parentIdsOf.count(afterId) == 0);
-    CHECK(nodes.find(firstId) == nullptr);
-    CHECK(nodes.find(lastId)  == nullptr);
+    CHECK(nodes.find(firstNodeId) == nullptr);
+    CHECK(nodes.find(lastNodeId)  == nullptr);
 }
 
 TEST_CASE("dissolving an encapsulator keeps its members and their arrows", "[graph][encapsulation]")
@@ -50,6 +53,8 @@ TEST_CASE("dissolving an encapsulator keeps its members and their arrows", "[gra
     const int rootId  = createRoot(graph, 0, 0);
     const int firstId = createChild(graph, rootId, 100, 0);
     const int lastId  = createChild(graph, firstId, 200, 0);
+
+    const NodeInfo::Id firstNodeId { firstId };
 
     const std::vector<int> memberIds { firstId, lastId };
 
@@ -72,7 +77,7 @@ TEST_CASE("dissolving an encapsulator keeps its members and their arrows", "[gra
 
     CHECK(graph.getConnection(rootId, firstId).isValid());
     CHECK(graph.getConnection(firstId, lastId).isValid());
-    CHECK(nodes.find(firstId)->encapsulationEntryId == -1);
+    CHECK(nodes.find(firstNodeId)->encapsulationEntryId == std::nullopt);
 }
 
 TEST_CASE("removing an encapsulator's last member dissolves it", "[graph][encapsulation]")

@@ -46,19 +46,20 @@ ScriptNote TraversalStepper::step(TraversalPool::Instance& instance, int stepRun
         bridge.pushTrace({ BridgeCommands::ConsoleKind::NotePlayed, ScriptPrintKind::Line, 0, runId, traversalId, steppedNote.nodeId, steppedNote.pitch });
     }
 
-    mainRun             = {};
-    runId               = -1;
-    traversalId         = -1;
-    reports.runId       = -1;
-    reports.traversalId = -1;
+    mainRun = {};
+
+    runId.reset();
+    traversalId.reset();
+    reports.runId.reset();
+    reports.traversalId.reset();
 
     return steppedNote;
 }
 
-int TraversalStepper::advance(int steps) noexcept [[clang::nonblocking]]
+AdvanceResult TraversalStepper::advance(int steps) noexcept [[clang::nonblocking]]
 {
     if (mainRun.instance == nullptr) {
-        return -1;
+        return TraversalEnded {};
     }
 
     TraversalLogic&   traversal = mainRun.instance->logic;
@@ -66,26 +67,26 @@ int TraversalStepper::advance(int steps) noexcept [[clang::nonblocking]]
 
     const DispatchContext& context = *mainRun.context;
 
-    if (steps < 1 && traversal.shouldTraverse()) {
-        return traversal.primary.target;
+    if (steps < 1 && traversal.shouldTraverse() && traversal.primary.target.has_value()) {
+        return *traversal.primary.target;
     }
 
     const TraversalLogic::StepResult step = traversal.handleNodeEvent(context.nodes, steps);
 
-    display.showStep(step, context.nodes, runId, traversal.traversal.key.typeId);
+    display.showStep(step, context.nodes, *runId, traversal.traversal.key.typeId);
 
     applyTreeJump(step, traversal, runtime, context);
 
     bridge.pushTrace({ BridgeCommands::ConsoleKind::StepAdvanced, ScriptPrintKind::Line, 0, runId, traversalId, traversal.primary.target, steps });
 
-    if (!traversal.shouldTraverse()) {
-        return -1;
+    if (!traversal.shouldTraverse() || ! traversal.primary.target.has_value()) {
+        return TraversalEnded {};
     }
 
-    return traversal.primary.target;
+    return *traversal.primary.target;
 }
 
-double TraversalStepper::noteDuration(int nodeId) noexcept [[clang::nonblocking]]
+double TraversalStepper::noteDuration(NodeInfo::Id nodeId) noexcept [[clang::nonblocking]]
 {
     if (mainRun.instance == nullptr) {
         return 0;
@@ -95,10 +96,18 @@ double TraversalStepper::noteDuration(int nodeId) noexcept [[clang::nonblocking]
 
     const GraphSnapshot::NodeMap& nodes = mainRun.context->nodes;
 
+    const AlternativeVoice voice = traversal.childSelector.nodeState.getVoice(nodeId);
+
+    const NodeInfo::Id* const alternativeId = std::get_if<NodeInfo::Id>(&voice);
+
     const GraphSnapshot::Node* const node        = nodes.find(nodeId);
-    const GraphSnapshot::Node* const alternative = nodes.find(traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, nodeId));
+    const GraphSnapshot::Node*       alternative = nullptr;
     const GraphSnapshot::Node*       voiced      = node;
     const GraphSnapshot::Node*       nextTarget  = nullptr;
+
+    if (alternativeId != nullptr) {
+        alternative = nodes.find(*alternativeId);
+    }
 
     if (node == nullptr) {
         return 0;
@@ -112,8 +121,9 @@ double TraversalStepper::noteDuration(int nodeId) noexcept [[clang::nonblocking]
         nextTarget = traversal.peekNextTarget(nodes);
     }
 
-    const int visitCount    = traversal.childSelector.nodeState.get(NodeStateSlot::Count, voiced->nodeID) + 1;
-    const int danglingIndex = TraversalRule::selectDanglingArrow(*voiced, visitCount, traversal.traversal.key);
+    const int visitCount = traversal.childSelector.nodeState.get(NodeStateSlot::Count, voiced->nodeID) + 1;
+
+    const std::optional<std::size_t> danglingIndex = TraversalRule::selectDanglingArrow(*voiced, visitCount, traversal.traversal.key);
 
     return NotePlan::resolveDuration(*voiced, nextTarget, traversal.primary.last, nodes, danglingIndex).duration;
 }
@@ -131,13 +141,19 @@ void TraversalStepper::applyTreeJump(const TraversalLogic::StepResult& step, Tra
 {
     const GraphSnapshot::Node* const rootNode = context.nodes.find(traversal.rootId);
 
+    int jumpedFromRoot = 0;
+
     if (step.kind != TraversalLogic::StepResult::Kind::JumpedToTree) {
         return;
     }
 
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::TreeJumped, ScriptPrintKind::Line, 0, runId, traversalId, traversal.rootId, step.jumpedFromRootId });
+    if (step.jumpedFromRootId.has_value()) {
+        jumpedFromRoot = std::to_underlying(*step.jumpedFromRootId);
+    }
 
-    if (runtime.originRootId == -1) {
+    bridge.pushTrace({ BridgeCommands::ConsoleKind::TreeJumped, ScriptPrintKind::Line, 0, runId, traversalId, traversal.rootId, jumpedFromRoot });
+
+    if (! runtime.originRootId.has_value()) {
         runtime.originRootId = step.jumpedFromRootId;
     }
 

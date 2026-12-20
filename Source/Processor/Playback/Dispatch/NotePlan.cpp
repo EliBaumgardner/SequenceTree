@@ -33,13 +33,11 @@ NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& conte
         voicing.sound = NoteScheduler::Sound::Silent;
     }
 
-    if (mod.isActive() && mod.walker.target != -1) {
+    if (mod.isActive()) {
         modulatorNode = nodes.find(mod.walker.target);
     }
 
-    if (mod.walker.alternativeTarget != -1) {
-        alternativeModulatorNode = nodes.find(mod.walker.alternativeTarget);
-    }
+    alternativeModulatorNode = nodes.find(mod.walker.alternativeTarget);
 
     nextTarget      = traversalLogic.peekNextTarget(nodes);
     tempoMultiplier = traversalTempoMultiplier(traversalLogic, context);
@@ -68,7 +66,7 @@ NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& conte
         duration = juce::jlimit(1.0, NodeInfo::maximumDurationMs, scriptDuration);
     }
 
-    if (modulatorNode != nullptr && mod.walker.target != -1) {
+    if (modulatorNode != nullptr) {
         scaleByModulator(traversalLogic, nodes);
     }
 
@@ -79,8 +77,8 @@ NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& conte
     applyBaseVoicing(voicing, traversalLogic.traversal, context, transpose);
 }
 
-NotePlan::ArrowTiming NotePlan::resolveDuration(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget, int lastTargetId, const GraphSnapshot::NodeMap& nodes,
-                                                int danglingIndex) noexcept [[clang::nonblocking]]
+NotePlan::ArrowTiming NotePlan::resolveDuration(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget, std::optional<NodeInfo::Id> lastTargetId,
+                                                const GraphSnapshot::NodeMap& nodes, std::optional<std::size_t> danglingIndex) noexcept [[clang::nonblocking]]
 {
     ArrowTiming timing;
 
@@ -89,24 +87,22 @@ NotePlan::ArrowTiming NotePlan::resolveDuration(const GraphSnapshot::Node& node,
     }
 
     if (nextTarget != nullptr) {
-        ArrowTiming connectionTiming { .duration = -1 };
+        const std::optional<ArrowTiming> connectionTiming = timingToNext(node, nextTarget);
 
-        fillTimingToNext(node, connectionTiming, nextTarget);
-
-        if (connectionTiming.duration > 0) {
-            timing = connectionTiming;
+        if (connectionTiming.has_value() && connectionTiming->duration > 0) {
+            timing = *connectionTiming;
         }
     }
     else if (NodeInfo::kindTraits[node.nodeType].isAlternative) {
-        if (node.alternativeArrowDuration > 0) {
-            timing = { node.alternativeArrowDuration, node.alternativeArrowDurationRatio };
+        if (node.alternativeArrowDuration.has_value() && *node.alternativeArrowDuration > 0) {
+            timing = { *node.alternativeArrowDuration, node.alternativeArrowDurationRatio };
         }
     }
     else {
         ArrowTiming danglingTiming { .duration = 0 };
 
-        if (danglingIndex >= 0 && danglingIndex < static_cast<int>(node.danglingArrows.size())) {
-            const GraphSnapshot::Node::DanglingArrow& dangling = node.danglingArrows[static_cast<std::size_t>(danglingIndex)];
+        if (danglingIndex.has_value() && *danglingIndex < node.danglingArrows.size()) {
+            const GraphSnapshot::Node::DanglingArrow& dangling = node.danglingArrows[*danglingIndex];
 
             danglingTiming = { dangling.duration, dangling.durationRatio };
         }
@@ -120,8 +116,8 @@ NotePlan::ArrowTiming NotePlan::resolveDuration(const GraphSnapshot::Node& node,
             if (parentNode != nullptr) {
                 const GraphSnapshot::Connection* const connection = parentNode->findConnection(node.nodeID);
 
-                if (connection != nullptr && connection->duration > 0) {
-                    timing = { connection->duration, connection->durationRatio };
+                if (connection != nullptr && connection->duration.has_value() && *connection->duration > 0) {
+                    timing = { *connection->duration, connection->durationRatio };
                 }
             }
         }
@@ -143,10 +139,12 @@ void NotePlan::applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, const Trave
 void NotePlan::overrideVoicing(const GraphSnapshot::Node& node, const TraversalLogic& traversalLogic, const DispatchContext& context, const ScriptNote& scriptNote,
                                ScriptNote::Kind scriptKind)
 {
-    const int activeAlternativeId = traversalLogic.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, node.nodeID);
+    const AlternativeVoice activeVoice = traversalLogic.childSelector.nodeState.getVoice(node.nodeID);
 
-    if (activeAlternativeId != -1 && !node.notes.empty()) {
-        const GraphSnapshot::Node* altNode = context.nodes.find(activeAlternativeId);
+    const NodeInfo::Id* const activeAlternativeId = std::get_if<NodeInfo::Id>(&activeVoice);
+
+    if (activeAlternativeId != nullptr && !node.notes.empty()) {
+        const GraphSnapshot::Node* altNode = context.nodes.find(*activeAlternativeId);
 
         if (altNode != nullptr) {
             alternativeNode = altNode;
@@ -165,13 +163,13 @@ void NotePlan::overrideVoicing(const GraphSnapshot::Node& node, const TraversalL
             voicedPitch = node.notes[0].pitch;
         }
 
-        if (voicing.pitchOverride >= 0) {
-            voicedPitch = voicing.pitchOverride;
+        if (voicing.pitchOverride.has_value()) {
+            voicedPitch = *voicing.pitchOverride;
         }
 
         voicing.pitchOverride    = juce::jlimit(NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch, scriptNote.pitch);
         voicing.velocityOverride = juce::jlimit(NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, scriptNote.velocity);
-        scriptTranspose          = voicing.pitchOverride - voicedPitch;
+        scriptTranspose          = *voicing.pitchOverride - voicedPitch;
     }
 }
 
@@ -224,18 +222,21 @@ double NotePlan::traversalTempoMultiplier(const TraversalLogic& traversalLogic, 
     return juce::jlimit(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier, combinedMultiplier);
 }
 
-void NotePlan::fillTimingToNext(const GraphSnapshot::Node& node, ArrowTiming& connectionTiming, const GraphSnapshot::Node* nextTarget) noexcept [[clang::nonblocking]]
+std::optional<NotePlan::ArrowTiming> NotePlan::timingToNext(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget) noexcept [[clang::nonblocking]]
 {
-    if (NodeInfo::kindTraits[node.nodeType].isAlternative) {
-        connectionTiming = { node.alternativeArrowDuration, node.alternativeArrowDurationRatio };
-    }
-    else {
-        if (nextTarget->nodeType != NodeInfo::Kind::TraversalFlag) {
-            const GraphSnapshot::Connection* const connection = node.findConnection(nextTarget->nodeID);
+    const GraphSnapshot::Connection* const connection = node.findConnection(nextTarget->nodeID);
 
-            if (connection != nullptr) {
-                connectionTiming = { connection->duration, connection->durationRatio };
-            }
+    if (NodeInfo::kindTraits[node.nodeType].isAlternative) {
+        if (! node.alternativeArrowDuration.has_value()) {
+            return std::nullopt;
         }
+
+        return ArrowTiming { *node.alternativeArrowDuration, node.alternativeArrowDurationRatio };
     }
+
+    if (nextTarget->nodeType == NodeInfo::Kind::TraversalFlag || connection == nullptr || ! connection->duration.has_value()) {
+        return std::nullopt;
+    }
+
+    return ArrowTiming { *connection->duration, connection->durationRatio };
 }

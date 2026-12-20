@@ -14,6 +14,8 @@ import :EnumArray;
 export namespace NodeInfo
 {
 
+enum class Id : int {};
+
 struct Position {
     int xPosition;
     int yPosition;

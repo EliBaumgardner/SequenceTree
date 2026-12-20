@@ -37,7 +37,7 @@ bool EncapsulationGestures::respondToToolMouse(const juce::MouseEvent& event, Mo
     if (clickedNode->nodeType == NodeInfo::Kind::Encapsulator) {
         view.clearOutlines();
 
-        spanAnchorNodeId = -1;
+        spanAnchorNodeId.reset();
 
         undoManager.beginNewTransaction();
 
@@ -88,7 +88,7 @@ bool EncapsulationGestures::toggleEncapsulationExpansion(Node& node)
 void EncapsulationGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwitch)
 {
     if (toolSwitch == ToolSwitch::Left) {
-        spanAnchorNodeId = -1;
+        spanAnchorNodeId.reset();
 
         canvas.setMouseCursor(juce::MouseCursor::NormalCursor);
 
@@ -137,7 +137,14 @@ void EncapsulationGestures::extendSpan(Node& clickedNode)
     const int nodeId = clickedNode.nodeId;
 
     const NodeProperties clicked(clickedNode.nodeValueTree);
-    const NodeProperties anchor(graphState.getNode(spanAnchorNodeId));
+
+    juce::ValueTree anchorTree;
+
+    if (spanAnchorNodeId.has_value()) {
+        anchorTree = graphState.getNode(*spanAnchorNodeId);
+    }
+
+    const NodeProperties anchor(anchorTree);
 
     const int nodeRootId   = clicked.rootNodeId;
     const int anchorRootId = anchor.rootNodeId;
@@ -148,7 +155,7 @@ void EncapsulationGestures::extendSpan(Node& clickedNode)
         return;
     }
 
-    if (spanAnchorNodeId < 0 || anchorRootId != nodeRootId) {
+    if (! spanAnchorNodeId.has_value() || anchorRootId != nodeRootId) {
         view.clearOutlines();
 
         spanAnchorNodeId       = nodeId;
@@ -159,9 +166,9 @@ void EncapsulationGestures::extendSpan(Node& clickedNode)
         return;
     }
 
-    const std::vector<int> spanNodeIds = graphState.nodeIdsBetween(spanAnchorNodeId, nodeId);
+    const std::vector<int> spanNodeIds = graphState.nodeIdsBetween(*spanAnchorNodeId, nodeId);
 
-    spanAnchorNodeId = -1;
+    spanAnchorNodeId.reset();
 
     if (spanNodeIds.empty()) {
         return;

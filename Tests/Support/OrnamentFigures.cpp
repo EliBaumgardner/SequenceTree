@@ -11,7 +11,7 @@ import SequenceTree.Processor;
 juce::ValueTree buildLowerGrace(OrnamentLibraries& libraries, const juce::ValueTree& library)
 {
     juce::ValueTree ornament = libraries.addOrnament(library, nullptr);
-    juce::ValueTree note     = OrnamentFigure::addNode(ornament, -1, { 0, 0 }, nullptr);
+    juce::ValueTree note     = OrnamentFigure::addNode(ornament, std::nullopt, { 0, 0 }, nullptr);
 
     const int noteId = note.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
 

@@ -26,7 +26,7 @@ public:
 
     struct PendingStart
     {
-        int flagNodeId = -1;
+        NodeInfo::Id flagNodeId {};
 
         double remainingSamples = 0.0;
 

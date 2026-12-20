@@ -108,7 +108,7 @@ TEST_CASE("a rule change that leaves the live rule and its text alone publishes 
 
     CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
 
-    ruleState.moveRule(otherRuleId, folderId, -1, nullptr);
+    ruleState.moveRule(otherRuleId, folderId, std::nullopt, nullptr);
     ruleState.moveRule(otherRuleId, 0, liveRuleId, nullptr);
 
     CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);

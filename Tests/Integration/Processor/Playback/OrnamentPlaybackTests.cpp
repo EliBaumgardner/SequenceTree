@@ -75,7 +75,7 @@ TEST_CASE("an ornamented node plays its figure across its own duration, and the 
 
 TEST_CASE("an ornament step at velocity 0 is muted, and the figure's next step still plays", "[playback][ornament]")
 {
-    constexpr int playedNodeId = 1;
+    constexpr NodeInfo::Id playedNodeId { 1 };
     constexpr int noteDuration = 1000;
     constexpr int stepOffset   = 2;
     constexpr int stepWeight   = 1;
@@ -154,10 +154,10 @@ TEST_CASE("an edit to an ornament's figure reaches playback without publishing i
 
     const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
-    REQUIRE(built.find(childId) != nullptr);
-    REQUIRE(built.find(childId)->ornament.size() == 2);
+    REQUIRE(built.find(NodeInfo::Id { childId }) != nullptr);
+    REQUIRE(built.find(NodeInfo::Id { childId })->ornament.size() == 2);
 
-    CHECK(built.find(childId)->ornament[0].offset == -1);
+    CHECK(built.find(NodeInfo::Id { childId })->ornament[0].offset == -1);
 
     grace.setProperty(ValueTreeIdentifiers::OrnamentOffset, -2, nullptr);
 
@@ -165,10 +165,10 @@ TEST_CASE("an edit to an ornament's figure reaches playback without publishing i
 
     const GraphSnapshot::NodeMap& edited = *processor.snapshots.getPublished()->globalNodes;
 
-    REQUIRE(edited.find(childId) != nullptr);
-    REQUIRE(edited.find(childId)->ornament.size() == 2);
+    REQUIRE(edited.find(NodeInfo::Id { childId }) != nullptr);
+    REQUIRE(edited.find(NodeInfo::Id { childId })->ornament.size() == 2);
 
-    CHECK(edited.find(childId)->ornament[0].offset == -2);
+    CHECK(edited.find(NodeInfo::Id { childId })->ornament[0].offset == -2);
 }
 
 TEST_CASE("a patch saved before it kept its ornaments loads with the ornaments its nodes use, taken from the libraries on disk", "[graph][ornament][patch]")
@@ -220,7 +220,7 @@ TEST_CASE("a patch saved before it kept its ornaments loads with the ornaments i
     CHECK(! restored.document.ornamentLibraries.findOrnament(unusedUid).isValid());
     CHECK(taken.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).isEquivalentTo(used.getChildWithName(ValueTreeIdentifiers::OrnamentFigure)));
     CHECK(OrnamentFigure::statusOf(taken) == OrnamentStatus::Published);
-    CHECK(rebuildAndPublish(restored).find(childId)->ornament.size() == 2);
+    CHECK(rebuildAndPublish(restored).find(NodeInfo::Id { childId })->ornament.size() == 2);
 }
 
 TEST_CASE("a new patch starts with no ornament libraries, and the patch's ornaments are saved with it but never published on their own", "[graph][ornament][patch]")

@@ -6,7 +6,7 @@ import std;
 
 TEST_CASE("a modulator root starts on its count limit, and an unsynced one is not restarted mid walk", "[traversal]")
 {
-    GraphSnapshot::Node host = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 20 });
+    GraphSnapshot::Node host = makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 20 });
 
     const GraphSnapshot::NodeMap synced = makeMap({
         host,
@@ -33,27 +33,27 @@ TEST_CASE("a modulator root starts on its count limit, and an unsynced one is no
 
     logic.childSelector.nodeState.bind(rows, 0);
 
-    logic.reset(1, TraversalInfo::Settings {});
+    logic.reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
 
-    CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector, 1) == -1);
+    CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector, NodeInfo::Id { 1 }) == std::nullopt);
 
-    logic.childSelector.nodeState.set(NodeStateSlot::Count, 1, 1);
+    logic.childSelector.nodeState.set(NodeStateSlot::Count, NodeInfo::Id { 1 }, 1);
 
-    CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector,   1) == 20);
-    CHECK(logic.mod.findActiveModulatorRoot(unsynced, logic.childSelector, 1) == 20);
-    CHECK(logic.mod.findActiveModulatorRoot(disabled, logic.childSelector, 1) == -1);
+    CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector, NodeInfo::Id { 1 }) == NodeInfo::Id { 20 });
+    CHECK(logic.mod.findActiveModulatorRoot(unsynced, logic.childSelector, NodeInfo::Id { 1 }) == NodeInfo::Id { 20 });
+    CHECK(logic.mod.findActiveModulatorRoot(disabled, logic.childSelector, NodeInfo::Id { 1 }) == std::nullopt);
 
-    logic.mod.activate(20, 1);
+    logic.mod.activate(NodeInfo::Id { 20 }, NodeInfo::Id { 1 });
 
-    CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector,   1) == 20);
-    CHECK(logic.mod.findActiveModulatorRoot(unsynced, logic.childSelector, 1) == -1);
+    CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector, NodeInfo::Id { 1 }) == NodeInfo::Id { 20 });
+    CHECK(logic.mod.findActiveModulatorRoot(unsynced, logic.childSelector, NodeInfo::Id { 1 }) == std::nullopt);
 }
 
 TEST_CASE("the modulator walk starts on its host, steps under it and stops outside it", "[traversal]")
 {
-    const GraphSnapshot::Node host       = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 20 });
+    const GraphSnapshot::Node host       = makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2, 20 });
     const GraphSnapshot::Node descendant = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
-    const GraphSnapshot::Node outside    = makeNode(3, 0, NodeInfo::Kind::Node, 1, {});
+    const GraphSnapshot::Node outside    = makeNode(3, std::nullopt, NodeInfo::Kind::Node, 1, {});
 
     const GraphSnapshot::NodeMap nodes = makeMap({
         host,
@@ -69,16 +69,16 @@ TEST_CASE("the modulator walk starts on its host, steps under it and stops outsi
 
     logic.childSelector.nodeState.bind(rows, 0);
 
-    logic.reset(1, TraversalInfo::Settings {});
+    logic.reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
 
     CHECK(logic.mod.followMainWalk(nodes, logic.childSelector, host, false) == ModulatorWalk::Change::Started);
-    CHECK(logic.mod.walker.target == 20);
-    CHECK(logic.mod.gate.hostId == 1);
+    CHECK(logic.mod.walker.target == NodeInfo::Id { 20 });
+    CHECK(logic.mod.gate.hostId == NodeInfo::Id { 1 });
 
     logic.decideNextModulator(nodes);
 
     CHECK(logic.mod.followMainWalk(nodes, logic.childSelector, descendant, false) == ModulatorWalk::Change::Advanced);
-    CHECK(logic.mod.walker.target == 21);
+    CHECK(logic.mod.walker.target == NodeInfo::Id { 21 });
     CHECK(logic.mod.followMainWalk(nodes, logic.childSelector, outside, false) == ModulatorWalk::Change::Stopped);
     CHECK(! logic.mod.isActive());
 }
@@ -138,12 +138,12 @@ TEST_CASE("a modulator walk unfolds the same sequence as a node traversal", "[tr
     }
 
     SECTION("encapsulation entered from the root") {
-        GraphSnapshot::Node entryRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 });
-        entryRoot.encapsulationEntryId = 1;
+        GraphSnapshot::Node entryRoot = makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 });
+        entryRoot.encapsulationEntryId = NodeInfo::Id { 1 };
         entryRoot.subLoopCountLimit    = 2;
 
         GraphSnapshot::Node member = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3 });
-        member.encapsulationEntryId = 1;
+        member.encapsulationEntryId = NodeInfo::Id { 1 };
 
         const GraphSnapshot::NodeMap nodes = makeMap({ entryRoot, member, makeNode(3, 2, NodeInfo::Kind::Node, 1, {}) });
 
@@ -169,23 +169,23 @@ TEST_CASE("node ids past the state table size walk like small ones", "[traversal
     for (const auto& node : switchCountShape().sortedById) {
         GraphSnapshot::Node moved = *node;
 
-        moved.nodeID = moved.nodeID + offset;
+        moved.nodeID = NodeInfo::Id { std::to_underlying(moved.nodeID) + offset };
 
-        if (moved.nodeType != NodeInfo::Kind::Root) {
-            moved.parentId = moved.parentId + offset;
+        if (moved.parentId.has_value()) {
+            moved.parentId = NodeInfo::Id { std::to_underlying(*moved.parentId) + offset };
         }
 
         for (GraphSnapshot::Connection& connection : moved.connections) {
-            connection.childId = connection.childId + offset;
+            connection.childId = NodeInfo::Id { std::to_underlying(connection.childId) + offset };
         }
 
         shifted.sortedById.push_back(std::make_shared<const GraphSnapshot::Node>(moved));
     }
 
-    std::vector<int> expected = walkPrimary(switchCountShape(), 1, steps);
+    VisitedIds expected = walkPrimary(switchCountShape(), 1, steps);
 
-    for (int& id : expected) {
-        id = id + offset;
+    for (std::optional<int>& id : expected) {
+        id = *id + offset;
     }
 
     CHECK(walkPrimary(shifted, 1 + offset, steps) == expected);

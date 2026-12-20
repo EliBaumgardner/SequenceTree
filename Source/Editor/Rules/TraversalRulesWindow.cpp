@@ -490,7 +490,7 @@ void TraversalRulesWindow::showCaretPosition()
 
     juce::String caretText;
 
-    int entry = -1;
+    std::optional<std::size_t> entry;
 
     if (viewed.page != nullptr) {
         const juce::CodeDocument::Position caret = viewed.page->getCaretPos();
@@ -506,8 +506,8 @@ void TraversalRulesWindow::showCaretPosition()
         segments.add(juce::String(viewed.outline.className));
     }
 
-    if (entry >= 0) {
-        segments.add(juce::String(viewed.outline.entries[static_cast<std::size_t>(entry)].name));
+    if (entry.has_value()) {
+        segments.add(juce::String(viewed.outline.entries[*entry].name));
     }
 
     pathBar.segments             = segments;
@@ -608,12 +608,12 @@ int TraversalRulesWindow::clampPanelWidth(int newWidth) const
     return juce::jlimit(resizerWidth, maxWidth, newWidth);
 }
 
-int TraversalRulesWindow::outlineEntryAt(int line) const
+std::optional<std::size_t> TraversalRulesWindow::outlineEntryAt(int line) const
 {
-    int found = -1;
+    std::optional<std::size_t> found;
 
-    for (int index = 0; index < static_cast<int>(viewed.outline.entries.size()); ++index) {
-        if (viewed.outline.entries[static_cast<std::size_t>(index)].line <= line) {
+    for (std::size_t index = 0; index < viewed.outline.entries.size(); ++index) {
+        if (viewed.outline.entries[index].line <= line) {
             found = index;
         }
     }

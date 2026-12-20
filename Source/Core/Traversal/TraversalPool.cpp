@@ -25,13 +25,13 @@ TraversalPool::TraversalPool(int capacity, int rowCapacity, int scriptSlotBase)
 
 void TraversalPool::erase(int runId) noexcept [[clang::nonblocking]]
 {
-    const int index = findSlotIndex(runId);
+    const std::optional<std::size_t> index = findSlotIndex(runId);
 
-    if (index == -1) {
+    if (! index.has_value()) {
         return;
     }
 
-    Slot& slot = slots[static_cast<std::size_t>(index)];
+    Slot& slot = slots[*index];
 
     slot.entry.second.logic.childSelector.nodeState.clear();
 
@@ -94,27 +94,27 @@ void TraversalPool::restoreFrom(const TraversalPool& source) noexcept [[clang::n
 
 TraversalPool::Instance* TraversalPool::find(int runId) noexcept [[clang::nonblocking]]
 {
-    const int index = findSlotIndex(runId);
+    const std::optional<std::size_t> index = findSlotIndex(runId);
 
-    if (index == -1) {
+    if (! index.has_value()) {
         return nullptr;
     }
 
-    return &slots[static_cast<std::size_t>(index)].entry.second;
+    return &slots[*index].entry.second;
 }
 
 const TraversalPool::Instance* TraversalPool::find(int runId) const noexcept [[clang::nonblocking]]
 {
-    const int index = findSlotIndex(runId);
+    const std::optional<std::size_t> index = findSlotIndex(runId);
 
-    if (index == -1) {
+    if (! index.has_value()) {
         return nullptr;
     }
 
-    return &slots[static_cast<std::size_t>(index)].entry.second;
+    return &slots[*index].entry.second;
 }
 
-TraversalPool::Instance* TraversalPool::acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]]
+TraversalPool::Instance* TraversalPool::acquire(int runId, NodeInfo::Id rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]]
 {
     for (auto& slot : slots) {
         if (slot.active) {
@@ -148,7 +148,7 @@ bool TraversalPool::empty() const noexcept [[clang::nonblocking]]
     return activeCount == 0;
 }
 
-int TraversalPool::findRunFor(int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]]
+std::optional<int> TraversalPool::findRunFor(NodeInfo::Id rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]]
 {
     for (const auto& [runId, instance] : entries()) {
         if (instance.logic.rootId == rootId && instance.logic.traversal.key == key) {
@@ -156,19 +156,19 @@ int TraversalPool::findRunFor(int rootId, const TraversalInfo::Key& key) const n
         }
     }
 
-    return -1;
+    return std::nullopt;
 }
 
 bool TraversalPool::hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode) const noexcept [[clang::nonblocking]]
 {
     for (const TraversalInfo::Settings& registered : rootNode.traversals) {
-        const int runId = findRunFor(rootNode.nodeID, registered.key);
+        const std::optional<int> runId = findRunFor(rootNode.nodeID, registered.key);
 
-        if (runId == -1) {
+        if (! runId.has_value()) {
             return false;
         }
 
-        const Instance* const instance = find(runId);
+        const Instance* const instance = find(*runId);
 
         if (instance == nullptr || !instance->logic.shouldTraverse()) {
             return false;
@@ -188,15 +188,15 @@ int TraversalPool::slotCount() const noexcept [[clang::nonblocking]]
     return static_cast<int>(slots.size());
 }
 
-int TraversalPool::findSlotIndex(int runId) const noexcept [[clang::nonblocking]]
+std::optional<std::size_t> TraversalPool::findSlotIndex(int runId) const noexcept [[clang::nonblocking]]
 {
     for (std::size_t i = 0; i < slots.size(); ++i) {
         if (slots[i].active && slots[i].entry.first == runId) {
-            return static_cast<int>(i);
+            return i;
         }
     }
 
-    return -1;
+    return std::nullopt;
 }
 
 bool TraversalRuntime::isSpawned() const noexcept [[clang::nonblocking]]

@@ -22,7 +22,7 @@ import :TraversalRuleState;
 
 export struct GraphUpdate {
 
-    int graphId = 0;
+    NodeInfo::Id graphId {};
 
     GraphSnapshot::NodeMap nodes;
 };
@@ -99,9 +99,10 @@ private:
     void publishChangedTraversalRule();
     void collectRetiredSnapshots    ();
 
-    static int  findStartRootId      (const GraphSnapshot::NodeMap& nodes);
+    static std::optional<NodeInfo::Id> findStartRootId(const GraphSnapshot::NodeMap& nodes);
+
     static void mergeReplacementNodes(const Snapshot& edit, GraphSnapshot::NodeMap& merged, std::vector<std::shared_ptr<const GraphSnapshot::Node>>& replacementNodes,
-                                      const std::unordered_set<int>& replacedGraphIds);
+                                      const std::unordered_set<NodeInfo::Id>& replacedGraphIds);
 
     struct RetiredSnapshot
     {

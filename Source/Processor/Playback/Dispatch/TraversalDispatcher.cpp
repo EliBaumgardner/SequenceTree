@@ -142,10 +142,12 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
         if (currentEntry != nullptr) {
             const GraphSnapshot::Node& currentNode = *currentEntry;
 
-            int activeAltId = traversal.childSelector.nodeState.get(NodeStateSlot::ActiveAlternative, currentNode.nodeID);
+            const AlternativeVoice activeVoice = traversal.childSelector.nodeState.getVoice(currentNode.nodeID);
 
-            if (activeAltId != -1 && activeAltId != NodeStateTable::hostPlays) {
-                const GraphSnapshot::Node* altNode = nodes.find(activeAltId);
+            const NodeInfo::Id* const activeAltId = std::get_if<NodeInfo::Id>(&activeVoice);
+
+            if (activeAltId != nullptr) {
+                const GraphSnapshot::Node* altNode = nodes.find(*activeAltId);
 
                 repeatValue = 1;
 
@@ -169,7 +171,7 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
     }
 }
 
-TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, int rootId, int startNodeId,
+TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, NodeInfo::Id rootId, NodeInfo::Id startNodeId,
                                                              const TraversalInfo::Settings& traversal, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     TraversalPool::Instance* instance = context.traversalMap.find(runId);

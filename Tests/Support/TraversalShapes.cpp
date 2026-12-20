@@ -3,21 +3,24 @@ module SequenceTree.CoreTestSupport;
 import SequenceTree.Core;
 import std;
 
-GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds)
+GraphSnapshot::Node makeNode(int id, std::optional<int> parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds)
 {
     GraphSnapshot::Node node;
 
-    node.nodeID            = id;
-    node.parentId          = parentId;
+    node.nodeID            = NodeInfo::Id { id };
     node.nodeType          = type;
     node.countLimit        = countLimit;
     node.switchCountLimit  = 1;
     node.subLoopCountLimit = 1;
 
+    if (parentId.has_value()) {
+        node.parentId = NodeInfo::Id { *parentId };
+    }
+
     for (int childId : childIds) {
         GraphSnapshot::Connection connection;
 
-        connection.childId  = childId;
+        connection.childId  = NodeInfo::Id { childId };
         connection.duration = 500;
 
         node.connections.push_back(connection);
@@ -72,7 +75,7 @@ GraphSnapshot::NodeMap mirrorAsModulators(const GraphSnapshot::NodeMap& tree)
 GraphSnapshot::NodeMap chainShape()
 {
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         makeNode(2, 1, NodeInfo::Kind::Node,     1, { 3 }),
         makeNode(3, 2, NodeInfo::Kind::Node,     1, {})
     });
@@ -81,7 +84,7 @@ GraphSnapshot::NodeMap chainShape()
 GraphSnapshot::NodeMap countLimitShape()
 {
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2, 3 }),
         makeNode(2, 1, NodeInfo::Kind::Node,     1, {}),
         makeNode(3, 1, NodeInfo::Kind::Node,     2, {})
     });
@@ -94,7 +97,7 @@ GraphSnapshot::NodeMap switchCountShape()
     held.switchCountLimit = 3;
 
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2, 3 }),
         held,
         makeNode(3, 1, NodeInfo::Kind::Node,     1, {})
     });
@@ -107,7 +110,7 @@ GraphSnapshot::NodeMap subLoopShape()
     loopEntry.subLoopCountLimit = 2;
 
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         loopEntry,
         makeNode(3, 2, NodeInfo::Kind::Node,     1, {})
     });
@@ -119,11 +122,11 @@ GraphSnapshot::NodeMap subLoopWithAlternativeShape()
     GraphSnapshot::Node alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
 
     loopEntry.subLoopCountLimit   = 2;
-    loopEntry.alternativeRootId   = 10;
-    alternative.alternativeRootId = 10;
+    loopEntry.alternativeRootId = NodeInfo::Id { 10 };
+    alternative.alternativeRootId = NodeInfo::Id { 10 };
 
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         loopEntry,
         makeNode(3, 2, NodeInfo::Kind::Node,     1, {}),
         alternative
@@ -137,7 +140,7 @@ GraphSnapshot::NodeMap triggerLimitShape()
     spent.triggerLimit = 2;
 
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         spent
     });
 }
@@ -148,13 +151,13 @@ GraphSnapshot::NodeMap alternativeShape(int firstAlternativeSwitchLimit)
     GraphSnapshot::Node firstAlternative  = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, { 11 });
     GraphSnapshot::Node secondAlternative = makeNode(11, 10, NodeInfo::Kind::Alternative, 1, {});
 
-    host.alternativeRootId              = 10;
-    firstAlternative.alternativeRootId  = 10;
+    host.alternativeRootId = NodeInfo::Id { 10 };
+    firstAlternative.alternativeRootId = NodeInfo::Id { 10 };
     firstAlternative.switchCountLimit   = firstAlternativeSwitchLimit;
-    secondAlternative.alternativeRootId = 10;
+    secondAlternative.alternativeRootId = NodeInfo::Id { 10 };
 
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         host,
         firstAlternative,
         secondAlternative
@@ -167,12 +170,12 @@ GraphSnapshot::NodeMap hostHoldWithAlternativeShape()
     GraphSnapshot::Node held        = makeNode(3, 2, NodeInfo::Kind::Node, 2, {});
     GraphSnapshot::Node alternative = makeNode(10, 2, NodeInfo::Kind::Alternative, 1, {});
 
-    host.alternativeRootId        = 10;
+    host.alternativeRootId = NodeInfo::Id { 10 };
     held.switchCountLimit         = 3;
-    alternative.alternativeRootId = 10;
+    alternative.alternativeRootId = NodeInfo::Id { 10 };
 
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         host,
         held,
         makeNode(4, 2, NodeInfo::Kind::Node,     1, {}),
@@ -185,12 +188,12 @@ GraphSnapshot::NodeMap encapsulationShape()
     GraphSnapshot::Node entry  = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 3 });
     GraphSnapshot::Node member = makeNode(3, 2, NodeInfo::Kind::Node, 1, { 4 });
 
-    entry.encapsulationEntryId  = 2;
+    entry.encapsulationEntryId = NodeInfo::Id { 2 };
     entry.subLoopCountLimit     = 2;
-    member.encapsulationEntryId = 2;
+    member.encapsulationEntryId = NodeInfo::Id { 2 };
 
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         entry,
         member,
         makeNode(4, 3, NodeInfo::Kind::Node,     1, {})
@@ -204,7 +207,7 @@ GraphSnapshot::NodeMap stepIntoTreeShape(int foreignLoopLimit)
     foreignRoot.subLoopCountLimit = foreignLoopLimit;
 
     return makeMap({
-        makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2 }),
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
         makeNode(2, 1, NodeInfo::Kind::Node,     1, { 5 }),
         foreignRoot,
         makeNode(6, 5, NodeInfo::Kind::Node,     1, {})
@@ -213,6 +216,8 @@ GraphSnapshot::NodeMap stepIntoTreeShape(int foreignLoopLimit)
 
 GraphSnapshot::NodeMap alternativeShapeWithTreeJump(int jumpOwnerId, int foreignRootLimit)
 {
+    const NodeInfo::Id jumpOwner { jumpOwnerId };
+
     std::vector<GraphSnapshot::Node> withForeignTree;
 
     for (const auto& node : alternativeShape(1).sortedById) {
@@ -220,10 +225,10 @@ GraphSnapshot::NodeMap alternativeShapeWithTreeJump(int jumpOwnerId, int foreign
     }
 
     for (GraphSnapshot::Node& node : withForeignTree) {
-        if (node.nodeID == jumpOwnerId) {
+        if (node.nodeID == jumpOwner) {
             GraphSnapshot::Connection jump;
 
-            jump.childId    = 5;
+            jump.childId    = NodeInfo::Id { 5 };
             jump.duration   = 500;
             jump.isTreeJump = true;
 
@@ -231,7 +236,7 @@ GraphSnapshot::NodeMap alternativeShapeWithTreeJump(int jumpOwnerId, int foreign
         }
     }
 
-    withForeignTree.push_back(makeNode(5, 0, NodeInfo::Kind::Root, foreignRootLimit, { 6 }));
+    withForeignTree.push_back(makeNode(5, std::nullopt, NodeInfo::Kind::Root, foreignRootLimit, { 6 }));
     withForeignTree.push_back(makeNode(6, 5, NodeInfo::Kind::Node,     1,                {}));
 
     return makeMap(withForeignTree);
@@ -239,7 +244,7 @@ GraphSnapshot::NodeMap alternativeShapeWithTreeJump(int jumpOwnerId, int foreign
 
 GraphSnapshot::NodeMap weightedShape()
 {
-    GraphSnapshot::Node weightedRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 });
+    GraphSnapshot::Node weightedRoot = makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2, 3 });
     GraphSnapshot::Node heavy        = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
     GraphSnapshot::Node light        = makeNode(3, 1, NodeInfo::Kind::Node, 1, {});
 
@@ -251,7 +256,7 @@ GraphSnapshot::NodeMap weightedShape()
 
 GraphSnapshot::NodeMap weightedShapeWith(int firstProbability, int secondProbability)
 {
-    GraphSnapshot::Node weightedRoot = makeNode(1, 0, NodeInfo::Kind::Root, 1, { 2, 3 });
+    GraphSnapshot::Node weightedRoot = makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2, 3 });
     GraphSnapshot::Node first        = makeNode(2, 1, NodeInfo::Kind::Node, 1, {});
     GraphSnapshot::Node second       = makeNode(3, 1, NodeInfo::Kind::Node, 1, {});
 
