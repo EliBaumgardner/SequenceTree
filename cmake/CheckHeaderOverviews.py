@@ -63,7 +63,7 @@ def main():
     parser.add_argument("--stdin", action="store_true")
     parser.add_argument("paths", type=Path, nargs="*")
     args = parser.parse_args()
-    paths = args.paths or [ROOT / "Modules", ROOT / "Tests"]
+    paths = args.paths or [ROOT / "Source", ROOT / "Tests"]
     if args.stdin:
         paths = [Path(line.strip()) for line in sys.stdin if line.strip()]
     failures = []

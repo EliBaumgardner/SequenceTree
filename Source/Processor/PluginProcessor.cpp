@@ -38,8 +38,7 @@ void SequenceTreeAudioProcessor::prepareToPlay (double sampleRate, int samplesPe
 
     hostMidiReserveOwed = true;
 
-    hostReadings.sampleRate.store(sampleRate);
-    hostReadings.preparedBlockSize.store(samplesPerBlock);
+    hostReadings.recordPrepare(sampleRate, samplesPerBlock);
 }
 
 void SequenceTreeAudioProcessor::releaseResources()
@@ -66,21 +65,20 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     const int numSamples = buffer.getNumSamples();
     const int transpose  = juce::roundToInt(transposeParameter.load());
 
+    const float velocity = velocityParameter.load();
+
+    const bool followsHost  = wrapperType != wrapperType_Standalone;
+    const bool syncedToHost = hostSyncParameter.load() >= 0.5f;
+    const bool offline      = isNonRealtime();
+
     float tempo = tempoParameter.load();
 
     if (juce::approximatelyEqual(tempo, 1.0f)) {
         tempo = 1.0f;
     }
 
-    const float velocity = velocityParameter.load();
-
-    const bool followsHost  = wrapperType != wrapperType_Standalone;
-    const bool syncedToHost = hostSyncParameter.load() >= 0.5f;
-
-    const bool offline      = isNonRealtime();
-
     const PlaybackEngine::BlockInfo block { .playHead = playHead, .tempoParameter = tempo, .velocityParameter = velocity, .numSamples = numSamples,
-                                            .transpose = transpose, .followsHost = followsHost, .syncedToHost = syncedToHost, .offline = offline };
+                                           .transpose = transpose,  .followsHost = followsHost, .syncedToHost = syncedToHost, .offline = offline };
 
     TRUSTED_NONBLOCKING(buffer.clear());
     TRUSTED_NONBLOCKING(midiMessages.clear());
@@ -97,10 +95,7 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 
     playback.processBlock(snap, midiMessages, block);
 
-    hostReadings.lastBlockSize.store(numSamples);
-    hostReadings.hostBpm.store(playback.tempoInfo.hostBpm);
-
-    hostReadings.blocksProcessed.fetch_add(1);
+    hostReadings.recordBlock(numSamples, playback.tempoInfo.hostBpm);
 
     if (! offline) {
         virtualMidiOutput.mirrorBlock(midiMessages, numSamples, playback.tempoInfo.currentSampleRate);
@@ -141,6 +136,7 @@ void SequenceTreeAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& 
 
     playback.previewEventManager.scheduler.clear();
     playback.previewEventManager.dispatcher.flagScheduler.clear();
+
     session.previewTraversals.clear();
 
     playback.tempoInfo.expectedPpq.reset();
@@ -308,7 +304,7 @@ void SequenceTreeAudioProcessor::applyRestoredState()
 
     rtGraphBuilder.rebuildAllGraphs();
 
-    document.undoManager.clearUndoHistory();
+    document.undoManager        .clearUndoHistory();
     document.ornamentUndoManager.clearUndoHistory();
 
     snapshots.publishActiveTraversalRule();
@@ -319,6 +315,7 @@ void SequenceTreeAudioProcessor::applyRestoredState()
 
     document.stateCopy.handleAsyncUpdate();
 
+    // hold restoreLock only while clearing the pending state
     {
         const juce::ScopedLock lock(restoreLock);
 
@@ -370,9 +367,7 @@ bool SequenceTreeAudioProcessor::savePatchFile()
 
     if (written) {
         document.unsavedChanges.setHasChanges(false);
-
         document.recentPatches.record(patchFile);
-
         document.workspaceSync.relocate();
     }
 

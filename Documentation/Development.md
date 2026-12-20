@@ -57,7 +57,7 @@ cmake --build build --target SequenceTree_Tests
 build/SequenceTree_Tests
 ```
 
-clang 21 and clang 22 sometimes crash while compiling a module interface that includes a JUCE header, such as `Modules/Libraries/Libraries.cppm`: a segmentation fault during code generation, in about one compile of such a file in twenty. The file is not at fault and the next attempt usually succeeds, so run the build command again; it continues from the file that failed. The Linux job builds the app up to three times for the same reason. Homebrew's clang 23 on macOS has not shown the crash.
+clang 21 and clang 22 sometimes crash while compiling a module interface that includes a JUCE header, such as `Source/Libraries/Libraries.cppm`: a segmentation fault during code generation, in about one compile of such a file in twenty. The file is not at fault and the next attempt usually succeeds, so run the build command again; it continues from the file that failed. The Linux job builds the app up to three times for the same reason. Homebrew's clang 23 on macOS has not shown the crash.
 
 `SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs them on macOS only, and they are not yet known to pass on Linux: the two virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
 
@@ -134,15 +134,15 @@ Load the intended format in a DAW and [connect the virtual port](../README.md#ge
 
 ### Directory Responsibilities
 
-Each folder under `Modules/` is a C++20 named module with its own static library. The root `CMakeLists.txt` lists every file explicitly: a class's interface file (`.cppm`) under its library's `FILE_SET CXX_MODULES`, and its `.cpp` as a private source of the same library. A file left out of the list is left out of the build.
+Each folder under `Source/` is a C++20 named module with its own static library. The root `CMakeLists.txt` lists every file explicitly: a class's interface file (`.cppm`) under its library's `FILE_SET CXX_MODULES`, and its `.cpp` as a private source of the same library. A file left out of the list is left out of the build.
 
 | Directory | What belongs here |
 |---|---|
-| `Modules/Core` | `SequenceTree.Core` holds the graph model, traversal decisions and Luau runtime. It runs without JUCE. |
-| `Modules/Processor` | `SequenceTree.Processor` owns the document, builds snapshots, schedules MIDI events and communicates with the editor. `PluginProcessor.cppm` declares the processor. |
-| `Modules/Editor` | `SequenceTree.Editor` draws the graph and translates gestures into document edits. `PluginEditor.cppm` declares the editor window. |
-| `Modules/Plugin` | `SequenceTree.Plugin` holds `SequenceTreePlugin`, the processor that creates the editor, and `createPluginFilter`. `Standalone/` holds the standalone application and its window. |
-| `Modules/Libraries` | `SequenceTree.Libraries` and `SequenceTree.Interface` export JUCE and ArsNovaUI to the other modules. `GenerateLibraryModules.py` in `cmake/` writes them. |
+| `Source/Core` | `SequenceTree.Core` holds the graph model, traversal decisions and Luau runtime. It runs without JUCE. |
+| `Source/Processor` | `SequenceTree.Processor` owns the document, builds snapshots, schedules MIDI events and communicates with the editor. `PluginProcessor.cppm` declares the processor. |
+| `Source/Editor` | `SequenceTree.Editor` draws the graph and translates gestures into document edits. `PluginEditor.cppm` declares the editor window. |
+| `Source/Plugin` | `SequenceTree.Plugin` holds `SequenceTreePlugin`, the processor that creates the editor, and `createPluginFilter`. `Standalone/` holds the standalone application and its window. |
+| `Source/Libraries` | `SequenceTree.Libraries` and `SequenceTree.Interface` export JUCE and ArsNovaUI to the other modules. `GenerateLibraryModules.py` in `cmake/` writes them. |
 
 ### Add a class
 

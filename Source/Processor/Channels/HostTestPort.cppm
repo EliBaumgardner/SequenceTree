@@ -4,9 +4,10 @@ import SequenceTree.Libraries;
 import std;
 
 /*
-    HostTestPort lets a local test program inspect a debug build of SequenceTree running inside a
-    supported plugin host. HostTestPort::writePortFile tells the test program which local port to
-    connect to.
+    HostTestPort lets a local test program inspect a build of SequenceTree running inside a
+    supported plugin host. Only a Debug build outside Windows, or a release build configured to
+    include it, compiles the port and gives the processor one; listensInThisBuild says which.
+    HostTestPort::writePortFile tells the test program which local port to connect to.
 
     HostTestPort::answer handles requests for playback status and requests to read or replace the
     saved state on the message thread. The processor supplies audio measurements through the
@@ -25,6 +26,24 @@ public:
 
     struct Readings
     {
+        inline void recordPrepare(double preparedSampleRate, int blockSize) noexcept
+        {
+            if constexpr (listensInThisBuild) {
+                sampleRate       .store(preparedSampleRate);
+                preparedBlockSize.store(blockSize);
+            }
+        }
+
+        inline void recordBlock(int blockSize, double bpm) noexcept [[clang::nonblocking]]
+        {
+            if constexpr (listensInThisBuild) {
+                lastBlockSize.store(blockSize);
+                hostBpm      .store(bpm);
+
+                blocksProcessed.fetch_add(1);
+            }
+        }
+
         std::atomic<double> sampleRate { 0.0 };
         std::atomic<double> hostBpm    { 0.0 };
 
@@ -36,6 +55,8 @@ public:
 
     static_assert(std::atomic<double>::is_always_lock_free);
     static_assert(std::atomic<std::int64_t>::is_always_lock_free);
+
+    static constexpr bool listensInThisBuild = SEQUENCETREE_HOST_TEST_PORT;
 
 private:
     juce::InterprocessConnection* createConnectionObject() override;

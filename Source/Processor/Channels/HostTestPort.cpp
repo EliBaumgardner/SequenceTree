@@ -11,11 +11,6 @@ module SequenceTree.Processor;
 import SequenceTree.Libraries;
 import std;
 
-#if JUCE_DEBUG && ! JUCE_WINDOWS
-static constexpr bool portListensInThisBuild = true;
-#else
-static constexpr bool portListensInThisBuild = false;
-#endif
 
 #if JUCE_WINDOWS
 static const int thisProcessId = 0;
@@ -34,7 +29,7 @@ HostTestPort::HostTestPort(juce::AudioProcessor& processor, const Readings& read
 
     const bool knownHost = host.type != juce::PluginHostType::UnknownHost;
 
-    if (! portListensInThisBuild || ! knownHost) {
+    if (! listensInThisBuild || ! knownHost) {
         return;
     }
 

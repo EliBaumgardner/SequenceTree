@@ -18,7 +18,7 @@ exported plainly. The headers are read as they compile on the machine that runs 
 name another platform alone declares is not in the wrapper.
 
 Run the script after configuring and again after moving JUCE or ArsNovaUI. It writes
-Modules/Libraries/ by default; --check compares instead and exits 1 when a wrapper is out of date.
+Source/Libraries/ by default; --check compares instead and exits 1 when a wrapper is out of date.
 """
 
 import argparse
@@ -66,7 +66,7 @@ EXPORTED_KINDS = {
 LIBRARIES = {
     "SequenceTree.Libraries": {
         "path": "Libraries/Libraries.cppm",
-        "unit": "Modules/Processor/PluginProcessor.cppm",
+        "unit": "Source/Processor/PluginProcessor.cppm",
         "imports": [],
         "headers": [
             "<ArsNovaUI/Canvas/CanvasIdentifiers.h>",
@@ -98,7 +98,7 @@ LIBRARIES = {
     },
     "SequenceTree.Interface": {
         "path": "Libraries/Interface/Interface.cppm",
-        "unit": "Modules/Editor/PluginEditor.cppm",
+        "unit": "Source/Editor/PluginEditor.cppm",
         "imports": ["SequenceTree.Libraries"],
         "headers": "editor",
         "sources": ["juce_gui_basics/", "juce_gui_extra/", "ArsNovaUI/"],
@@ -319,7 +319,7 @@ def render(module, spec, headers, names):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build-dir", type=Path, default=ROOT / "cmake-build-debug")
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "Modules")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "Source")
     parser.add_argument("--arsnovaui", type=Path, default=ROOT / "External" / "ArsNovaUI")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()

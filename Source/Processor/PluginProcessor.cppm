@@ -63,12 +63,12 @@ public:
 
     double getTailLengthSeconds() const override;
 
-    int getNumPrograms    () override;
-    int getCurrentProgram () override;
+    int getNumPrograms    ()          override;
+    int getCurrentProgram ()          override;
     void setCurrentProgram(int index) override;
 
-    const juce::String getProgramName (int index) override;
-    void changeProgramName (int index, const juce::String& newName) override;
+    const juce::String getProgramName (int index)                              override;
+    void changeProgramName            (int index, const juce::String& newName) override;
 
     void getStateInformation(juce::MemoryBlock& destData)       override;
     void setStateInformation(const void* data, int sizeInBytes) override;
@@ -131,7 +131,9 @@ public:
 
     HostTestPort::Readings hostReadings;
 
+#if SEQUENCETREE_HOST_TEST_PORT
     HostTestPort hostTestPort { *this, hostReadings, playback.isPlaying };
+#endif
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (SequenceTreeAudioProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SequenceTreeAudioProcessor)

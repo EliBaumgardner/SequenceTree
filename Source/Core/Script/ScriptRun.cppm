@@ -59,11 +59,12 @@ public:
 
     virtual ~ScriptHost() = default;
 
-    virtual int  advance     (int steps)                       noexcept [[clang::nonblocking]] = 0;
-    virtual double noteDuration(int nodeId)                      noexcept [[clang::nonblocking]] = 0;
-    virtual void playNote    (const ScriptNote& note)          noexcept [[clang::nonblocking]] = 0;
-    virtual void logConsole  (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] = 0;
-    virtual void reportFault (const ScriptFault& fault)        noexcept [[clang::nonblocking]] = 0;
+    virtual double noteDuration (int nodeId)                      noexcept [[clang::nonblocking]] = 0;
+
+    virtual int  advance        (int steps)                       noexcept [[clang::nonblocking]] = 0;
+    virtual void playNote       (const ScriptNote& note)          noexcept [[clang::nonblocking]] = 0;
+    virtual void logConsole     (const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]] = 0;
+    virtual void reportFault    (const ScriptFault& fault)        noexcept [[clang::nonblocking]] = 0;
 
     static constexpr int cannotAdvance = -2;
 };
@@ -77,7 +78,7 @@ export struct ScriptGlobals
 
 export struct ScriptRunContext
 {
-    ScriptProgram&                program;
+    ScriptProgram& program;
     const GraphSnapshot::NodeMap& nodes;
 
     NodeStateTable& nodeState;

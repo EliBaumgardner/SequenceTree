@@ -6,6 +6,7 @@ endif()
 
 project(SequenceTree VERSION 1.0.0)
 
+option(SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE "Build HostTestPort, the local socket a test program uses to inspect and load the plugin's state inside a host, into release configurations as well as Debug; never for a build that is shipped" OFF)
 option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which cmake/LLVMToolchain.cmake provides" OFF)
 
 set(SEQUENCETREE_COPY_PLUGIN TRUE)
@@ -71,13 +72,13 @@ juce_add_binary_data(SequenceTreeDocs
         ${CMAKE_CURRENT_SOURCE_DIR}/Documentation/ScriptingLanguage.md
 )
 
-# Each folder under Modules/ is one C++20 named module and one static library: SequenceTree.Core
+# Each folder under Source/ is one C++20 named module and one static library: SequenceTree.Core
 # (SequenceTreeCore), SequenceTree.Processor (SequenceTreeProcessor), SequenceTree.Editor
 # (SequenceTreeEditor) and SequenceTree.Plugin (SequenceTreePlugin). A module's .cppm files are
 # its interface, listed in the library's CXX_MODULES file set, and the primary interface
 # (<Module>.cppm) re-exports them; its .cpp files are implementation units. A library can import
 # only the modules it links, and it links only the layers below it, so the compiler refuses an
-# import against the direction. The project's include path holds Modules/ for the two headers that
+# import against the direction. The project's include path holds Source/ for the two headers that
 # carry macros (Core/TrustedNonblocking.h, Core/Script/ScriptTextFormat.h), since macros never
 # cross an import. Clang writes each interface's compiled form (its BMI) reduced to what importers
 # can reach (-fmodules-reduced-bmi): a full BMI carries every JUCE declaration its global module
@@ -102,7 +103,7 @@ endfunction()
 
 function(sequencetree_module target)
     target_compile_features(${target} PUBLIC cxx_std_23)
-    target_include_directories(${target} PUBLIC ${PROJECT_SOURCE_DIR}/Modules)
+    target_include_directories(${target} PUBLIC ${PROJECT_SOURCE_DIR}/Source)
     set_target_properties(${target} PROPERTIES CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
     sequencetree_warnings(${target})
     target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:Clang>:-fmodules-reduced-bmi>)
@@ -122,12 +123,12 @@ sequencetree_warnings(SequenceTree)
 # Luau's VM writes every error message, lua_pushfstring and string.format with the C library's
 # vsnprintf and snprintf, which lock the process's locale on macOS, so a script that faults or formats
 # text during playback would take a lock on the audio thread. The VM alone is compiled with those two
-# names pointed at SequenceTree's lock-free formatter (Modules/Core/Script/ScriptTextFormat.cpp);
+# names pointed at SequenceTree's lock-free formatter (Source/Core/Script/ScriptTextFormat.cpp);
 # Luau's own source is left unchanged. _FORTIFY_SOURCE is off for the VM because the fortified
 # headers redefine vsnprintf and would undo the redirect in optimised builds.
-add_library(SequenceTreeLuauFormat STATIC Modules/Core/Script/ScriptTextFormat.cpp)
+add_library(SequenceTreeLuauFormat STATIC Source/Core/Script/ScriptTextFormat.cpp)
 target_compile_features(SequenceTreeLuauFormat PRIVATE cxx_std_23)
-target_include_directories(SequenceTreeLuauFormat PRIVATE Modules)
+target_include_directories(SequenceTreeLuauFormat PRIVATE Source)
 set_target_properties(SequenceTreeLuauFormat PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(Luau.VM PRIVATE _FORTIFY_SOURCE=0)
 target_link_libraries(Luau.VM PUBLIC SequenceTreeLuauFormat)
@@ -141,7 +142,7 @@ if(APPLE)
     target_compile_definitions(Luau.Ast PRIVATE strtod=sequenceTreeNumber)
 else()
     target_compile_definitions(Luau.VM PRIVATE SEQUENCETREE_LUAU_PRINT)
-    set(number_header "${CMAKE_CURRENT_SOURCE_DIR}/Modules/Core/Script/ScriptTextFormat.h")
+    set(number_header "${CMAKE_CURRENT_SOURCE_DIR}/Source/Core/Script/ScriptTextFormat.h")
     foreach(target IN ITEMS Luau.VM Luau.Ast)
         target_compile_definitions(${target} PRIVATE SEQUENCETREE_LUAU_NUMBERS)
         if(MSVC)
@@ -190,47 +191,47 @@ endif()
 add_library(SequenceTreeCore STATIC)
 target_sources(SequenceTreeCore
         PRIVATE
-        Modules/Core/Script/ScriptBindings.cpp
-        Modules/Core/Script/ScriptCompiler.cpp
-        Modules/Core/Script/ScriptDeclarations.cpp
-        Modules/Core/Script/ScriptMemoryPool.cpp
-        Modules/Core/Script/ScriptProgram.cpp
-        Modules/Core/Script/ScriptRun.cpp
-        Modules/Core/Script/ScriptTypeChecker.cpp
-        Modules/Core/Traversal/ChildSelector.cpp
-        Modules/Core/Traversal/Choice/NodeRowSlab.cpp
-        Modules/Core/Traversal/Choice/NodeStateTable.cpp
-        Modules/Core/Traversal/Choice/TraversalRule.cpp
-        Modules/Core/Traversal/Choice/WeightedPick.cpp
-        Modules/Core/Traversal/ModulatorWalk.cpp
-        Modules/Core/Traversal/TraversalLogic.cpp
-        Modules/Core/Traversal/TraversalPool.cpp
-        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Modules/Core FILES
-        Modules/Core/BoundedList.cppm
-        Modules/Core/Core.cppm
-        Modules/Core/Model/ArrowInfo.cppm
-        Modules/Core/Model/EnumArray.cppm
-        Modules/Core/Model/GraphSnapshot.cppm
-        Modules/Core/Model/NodeInfo.cppm
-        Modules/Core/Model/OrnamentInfo.cppm
-        Modules/Core/Model/TraversalInfo.cppm
-        Modules/Core/Script/ScriptBindings.cppm
-        Modules/Core/Script/ScriptCompiler.cppm
-        Modules/Core/Script/ScriptDeclarations.cppm
-        Modules/Core/Script/ScriptDiagnostics.cppm
-        Modules/Core/Script/ScriptFault.cppm
-        Modules/Core/Script/ScriptMemoryPool.cppm
-        Modules/Core/Script/ScriptProgram.cppm
-        Modules/Core/Script/ScriptRun.cppm
-        Modules/Core/Script/ScriptTypeChecker.cppm
-        Modules/Core/Traversal/ChildSelector.cppm
-        Modules/Core/Traversal/Choice/NodeRowSlab.cppm
-        Modules/Core/Traversal/Choice/NodeStateTable.cppm
-        Modules/Core/Traversal/Choice/TraversalRule.cppm
-        Modules/Core/Traversal/Choice/WeightedPick.cppm
-        Modules/Core/Traversal/ModulatorWalk.cppm
-        Modules/Core/Traversal/TraversalLogic.cppm
-        Modules/Core/Traversal/TraversalPool.cppm
+        Source/Core/Script/ScriptBindings.cpp
+        Source/Core/Script/ScriptCompiler.cpp
+        Source/Core/Script/ScriptDeclarations.cpp
+        Source/Core/Script/ScriptMemoryPool.cpp
+        Source/Core/Script/ScriptProgram.cpp
+        Source/Core/Script/ScriptRun.cpp
+        Source/Core/Script/ScriptTypeChecker.cpp
+        Source/Core/Traversal/ChildSelector.cpp
+        Source/Core/Traversal/Choice/NodeRowSlab.cpp
+        Source/Core/Traversal/Choice/NodeStateTable.cpp
+        Source/Core/Traversal/Choice/TraversalRule.cpp
+        Source/Core/Traversal/Choice/WeightedPick.cpp
+        Source/Core/Traversal/ModulatorWalk.cpp
+        Source/Core/Traversal/TraversalLogic.cpp
+        Source/Core/Traversal/TraversalPool.cpp
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Source/Core FILES
+        Source/Core/BoundedList.cppm
+        Source/Core/Core.cppm
+        Source/Core/Model/ArrowInfo.cppm
+        Source/Core/Model/EnumArray.cppm
+        Source/Core/Model/GraphSnapshot.cppm
+        Source/Core/Model/NodeInfo.cppm
+        Source/Core/Model/OrnamentInfo.cppm
+        Source/Core/Model/TraversalInfo.cppm
+        Source/Core/Script/ScriptBindings.cppm
+        Source/Core/Script/ScriptCompiler.cppm
+        Source/Core/Script/ScriptDeclarations.cppm
+        Source/Core/Script/ScriptDiagnostics.cppm
+        Source/Core/Script/ScriptFault.cppm
+        Source/Core/Script/ScriptMemoryPool.cppm
+        Source/Core/Script/ScriptProgram.cppm
+        Source/Core/Script/ScriptRun.cppm
+        Source/Core/Script/ScriptTypeChecker.cppm
+        Source/Core/Traversal/ChildSelector.cppm
+        Source/Core/Traversal/Choice/NodeRowSlab.cppm
+        Source/Core/Traversal/Choice/NodeStateTable.cppm
+        Source/Core/Traversal/Choice/TraversalRule.cppm
+        Source/Core/Traversal/Choice/WeightedPick.cppm
+        Source/Core/Traversal/ModulatorWalk.cppm
+        Source/Core/Traversal/TraversalLogic.cppm
+        Source/Core/Traversal/TraversalPool.cppm
 )
 sequencetree_module(SequenceTreeCore)
 target_link_libraries(SequenceTreeCore PUBLIC $<TARGET_NAME_IF_EXISTS:SequenceTreeStandard> Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
@@ -242,8 +243,8 @@ target_link_libraries(SequenceTreeCore PUBLIC $<TARGET_NAME_IF_EXISTS:SequenceTr
 # Libraries holds what the processor may use, Interface adds JUCE's interface modules and ArsNovaUI.
 add_library(SequenceTreeLibraries STATIC)
 target_sources(SequenceTreeLibraries
-        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Modules/Libraries FILES
-        Modules/Libraries/Libraries.cppm
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Source/Libraries FILES
+        Source/Libraries/Libraries.cppm
 )
 sequencetree_juce_module(SequenceTreeLibraries)
 target_include_directories(SequenceTreeLibraries PUBLIC ${ARSNOVAUI_PATH})
@@ -251,8 +252,8 @@ target_link_libraries(SequenceTreeLibraries PUBLIC SequenceTreeJuceHeaders)
 
 add_library(SequenceTreeInterface STATIC)
 target_sources(SequenceTreeInterface
-        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Modules/Libraries/Interface FILES
-        Modules/Libraries/Interface/Interface.cppm
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Source/Libraries/Interface FILES
+        Source/Libraries/Interface/Interface.cppm
 )
 sequencetree_juce_module(SequenceTreeInterface)
 target_include_directories(SequenceTreeInterface PUBLIC $<TARGET_PROPERTY:ArsNovaUI,INTERFACE_INCLUDE_DIRECTORIES>)
@@ -263,239 +264,246 @@ target_link_libraries(SequenceTreeInterface PUBLIC SequenceTreeLibraries)
 add_library(SequenceTreeProcessor STATIC)
 target_sources(SequenceTreeProcessor
         PRIVATE
-        Modules/Processor/AudioModel/AudioSnapshotPublisher.cpp
-        Modules/Processor/AudioModel/RTGraphBuilder.cpp
-        Modules/Processor/AudioModel/RTGraphConverter.cpp
-        Modules/Processor/Channels/AudioUIBridge.cpp
-        Modules/Processor/Channels/ConsoleTextRing.cpp
-        Modules/Processor/Channels/HostTestPort.cpp
-        Modules/Processor/Channels/VirtualMidiOutput.cpp
-        Modules/Processor/Document/Graph/ArrowBindingOps.cpp
-        Modules/Processor/Document/Graph/Clipboard.cpp
-        Modules/Processor/Document/Graph/EncapsulationOps.cpp
-        Modules/Processor/Document/Graph/GraphState.cpp
-        Modules/Processor/Document/Graph/NodeFactory.cpp
-        Modules/Processor/Document/Graph/TraversalState.cpp
-        Modules/Processor/Document/Ornaments/OrnamentFigure.cpp
-        Modules/Processor/Document/Ornaments/OrnamentLibraries.cpp
-        Modules/Processor/Document/Ornaments/OrnamentSymbol.cpp
-        Modules/Processor/Document/Ornaments/PublishedLibraries.cpp
-        Modules/Processor/Document/PluginDocument.cpp
-        Modules/Processor/Document/RecentPatches.cpp
-        Modules/Processor/Document/Rules/ProjectWorkspaceSync.cpp
-        Modules/Processor/Document/Rules/TraversalRuleState.cpp
-        Modules/Processor/Document/Rules/WorkspaceDirectory.cpp
-        Modules/Processor/Document/Schema/StateJson.cpp
-        Modules/Processor/Document/Schema/TypedProperties.cpp
-        Modules/Processor/Document/Schema/ValueTreeIdentifiers.cpp
-        Modules/Processor/Document/StateCopy.cpp
-        Modules/Processor/Document/UnsavedChanges.cpp
-        Modules/Processor/Playback/Dispatch/ChordScheduler.cpp
-        Modules/Processor/Playback/Dispatch/CrossRootScheduler.cpp
-        Modules/Processor/Playback/Dispatch/FlagScheduler.cpp
-        Modules/Processor/Playback/Dispatch/NodeRowMap.cpp
-        Modules/Processor/Playback/Dispatch/NotePlan.cpp
-        Modules/Processor/Playback/Dispatch/NoteScheduler.cpp
-        Modules/Processor/Playback/Dispatch/ScriptReporter.cpp
-        Modules/Processor/Playback/Dispatch/TraversalDispatcher.cpp
-        Modules/Processor/Playback/Dispatch/TraversalDisplay.cpp
-        Modules/Processor/Playback/Dispatch/TraversalStepper.cpp
-        Modules/Processor/Playback/EventManager.cpp
-        Modules/Processor/Playback/PlaybackEngine.cpp
-        Modules/Processor/Playback/TraversalSession.cpp
-        Modules/Processor/PluginProcessor.cpp
-        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Modules/Processor FILES
-        Modules/Processor/AudioModel/AudioSnapshotPublisher.cppm
-        Modules/Processor/AudioModel/RTGraphBuilder.cppm
-        Modules/Processor/AudioModel/RTGraphConverter.cppm
-        Modules/Processor/Channels/AudioUIBridge.cppm
-        Modules/Processor/Channels/BridgeCommands.cppm
-        Modules/Processor/Channels/BridgeRecording.cppm
-        Modules/Processor/Channels/CommandFifo.cppm
-        Modules/Processor/Channels/ConsoleTextRing.cppm
-        Modules/Processor/Channels/EditorCommands.cppm
-        Modules/Processor/Channels/HostTestPort.cppm
-        Modules/Processor/Channels/VirtualMidiOutput.cppm
-        Modules/Processor/Document/Graph/ArrowBindingOps.cppm
-        Modules/Processor/Document/Graph/Clipboard.cppm
-        Modules/Processor/Document/Graph/EncapsulationOps.cppm
-        Modules/Processor/Document/Graph/GraphState.cppm
-        Modules/Processor/Document/Graph/NodeFactory.cppm
-        Modules/Processor/Document/Graph/TraversalState.cppm
-        Modules/Processor/Document/Ornaments/OrnamentFigure.cppm
-        Modules/Processor/Document/Ornaments/OrnamentLibraries.cppm
-        Modules/Processor/Document/Ornaments/OrnamentSymbol.cppm
-        Modules/Processor/Document/Ornaments/PublishedLibraries.cppm
-        Modules/Processor/Document/PluginDocument.cppm
-        Modules/Processor/Document/RecentPatches.cppm
-        Modules/Processor/Document/Rules/ProjectWorkspaceSync.cppm
-        Modules/Processor/Document/Rules/TraversalRuleState.cppm
-        Modules/Processor/Document/Rules/WorkspaceDirectory.cppm
-        Modules/Processor/Document/Schema/StateJson.cppm
-        Modules/Processor/Document/Schema/TypedProperties.cppm
-        Modules/Processor/Document/Schema/ValueTreeIdentifiers.cppm
-        Modules/Processor/Document/StateCopy.cppm
-        Modules/Processor/Document/UnsavedChanges.cppm
-        Modules/Processor/Playback/Dispatch/ChordScheduler.cppm
-        Modules/Processor/Playback/Dispatch/CrossRootScheduler.cppm
-        Modules/Processor/Playback/Dispatch/DispatchContext.cppm
-        Modules/Processor/Playback/Dispatch/FlagScheduler.cppm
-        Modules/Processor/Playback/Dispatch/NodeRowMap.cppm
-        Modules/Processor/Playback/Dispatch/NoteDispatch.cppm
-        Modules/Processor/Playback/Dispatch/NotePlan.cppm
-        Modules/Processor/Playback/Dispatch/NoteScheduler.cppm
-        Modules/Processor/Playback/Dispatch/ScriptReporter.cppm
-        Modules/Processor/Playback/Dispatch/TraversalDispatcher.cppm
-        Modules/Processor/Playback/Dispatch/TraversalDisplay.cppm
-        Modules/Processor/Playback/Dispatch/TraversalStepper.cppm
-        Modules/Processor/Playback/EventManager.cppm
-        Modules/Processor/Playback/PlaybackEngine.cppm
-        Modules/Processor/Playback/TraversalSession.cppm
-        Modules/Processor/PluginProcessor.cppm
-        Modules/Processor/Processor.cppm
+        Source/Processor/AudioModel/AudioSnapshotPublisher.cpp
+        Source/Processor/AudioModel/RTGraphBuilder.cpp
+        Source/Processor/AudioModel/RTGraphConverter.cpp
+        Source/Processor/Channels/AudioUIBridge.cpp
+        Source/Processor/Channels/ConsoleTextRing.cpp
+        Source/Processor/Channels/VirtualMidiOutput.cpp
+        Source/Processor/Document/Graph/ArrowBindingOps.cpp
+        Source/Processor/Document/Graph/Clipboard.cpp
+        Source/Processor/Document/Graph/EncapsulationOps.cpp
+        Source/Processor/Document/Graph/GraphState.cpp
+        Source/Processor/Document/Graph/NodeFactory.cpp
+        Source/Processor/Document/Graph/TraversalState.cpp
+        Source/Processor/Document/Ornaments/OrnamentFigure.cpp
+        Source/Processor/Document/Ornaments/OrnamentLibraries.cpp
+        Source/Processor/Document/Ornaments/OrnamentSymbol.cpp
+        Source/Processor/Document/Ornaments/PublishedLibraries.cpp
+        Source/Processor/Document/PluginDocument.cpp
+        Source/Processor/Document/RecentPatches.cpp
+        Source/Processor/Document/Rules/ProjectWorkspaceSync.cpp
+        Source/Processor/Document/Rules/TraversalRuleState.cpp
+        Source/Processor/Document/Rules/WorkspaceDirectory.cpp
+        Source/Processor/Document/Schema/StateJson.cpp
+        Source/Processor/Document/Schema/TypedProperties.cpp
+        Source/Processor/Document/Schema/ValueTreeIdentifiers.cpp
+        Source/Processor/Document/StateCopy.cpp
+        Source/Processor/Document/UnsavedChanges.cpp
+        Source/Processor/Playback/Dispatch/ChordScheduler.cpp
+        Source/Processor/Playback/Dispatch/CrossRootScheduler.cpp
+        Source/Processor/Playback/Dispatch/FlagScheduler.cpp
+        Source/Processor/Playback/Dispatch/NodeRowMap.cpp
+        Source/Processor/Playback/Dispatch/NotePlan.cpp
+        Source/Processor/Playback/Dispatch/NoteScheduler.cpp
+        Source/Processor/Playback/Dispatch/ScriptReporter.cpp
+        Source/Processor/Playback/Dispatch/TraversalDispatcher.cpp
+        Source/Processor/Playback/Dispatch/TraversalDisplay.cpp
+        Source/Processor/Playback/Dispatch/TraversalStepper.cpp
+        Source/Processor/Playback/EventManager.cpp
+        Source/Processor/Playback/PlaybackEngine.cpp
+        Source/Processor/Playback/TraversalSession.cpp
+        Source/Processor/PluginProcessor.cpp
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Source/Processor FILES
+        Source/Processor/AudioModel/AudioSnapshotPublisher.cppm
+        Source/Processor/AudioModel/RTGraphBuilder.cppm
+        Source/Processor/AudioModel/RTGraphConverter.cppm
+        Source/Processor/Channels/AudioUIBridge.cppm
+        Source/Processor/Channels/BridgeCommands.cppm
+        Source/Processor/Channels/BridgeRecording.cppm
+        Source/Processor/Channels/CommandFifo.cppm
+        Source/Processor/Channels/ConsoleTextRing.cppm
+        Source/Processor/Channels/EditorCommands.cppm
+        Source/Processor/Channels/HostTestPort.cppm
+        Source/Processor/Channels/VirtualMidiOutput.cppm
+        Source/Processor/Document/Graph/ArrowBindingOps.cppm
+        Source/Processor/Document/Graph/Clipboard.cppm
+        Source/Processor/Document/Graph/EncapsulationOps.cppm
+        Source/Processor/Document/Graph/GraphState.cppm
+        Source/Processor/Document/Graph/NodeFactory.cppm
+        Source/Processor/Document/Graph/TraversalState.cppm
+        Source/Processor/Document/Ornaments/OrnamentFigure.cppm
+        Source/Processor/Document/Ornaments/OrnamentLibraries.cppm
+        Source/Processor/Document/Ornaments/OrnamentSymbol.cppm
+        Source/Processor/Document/Ornaments/PublishedLibraries.cppm
+        Source/Processor/Document/PluginDocument.cppm
+        Source/Processor/Document/RecentPatches.cppm
+        Source/Processor/Document/Rules/ProjectWorkspaceSync.cppm
+        Source/Processor/Document/Rules/TraversalRuleState.cppm
+        Source/Processor/Document/Rules/WorkspaceDirectory.cppm
+        Source/Processor/Document/Schema/StateJson.cppm
+        Source/Processor/Document/Schema/TypedProperties.cppm
+        Source/Processor/Document/Schema/ValueTreeIdentifiers.cppm
+        Source/Processor/Document/StateCopy.cppm
+        Source/Processor/Document/UnsavedChanges.cppm
+        Source/Processor/Playback/Dispatch/ChordScheduler.cppm
+        Source/Processor/Playback/Dispatch/CrossRootScheduler.cppm
+        Source/Processor/Playback/Dispatch/DispatchContext.cppm
+        Source/Processor/Playback/Dispatch/FlagScheduler.cppm
+        Source/Processor/Playback/Dispatch/NodeRowMap.cppm
+        Source/Processor/Playback/Dispatch/NoteDispatch.cppm
+        Source/Processor/Playback/Dispatch/NotePlan.cppm
+        Source/Processor/Playback/Dispatch/NoteScheduler.cppm
+        Source/Processor/Playback/Dispatch/ScriptReporter.cppm
+        Source/Processor/Playback/Dispatch/TraversalDispatcher.cppm
+        Source/Processor/Playback/Dispatch/TraversalDisplay.cppm
+        Source/Processor/Playback/Dispatch/TraversalStepper.cppm
+        Source/Processor/Playback/EventManager.cppm
+        Source/Processor/Playback/PlaybackEngine.cppm
+        Source/Processor/Playback/TraversalSession.cppm
+        Source/Processor/PluginProcessor.cppm
+        Source/Processor/Processor.cppm
 )
 sequencetree_juce_module(SequenceTreeProcessor)
 target_link_libraries(SequenceTreeProcessor PUBLIC SequenceTreeCore SequenceTreeLibraries PRIVATE SequenceTreeDocs)
+
+# HostTestPort is test machinery: a Debug build outside Windows, or a release build configured with
+# SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE, compiles HostTestPort.cpp and gives the processor its
+# hostTestPort member. Every other build leaves both out, so a shipped plugin carries no socket that
+# could read or replace its state. SEQUENCETREE_HOST_TEST_PORT is 1 or 0 to match.
+set(host_test_port $<AND:$<NOT:$<PLATFORM_ID:Windows>>,$<OR:$<CONFIG:Debug>,$<BOOL:${SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE}>>>)
+target_sources(SequenceTreeProcessor PRIVATE $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Source/Processor/Channels/HostTestPort.cpp>)
+target_compile_definitions(SequenceTreeProcessor PRIVATE SEQUENCETREE_HOST_TEST_PORT=${host_test_port})
 
 # SequenceTree.Editor: the plugin window - the canvas, its gestures, the bars, menus and panes.
 add_library(SequenceTreeEditor STATIC)
 target_sources(SequenceTreeEditor
         PRIVATE
-        Modules/Editor/Arrows/Arrow.cpp
-        Modules/Editor/Arrows/ArrowMenu.cpp
-        Modules/Editor/Arrows/ArrowTraversalGate.cpp
-        Modules/Editor/Arrows/BindPane.cpp
-        Modules/Editor/Arrows/DurationArrowGestures.cpp
-        Modules/Editor/Arrows/DurationArrowView.cpp
-        Modules/Editor/Bars/BottomBar.cpp
-        Modules/Editor/Bars/CanvasFrame.cpp
-        Modules/Editor/Bars/PatchControls.cpp
-        Modules/Editor/Bars/Titlebar.cpp
-        Modules/Editor/Canvas/AudioCommandDrainer.cpp
-        Modules/Editor/Canvas/Gestures/NodeController.cpp
-        Modules/Editor/Canvas/Gestures/SelectionGestures.cpp
-        Modules/Editor/Canvas/GraphDocument.cpp
-        Modules/Editor/Canvas/NodeArrowCanvas.cpp
-        Modules/Editor/Canvas/NodeCanvas.cpp
-        Modules/Editor/EditorCommandManager.cpp
-        Modules/Editor/EditorWorkspace.cpp
-        Modules/Editor/Encapsulation/EncapsulationGestures.cpp
-        Modules/Editor/Encapsulation/EncapsulationView.cpp
-        Modules/Editor/Encapsulation/Encapsulator.cpp
-        Modules/Editor/Menus/MenuArea.cpp
-        Modules/Editor/Menus/MenuBar.cpp
-        Modules/Editor/Nodes/Modulator.cpp
-        Modules/Editor/Nodes/Node.cpp
-        Modules/Editor/Nodes/NodeMenu.cpp
-        Modules/Editor/Nodes/NodePropertyEditors.cpp
-        Modules/Editor/Ornaments/Bar/OrnamentToolBar.cpp
-        Modules/Editor/Ornaments/Builder/FigureDocument.cpp
-        Modules/Editor/Ornaments/Builder/OrnamentBuildPanel.cpp
-        Modules/Editor/Ornaments/Builder/OrnamentCanvas.cpp
-        Modules/Editor/Ornaments/Builder/OrnamentFigureController.cpp
-        Modules/Editor/Ornaments/Builder/OrnamentNode.cpp
-        Modules/Editor/Ornaments/Builder/OrnamentSymbolEditor.cpp
-        Modules/Editor/Ornaments/Library/OrnamentLibrarySection.cpp
-        Modules/Editor/Ornaments/Library/OrnamentSelectionPanel.cpp
-        Modules/Editor/Ornaments/Library/OrnamentTile.cpp
-        Modules/Editor/Ornaments/Marks/OrnamentApplier.cpp
-        Modules/Editor/Ornaments/Marks/OrnamentMarkView.cpp
-        Modules/Editor/Ornaments/Marks/OrnamentMarks.cpp
-        Modules/Editor/Ornaments/Marks/OrnamentPane.cpp
-        Modules/Editor/Ornaments/OrnamentWindow.cpp
-        Modules/Editor/Paint/PaintSettingsPane.cpp
-        Modules/Editor/Paint/PaintToolSettings.cpp
-        Modules/Editor/Paint/ValueField.cpp
-        Modules/Editor/Paint/ValueFieldRenderer.cpp
-        Modules/Editor/PluginEditor.cpp
-        Modules/Editor/Rules/BottomPanel/ErrorLogPane.cpp
-        Modules/Editor/Rules/BottomPanel/ProjectTerminalPane.cpp
-        Modules/Editor/Rules/BottomPanel/RulesBottomPanel.cpp
-        Modules/Editor/Rules/BottomPanel/RulesDebugSession.cpp
-        Modules/Editor/Rules/BottomPanel/ScriptConsolePane.cpp
-        Modules/Editor/Rules/RuleReorderGestures.cpp
-        Modules/Editor/Rules/RuleTabBar.cpp
-        Modules/Editor/Rules/RuleTreePanel.cpp
-        Modules/Editor/Rules/RuleTreeView.cpp
-        Modules/Editor/Rules/TraversalRulesWindow.cpp
-        Modules/Editor/Traversals/DroppedNotesWarning.cpp
-        Modules/Editor/Traversals/NodeLimitWarning.cpp
-        Modules/Editor/Traversals/NotePreviewGestures.cpp
-        Modules/Editor/Traversals/Roots/RootNode.cpp
-        Modules/Editor/Traversals/Roots/RootRectangle.cpp
-        Modules/Editor/Traversals/Roots/TraversalFlagFormat.cpp
-        Modules/Editor/Traversals/Roots/TraversalFlagNode.cpp
-        Modules/Editor/Traversals/TransportControls.cpp
-        Modules/Editor/Traversals/TraversalMenu.cpp
-        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Modules/Editor FILES
-        Modules/Editor/Arrows/Arrow.cppm
-        Modules/Editor/Arrows/ArrowMenu.cppm
-        Modules/Editor/Arrows/ArrowTraversalGate.cppm
-        Modules/Editor/Arrows/BindPane.cppm
-        Modules/Editor/Arrows/DurationArrowGestures.cppm
-        Modules/Editor/Arrows/DurationArrowView.cppm
-        Modules/Editor/Bars/BottomBar.cppm
-        Modules/Editor/Bars/CanvasFrame.cppm
-        Modules/Editor/Bars/PatchControls.cppm
-        Modules/Editor/Bars/Titlebar.cppm
-        Modules/Editor/Canvas/AudioCommandDrainer.cppm
-        Modules/Editor/Canvas/Gestures/NodeController.cppm
-        Modules/Editor/Canvas/Gestures/SelectionGestures.cppm
-        Modules/Editor/Canvas/GraphDocument.cppm
-        Modules/Editor/Canvas/NodeArrowCanvas.cppm
-        Modules/Editor/Canvas/NodeCanvas.cppm
-        Modules/Editor/Canvas/Tools/CanvasToolHandler.cppm
-        Modules/Editor/Editor.cppm
-        Modules/Editor/EditorCommandManager.cppm
-        Modules/Editor/EditorWorkspace.cppm
-        Modules/Editor/Encapsulation/EncapsulationGestures.cppm
-        Modules/Editor/Encapsulation/EncapsulationView.cppm
-        Modules/Editor/Encapsulation/Encapsulator.cppm
-        Modules/Editor/Menus/MenuArea.cppm
-        Modules/Editor/Menus/MenuBar.cppm
-        Modules/Editor/Nodes/Modulator.cppm
-        Modules/Editor/Nodes/Node.cppm
-        Modules/Editor/Nodes/NodeMenu.cppm
-        Modules/Editor/Nodes/NodePropertyEditors.cppm
-        Modules/Editor/Ornaments/Bar/OrnamentToolBar.cppm
-        Modules/Editor/Ornaments/Builder/FigureDocument.cppm
-        Modules/Editor/Ornaments/Builder/OrnamentBuildPanel.cppm
-        Modules/Editor/Ornaments/Builder/OrnamentCanvas.cppm
-        Modules/Editor/Ornaments/Builder/OrnamentFigureController.cppm
-        Modules/Editor/Ornaments/Builder/OrnamentNode.cppm
-        Modules/Editor/Ornaments/Builder/OrnamentSymbolEditor.cppm
-        Modules/Editor/Ornaments/Library/OrnamentLibrarySection.cppm
-        Modules/Editor/Ornaments/Library/OrnamentSelectionPanel.cppm
-        Modules/Editor/Ornaments/Library/OrnamentTile.cppm
-        Modules/Editor/Ornaments/Marks/OrnamentApplier.cppm
-        Modules/Editor/Ornaments/Marks/OrnamentMarkView.cppm
-        Modules/Editor/Ornaments/Marks/OrnamentMarks.cppm
-        Modules/Editor/Ornaments/Marks/OrnamentPane.cppm
-        Modules/Editor/Ornaments/OrnamentWindow.cppm
-        Modules/Editor/Paint/PaintSettingsPane.cppm
-        Modules/Editor/Paint/PaintToolSettings.cppm
-        Modules/Editor/Paint/ValueField.cppm
-        Modules/Editor/Paint/ValueFieldRenderer.cppm
-        Modules/Editor/PluginEditor.cppm
-        Modules/Editor/Rules/BottomPanel/ErrorLogPane.cppm
-        Modules/Editor/Rules/BottomPanel/ProjectTerminalPane.cppm
-        Modules/Editor/Rules/BottomPanel/RulesBottomPanel.cppm
-        Modules/Editor/Rules/BottomPanel/RulesDebugSession.cppm
-        Modules/Editor/Rules/BottomPanel/ScriptConsolePane.cppm
-        Modules/Editor/Rules/RuleReorderGestures.cppm
-        Modules/Editor/Rules/RuleTabBar.cppm
-        Modules/Editor/Rules/RuleTreePanel.cppm
-        Modules/Editor/Rules/RuleTreeView.cppm
-        Modules/Editor/Rules/TraversalRulesWindow.cppm
-        Modules/Editor/Traversals/DroppedNotesWarning.cppm
-        Modules/Editor/Traversals/NodeLimitWarning.cppm
-        Modules/Editor/Traversals/NotePreviewGestures.cppm
-        Modules/Editor/Traversals/Roots/RootNode.cppm
-        Modules/Editor/Traversals/Roots/RootRectangle.cppm
-        Modules/Editor/Traversals/Roots/TraversalFlagFormat.cppm
-        Modules/Editor/Traversals/Roots/TraversalFlagNode.cppm
-        Modules/Editor/Traversals/TransportControls.cppm
-        Modules/Editor/Traversals/TraversalMenu.cppm
+        Source/Editor/Arrows/Arrow.cpp
+        Source/Editor/Arrows/ArrowMenu.cpp
+        Source/Editor/Arrows/ArrowTraversalGate.cpp
+        Source/Editor/Arrows/BindPane.cpp
+        Source/Editor/Arrows/DurationArrowGestures.cpp
+        Source/Editor/Arrows/DurationArrowView.cpp
+        Source/Editor/Bars/BottomBar.cpp
+        Source/Editor/Bars/CanvasFrame.cpp
+        Source/Editor/Bars/PatchControls.cpp
+        Source/Editor/Bars/Titlebar.cpp
+        Source/Editor/Canvas/AudioCommandDrainer.cpp
+        Source/Editor/Canvas/Gestures/NodeController.cpp
+        Source/Editor/Canvas/Gestures/SelectionGestures.cpp
+        Source/Editor/Canvas/GraphDocument.cpp
+        Source/Editor/Canvas/NodeArrowCanvas.cpp
+        Source/Editor/Canvas/NodeCanvas.cpp
+        Source/Editor/EditorCommandManager.cpp
+        Source/Editor/EditorWorkspace.cpp
+        Source/Editor/Encapsulation/EncapsulationGestures.cpp
+        Source/Editor/Encapsulation/EncapsulationView.cpp
+        Source/Editor/Encapsulation/Encapsulator.cpp
+        Source/Editor/Menus/MenuArea.cpp
+        Source/Editor/Menus/MenuBar.cpp
+        Source/Editor/Nodes/Modulator.cpp
+        Source/Editor/Nodes/Node.cpp
+        Source/Editor/Nodes/NodeMenu.cpp
+        Source/Editor/Nodes/NodePropertyEditors.cpp
+        Source/Editor/Ornaments/Bar/OrnamentToolBar.cpp
+        Source/Editor/Ornaments/Builder/FigureDocument.cpp
+        Source/Editor/Ornaments/Builder/OrnamentBuildPanel.cpp
+        Source/Editor/Ornaments/Builder/OrnamentCanvas.cpp
+        Source/Editor/Ornaments/Builder/OrnamentFigureController.cpp
+        Source/Editor/Ornaments/Builder/OrnamentNode.cpp
+        Source/Editor/Ornaments/Builder/OrnamentSymbolEditor.cpp
+        Source/Editor/Ornaments/Library/OrnamentLibrarySection.cpp
+        Source/Editor/Ornaments/Library/OrnamentSelectionPanel.cpp
+        Source/Editor/Ornaments/Library/OrnamentTile.cpp
+        Source/Editor/Ornaments/Marks/OrnamentApplier.cpp
+        Source/Editor/Ornaments/Marks/OrnamentMarkView.cpp
+        Source/Editor/Ornaments/Marks/OrnamentMarks.cpp
+        Source/Editor/Ornaments/Marks/OrnamentPane.cpp
+        Source/Editor/Ornaments/OrnamentWindow.cpp
+        Source/Editor/Paint/PaintSettingsPane.cpp
+        Source/Editor/Paint/PaintToolSettings.cpp
+        Source/Editor/Paint/ValueField.cpp
+        Source/Editor/Paint/ValueFieldRenderer.cpp
+        Source/Editor/PluginEditor.cpp
+        Source/Editor/Rules/BottomPanel/ErrorLogPane.cpp
+        Source/Editor/Rules/BottomPanel/ProjectTerminalPane.cpp
+        Source/Editor/Rules/BottomPanel/RulesBottomPanel.cpp
+        Source/Editor/Rules/BottomPanel/RulesDebugSession.cpp
+        Source/Editor/Rules/BottomPanel/ScriptConsolePane.cpp
+        Source/Editor/Rules/RuleReorderGestures.cpp
+        Source/Editor/Rules/RuleTabBar.cpp
+        Source/Editor/Rules/RuleTreePanel.cpp
+        Source/Editor/Rules/RuleTreeView.cpp
+        Source/Editor/Rules/TraversalRulesWindow.cpp
+        Source/Editor/Traversals/DroppedNotesWarning.cpp
+        Source/Editor/Traversals/NodeLimitWarning.cpp
+        Source/Editor/Traversals/NotePreviewGestures.cpp
+        Source/Editor/Traversals/Roots/RootNode.cpp
+        Source/Editor/Traversals/Roots/RootRectangle.cpp
+        Source/Editor/Traversals/Roots/TraversalFlagFormat.cpp
+        Source/Editor/Traversals/Roots/TraversalFlagNode.cpp
+        Source/Editor/Traversals/TransportControls.cpp
+        Source/Editor/Traversals/TraversalMenu.cpp
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Source/Editor FILES
+        Source/Editor/Arrows/Arrow.cppm
+        Source/Editor/Arrows/ArrowMenu.cppm
+        Source/Editor/Arrows/ArrowTraversalGate.cppm
+        Source/Editor/Arrows/BindPane.cppm
+        Source/Editor/Arrows/DurationArrowGestures.cppm
+        Source/Editor/Arrows/DurationArrowView.cppm
+        Source/Editor/Bars/BottomBar.cppm
+        Source/Editor/Bars/CanvasFrame.cppm
+        Source/Editor/Bars/PatchControls.cppm
+        Source/Editor/Bars/Titlebar.cppm
+        Source/Editor/Canvas/AudioCommandDrainer.cppm
+        Source/Editor/Canvas/Gestures/NodeController.cppm
+        Source/Editor/Canvas/Gestures/SelectionGestures.cppm
+        Source/Editor/Canvas/GraphDocument.cppm
+        Source/Editor/Canvas/NodeArrowCanvas.cppm
+        Source/Editor/Canvas/NodeCanvas.cppm
+        Source/Editor/Canvas/Tools/CanvasToolHandler.cppm
+        Source/Editor/Editor.cppm
+        Source/Editor/EditorCommandManager.cppm
+        Source/Editor/EditorWorkspace.cppm
+        Source/Editor/Encapsulation/EncapsulationGestures.cppm
+        Source/Editor/Encapsulation/EncapsulationView.cppm
+        Source/Editor/Encapsulation/Encapsulator.cppm
+        Source/Editor/Menus/MenuArea.cppm
+        Source/Editor/Menus/MenuBar.cppm
+        Source/Editor/Nodes/Modulator.cppm
+        Source/Editor/Nodes/Node.cppm
+        Source/Editor/Nodes/NodeMenu.cppm
+        Source/Editor/Nodes/NodePropertyEditors.cppm
+        Source/Editor/Ornaments/Bar/OrnamentToolBar.cppm
+        Source/Editor/Ornaments/Builder/FigureDocument.cppm
+        Source/Editor/Ornaments/Builder/OrnamentBuildPanel.cppm
+        Source/Editor/Ornaments/Builder/OrnamentCanvas.cppm
+        Source/Editor/Ornaments/Builder/OrnamentFigureController.cppm
+        Source/Editor/Ornaments/Builder/OrnamentNode.cppm
+        Source/Editor/Ornaments/Builder/OrnamentSymbolEditor.cppm
+        Source/Editor/Ornaments/Library/OrnamentLibrarySection.cppm
+        Source/Editor/Ornaments/Library/OrnamentSelectionPanel.cppm
+        Source/Editor/Ornaments/Library/OrnamentTile.cppm
+        Source/Editor/Ornaments/Marks/OrnamentApplier.cppm
+        Source/Editor/Ornaments/Marks/OrnamentMarkView.cppm
+        Source/Editor/Ornaments/Marks/OrnamentMarks.cppm
+        Source/Editor/Ornaments/Marks/OrnamentPane.cppm
+        Source/Editor/Ornaments/OrnamentWindow.cppm
+        Source/Editor/Paint/PaintSettingsPane.cppm
+        Source/Editor/Paint/PaintToolSettings.cppm
+        Source/Editor/Paint/ValueField.cppm
+        Source/Editor/Paint/ValueFieldRenderer.cppm
+        Source/Editor/PluginEditor.cppm
+        Source/Editor/Rules/BottomPanel/ErrorLogPane.cppm
+        Source/Editor/Rules/BottomPanel/ProjectTerminalPane.cppm
+        Source/Editor/Rules/BottomPanel/RulesBottomPanel.cppm
+        Source/Editor/Rules/BottomPanel/RulesDebugSession.cppm
+        Source/Editor/Rules/BottomPanel/ScriptConsolePane.cppm
+        Source/Editor/Rules/RuleReorderGestures.cppm
+        Source/Editor/Rules/RuleTabBar.cppm
+        Source/Editor/Rules/RuleTreePanel.cppm
+        Source/Editor/Rules/RuleTreeView.cppm
+        Source/Editor/Rules/TraversalRulesWindow.cppm
+        Source/Editor/Traversals/DroppedNotesWarning.cppm
+        Source/Editor/Traversals/NodeLimitWarning.cppm
+        Source/Editor/Traversals/NotePreviewGestures.cppm
+        Source/Editor/Traversals/Roots/RootNode.cppm
+        Source/Editor/Traversals/Roots/RootRectangle.cppm
+        Source/Editor/Traversals/Roots/TraversalFlagFormat.cppm
+        Source/Editor/Traversals/Roots/TraversalFlagNode.cppm
+        Source/Editor/Traversals/TransportControls.cppm
+        Source/Editor/Traversals/TraversalMenu.cppm
 )
 sequencetree_juce_module(SequenceTreeEditor)
 target_link_libraries(SequenceTreeEditor PUBLIC SequenceTreeProcessor SequenceTreeInterface)
@@ -506,17 +514,17 @@ target_link_libraries(SequenceTreeEditor PUBLIC SequenceTreeProcessor SequenceTr
 add_library(SequenceTreePlugin STATIC)
 target_sources(SequenceTreePlugin
         PRIVATE
-        Modules/Plugin/SequenceTreePlugin.cpp
-        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Modules/Plugin FILES
-        Modules/Plugin/Plugin.cppm
-        Modules/Plugin/SequenceTreePlugin.cppm
+        Source/Plugin/SequenceTreePlugin.cpp
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS Source/Plugin FILES
+        Source/Plugin/Plugin.cppm
+        Source/Plugin/SequenceTreePlugin.cppm
 )
 sequencetree_juce_module(SequenceTreePlugin)
 target_link_libraries(SequenceTreePlugin PUBLIC SequenceTreeEditor)
 
 target_sources(SequenceTree_Standalone PRIVATE
-        Modules/Plugin/Standalone/StandaloneApp.cpp
-        Modules/Plugin/Standalone/StandaloneWindow.cpp
+        Source/Plugin/Standalone/StandaloneApp.cpp
+        Source/Plugin/Standalone/StandaloneWindow.cpp
 )
 set_target_properties(SequenceTree_Standalone PROPERTIES CXX_SCAN_FOR_MODULES ON)
 target_link_libraries(SequenceTree_Standalone PRIVATE SequenceTreeEditor)
@@ -690,7 +698,7 @@ add_executable(SequenceTree_ProcessorTests
         ${ARSNOVAUI_PATH}/ArsNovaUI/Canvas/CanvasIdentifiers.cpp
         ${ARSNOVAUI_PATH}/ArsNovaUI/Theme/InterfaceIdentifiers.cpp
         Tests/Integration/Processor/AudioModel/PublishedGraphTests.cpp
-        Tests/Integration/Processor/Channels/HostTestPortTests.cpp
+        $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Tests/Integration/Processor/Channels/HostTestPortTests.cpp>
         Tests/Integration/Processor/Channels/VirtualMidiOutputTests.cpp
         Tests/Integration/Processor/Document/Graph/ClipboardTests.cpp
         Tests/Integration/Processor/Document/Graph/EncapsulatorTests.cpp

@@ -1,5 +1,5 @@
 {
-  "roots": ["Modules"],
+  "roots": ["Source"],
   "ranks": [
     ["Plugin"],
     ["Plugin/Standalone"],

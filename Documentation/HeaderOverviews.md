@@ -77,11 +77,11 @@ For each problem, identify the exact phrase and the missing fact, competing inte
 
 ## Run the review
 
-From the repository root, run the first command for all headers and module interfaces under `Modules/` and `Tests/`. The second command checks just the header responsible for sending virtual MIDI.
+From the repository root, run the first command for all headers and module interfaces under `Source/` and `Tests/`. The second command checks just the header responsible for sending virtual MIDI.
 
 ```bash
 python3 cmake/CheckHeaderOverviews.py
-python3 cmake/CheckHeaderOverviews.py Modules/Processor/Channels/VirtualMidiOutput.cppm
+python3 cmake/CheckHeaderOverviews.py Source/Processor/Channels/VirtualMidiOutput.cppm
 ```
 
 You can also pass a directory or a `.cpp` file. The checker selects the matching header or module interface beside the implementation when one exists. Include any other header whose explanation depends on the changed behavior.
