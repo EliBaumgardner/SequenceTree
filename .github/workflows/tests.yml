@@ -25,23 +25,19 @@ jobs:
 
       - name: Install build dependencies and the decimal-comma locale
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-21 clang-tools-21 libc++-21-dev libc++abi-21-dev ninja-build locales libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          sudo bash "$RUNNER_TEMP/llvm.sh" 23
+          sudo apt-get install -y clang-tools-23 libc++-23-dev libc++abi-23-dev ninja-build locales libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
           sudo locale-gen de_DE.UTF-8
 
       - name: Build and run the core tests on Linux
         run: |
-          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 \
-            -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=/usr/lib/llvm-21/bin/clang-scan-deps \
-            -DCMAKE_CXX_STDLIB_MODULES_JSON=/usr/lib/llvm-21/lib/libc++.modules.json \
-            -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug
           cmake --build build --target SequenceTree_Tests --parallel "$(nproc)"
           build/SequenceTree_Tests
 
-      - name: Build the standalone app on Linux, up to three times because clang 21 sometimes crashes on a module that includes JUCE
-        run: |
-          build_app() { cmake --build build --target SequenceTree_Standalone --parallel "$(nproc)"; }
-          build_app || build_app || build_app
+      - name: Build the standalone app on Linux
+        run: cmake --build build --target SequenceTree_Standalone --parallel "$(nproc)"
 
   sanitizers:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'

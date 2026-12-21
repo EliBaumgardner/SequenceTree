@@ -43,8 +43,7 @@ The [README](../README.md#building) gives the Release configuration. The only se
 
 The [README](../README.md#linux) gives the Linux packages and the configure command. The app (`SequenceTree_Standalone`), the VST3 plugin (`SequenceTree_VST3`) and the three test programs build on Linux; the AU plugin is a macOS format. Building `SequenceTree_VST3` copies the plugin to `~/.vst3`.
 
-- The compiler is clang with its own C++ library. GCC cannot read the project's module interfaces, and `-stdlib=libc++` selects LLVM's library over GCC's.
-- `CMAKE_CXX_STDLIB_MODULES_JSON` names the file that tells the build where that library keeps the source of its `std` module.
+- The compiler is clang 23 or later with its own C++ library. Ubuntu's clang 21 and clang 22 refuse a library header that follows `import std;` in an imported header, and GCC cannot read the project's module interfaces. JuceKit's `Toolchain.cmake` picks the newest clang, adds `-stdlib=libc++`, which selects LLVM's library over GCC's, and finds the file that says where that library keeps the source of its `std` module.
 - CMake configures JUCE even for the core tests, so JUCE's development packages are installed for every target.
 - The linker is GNU `ld`, which reads each static library once. The root `CMakeLists.txt` therefore links the plugin's library and the module libraries as one group (`plugin_libraries`), since the module libraries call the JUCE and KitUI code compiled into the plugin's library.
 
@@ -56,8 +55,6 @@ sudo locale-gen de_DE.UTF-8
 cmake --build build --target SequenceTree_Tests
 build/SequenceTree_Tests
 ```
-
-clang 21 and clang 22 sometimes crashed while compiling a module interface whose `module;` section included JUCE, the way the project took JUCE before its header units: a segmentation fault during code generation, in about one compile of such a file in twenty. Whether the header units meet the same crash on Linux is not yet known. If a build stops with a segmentation fault, run the build command again; it continues from the file that failed. The Linux job builds the app up to three times for the same reason. Homebrew's clang 23 on macOS has not shown the crash.
 
 `SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs them on macOS only, and they are not yet known to pass on Linux: the two virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
 

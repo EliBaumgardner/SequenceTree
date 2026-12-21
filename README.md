@@ -34,7 +34,7 @@ The user guide walks you through your first sequence.<sub>[1][guide]</sub> The s
 
 ## Building
 
-SequenceTree builds on macOS and Linux with LLVM's clang, CMake 3.28 or later, Ninja and Python 3.9 or later. Windows is unverified. Clone the repository with Git so you can fetch the five submodules.
+SequenceTree builds on macOS and Linux with LLVM's clang 23 or later, CMake 3.28 or later, Ninja and Python 3.9 or later. Windows is unverified. Clone the repository with Git so you can fetch the five submodules.
 
 ```bash
 git clone https://github.com/EliBaumgardner/SequenceTree.git
@@ -61,16 +61,15 @@ cmake --build cmake-build-release --target SequenceTree_AU SequenceTree_VST3
 
 ### Linux
 
-The commands are for Ubuntu 26.04 with clang 21 and its C++ library. They build and start the standalone app.
+The commands are for Ubuntu 26.04. They install clang 23 and its C++ library from LLVM's apt repository, then build and start the standalone app.
 
 ```bash
-sudo apt-get install -y cmake python3 clang-21 clang-tools-21 libc++-21-dev libc++abi-21-dev ninja-build \
+curl -fsSL https://apt.llvm.org/llvm.sh -o llvm.sh
+sudo bash llvm.sh 23
+sudo apt-get install -y cmake python3 clang-tools-23 libc++-23-dev libc++abi-23-dev ninja-build \
   libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev \
   libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 \
-  -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=/usr/lib/llvm-21/bin/clang-scan-deps \
-  -DCMAKE_CXX_STDLIB_MODULES_JSON=/usr/lib/llvm-21/lib/libc++.modules.json \
-  -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target SequenceTree_Standalone
 build/SequenceTree_artefacts/Release/Standalone/SequenceTree
 ```
