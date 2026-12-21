@@ -1,9 +1,6 @@
-module;
-
-#include "Luau/Location.h"
-
 module SequenceTree.Core:ScriptDiagnostics;
 
+import "Libraries/Scripting.h";
 import std;
 
 import :ScriptCompiler;

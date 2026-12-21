@@ -1,6 +1,5 @@
-#include <catch2/catch_test_macros.hpp>
-
 import "Libraries/JuceInterface.h";
+import "Support/Catch2.h";
 
 TEST_CASE("a context menu hosted inside its window is a child of the top-level component, so its text editors can take key presses", "[editor][menu]")
 {

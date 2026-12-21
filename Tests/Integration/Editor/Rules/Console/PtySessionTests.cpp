@@ -1,13 +1,7 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include <chrono>
-#include <fcntl.h>
-#include <signal.h>
-#include <string>
-#include <thread>
-#include <unistd.h>
-
 import "Libraries/JuceInterface.h";
+import "Libraries/System.h";
+import "Support/Catch2.h";
+import std;
 
 static constexpr int attempts      = 300;
 static constexpr int attemptWaitMs = 10;

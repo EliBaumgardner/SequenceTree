@@ -1,5 +1,4 @@
-#include <catch2/catch_test_macros.hpp>
-
+import "Support/Catch2.h";
 import SequenceTree.Core;
 import std;
 

@@ -1,9 +1,6 @@
-module;
-
-#include "SequenceTreeDocs.h"
-
 module SequenceTree.Processor;
 
+import "Libraries/EmbeddedDocs.h";
 import "Libraries/JuceProcessor.h";
 import std;
 

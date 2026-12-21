@@ -1,9 +1,6 @@
-module;
-
-#include <cassert>
-
 module SequenceTree.Core;
 
+import "ArsNova/StandardMacros.h";
 import std;
 
 NodeRowSlab::NodeRowSlab(int capacity)

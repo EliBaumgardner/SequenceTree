@@ -1,9 +1,6 @@
-module;
-
-#include <cassert>
-
 module SequenceTree.Core;
 
+import "ArsNova/StandardMacros.h";
 import std;
 
 void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]]

@@ -1,18 +1,6 @@
-module;
-
-#include "Luau/Ast.h"
-#include "Luau/BuiltinDefinitions.h"
-#include "Luau/ConfigResolver.h"
-#include "Luau/Error.h"
-#include "Luau/FileResolver.h"
-#include "Luau/Frontend.h"
-#include "Luau/LinterConfig.h"
-#include "Luau/Scope.h"
-#include "Luau/Type.h"
-#include "Luau/TypeArena.h"
-
 module SequenceTree.Core;
 
+import "Libraries/Scripting.h";
 import std;
 
 import :ScriptDiagnostics;

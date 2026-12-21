@@ -1,9 +1,6 @@
-module;
-
-#include "lua.h"
-
 export module SequenceTree.Core:ScriptRun;
 
+import "Libraries/Scripting.h";
 import std;
 
 import :ScriptFault;

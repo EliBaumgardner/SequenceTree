@@ -1,6 +1,5 @@
-#include <catch2/catch_test_macros.hpp>
-
 import "Libraries/JuceInterface.h";
+import "Support/Catch2.h";
 
 TEST_CASE("a log console following its end keeps the newest entry in view", "[editor][rules][console]")
 {

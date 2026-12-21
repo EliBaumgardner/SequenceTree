@@ -1,9 +1,6 @@
-module;
-
-#include "lua.h"
-
 module SequenceTree.Core:ScriptBindings;
 
+import "Libraries/Scripting.h";
 import std;
 
 import :NodeInfo;

@@ -1,11 +1,6 @@
-module;
-
-#include "lua.h"
-#include "luacode.h"
-#include "lualib.h"
-
 module SequenceTree.Core;
 
+import "Libraries/Scripting.h";
 import std;
 
 import :ScriptBindings;

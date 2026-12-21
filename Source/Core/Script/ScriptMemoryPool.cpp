@@ -1,13 +1,7 @@
-module;
-
-#include "tlsf.h"
-
-#if ! defined(_WIN32)
-#include <sys/mman.h>
-#endif
-
 module SequenceTree.Core;
 
+import "Libraries/Scripting.h";
+import "Libraries/System.h";
 import std;
 
 ScriptMemoryPool::ScriptMemoryPool()

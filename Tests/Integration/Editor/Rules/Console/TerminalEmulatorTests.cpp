@@ -1,6 +1,5 @@
-#include <catch2/catch_test_macros.hpp>
-
 import "Libraries/JuceInterface.h";
+import "Support/Catch2.h";
 
 TEST_CASE("a terminal emulator shows the text a shell writes and moves its cursor", "[terminal]")
 {

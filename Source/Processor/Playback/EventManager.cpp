@@ -1,9 +1,6 @@
-module;
-
-#include "Core/TrustedNonblocking.h"
-
 module SequenceTree.Processor;
 
+import "Core/TrustedNonblocking.h";
 import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import std;

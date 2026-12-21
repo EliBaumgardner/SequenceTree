@@ -1,12 +1,8 @@
-module;
-
-#include "Core/TrustedNonblocking.h"
-
-#include "lua.h"
-
 module SequenceTree.Processor;
 
+import "Core/TrustedNonblocking.h";
 import "Libraries/JuceProcessor.h";
+import "Libraries/Scripting.h";
 import SequenceTree.Core;
 import std;
 

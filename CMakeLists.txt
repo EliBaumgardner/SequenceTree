@@ -27,6 +27,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 # Add JUCEIO
 add_subdirectory(External/JUCE)
 
+include(${ARSNOVA_PATH}/CMake/ArsNova.cmake)
 add_subdirectory(${ARSNOVA_PATH} ${CMAKE_CURRENT_BINARY_DIR}/ArsNova)
 
 set(LUAU_BUILD_CLI   OFF CACHE BOOL "" FORCE)
@@ -80,14 +81,14 @@ juce_add_binary_data(SequenceTreeDocs
 # implementation units, and the primary interface (<Module>.cppm) re-exports every interface
 # partition through the generated partition :Exports. A library can import only the modules it
 # links, and it links only the layers below it, so the compiler refuses an import against the
-# direction. The project's include path holds Source/ for the header units and the two headers that
-# carry macros (Core/TrustedNonblocking.h, Core/Script/ScriptTextFormat.h). Clang writes each
-# interface's compiled form (its BMI) reduced to what importers can reach (-fmodules-reduced-bmi):
-# a full BMI carries every declaration its global module fragment included, and writing one that
-# imports dozens of such BMIs takes minutes.
+# direction. A file takes a library's headers, or a project header that carries macros, by
+# importing it as a header unit (`import "Libraries/JuceProcessor.h";`, from Source/ on the include
+# path), and ArsNova builds each header the files import. ArsNova also turns on module scanning
+# for every file that uses modules and has Clang write each interface's compiled form reduced to
+# what importers can reach (-fmodules-reduced-bmi).
 #
 # JUCE and ArsNovaUI are compiled once, into the plugin target, as JUCE requires. The module
-# libraries and header units therefore take JUCE's and ArsNovaUI's headers from
+# libraries, and the header units they import, therefore take JUCE's and ArsNovaUI's headers from
 # SequenceTreeLibraryHeaders, which carries no source, and compile with the plugin target's
 # definitions, so every file sees the same JucePlugin_ settings as the JUCE code it links against.
 set(plugin_definitions $<TARGET_GENEX_EVAL:SequenceTree,$<TARGET_PROPERTY:SequenceTree,COMPILE_DEFINITIONS>>)
@@ -103,9 +104,8 @@ endfunction()
 function(sequencetree_module target)
     target_compile_features(${target} PUBLIC cxx_std_23)
     target_include_directories(${target} PUBLIC ${PROJECT_SOURCE_DIR}/Source)
-    set_target_properties(${target} PROPERTIES CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
     sequencetree_warnings(${target})
-    target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:Clang>:-fmodules-reduced-bmi>)
     target_link_libraries(${target} PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
     if(SEQUENCETREE_REALTIME_SANITIZER)
         target_compile_options(${target} PRIVATE -Werror=function-effects)
@@ -126,9 +126,9 @@ sequencetree_warnings(SequenceTree)
 # Luau's own source is left unchanged. _FORTIFY_SOURCE is off for the VM because the fortified
 # headers redefine vsnprintf and would undo the redirect in optimised builds.
 add_library(SequenceTreeLuauFormat STATIC Source/Core/Script/ScriptTextFormat.cpp)
-target_compile_features(SequenceTreeLuauFormat PRIVATE cxx_std_23)
-target_include_directories(SequenceTreeLuauFormat PRIVATE Source)
-set_target_properties(SequenceTreeLuauFormat PROPERTIES POSITION_INDEPENDENT_CODE ON)
+sequencetree_module(SequenceTreeLuauFormat)
+target_link_libraries(SequenceTreeLuauFormat PRIVATE $<TARGET_NAME_IF_EXISTS:SequenceTreeStandard>)
+
 target_compile_definitions(Luau.VM PRIVATE _FORTIFY_SOURCE=0)
 target_link_libraries(Luau.VM PUBLIC SequenceTreeLuauFormat)
 
@@ -162,25 +162,22 @@ target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 arsnova_standard_library(SequenceTreeStandard SETUP sequencetree_module)
 
 # SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
-# graph. It uses no JUCE.
+# graph. It uses no JUCE: its files take Luau and the TLSF allocator from Libraries/Scripting.h and
+# the operating system's calls from Libraries/System.h, and it links the libraries behind them.
 arsnova_module(SequenceTreeCore MODULE SequenceTree.Core DIRECTORY Source/Core SETUP sequencetree_module)
 target_link_libraries(SequenceTreeCore PUBLIC $<TARGET_NAME_IF_EXISTS:SequenceTreeStandard> Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
 
 # JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and ArsNovaUI as two header
-# units, each compiled once and imported with `import "Libraries/JuceProcessor.h";`. An import
-# carries the headers' macros and internal constants as well as their declarations, which a named
-# module cannot. JuceProcessor holds what the processor may use; JuceInterface imports it and adds
-# JUCE's interface modules and ArsNovaUI. A target compiles its files with the units it is given,
-# so a processor file that imports JuceInterface fails to find it.
+# units: JuceProcessor holds what the processor may use, and JuceInterface imports it and adds
+# JUCE's interface modules and ArsNovaUI. The layer check holds a file to the library headers the
+# headers it imports reach, so a processor file that imports JuceInterface fails SourceLayers.
 add_library(SequenceTreeLibraryHeaders INTERFACE)
 target_include_directories(SequenceTreeLibraryHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/External/JUCE/modules $<TARGET_PROPERTY:ArsNovaUI,INTERFACE_INCLUDE_DIRECTORIES>)
 
-arsnova_header_unit(SequenceTreeProcessorUnit HEADER Source/Libraries/JuceProcessor.h LINK SequenceTreeLibraryHeaders SETUP sequencetree_juce_module)
-arsnova_header_unit(SequenceTreeInterfaceUnit HEADER Source/Libraries/JuceInterface.h IMPORTS SequenceTreeProcessorUnit LINK SequenceTreeLibraryHeaders SETUP sequencetree_juce_module)
-
 # SequenceTree.Processor: the plugin instance without its editor - the saved document, the audio
-# model, playback and the output channels.
-arsnova_module(SequenceTreeProcessor MODULE SequenceTree.Processor DIRECTORY Source/Processor EXCLUDE Source/Processor/HostTestPort.cpp UNITS SequenceTreeProcessorUnit SETUP sequencetree_juce_module)
+# model, playback and the output channels. SequenceTreeDocs is the scripting guide's text, which
+# ProjectWorkspaceSync takes from Libraries/EmbeddedDocs.h.
+arsnova_module(SequenceTreeProcessor MODULE SequenceTree.Processor DIRECTORY Source/Processor EXCLUDE Source/Processor/HostTestPort.cpp SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreeProcessor PUBLIC SequenceTreeCore SequenceTreeLibraryHeaders PRIVATE SequenceTreeDocs)
 
 # HostTestPort is test machinery: a Debug build outside Windows, or a release build configured with
@@ -192,20 +189,19 @@ target_sources(SequenceTreeProcessor PRIVATE $<${host_test_port}:${CMAKE_CURRENT
 target_compile_definitions(SequenceTreeProcessor PRIVATE SEQUENCETREE_HOST_TEST_PORT=${host_test_port})
 
 # SequenceTree.Editor: the plugin window - the canvas, its gestures, the bars, menus and panes.
-arsnova_module(SequenceTreeEditor MODULE SequenceTree.Editor DIRECTORY Source/Editor UNITS SequenceTreeInterfaceUnit SETUP sequencetree_juce_module)
+arsnova_module(SequenceTreeEditor MODULE SequenceTree.Editor DIRECTORY Source/Editor SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreeEditor PUBLIC SequenceTreeProcessor)
 
 # SequenceTree.Plugin: SequenceTreePlugin and createPluginFilter, the one module that imports both
 # the processor and the editor. The standalone application's window is plain JUCE code compiled
 # into the standalone wrapper.
-arsnova_module(SequenceTreePlugin MODULE SequenceTree.Plugin DIRECTORY Source/Plugin UNITS SequenceTreeInterfaceUnit SETUP sequencetree_juce_module)
+arsnova_module(SequenceTreePlugin MODULE SequenceTree.Plugin DIRECTORY Source/Plugin SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreePlugin PUBLIC SequenceTreeEditor)
 
 target_sources(SequenceTree_Standalone PRIVATE
         Source/Plugin/Standalone/StandaloneApp.cpp
         Source/Plugin/Standalone/StandaloneWindow.cpp
 )
-set_target_properties(SequenceTree_Standalone PROPERTIES CXX_SCAN_FOR_MODULES ON)
 target_link_libraries(SequenceTree_Standalone PRIVATE SequenceTreeEditor)
 
 target_link_libraries(SequenceTree PRIVATE
@@ -247,29 +243,37 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/External/Catch2/extras
 include(Catch)
 enable_testing()
 
+
 arsnova_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
 # Setup more than one test file uses is three modules beside the tests, one per layer under test:
 # SequenceTree.CoreTestSupport, SequenceTree.ProcessorTestSupport and SequenceTree.EditorTestSupport.
+# They put Tests/ on their own and every linking program's include path, so a test file imports
+# Catch2 as "Support/Catch2.h".
 arsnova_module(SequenceTreeCoreTestSupport MODULE SequenceTree.CoreTestSupport DIRECTORY Tests/Support SETUP sequencetree_module)
 target_link_libraries(SequenceTreeCoreTestSupport PUBLIC SequenceTreeCore Catch2::Catch2)
 
-arsnova_module(SequenceTreeProcessorTestSupport MODULE SequenceTree.ProcessorTestSupport DIRECTORY Tests/Support UNITS SequenceTreeProcessorUnit SETUP sequencetree_juce_module)
+arsnova_module(SequenceTreeProcessorTestSupport MODULE SequenceTree.ProcessorTestSupport DIRECTORY Tests/Support SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreeProcessorTestSupport PUBLIC SequenceTreeProcessor Catch2::Catch2)
 
-arsnova_module(SequenceTreeEditorTestSupport MODULE SequenceTree.EditorTestSupport DIRECTORY Tests/Support UNITS SequenceTreeInterfaceUnit SETUP sequencetree_juce_module)
+arsnova_module(SequenceTreeEditorTestSupport MODULE SequenceTree.EditorTestSupport DIRECTORY Tests/Support SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreeEditorTestSupport PUBLIC SequenceTreePlugin SequenceTreeProcessorTestSupport)
+
+foreach(support IN ITEMS SequenceTreeCoreTestSupport SequenceTreeProcessorTestSupport SequenceTreeEditorTestSupport)
+    target_include_directories(${support} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+endforeach()
 
 function(sequencetree_test target)
     sequencetree_warnings(${target})
     target_compile_features(${target} PRIVATE cxx_std_23)
-    set_target_properties(${target} PROPERTIES CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON)
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_link_libraries(${target} PRIVATE juce::juce_recommended_config_flags)
 endfunction()
 
 file(GLOB_RECURSE unit_tests CONFIGURE_DEPENDS Tests/Unit/*.cpp)
 add_executable(SequenceTree_Tests ${unit_tests})
 sequencetree_test(SequenceTree_Tests)
+
 target_link_libraries(SequenceTree_Tests PRIVATE SequenceTreeCoreTestSupport Catch2::Catch2WithMain)
 
 catch_discover_tests(SequenceTree_Tests)
@@ -284,7 +288,7 @@ list(REMOVE_ITEM processor_tests ${canvas_settings_tests} ${host_test_port_tests
 
 add_executable(SequenceTree_GraphTests ${test_main} ${editor_tests} ${canvas_settings_tests})
 sequencetree_test(SequenceTree_GraphTests)
-arsnova_use_units(SequenceTree_GraphTests UNITS SequenceTreeInterfaceUnit)
+
 target_compile_definitions(SequenceTree_GraphTests PRIVATE ${plugin_definitions} SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
 target_link_libraries(SequenceTree_GraphTests PRIVATE ${plugin_libraries} SequenceTreeEditorTestSupport SequenceTreeCoreTestSupport ArsNovaUIVterm Catch2::Catch2)
 
@@ -301,7 +305,7 @@ add_executable(SequenceTree_ProcessorTests
         $<${host_test_port}:${host_test_port_tests}>
 )
 sequencetree_test(SequenceTree_ProcessorTests)
-arsnova_use_units(SequenceTree_ProcessorTests UNITS SequenceTreeInterfaceUnit SOURCES ${test_main} ${processor_tests} ${host_test_port_tests})
+
 target_compile_definitions(SequenceTree_ProcessorTests PRIVATE ${plugin_definitions} SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
 target_link_libraries(SequenceTree_ProcessorTests PRIVATE
         SequenceTreeProcessorTestSupport
@@ -330,7 +334,7 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
             Tests/Realtime/ProcessBlockRealtimeTests.cpp
     )
     sequencetree_test(SequenceTree_RealtimeTests)
-    arsnova_use_units(SequenceTree_RealtimeTests UNITS SequenceTreeInterfaceUnit)
+
     target_compile_definitions(SequenceTree_RealtimeTests PRIVATE ${plugin_definitions})
     target_link_libraries(SequenceTree_RealtimeTests PRIVATE ${plugin_libraries} SequenceTreeProcessorTestSupport ArsNovaUIVterm Catch2::Catch2)
 

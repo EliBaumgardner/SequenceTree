@@ -1,10 +1,7 @@
-module;
-
-#include "lua.h"
-
 module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
+import "Libraries/Scripting.h";
 import SequenceTree.Core;
 import std;
 

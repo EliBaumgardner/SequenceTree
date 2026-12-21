@@ -1,9 +1,6 @@
-module;
-
-#include "Core/TrustedNonblocking.h"
-
 export module SequenceTree.Core:BoundedList;
 
+import "Core/TrustedNonblocking.h";
 import std;
 
 /*

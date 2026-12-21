@@ -1,9 +1,7 @@
 #pragma once
 
-#include <juce_audio_utils/juce_audio_utils.h>
-#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
-
-#include <memory>
+import "Libraries/JuceStandalone.h";
+import std;
 
 /*
     StandaloneWindow hosts the SequenceTree plugin in the standalone application.

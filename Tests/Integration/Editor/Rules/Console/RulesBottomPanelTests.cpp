@@ -1,8 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-
-#include <signal.h>
-
 import "Libraries/JuceInterface.h";
+import "Libraries/System.h";
+import "Support/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;

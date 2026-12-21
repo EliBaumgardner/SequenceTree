@@ -1,6 +1,5 @@
-#include "lua.h"
-#include <catch2/catch_test_macros.hpp>
-
+import "Libraries/Scripting.h";
+import "Support/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
 import std;

@@ -1,10 +1,7 @@
-module;
-
-#include <unistd.h>
-
 module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
+import "Libraries/System.h";
 import std;
 
 #if JUCE_WINDOWS

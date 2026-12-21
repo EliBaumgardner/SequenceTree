@@ -1,10 +1,6 @@
-module;
-
-#include "Luau/Ast.h"
-#include "Luau/FileResolver.h"
-
 module SequenceTree.Core:ScriptTypeChecker;
 
+import "Libraries/Scripting.h";
 import std;
 
 import :ScriptCompiler;

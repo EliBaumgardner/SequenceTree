@@ -1,7 +1,5 @@
-#include <catch2/catch_approx.hpp>
-#include <catch2/catch_test_macros.hpp>
-
 import "Libraries/JuceProcessor.h";
+import "Support/Catch2.h";
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;

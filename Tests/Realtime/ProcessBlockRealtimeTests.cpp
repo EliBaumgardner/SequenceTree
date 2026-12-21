@@ -1,10 +1,7 @@
-#include "Core/TrustedNonblocking.h"
-
-#include "lua.h"
-#include "tlsf.h"
-#include <catch2/catch_test_macros.hpp>
-
+import "Core/TrustedNonblocking.h";
 import "Libraries/JuceProcessor.h";
+import "Libraries/Scripting.h";
+import "Support/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;

@@ -1,9 +1,6 @@
-module;
-
-#include "Core/TrustedNonblocking.h"
-
 export module SequenceTree.Processor:CommandFifo;
 
+import "Core/TrustedNonblocking.h";
 import "Libraries/JuceProcessor.h";
 import std;
 

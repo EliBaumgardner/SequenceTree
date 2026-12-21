@@ -1,10 +1,7 @@
-module;
-
-#include <catch2/catch_test_macros.hpp>
-
 module SequenceTree.ProcessorTestSupport;
 
 import "Libraries/JuceProcessor.h";
+import "Support/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 

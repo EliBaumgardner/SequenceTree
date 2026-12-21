@@ -2,7 +2,8 @@
 
 #include "Plugin/Standalone/StandaloneWindow.h"
 
-#include <memory>
+import "Libraries/JuceStandalone.h";
+import std;
 
 /*
     StandaloneApp runs SequenceTree without a plugin host. The application opens a

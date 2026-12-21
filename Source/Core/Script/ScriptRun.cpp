@@ -1,12 +1,7 @@
-module;
-
-#include "Core/TrustedNonblocking.h"
-
-#include "lua.h"
-#include "lualib.h"
-
 module SequenceTree.Core;
 
+import "Core/TrustedNonblocking.h";
+import "Libraries/Scripting.h";
 import std;
 
 import :ScriptBindings;

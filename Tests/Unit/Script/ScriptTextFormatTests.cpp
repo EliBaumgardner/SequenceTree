@@ -1,7 +1,5 @@
-#include "Core/Script/ScriptTextFormat.h"
-
-#include <catch2/catch_test_macros.hpp>
-
+import "Core/Script/ScriptTextFormat.h";
+import "Support/Catch2.h";
 import SequenceTree.Core;
 import std;
 

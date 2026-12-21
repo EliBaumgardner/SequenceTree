@@ -63,7 +63,7 @@ clang 21 and clang 22 sometimes crashed while compiling a module interface whose
 
 ### Working with ArsNova
 
-CMake reads `ARSNOVA_PATH` to locate ArsNova, the shared library that holds the ArsNovaUI components and the build tooling. The default is the pinned [ArsNova submodule](../External/ArsNova). Its `CMake/` folder holds the toolchain file the macOS build uses (`LLVMToolchain.cmake`), the build functions the root `CMakeLists.txt` calls (`ArsNova.cmake`) and the layer and header checks. SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
+CMake reads `ARSNOVA_PATH` to locate ArsNova, the shared library that holds the ArsNovaUI components and the build tooling. The default is the pinned [ArsNova submodule](../External/ArsNova). Its `CMake/` folder holds the toolchain file the macOS build uses (`LLVMToolchain.cmake`), the build functions the root `CMakeLists.txt` includes and calls (`ArsNova.cmake`) and the layer and header checks. The components and the tooling are taken separately: `add_subdirectory` adds the ArsNovaUI target, and `include(${ARSNOVA_PATH}/CMake/ArsNova.cmake)` loads the tooling. SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
 
 Make library changes in the ArsNova repository. To try a sibling checkout with the existing Debug configuration, set the path explicitly. The toolchain file is read only when a build directory is first configured, so a directory that already exists keeps the toolchain it was configured with.
 
@@ -74,9 +74,9 @@ cmake --build cmake-build-debug --target SequenceTree_Standalone
 
 To return to the submodule, run `cmake -S . -B cmake-build-debug -U ARSNOVA_PATH`. After the library change is available in its repository, update the submodule revision and verify the build against that revision. A sibling checkout can hide a missing submodule update.
 
-### JUCE and ArsNovaUI as header units
+### Header units: libraries and macros
 
-The project's modules never include a JUCE or ArsNovaUI header. They import one of two headers in `Source/Libraries/`, each of which the build compiles once as a header unit:
+The project's modules never include a library header. They import a header as a header unit, a header the build compiles once on its own. JUCE and ArsNovaUI come from two headers in `Source/Libraries/`:
 
 | Header | Import it in | Holds |
 |---|---|---|
@@ -85,9 +85,23 @@ The project's modules never include a JUCE or ArsNovaUI header. They import one 
 
 A header unit is a header compiled on its own, once, and imported with `import "Libraries/JuceProcessor.h";`. The import gives the unit JUCE's declarations and also its macros (`jassert`, `JUCE_WINDOWS`, `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR`) and its constants with internal linkage (`juce::Colours`), which a named module cannot carry. Nothing is generated: when the processor or the editor needs another JUCE module, such as `juce_dsp`, or ArsNova gains a header, add its `#include` to the header that should hold it.
 
-The processor's targets are given only `JuceProcessor.h`, so a processor file that imports `JuceInterface.h` fails to compile. A file names JUCE only after its import: a condition such as `#if JUCE_MAC` above the imports is never true, so a platform test there uses the compiler's own macro (`__APPLE__`).
+The other headers imported this way are:
 
-Both headers import `std` before their includes. Without that, clang keeps the header unit's own copy of `std::string` and the rest of the standard library, and a file that imports `std` but reaches the unit only through another module is refused their definitions.
+| Header | Holds | Imported by |
+|---|---|---|
+| `Libraries/Scripting.h` | Luau's C interface, compiler and type checker, and the TLSF allocator | the script compiler and runtime, `ScriptMemoryPool`, their tests |
+| `Libraries/System.h` | the POSIX calls and, on macOS, CoreFoundation and the C locale calls made directly | `ScriptMemoryPool`, `HostTestPort`, the text formatter, the terminal and virtual MIDI tests |
+| `Libraries/JuceStandalone.h` | `JuceInterface.h` plus JUCE's standalone window | the standalone application |
+| `Libraries/EmbeddedDocs.h` | the scripting guide's text, which the build generates | `ProjectWorkspaceSync` |
+| `Core/TrustedNonblocking.h` | the macro that marks a call the compiler cannot prove safe on the audio thread | the audio-thread code |
+| `Tests/Support/Catch2.h` | Catch2's macros, generators and session | every test file |
+| `ArsNova/StandardMacros.h` | the standard library's macros (`assert`, `errno`, `INT_MAX`, `LC_NUMERIC`), which `import std;` cannot carry | any file that uses one |
+
+Using a header this way is writing its import. ArsNova reads the files' imports when CMake runs, finds each header as the compiler would (beside the file, then on the target's include path), and compiles it once with the settings of the lowest target that imports it, so `Scripting.h` finds Luau through what `SequenceTreeCore` links. Nothing in `CMakeLists.txt` names a header unit. The first import of a header that no file imported before is found when CMake runs again.
+
+A header is imported only where the layer may use it. The layer check holds a file to the library headers that the headers it imports reach: a processor file that imports `JuceInterface.h` fails `SourceLayers`, because `JuceInterface.h` includes `juce_gui_basics` and ArsNovaUI, which `CMake/layers.json` denies the processor. A file names JUCE only after its import: a condition such as `#if JUCE_MAC` above the imports is never true, so a platform test there uses the compiler's own macro (`__APPLE__`).
+
+Each of these headers imports `std` before its includes. Without that, clang keeps the header unit's own copy of `std::string` and the rest of the standard library, and a file that imports `std` but reaches the unit only through another module is refused their definitions.
 
 ## Tests
 
@@ -157,7 +171,7 @@ Each folder under `Source/` is a C++20 named module with its own static library.
 | `Source/Processor` | `SequenceTree.Processor` owns the document, builds snapshots, schedules MIDI events and communicates with the editor. `PluginProcessor.cppm` declares the processor. |
 | `Source/Editor` | `SequenceTree.Editor` draws the graph and translates gestures into document edits. `PluginEditor.cppm` declares the editor window. |
 | `Source/Plugin` | `SequenceTree.Plugin` holds `SequenceTreePlugin`, the processor that creates the editor, and `createPluginFilter`. `Standalone/` holds the standalone application and its window. |
-| `Source/Libraries` | `JuceProcessor.h` and `JuceInterface.h`, the two headers the build compiles as header units to give the other modules JUCE and ArsNovaUI: see [JUCE and ArsNovaUI as header units](#juce-and-arsnovaui-as-header-units). |
+| `Source/Libraries` | the headers the build compiles as header units to give the modules JUCE, ArsNovaUI, Luau, the operating system's calls and the generated scripting guide: see [Header units: libraries and macros](#header-units-libraries-and-macros). |
 
 ### Add a class
 
@@ -167,7 +181,7 @@ Mark a declaration `export` only when another module names it. Inside the module
 
 A partition that only the module's own `.cpp` files use is internal: it declares `module SequenceTree.Processor:Detail;`, without `export`, and is not re-exported. Each implementation unit that needs it imports it by name (`import :Detail;`).
 
-The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. A unit that uses a standard macro still includes the header that defines it: `<cassert>` for `assert`, `<clocale>` for `LC_NUMERIC`. `arsnova_standard_library` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: ArsNova's `LLVMToolchain.cmake` sets that on macOS, and a build with another toolchain passes the path of its `libc++.modules.json`.
+The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. A unit that uses a standard macro imports `"ArsNova/StandardMacros.h"`, which holds `assert`, `LC_NUMERIC` and the rest. `arsnova_standard_library` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: ArsNova's `LLVMToolchain.cmake` sets that on macOS, and a build with another toolchain passes the path of its `libc++.modules.json`.
 
 No two directories may depend on each other, directly or through other directories. The order a reader sees in the folders follows from that: `Editor/Canvas/Gestures` can use `Editor/Canvas`, so `Editor/Canvas` cannot use it back, and a canvas that needs to call the active tool uses the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. `python3 External/ArsNova/CMake/CheckLayers.py --check --layers CMake/layers.json` reports a cycle with the include sites that close it. `CMake/layers.json` names the folders to scan, the library headers each folder may not include and the declarations exported only for tests.
 

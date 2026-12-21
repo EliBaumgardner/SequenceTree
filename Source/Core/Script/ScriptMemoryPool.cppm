@@ -1,9 +1,6 @@
-module;
-
-#include "tlsf.h"
-
 export module SequenceTree.Core:ScriptMemoryPool;
 
+import "Libraries/Scripting.h";
 import std;
 
 /*

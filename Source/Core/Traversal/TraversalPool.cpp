@@ -1,9 +1,6 @@
-module;
-
-#include <cassert>
-
 module SequenceTree.Core;
 
+import "ArsNova/StandardMacros.h";
 import std;
 
 TraversalPool::TraversalPool(int capacity, int rowCapacity, int scriptSlotBase)

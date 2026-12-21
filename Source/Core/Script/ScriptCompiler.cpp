@@ -1,15 +1,6 @@
-module;
-
-#include "Luau/Ast.h"
-#include "Luau/BytecodeBuilder.h"
-#include "Luau/Compiler.h"
-#include "Luau/FileResolver.h"
-#include "Luau/Location.h"
-#include "Luau/Parser.h"
-#include "lua.h"
-
 module SequenceTree.Core;
 
+import "Libraries/Scripting.h";
 import std;
 
 import :ScriptBindings;

@@ -1,21 +1,7 @@
 #include "Core/Script/ScriptTextFormat.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cmath>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <span>
-#include <string_view>
-
-#if defined(__APPLE__)
-    #include <xlocale.h>
-#else
-    #include <locale.h>
-    #include <memory>
-#endif
+import "Libraries/System.h";
+import std;
 
 static void putText(FormatOutput& output, std::string_view text)
 {

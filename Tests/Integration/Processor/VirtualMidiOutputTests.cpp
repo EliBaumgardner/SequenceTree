@@ -1,10 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-
-#if defined(__APPLE__)
-#include <CoreFoundation/CoreFoundation.h>
-#endif
-
 import "Libraries/JuceProcessor.h";
+import "Libraries/System.h";
+import "Support/Catch2.h";
 import SequenceTree.Processor;
 import std;
 

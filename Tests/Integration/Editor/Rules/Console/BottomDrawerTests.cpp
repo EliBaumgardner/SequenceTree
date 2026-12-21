@@ -1,6 +1,5 @@
-#include <catch2/catch_test_macros.hpp>
-
 import "Libraries/JuceInterface.h";
+import "Support/Catch2.h";
 
 TEST_CASE("showing a tab opens the drawer on that tab's pane alone and tells the owner", "[editor][rules][drawer]")
 {
