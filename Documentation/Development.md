@@ -99,7 +99,7 @@ Build the unit and integration test executables before asking CTest to discover 
 
 ```bash
 cmake --build cmake-build-debug --target SequenceTree_Tests SequenceTree_GraphTests
-ctest --test-dir cmake-build-debug --output-on-failure
+ctest --test-dir cmake-build-debug --parallel --output-on-failure
 ```
 
 ### Choose a test target

@@ -3,10 +3,18 @@ name: tests
 permissions:
   contents: read
 
+# A push or pull request that changes only Markdown or Documentation/ runs nothing, except
+# ScriptingLanguage.md, which the build compiles in.
 on:
   push:
     branches: [main]
+    paths: &code
+      - '**'
+      - '!**.md'
+      - '!Documentation/**'
+      - 'Documentation/ScriptingLanguage.md'
   pull_request:
+    paths: *code
   workflow_dispatch:
 
 concurrency:
@@ -99,7 +107,7 @@ jobs:
       - name: Run the tests
         run: |
           cd build
-          ctest --output-on-failure --timeout 120 --label-exclude midiport
+          ctest --parallel "$(sysctl -n hw.ncpu)" --output-on-failure --timeout 120 --label-exclude midiport
           ctest --output-on-failure --timeout 120 --label-regex midiport --repeat until-pass:3
 
   realtime:
@@ -124,18 +132,9 @@ jobs:
         run: build/SequenceTree_RealtimeTests
 
   pluginval:
-    name: pluginval ${{ matrix.format }}
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     runs-on: macos-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - format: AU
-            plugin: Components/SequenceTree.component
-          - format: VST3
-            plugin: VST3/SequenceTree.vst3
+    timeout-minutes: 60
     env:
       PLUGINVAL_VERSION: v1.0.4
       VST3SDK_TAG: v3.8.1_build_84
@@ -150,8 +149,8 @@ jobs:
       - name: Configure
         run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build and install the ${{ matrix.format }}
-        run: cmake --build build --target SequenceTree_${{ matrix.format }} --parallel "$(sysctl -n hw.ncpu)"
+      - name: Build and install the AU and the VST3
+        run: cmake --build build --target SequenceTree_AU SequenceTree_VST3 --parallel "$(sysctl -n hw.ncpu)"
 
       - name: Download pluginval
         run: |
@@ -160,7 +159,6 @@ jobs:
           unzip -q "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
 
       - name: Restore the VST3 validator
-        if: matrix.format == 'VST3'
         id: vst3validator
         uses: actions/cache@v6
         with:
@@ -168,7 +166,7 @@ jobs:
           key: vst3validator-${{ env.VST3SDK_TAG }}-${{ runner.os }}-${{ runner.arch }}
 
       - name: Build the VST3 validator
-        if: matrix.format == 'VST3' && steps.vst3validator.outputs.cache-hit != 'true'
+        if: steps.vst3validator.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch "$VST3SDK_TAG" --recurse-submodules --shallow-submodules https://github.com/steinbergmedia/vst3sdk.git "$RUNNER_TEMP/vst3sdk"
           cmake -S "$RUNNER_TEMP/vst3sdk" -B "$RUNNER_TEMP/vst3sdk-build" -DCMAKE_BUILD_TYPE=Release \
@@ -178,33 +176,31 @@ jobs:
           cp "$(find "$RUNNER_TEMP/vst3sdk-build" -name validator -type f -perm +111 | head -1)" "$RUNNER_TEMP/vst3validator/validator"
 
       - name: Register the AU
-        if: matrix.format == 'AU'
         run: |
           killall -9 AudioComponentRegistrar || true
           auval -a | grep "ST01 ARNV"
 
       - name: Validate the AU with auval
-        if: matrix.format == 'AU'
         run: auval -strict -v aumu ST01 ARNV
 
       - name: Validate the AU with pluginval
-        if: matrix.format == 'AU' && (success() || failure())
+        if: success() || failure()
         run: |
           "$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval" --strictness-level 10 \
-            --output-dir "$RUNNER_TEMP/pluginval-logs" \
-            --validate ~/Library/Audio/Plug-Ins/${{ matrix.plugin }}
+            --output-dir "$RUNNER_TEMP/pluginval-logs/AU" \
+            --validate ~/Library/Audio/Plug-Ins/Components/SequenceTree.component
 
       - name: Validate the VST3 with pluginval
-        if: matrix.format == 'VST3'
+        if: success() || failure()
         run: |
           "$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval" --strictness-level 10 \
             --vst3validator "$RUNNER_TEMP/vst3validator/validator" \
-            --output-dir "$RUNNER_TEMP/pluginval-logs" \
-            --validate ~/Library/Audio/Plug-Ins/${{ matrix.plugin }}
+            --output-dir "$RUNNER_TEMP/pluginval-logs/VST3" \
+            --validate ~/Library/Audio/Plug-Ins/VST3/SequenceTree.vst3
 
       - name: Upload the pluginval logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pluginval-logs-${{ matrix.format }}
+          name: pluginval-logs
           path: ${{ runner.temp }}/pluginval-logs
