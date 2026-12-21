@@ -63,7 +63,7 @@ clang 21 and clang 22 sometimes crashed while compiling a module interface whose
 
 ### Working with JuceKit
 
-CMake reads `JUCEKIT_PATH` to locate JuceKit, the shared library that holds the KitUI components and the build tooling. The default is the pinned [JuceKit submodule](../External/JuceKit). Its `CMake/` folder holds the toolchain file the macOS build uses (`LLVMToolchain.cmake`), the build functions the root `CMakeLists.txt` includes and calls (`JuceKit.cmake`) and the layer and header checks. The components and the tooling are taken separately: `add_subdirectory` adds the KitUI target, and `include(${JUCEKIT_PATH}/CMake/JuceKit.cmake)` loads the tooling. SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
+CMake reads `JUCEKIT_PATH` to locate JuceKit, the shared library that holds the KitUI components and the build tooling. The default is the pinned [JuceKit submodule](../External/JuceKit). Its `Tools/` folder holds the toolchain file the build uses (`Toolchain.cmake`), the build functions the root `CMakeLists.txt` includes and calls (`JuceKit.cmake`) and the layer and header checks; its `UI/` folder holds the KitUI components. The two are taken separately: `add_subdirectory(${JUCEKIT_PATH}/UI)` adds the KitUI target, and `include(${JUCEKIT_PATH}/Tools/JuceKit.cmake)` loads the tooling. SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
 
 Make library changes in the JuceKit repository. To try a sibling checkout with the existing Debug configuration, set the path explicitly. The toolchain file is read only when a build directory is first configured, so a directory that already exists keeps the toolchain it was configured with.
 
@@ -133,11 +133,11 @@ Choose the smallest test that exposes the decision, regression or invariant. Con
 ### Check headers and includes
 
 ```bash
-python3 External/JuceKit/CMake/CheckHeaderOverviews.py Source Tests
-python3 External/JuceKit/CMake/CheckLayers.py --check --layers CMake/layers.json
+python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source Tests
+python3 External/JuceKit/Tools/CheckLayers.py --check --layers CMake/layers.json
 ```
 
-CTest runs both checks and their fixture tests. For a dependency cycle, `python3 External/JuceKit/CMake/CheckLayers.py --json --layers CMake/layers.json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
+CTest runs both checks and their fixture tests. For a dependency cycle, `python3 External/JuceKit/Tools/CheckLayers.py --json --layers CMake/layers.json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
 
 ### RealtimeSanitizer
 
@@ -181,9 +181,9 @@ Mark a declaration `export` only when another module names it. Inside the module
 
 A partition that only the module's own `.cpp` files use is internal: it declares `module SequenceTree.Processor:Detail;`, without `export`, and is not re-exported. Each implementation unit that needs it imports it by name (`import :Detail;`).
 
-The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. A unit that uses a standard macro imports `"JuceKit/StandardMacros.h"`, which holds `assert`, `LC_NUMERIC` and the rest. `jucekit_standard_library` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: JuceKit's `LLVMToolchain.cmake` sets that on macOS, and a build with another toolchain passes the path of its `libc++.modules.json`.
+The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. A unit that uses a standard macro imports `"JuceKit/StandardMacros.h"`, which holds `assert`, `LC_NUMERIC` and the rest. `jucekit_standard_library` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: JuceKit's `Toolchain.cmake` sets that on macOS and Linux, and a build with another toolchain passes the path of its `libc++.modules.json`.
 
-No two directories may depend on each other, directly or through other directories. The order a reader sees in the folders follows from that: `Editor/Canvas/Gestures` can use `Editor/Canvas`, so `Editor/Canvas` cannot use it back, and a canvas that needs to call the active tool uses the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. `python3 External/JuceKit/CMake/CheckLayers.py --check --layers CMake/layers.json` reports a cycle with the include sites that close it. `CMake/layers.json` names the folders to scan, the library headers each folder may not include and the declarations exported only for tests.
+No two directories may depend on each other, directly or through other directories. The order a reader sees in the folders follows from that: `Editor/Canvas/Gestures` can use `Editor/Canvas`, so `Editor/Canvas` cannot use it back, and a canvas that needs to call the active tool uses the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. `python3 External/JuceKit/Tools/CheckLayers.py --check --layers CMake/layers.json` reports a cycle with the include sites that close it. `CMake/layers.json` names the folders to scan, the library headers each folder may not include and the declarations exported only for tests.
 
 ### Find the code that makes a decision
 

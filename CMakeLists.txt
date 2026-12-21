@@ -1,15 +1,15 @@
 cmake_minimum_required(VERSION 3.28)
 
-set(JUCEKIT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/JuceKit" CACHE PATH "Checkout of the JuceKit library, whose CMake folder holds the build functions and toolchain this project uses")
+set(JUCEKIT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/JuceKit" CACHE PATH "Checkout of JuceKit, whose Tools folder holds the build functions and toolchain this project uses and whose UI folder holds the KitUI components")
 
-if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_TOOLCHAIN_FILE ${JUCEKIT_PATH}/CMake/LLVMToolchain.cmake)
+if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_TOOLCHAIN_FILE ${JUCEKIT_PATH}/Tools/Toolchain.cmake)
 endif()
 
 project(SequenceTree VERSION 1.0.0)
 
 option(SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE "Build HostTestPort, the local socket a test program uses to inspect and load the plugin's state inside a host, into release configurations as well as Debug; never for a build that is shipped" OFF)
-option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which JuceKit's LLVMToolchain.cmake provides" OFF)
+option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which JuceKit's Toolchain.cmake provides" OFF)
 
 set(SEQUENCETREE_COPY_PLUGIN TRUE)
 
@@ -27,8 +27,8 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 # Add JUCEIO
 add_subdirectory(External/JUCE)
 
-include(${JUCEKIT_PATH}/CMake/JuceKit.cmake)
-add_subdirectory(${JUCEKIT_PATH} ${CMAKE_CURRENT_BINARY_DIR}/JuceKit)
+include(${JUCEKIT_PATH}/Tools/JuceKit.cmake)
+add_subdirectory(${JUCEKIT_PATH}/UI ${CMAKE_CURRENT_BINARY_DIR}/KitUI)
 
 set(LUAU_BUILD_CLI   OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -155,10 +155,10 @@ target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 
 # std: the C++ standard library's own module, which every unit takes with `import std;` instead of
 # including the standard headers. jucekit_standard_library builds it from the source the C++
-# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's LLVMToolchain.cmake sets
-# on macOS and a build with another toolchain passes on the command line. The header units import it
-# too, so the standard declarations their JUCE headers reach are the module's. Every module library
-# links it through SequenceTreeCore.
+# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's Toolchain.cmake sets on
+# macOS and Linux and a build with another toolchain passes on the command line. The header units
+# import it too, so the standard declarations their JUCE headers reach are the module's. Every module
+# library links it through SequenceTreeCore.
 jucekit_standard_library(SequenceTreeStandard SETUP sequencetree_module)
 
 # SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
