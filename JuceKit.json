@@ -35,5 +35,45 @@
       "uses": ["SequenceTree.Plugin", "SequenceTree.ProcessorTestSupport"],
       "privateUses": ["SequenceTreePluginDefinitions"]
     }
+  },
+  "layers": {
+    "roots": ["Source"],
+    "external": {
+      "Core": {
+        "deny": ["juce_", "UI/"]
+      },
+      "Processor": {
+        "deny": [
+          "juce_gui_basics/",
+          "juce_gui_extra/",
+          "juce_audio_utils/",
+          "juce_opengl/",
+          "juce_audio_plugin_client/",
+          "UI/"
+        ],
+        "allow": [
+          "UI/Canvas/CanvasIdentifiers.h",
+          "UI/Theme/InterfaceIdentifiers.h",
+          "UI/Theme/Visuals.h"
+        ]
+      }
+    },
+    "testOnly": {
+      "Processor": [
+        "ConsoleTextRing",
+        "DispatchContext",
+        "EventManager",
+        "FlagScheduler",
+        "NoteScheduler",
+        "PlaybackEngine",
+        "RTGraphBuilder",
+        "RecentPatches",
+        "ScriptReporter",
+        "StateCopy",
+        "UnsavedChanges",
+        "VirtualMidiOutput"
+      ],
+      "Editor": ["DurationArrowView", "EditorCommandManager", "EditorWorkspace", "ScriptConsolePane"]
+    }
   }
 }

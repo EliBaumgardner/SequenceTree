@@ -237,7 +237,7 @@ include(Catch)
 enable_testing()
 
 
-jucekit_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+jucekit_checks(ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
 # The three test-support modules put Tests/ on their own and every linking program's include path,
 # so a test file imports Catch2 as "Support/Catch2.h".

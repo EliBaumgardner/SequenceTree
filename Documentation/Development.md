@@ -89,7 +89,7 @@ The other headers imported this way are:
 
 Using a header this way is writing its import. JuceKit reads the files' imports when CMake runs, finds each header as the compiler would (beside the file, then on the target's include path), and compiles it once with the settings of the lowest target that imports it, so `Scripting.h` finds Luau through what `SequenceTreeCore` links. Nothing in `CMakeLists.txt` names a header unit. The first import of a header that no file imported before is found when CMake runs again.
 
-A header is imported only where the layer may use it. The layer check holds a file to the library headers that the headers it imports reach: a processor file that imports `JuceInterface.h` fails `SourceLayers`, because `JuceInterface.h` includes `juce_gui_basics` and KitUI, which `CMake/layers.json` denies the processor. A file names JUCE only after its import: a condition such as `#if JUCE_MAC` above the imports is never true, so a platform test there uses the compiler's own macro (`__APPLE__`).
+A header is imported only where the layer may use it. The layer check holds a file to the library headers that the headers it imports reach: a processor file that imports `JuceInterface.h` fails `SourceLayers`, because `JuceInterface.h` includes `juce_gui_basics` and KitUI, which the `"layers"` section of `JuceKit.json` denies the processor. A file names JUCE only after its import: a condition such as `#if JUCE_MAC` above the imports is never true, so a platform test there uses the compiler's own macro (`__APPLE__`).
 
 Each of these headers imports `std` before its includes. Without that, clang keeps the header unit's own copy of `std::string` and the rest of the standard library, and a file that imports `std` but reaches the unit only through another module is refused their definitions.
 
@@ -124,10 +124,10 @@ Choose the smallest test that exposes the decision, regression or invariant. Con
 
 ```bash
 python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source Tests
-python3 External/JuceKit/Tools/CheckLayers.py --check --layers CMake/layers.json
+python3 External/JuceKit/Tools/CheckLayers.py --check
 ```
 
-CTest runs both checks and their fixture tests. For a dependency cycle, `python3 External/JuceKit/Tools/CheckLayers.py --json --layers CMake/layers.json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
+CTest runs both checks and their fixture tests. For a dependency cycle, `python3 External/JuceKit/Tools/CheckLayers.py --json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
 
 ### RealtimeSanitizer
 
@@ -164,13 +164,13 @@ Each folder under `Source/` is a C++20 named module with its own static library.
 
 A class is two files in the folder of the system it serves. `GraphState.cppm` is the interface: it declares `export module SequenceTree.Processor:GraphState;`, imports what it needs (`import "Libraries/JuceProcessor.h";` for JUCE, `import std;` for the standard library) and then carries the overview block. `GraphState.cpp` starts with `module SequenceTree.Processor;` and defines the functions. Nothing else names the files: the next build finds them, and the module's primary interface (`Processor.cppm`) re-exports every interface partition through `export import :Exports;`, a partition the build writes from the module lines it finds. A file whose module line changes to another module, or from an internal partition to an exported one, is picked up when CMake runs again.
 
-Mark a declaration `export` only when another module names it. Inside the module every declaration is visible to any unit that imports its partition (`import :GraphState;`). Another module imports the whole module (`import SequenceTree.Processor;`) and sees only the exported declarations. A declaration exported only so tests can reach it is listed under `testOnly` in `CMake/layers.json`, and the layer check refuses it to every other module.
+Mark a declaration `export` only when another module names it. Inside the module every declaration is visible to any unit that imports its partition (`import :GraphState;`). Another module imports the whole module (`import SequenceTree.Processor;`) and sees only the exported declarations. A declaration exported only so tests can reach it is listed under `testOnly` in the `"layers"` section of `JuceKit.json`, and the layer check refuses it to every other module.
 
 A partition that only the module's own `.cpp` files use is internal: it declares `module SequenceTree.Processor:Detail;`, without `export`, and is not re-exported. Each implementation unit that needs it imports it by name (`import :Detail;`).
 
 The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. A unit that uses a standard macro imports `"JuceKit/StandardMacros.h"`, which holds `assert`, `LC_NUMERIC` and the rest. `jucekit_standard_library` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: JuceKit's `Toolchain.cmake` sets that on macOS and Linux, and a build with another toolchain passes the path of its `libc++.modules.json`.
 
-No two directories may depend on each other, directly or through other directories. The order a reader sees in the folders follows from that: `Editor/Canvas/Gestures` can use `Editor/Canvas`, so `Editor/Canvas` cannot use it back, and a canvas that needs to call the active tool uses the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. `python3 External/JuceKit/Tools/CheckLayers.py --check --layers CMake/layers.json` reports a cycle with the include sites that close it. `CMake/layers.json` names the folders to scan, the library headers each folder may not include and the declarations exported only for tests.
+No two directories may depend on each other, directly or through other directories. The order a reader sees in the folders follows from that: `Editor/Canvas/Gestures` can use `Editor/Canvas`, so `Editor/Canvas` cannot use it back, and a canvas that needs to call the active tool uses the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. `python3 External/JuceKit/Tools/CheckLayers.py --check` reports a cycle with the include sites that close it. The `"layers"` section of `JuceKit.json` names the folders to scan, the library headers each folder may not include and the declarations exported only for tests.
 
 ### Find the code that makes a decision
 
