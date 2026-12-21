@@ -1,6 +1,6 @@
-# Xcode / JUCE build artifacts
+# Build output
 build/
-Builds/
+cmake-build-*/
 *.app
 *.vst3
 *.component
@@ -8,31 +8,9 @@ Builds/
 *.dylib
 compile_commands.json
 
-# Xcode user settings
-*.xcworkspace
-*.xcuserdata/
-
 # macOS system files
 .DS_Store
 
 # IDE and profiling output
 .idea/
 *.profraw
-
-# Agent tooling, local scripts and generated reports
-tooling/
-/CMake/__pycache__/
-.claude/
-.codebox/
-.codex/
-.opencode/
-.gemini/
-.obsidian/
-ongoing terminal feedback/
-.mcp.json
-GEMINI.md
-CLAUDE.md
-CLAUDE.local.md
-AGENTS.md
-
-node_modules/
