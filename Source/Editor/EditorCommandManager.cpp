@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-EditorCommandManager::EditorCommandManager(SequenceTreeAudioProcessor& processor, Titlebar& titleBar, NodeCanvas& nodeCanvas, ArsNovaUI::DynamicPort& port, SelectionGestures& selectionGestures)
+EditorCommandManager::EditorCommandManager(SequenceTreeAudioProcessor& processor, Titlebar& titleBar, NodeCanvas& nodeCanvas, KitUI::DynamicPort& port, SelectionGestures& selectionGestures)
     : processor        (processor),
       titleBar         (titleBar),
       nodeCanvas       (nodeCanvas),

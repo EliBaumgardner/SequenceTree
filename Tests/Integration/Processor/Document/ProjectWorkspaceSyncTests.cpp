@@ -35,7 +35,7 @@ TEST_CASE("opening a workspace writes every rule under rules/ in its folders, wi
     PatchProperties(patch).patchName.setValue("Song", nullptr);
 
     const int folderId = ruleState.addFolder(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int ruleId   = ruleState.addRule(folderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int ruleId   = ruleState.addRule(folderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     ruleState.setFolderName(folderId, "Bass", nullptr);
     ruleState.setRuleName(ruleId, "Walk", nullptr);
@@ -172,7 +172,7 @@ TEST_CASE("a new rule file adds a rule in folders made to match, and deleting th
 
     REQUIRE(fill.isValid());
 
-    const int fillId   = fill.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int fillId   = fill.getProperty(KitUI::CanvasIdentifiers::Id);
     const int folderId = ruleState.folderOfRule(fillId);
 
     const FolderProperties folder(ruleState.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, folderId));
@@ -386,7 +386,7 @@ TEST_CASE("opening another patch never applies the old workspace's unread edits 
     {
         PluginDocument other;
 
-        const int runId = other.traversalRuleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int runId = other.traversalRuleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
         other.traversalRuleState.setRuleName(runId, "Run", nullptr);
         other.traversalRuleState.setRuleSource(runId, otherSource, nullptr);
@@ -398,7 +398,7 @@ TEST_CASE("opening another patch never applies the old workspace's unread edits 
         otherRuleCount = other.traversalRuleState.rules.getNumChildren();
     }
 
-    const int walkId = document.traversalRuleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int walkId = document.traversalRuleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     document.traversalRuleState.setRuleName(walkId, "Walk", nullptr);
 
@@ -456,7 +456,7 @@ TEST_CASE("dot folders stay below rules and survive a workspace scan", "[workspa
     rules.ensureDefaultRule();
 
     const int folderId = rules.addFolder(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int ruleId   = rules.addRule(folderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int ruleId   = rules.addRule(folderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     rules.setFolderName(folderId, "..", nullptr);
     rules.setRuleName(ruleId, "Walk", nullptr);
@@ -486,7 +486,7 @@ TEST_CASE("a new rule file in the folder written for a dot folder joins that fol
     rules.ensureDefaultRule();
 
     const int folderId = rules.addFolder(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int ruleId   = rules.addRule(folderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int ruleId   = rules.addRule(folderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     rules.setFolderName(folderId, "..", nullptr);
     rules.setRuleName(ruleId, "Walk", nullptr);
@@ -506,7 +506,7 @@ TEST_CASE("a new rule file in the folder written for a dot folder joins that fol
 
     REQUIRE(fill.isValid());
 
-    const int fillId = fill.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int fillId = fill.getProperty(KitUI::CanvasIdentifiers::Id);
 
     CHECK(rules.folderOfRule(fillId) == folderId);
     CHECK(rules.folders.getNumChildren() == folderCount);
@@ -555,7 +555,7 @@ TEST_CASE("a rule file that cannot be written is not read back as a deleted or a
 
     ruleState.ensureDefaultRule();
 
-    const int walkId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int walkId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     ruleState.setRuleName(walkId, "Walk", nullptr);
 
@@ -600,7 +600,7 @@ TEST_CASE("a rule file that cannot be written fails at once and does not stop ex
     ruleState.ensureDefaultRule();
 
     const int folderId = ruleState.addFolder(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int walkId   = ruleState.addRule(folderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int walkId   = ruleState.addRule(folderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     ruleState.setFolderName(folderId, "Bass", nullptr);
     ruleState.setRuleName(walkId, "Walk", nullptr);
@@ -650,8 +650,8 @@ TEST_CASE("two rules whose names differ only in case keep a file each", "[worksp
 
     ruleState.ensureDefaultRule();
 
-    const int upperId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int lowerId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int upperId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int lowerId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     ruleState.setRuleName(upperId, "Walk", nullptr);
     ruleState.setRuleName(lowerId, "walk", nullptr);
@@ -684,7 +684,7 @@ TEST_CASE("renaming a rule by letter case alone keeps its file and the rule", "[
 
     ruleState.ensureDefaultRule();
 
-    const int kickId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int kickId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     ruleState.setRuleName(kickId, "kick", nullptr);
 
@@ -698,7 +698,7 @@ TEST_CASE("renaming a rule by letter case alone keeps its file and the rule", "[
     workspace.readRules();
 
     CHECK(ruleState.rules.getNumChildren() == ruleCount);
-    CHECK(ruleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, kickId).isValid());
+    CHECK(ruleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, kickId).isValid());
     CHECK(workspace.directory.getChildFile(workspace.relativePathOf(kickId)).existsAsFile());
 }
 
@@ -716,7 +716,7 @@ TEST_CASE("renaming a rule's file renames the rule and keeps its id", "[workspac
 
     ruleState.ensureDefaultRule();
 
-    const int walkId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int walkId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     ruleState.setRuleName(walkId, "Walk", nullptr);
     ruleState.setRuleSource(walkId, "return {}\n", nullptr);
@@ -732,7 +732,7 @@ TEST_CASE("renaming a rule's file renames the rule and keeps its id", "[workspac
 
     workspace.readRules();
 
-    const RuleProperties renamed(ruleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, walkId));
+    const RuleProperties renamed(ruleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, walkId));
 
     CHECK(ruleState.rules.getNumChildren() == ruleCount);
     CHECK(renamed.ruleName.get() == "Run");
@@ -917,7 +917,7 @@ TEST_CASE("rule files the workspace wrote itself follow the patch when the patch
     PatchProperties(patch).patchName.setValue("Song", nullptr);
     PatchProperties(patch).patchFile.setValue(songFile.getFullPathName(), nullptr);
 
-    extraId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    extraId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     ruleState.setRuleName(extraId, "Extra", nullptr);
 

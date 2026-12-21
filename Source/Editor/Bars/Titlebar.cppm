@@ -22,7 +22,7 @@ export class NodeCanvas;
 export class NodeController;
 export class NotePreviewGestures;
 
-export class Titlebar : public ArsNovaUI::Bar, private juce::ChangeListener
+export class Titlebar : public KitUI::Bar, private juce::ChangeListener
 {
 public:
 
@@ -39,11 +39,11 @@ public:
 
     PatchControls patchControls;
 
-    ArsNovaUI::IconButton* quaverTool = nullptr;
+    KitUI::IconButton* quaverTool = nullptr;
 
 private:
 
-    ArsNovaUI::Bar::Layout makeLayout();
+    KitUI::Bar::Layout makeLayout();
 
     void configureModePane       ();
     void configureUndoRedoPane   ();
@@ -66,14 +66,14 @@ private:
 
     TransportControls transportControls;
 
-    ArsNovaUI::ButtonPane buttonPane;
-    ArsNovaUI::ButtonPane undoRedoPane;
-    ArsNovaUI::ButtonPane quaverPane;
+    KitUI::ButtonPane buttonPane;
+    KitUI::ButtonPane undoRedoPane;
+    KitUI::ButtonPane quaverPane;
 
-    ArsNovaUI::ItemSelector displaySelector;
+    KitUI::ItemSelector displaySelector;
 
-    ArsNovaUI::MenuFieldRow countField;
+    KitUI::MenuFieldRow countField;
 
-    ArsNovaUI::IconButton* undoButton = nullptr;
-    ArsNovaUI::IconButton* redoButton = nullptr;
+    KitUI::IconButton* undoButton = nullptr;
+    KitUI::IconButton* redoButton = nullptr;
 };

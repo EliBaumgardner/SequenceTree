@@ -66,17 +66,17 @@ static void addVariedGraph(GraphState& graph, const juce::Point<int>& origin)
 
     const juce::ValueTree root = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1);
 
-    const int rootId = root.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int rootId = root.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree first = NodeFactory(graph, nullptr).createNode(rootId, ValueTreeIdentifiers::NodeData, { firstX, origin.y, nodeRadius });
 
-    const int firstId = first.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstId = first.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree second        = NodeFactory(graph, nullptr).createNode(firstId, ValueTreeIdentifiers::NodeData, { secondX, origin.y, nodeRadius });
     const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, { origin.x, secondY, nodeRadius });
 
-    const int secondId        = second.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int secondId        = second.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const std::vector<int> members { firstId, secondId };
 

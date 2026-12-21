@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-EncapsulationGestures::EncapsulationGestures(ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view, GraphState& graphState, juce::UndoManager& undoManager)
+EncapsulationGestures::EncapsulationGestures(KitUI::NodeManager& nodeManager, EncapsulationView& view, GraphState& graphState, juce::UndoManager& undoManager)
     : nodeManager(nodeManager),
       view       (view),
       graphState (graphState),
@@ -110,7 +110,7 @@ void EncapsulationGestures::adoptCreatedChild(int parentNodeId, const juce::Valu
         return;
     }
 
-    graphState.encapsulation.insertNodeAfter(child.getProperty(ArsNovaUI::CanvasIdentifiers::Id), parentNodeId, &undoManager);
+    graphState.encapsulation.insertNodeAfter(child.getProperty(KitUI::CanvasIdentifiers::Id), parentNodeId, &undoManager);
 }
 
 juce::MouseCursor EncapsulationGestures::spanCursor() const

@@ -12,7 +12,7 @@ PaintToolSettings::PaintToolSettings(ValueField& valueField, juce::ValueTree col
 {
     const float brushFlow  = juce::jlimit(minBrushFlow, maxBrushFlow, valueField.brushFlow);
 
-    colourSelector.shape = ArsNovaUI::ColourSelector::Shape::Square;
+    colourSelector.shape = KitUI::ColourSelector::Shape::Square;
 
     colourLabel.setText("colour", juce::dontSendNotification);
 
@@ -30,31 +30,31 @@ PaintToolSettings::PaintToolSettings(ValueField& valueField, juce::ValueTree col
 
 void PaintToolSettings::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const int dividerWidth = getWidth() - ArsNovaUI::Theme::menuEdgeInset * 2;
+    const int dividerWidth = getWidth() - KitUI::Theme::menuEdgeInset * 2;
 
     graphics.setColour(lookAndFeel.popupMenuTextColour.withAlpha(dividerAlpha));
 
     for (int row = 1; row < rowCount; ++row) {
-        const int dividerY = row * ArsNovaUI::Theme::popupMenuItemHeight;
+        const int dividerY = row * KitUI::Theme::popupMenuItemHeight;
 
-        graphics.fillRect(ArsNovaUI::Theme::menuEdgeInset, dividerY, dividerWidth, 1);
+        graphics.fillRect(KitUI::Theme::menuEdgeInset, dividerY, dividerWidth, 1);
     }
 }
 
 void PaintToolSettings::resized()
 {
-    const int rowHeight = ArsNovaUI::Theme::popupMenuItemHeight;
+    const int rowHeight = KitUI::Theme::popupMenuItemHeight;
 
     const juce::Rectangle<int> colourRow = getLocalBounds().withHeight(rowHeight);
     const juce::Rectangle<int> sizeRow   = colourRow.translated(0, rowHeight);
     const juce::Rectangle<int> flowRow   = sizeRow.translated(0, rowHeight);
 
-    juce::Rectangle<int> labelArea = colourRow.withTrimmedLeft(ArsNovaUI::MenuFieldRow::labelInset).withTrimmedRight(ArsNovaUI::MenuFieldRow::edgeInset);
+    juce::Rectangle<int> labelArea = colourRow.withTrimmedLeft(KitUI::MenuFieldRow::labelInset).withTrimmedRight(KitUI::MenuFieldRow::edgeInset);
 
-    const juce::Rectangle<int> swatchArea   = labelArea.removeFromRight(ArsNovaUI::MenuFieldRow::controlWidth);
-    const juce::Rectangle<int> swatchBounds = swatchArea.withSizeKeepingCentre(ArsNovaUI::MenuFieldRow::controlWidth, ArsNovaUI::MenuFieldRow::controlHeight);
+    const juce::Rectangle<int> swatchArea   = labelArea.removeFromRight(KitUI::MenuFieldRow::controlWidth);
+    const juce::Rectangle<int> swatchBounds = swatchArea.withSizeKeepingCentre(KitUI::MenuFieldRow::controlWidth, KitUI::MenuFieldRow::controlHeight);
 
     colourLabel.setBounds(labelArea);
     colourSelector.setBounds(swatchBounds);
@@ -64,8 +64,8 @@ void PaintToolSettings::resized()
 
 void PaintToolSettings::configureValueFields(float brushFlow)
 {
-    auto sizeFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, ArsNovaUI::ValueFormat::editableDecimalPlaces);
-    auto flowFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, ArsNovaUI::ValueFormat::editableDecimalPlaces);
+    auto sizeFormat = std::make_unique<KitUI::NumberFormat>(0.0, 1.0, KitUI::ValueFormat::editableDecimalPlaces);
+    auto flowFormat = std::make_unique<KitUI::NumberFormat>(0.0, 1.0, KitUI::ValueFormat::editableDecimalPlaces);
 
     sizeFormat->keepsTrailingZeros = true;
     flowFormat->keepsTrailingZeros = true;

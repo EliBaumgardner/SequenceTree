@@ -14,35 +14,35 @@ ArrowMenu::ArrowMenu(juce::Component& nodeCanvas, GraphState& graphState, juce::
 
 ArrowMenu::~ArrowMenu()
 {
-    ArsNovaUI::OwnedWindows::release(traversalGateLauncher);
+    KitUI::OwnedWindows::release(traversalGateLauncher);
 }
 
 void ArrowMenu::showArrowContextMenu(Arrow* arrow)
 {
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     if (arrow == nullptr) {
         return;
     }
 
-    menu.addItem("edit allowed traversals", ArsNovaUI::ContextMenu::ItemKind::Action, [this, arrow]() {
+    menu.addItem("edit allowed traversals", KitUI::ContextMenu::ItemKind::Action, [this, arrow]() {
         juce::ValueTree connection = connectionTreeFor(arrow);
 
         if (! connection.isValid()) {
             return;
         }
 
-        ArsNovaUI::OwnedWindows::show(traversalGateLauncher, nodeCanvas, [this, connection]() {
-            auto content = std::make_unique<ArrowTraversalGate>(ArsNovaUI::CustomLookAndFeel::get(nodeCanvas), graphState, undoManager, connection);
+        KitUI::OwnedWindows::show(traversalGateLauncher, nodeCanvas, [this, connection]() {
+            auto content = std::make_unique<ArrowTraversalGate>(KitUI::CustomLookAndFeel::get(nodeCanvas), graphState, undoManager, connection);
 
-            content->setSize(ArsNovaUI::Theme::menuContentWidth, content->getIdealHeight());
+            content->setSize(KitUI::Theme::menuContentWidth, content->getIdealHeight());
 
             return content;
         });
     });
 
     if (connectsToModulatorRoot(arrow)) {
-        menu.addItem("sync", ArsNovaUI::ContextMenu::ItemKind::Toggle, [this, arrow]() {
+        menu.addItem("sync", KitUI::ContextMenu::ItemKind::Toggle, [this, arrow]() {
             setArrowSync(arrow, ! arrow->isSyncArrow());
         }, true, arrow->isSyncArrow());
     }
@@ -95,7 +95,7 @@ juce::ValueTree ArrowMenu::connectionTreeFor(const Arrow* arrow) const
     const auto [ownerNodeId, childNodeId] = graphState.ownershipOf(arrow->startNode->nodeId, arrow->endNode->nodeId);
 
     juce::ValueTree ownerTree     = graphState.getNode(ownerNodeId);
-    juce::ValueTree ownerChildren = ownerTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    juce::ValueTree ownerChildren = ownerTree.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
-    return ownerChildren.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, childNodeId);
+    return ownerChildren.getChildWithProperty(KitUI::CanvasIdentifiers::Id, childNodeId);
 }

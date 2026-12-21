@@ -21,7 +21,7 @@ TEST_CASE("an ornament is a draft until published, publishing writes it to its l
     OrnamentFigure::addNode(hostOnly,    std::nullopt, { 0, 0 }, nullptr);
     OrnamentFigure::addNode(withoutHost, std::nullopt, { 0, 0 }, nullptr);
 
-    OrnamentFigure::toggleHost(hostOnly, hostOnly.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
+    OrnamentFigure::toggleHost(hostOnly, hostOnly.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).getProperty(KitUI::CanvasIdentifiers::Id), nullptr);
 
     CHECK(libraries.libraries.getNumChildren() == 1);
     CHECK(! OrnamentFigure::isComplete(hostOnly));
@@ -34,8 +34,8 @@ TEST_CASE("an ornament is a draft until published, publishing writes it to its l
 
     const juce::String uid = ornament.getProperty(ValueTreeIdentifiers::OrnamentUid);
 
-    const int noteId = figure.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int hostId = figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int noteId = figure.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int hostId = figure.getChild(1).getProperty(KitUI::CanvasIdentifiers::Id);
 
     REQUIRE(OrnamentFigure::isComplete(ornament));
 
@@ -74,7 +74,7 @@ TEST_CASE("an ornament is a draft until published, publishing writes it to its l
 
     CHECK(OrnamentFigure::steps(storedAfterRefusal.getChildWithName(ValueTreeIdentifiers::OrnamentFigure)).size() == 2);
 
-    OrnamentFigure::toggleHost(ornament, newHost.getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
+    OrnamentFigure::toggleHost(ornament, newHost.getProperty(KitUI::CanvasIdentifiers::Id), nullptr);
 
     REQUIRE(published.publish(ornament));
 

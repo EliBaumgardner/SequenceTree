@@ -12,7 +12,7 @@ import SequenceTree.Processor;
     vertical movement into a pitch change.
 */
 
-export class FigureDocument : public ArsNovaUI::CanvasDocument
+export class FigureDocument : public KitUI::CanvasDocument
 {
 public:
 
@@ -34,7 +34,7 @@ public:
     void connect   (int parentNodeId, int childNodeId, ConnectionGesture gesture) override;
     void disconnect(int startNodeId, int endNodeId) override;
 
-    bool canConnect(const ArsNovaUI::CanvasNode& startNode, const ArsNovaUI::CanvasNode& endNode) const override;
+    bool canConnect(const KitUI::CanvasNode& startNode, const KitUI::CanvasNode& endNode) const override;
 
     juce::ValueTree ornament;
 

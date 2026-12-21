@@ -6,14 +6,14 @@ import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import std;
 
-static ArsNovaUI::IconButton* findDialogCloseButton()
+static KitUI::IconButton* findDialogCloseButton()
 {
     juce::Component* const panel = juce::ModalComponentManager::getInstance()->getModalComponent(0);
 
     REQUIRE(panel != nullptr);
 
     for (juce::Component* child : panel->getChildren()) {
-        auto* const button = dynamic_cast<ArsNovaUI::IconButton*>(child);
+        auto* const button = dynamic_cast<KitUI::IconButton*>(child);
 
         if (button != nullptr && button->getTooltip() == "Close") {
             return button;
@@ -40,7 +40,7 @@ TEST_CASE("leaving a patch with unsaved changes asks first, and closing the dial
 
     CHECK(leaveCount == 0);
 
-    ArsNovaUI::IconButton* const closeButton = findDialogCloseButton();
+    KitUI::IconButton* const closeButton = findDialogCloseButton();
 
     REQUIRE(closeButton != nullptr);
 

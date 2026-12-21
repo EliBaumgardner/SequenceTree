@@ -8,7 +8,7 @@ import std;
 import :Modulator;
 import :TraversalFlagNode;
 
-NodeCanvas::NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, OrnamentLibraries& ornamentLibraries, ArsNovaUI::CustomLookAndFeel& lookAndFeel)
+NodeCanvas::NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, OrnamentLibraries& ornamentLibraries, KitUI::CustomLookAndFeel& lookAndFeel)
     : NodeArrowCanvas  (graphDocument),
       graphState       (graphDocument.graphState),
       drainer          (*this, bridge, graphState),
@@ -30,7 +30,7 @@ NodeCanvas::~NodeCanvas()
 
 void NodeCanvas::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::EditCanvas::paint(graphics);
+    KitUI::EditCanvas::paint(graphics);
 
     if (activeTool == CanvasTool::Paint && valueField.renderer.image.isValid()) {
         graphics.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality);
@@ -42,11 +42,11 @@ void NodeCanvas::rebuildFromNodeMap(const juce::ValueTree& stateTree)
 {
     std::unordered_map<int, juce::ValueTree> rootNodeMap;
 
-    ArsNovaUI::EditCanvas::rebuildFromNodeMap(stateTree);
+    KitUI::EditCanvas::rebuildFromNodeMap(stateTree);
 
     for (const juce::ValueTree& nodeTree : stateTree) {
         if (nodeTree.getType() == ValueTreeIdentifiers::RootNodeData) {
-            rootNodeMap[static_cast<int>(nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id))] = nodeTree;
+            rootNodeMap[static_cast<int>(nodeTree.getProperty(KitUI::CanvasIdentifiers::Id))] = nodeTree;
         }
     }
 
@@ -77,7 +77,7 @@ void NodeCanvas::handleAsyncUpdate()
         }
     }
 
-    ArsNovaUI::EditCanvas::handleAsyncUpdate();
+    KitUI::EditCanvas::handleAsyncUpdate();
 
     if (activeTool != CanvasTool::Paint) {
         return;
@@ -94,7 +94,7 @@ void NodeCanvas::handleAsyncUpdate()
     }
 }
 
-void NodeCanvas::nodeCreated(ArsNovaUI::CanvasNode& canvasNode)
+void NodeCanvas::nodeCreated(KitUI::CanvasNode& canvasNode)
 {
     Node& node = static_cast<Node&>(canvasNode);
 
@@ -105,7 +105,7 @@ void NodeCanvas::nodeCreated(ArsNovaUI::CanvasNode& canvasNode)
     juce::String colourText = properties.nodeColour;
 
     if (properties.nodeColour.isUsingDefault()) {
-        colourText = ArsNovaUI::CustomLookAndFeel::get(*this).defaultNodeColour.toString();
+        colourText = KitUI::CustomLookAndFeel::get(*this).defaultNodeColour.toString();
     }
 
     node.midiNoteData = midiNotes.getChildWithName(ValueTreeIdentifiers::MidiNoteData);
@@ -134,7 +134,7 @@ void NodeCanvas::nodeCreated(ArsNovaUI::CanvasNode& canvasNode)
     ornamentMarks.refresh(node);
 }
 
-void NodeCanvas::nodeAdded(ArsNovaUI::CanvasNode& node)
+void NodeCanvas::nodeAdded(KitUI::CanvasNode& node)
 {
     const juce::ValueTree nodeTree = node.nodeValueTree;
 
@@ -163,7 +163,7 @@ void NodeCanvas::nodeAdded(ArsNovaUI::CanvasNode& node)
     }
 }
 
-void NodeCanvas::nodeRemoving(ArsNovaUI::CanvasNode& node)
+void NodeCanvas::nodeRemoving(KitUI::CanvasNode& node)
 {
     const NodeProperties properties(node.nodeValueTree);
 
@@ -181,13 +181,13 @@ void NodeCanvas::nodeRemoving(ArsNovaUI::CanvasNode& node)
     }
 }
 
-void NodeCanvas::prepareArrow(ArsNovaUI::CanvasArrow& arrow)
+void NodeCanvas::prepareArrow(KitUI::CanvasArrow& arrow)
 {
     static_cast<Arrow&>(arrow).valueEditor->bindEditor(arrow.arrowTree, ValueTreeIdentifiers::CountLimit);
     static_cast<Arrow&>(arrow).hideLiveTrails(liveTrailsHidden);
 }
 
-void NodeCanvas::connectionCreated(ArsNovaUI::CanvasArrow& arrow)
+void NodeCanvas::connectionCreated(KitUI::CanvasArrow& arrow)
 {
     const Node* const startNode = static_cast<const Node*>(arrow.startNode);
 
@@ -212,7 +212,7 @@ void NodeCanvas::updateApplied(const AsyncUpdate& update)
         juce::String colourText = properties.nodeColour;
 
         if (properties.nodeColour.isUsingDefault()) {
-            colourText = ArsNovaUI::CustomLookAndFeel::get(*this).defaultNodeColour.toString();
+            colourText = KitUI::CustomLookAndFeel::get(*this).defaultNodeColour.toString();
         }
 
         node->nodeColour = juce::Colour::fromString(colourText);
@@ -324,7 +324,7 @@ void NodeCanvas::setInterceptsClicks(bool shouldIntercept, bool shouldChildrenIn
 
 void NodeCanvas::resetTrail(int trailId)
 {
-    for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
+    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
         if (arrow != nullptr) {
             static_cast<Arrow*>(arrow)->resetProgress(trailId);
         }
@@ -333,7 +333,7 @@ void NodeCanvas::resetTrail(int trailId)
 
 void NodeCanvas::fadeFlagArrows(juce::Point<float> cursor)
 {
-    for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
+    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
         if (arrow->startNode == nullptr || arrow->endNode == nullptr) {
             continue;
         }
@@ -344,7 +344,7 @@ void NodeCanvas::fadeFlagArrows(juce::Point<float> cursor)
 
         Arrow* const flagArrow = static_cast<Arrow*>(arrow);
 
-        const float distance = ArsNovaUI::CanvasHitTester::distanceToSegment(cursor, arrow->startNode->getNodeCentre().toFloat(), arrow->endNode->getNodeCentre().toFloat());
+        const float distance = KitUI::CanvasHitTester::distanceToSegment(cursor, arrow->startNode->getNodeCentre().toFloat(), arrow->endNode->getNodeCentre().toFloat());
 
         const bool nearby = distance < flagProximityRadius;
 
@@ -367,7 +367,7 @@ void NodeCanvas::clearHighlights()
 
 void NodeCanvas::resetAllProgress()
 {
-    for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
+    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
         if (arrow != nullptr) {
             static_cast<Arrow*>(arrow)->resetProgress();
         }
@@ -378,7 +378,7 @@ void NodeCanvas::pauseAllProgress()
 {
     const double nowMs = juce::Time::getMillisecondCounterHiRes();
 
-    for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
+    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
         Arrow* const trailArrow = static_cast<Arrow*>(arrow);
 
         if (trailArrow == nullptr || trailArrow->trailsPaused) {
@@ -392,7 +392,7 @@ void NodeCanvas::pauseAllProgress()
 
 void NodeCanvas::resumeAllProgress()
 {
-    for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
+    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
         if (arrow != nullptr) {
             static_cast<Arrow*>(arrow)->resumeProgress();
         }
@@ -403,7 +403,7 @@ void NodeCanvas::hideLiveTrails(bool hidden)
 {
     liveTrailsHidden = hidden;
 
-    for (ArsNovaUI::CanvasArrow* const arrow : arrowManager.all()) {
+    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
         if (arrow != nullptr) {
             static_cast<Arrow*>(arrow)->hideLiveTrails(hidden);
         }
@@ -414,7 +414,7 @@ juce::Point<int> NodeCanvas::drawnPosition(const juce::ValueTree& nodeTree) cons
 {
     const NodeProperties properties(nodeTree);
 
-    const int nodeId         = nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int nodeId         = nodeTree.getProperty(KitUI::CanvasIdentifiers::Id);
     const int encapsulatorId = properties.encapsulatorId;
 
     const juce::ValueTree encapsulator = graphState.getNode(encapsulatorId);
@@ -423,16 +423,16 @@ juce::Point<int> NodeCanvas::drawnPosition(const juce::ValueTree& nodeTree) cons
 
     const bool isDrawnAtOwner = encapsulator.isValid() && (owningEncapsulator == nullptr || ! owningEncapsulator->isExpanded);
 
-    juce::Point<int> position = ArsNovaUI::EditCanvas::drawnPosition(nodeTree);
+    juce::Point<int> position = KitUI::EditCanvas::drawnPosition(nodeTree);
 
     if (isDrawnAtOwner) {
-        position = ArsNovaUI::EditCanvas::drawnPosition(encapsulator);
+        position = KitUI::EditCanvas::drawnPosition(encapsulator);
     }
 
     return position + encapsulationView.collapsedSpanShift(nodeId);
 }
 
-std::unique_ptr<ArsNovaUI::CanvasNode> NodeCanvas::makeNode(const juce::ValueTree& nodeTree)
+std::unique_ptr<KitUI::CanvasNode> NodeCanvas::makeNode(const juce::ValueTree& nodeTree)
 {
     const juce::Identifier treeType = nodeTree.getType();
 

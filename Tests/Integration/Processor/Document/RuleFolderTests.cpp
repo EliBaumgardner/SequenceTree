@@ -10,21 +10,21 @@ TEST_CASE("Removing a rule folder removes the folders and rules inside it but ke
 
     const int outerId = state.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
     const int innerId = state.addFolder(outerId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int keptId  = state.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int liveId  = state.addRule(innerId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int goneId  = state.addRule(outerId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int keptId  = state.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int liveId  = state.addRule(innerId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int goneId  = state.addRule(outerId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     state.rules.setProperty(ValueTreeIdentifiers::ActiveRuleId, liveId, nullptr);
 
     state.removeFolder(outerId, nullptr);
 
-    REQUIRE(state.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, liveId).isValid());
+    REQUIRE(state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, liveId).isValid());
 
-    CHECK_FALSE(state.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, goneId).isValid());
+    CHECK_FALSE(state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, goneId).isValid());
 
     CHECK(state.folders.getNumChildren() == 0);
-    CHECK(state.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, keptId).isValid());
-    CHECK(static_cast<int>(state.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, liveId).getProperty(ValueTreeIdentifiers::RuleFolderId)) == 0);
+    CHECK(state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, keptId).isValid());
+    CHECK(static_cast<int>(state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, liveId).getProperty(ValueTreeIdentifiers::RuleFolderId)) == 0);
 }
 
 TEST_CASE("Moving rules and folders keeps their order and never puts a folder inside itself", "[rules]")
@@ -33,18 +33,18 @@ TEST_CASE("Moving rules and folders keeps their order and never puts a folder in
 
     const int folderId = state.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
     const int childId  = state.addFolder(folderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int firstId  = state.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int movedId  = state.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstId  = state.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int movedId  = state.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     state.addRule(0, nullptr);
     state.moveRule(movedId, folderId, firstId, nullptr);
 
-    CHECK(static_cast<int>(state.rules.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id)) == movedId);
+    CHECK(static_cast<int>(state.rules.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id)) == movedId);
     CHECK(static_cast<int>(state.rules.getChild(0).getProperty(ValueTreeIdentifiers::RuleFolderId)) == folderId);
 
     state.moveRule(movedId, 0, std::nullopt, nullptr);
 
-    CHECK(static_cast<int>(state.rules.getChild(2).getProperty(ArsNovaUI::CanvasIdentifiers::Id)) == movedId);
+    CHECK(static_cast<int>(state.rules.getChild(2).getProperty(KitUI::CanvasIdentifiers::Id)) == movedId);
     CHECK(static_cast<int>(state.rules.getChild(2).getProperty(ValueTreeIdentifiers::RuleFolderId)) == 0);
 
     state.moveFolder(folderId, childId, std::nullopt, nullptr);
@@ -62,8 +62,8 @@ TEST_CASE("A rule's folder, its path and a folder's rule count follow the folder
 
     const int outerId  = state.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
     const int innerId  = state.addFolder(outerId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int nestedId = state.addRule(innerId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int strayId  = state.addRule(99, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int nestedId = state.addRule(innerId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int strayId  = state.addRule(99, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     state.addRule(outerId, nullptr);
     state.setFolderName(outerId, "outer", nullptr);
@@ -88,7 +88,7 @@ TEST_CASE("Rule folders are saved with the plugin state and restored", "[rules]"
     juce::MemoryBlock savedState;
 
     const int folderId = original.document.traversalRuleState.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int ruleId   = original.document.traversalRuleState.addRule(folderId, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int ruleId   = original.document.traversalRuleState.addRule(folderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     original.document.traversalRuleState.setFolderName(folderId, "Walks", nullptr);
 
@@ -101,6 +101,6 @@ TEST_CASE("Rule folders are saved with the plugin state and restored", "[rules]"
     REQUIRE(restored.document.traversalRuleState.folders.getNumChildren() == 1);
 
     CHECK(restored.document.traversalRuleState.folders.getChild(0).getProperty(ValueTreeIdentifiers::FolderName).toString() == "Walks");
-    CHECK(static_cast<int>(restored.document.traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId).getProperty(ValueTreeIdentifiers::RuleFolderId)) == folderId);
+    CHECK(static_cast<int>(restored.document.traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId).getProperty(ValueTreeIdentifiers::RuleFolderId)) == folderId);
     CHECK(static_cast<int>(restored.document.traversalRuleState.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId)) == folderId + 1);
 }

@@ -13,11 +13,11 @@ import :NodePropertyEditors;
     other controls to the node and its MIDI note. Both use the document's undo manager.
 */
 
-export class NodeMenu : public juce::Component, private ArsNovaUI::NodeManager::Listener
+export class NodeMenu : public juce::Component, private KitUI::NodeManager::Listener
 {
 public:
 
-    NodeMenu(ArsNovaUI::NodeManager& nodeManager, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager);
+    NodeMenu(KitUI::NodeManager& nodeManager, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager);
     ~NodeMenu() override;
 
     void paint  (juce::Graphics& graphics) override;
@@ -27,14 +27,14 @@ public:
 
 private:
 
-    void nodeSelectionChanged(ArsNovaUI::CanvasNode* canvasNode, bool selected) override;
+    void nodeSelectionChanged(KitUI::CanvasNode* canvasNode, bool selected) override;
 
-    GraphState&             graphState;
-    juce::UndoManager&      undoManager;
-    ArsNovaUI::NodeManager& nodeManager;
+    GraphState&         graphState;
+    juce::UndoManager&  undoManager;
+    KitUI::NodeManager& nodeManager;
 
-    ArsNovaUI::ColourSelector colourSelector;
-    ArsNovaUI::CaptionLabel   colourLabel;
+    KitUI::ColourSelector colourSelector;
+    KitUI::CaptionLabel   colourLabel;
 
     NodePropertyEditors propertyEditors;
 

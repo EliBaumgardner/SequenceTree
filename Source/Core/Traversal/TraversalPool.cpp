@@ -1,6 +1,6 @@
 module SequenceTree.Core;
 
-import "ArsNova/StandardMacros.h";
+import "JuceKit/StandardMacros.h";
 import std;
 
 TraversalPool::TraversalPool(int capacity, int rowCapacity, int scriptSlotBase)

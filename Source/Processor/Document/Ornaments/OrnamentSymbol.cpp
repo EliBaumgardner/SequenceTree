@@ -26,7 +26,7 @@ void OrnamentSymbol::erase(juce::ValueTree ornament, juce::Point<float> centre, 
 
     const juce::String symbol = properties.symbol;
 
-    for (const ArsNovaUI::SymbolStroke& stroke : read(symbol)) {
+    for (const KitUI::SymbolStroke& stroke : read(symbol)) {
         juce::Path erased;
 
         juce::Point<float> current;
@@ -102,14 +102,14 @@ void OrnamentSymbol::erase(juce::ValueTree ornament, juce::Point<float> centre, 
     properties.symbol.setValue(erasedSymbol, undoManager);
 }
 
-std::vector<ArsNovaUI::SymbolStroke> OrnamentSymbol::read(const juce::String& symbol)
+std::vector<KitUI::SymbolStroke> OrnamentSymbol::read(const juce::String& symbol)
 {
-    std::vector<ArsNovaUI::SymbolStroke> strokes;
+    std::vector<KitUI::SymbolStroke> strokes;
 
     for (const juce::String& entry : juce::StringArray::fromTokens(symbol, "|", "")) {
         const juce::String widthText = entry.upToFirstOccurrenceOf(" ", false, false);
 
-        ArsNovaUI::SymbolStroke stroke { juce::Path(), defaultStrokeWidth };
+        KitUI::SymbolStroke stroke { juce::Path(), defaultStrokeWidth };
 
         if (widthText.containsOnly("0123456789.")) {
             stroke.width = widthText.getFloatValue();

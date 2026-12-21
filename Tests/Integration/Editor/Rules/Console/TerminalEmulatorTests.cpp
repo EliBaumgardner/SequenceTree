@@ -3,7 +3,7 @@ import "Support/Catch2.h";
 
 TEST_CASE("a terminal emulator shows the text a shell writes and moves its cursor", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.write("hello\r\nworld");
 
@@ -17,13 +17,13 @@ TEST_CASE("a terminal emulator shows the text a shell writes and moves its curso
 
 TEST_CASE("a terminal emulator keeps the colour and style escape sequences give a cell", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.write("\x1b[1;31mR\x1b[0m\x1b[38;2;10;20;30mT");
 
-    const ArsNovaUI::TerminalEmulator::Cell red       = emulator.cellAt(0, 0);
-    const ArsNovaUI::TerminalEmulator::Cell trueColor = emulator.cellAt(0, 1);
-    const ArsNovaUI::TerminalEmulator::Cell blank     = emulator.cellAt(0, 5);
+    const KitUI::TerminalEmulator::Cell red           = emulator.cellAt(0, 0);
+    const KitUI::TerminalEmulator::Cell trueColor = emulator.cellAt(0, 1);
+    const KitUI::TerminalEmulator::Cell blank         = emulator.cellAt(0, 5);
 
     CHECK(red.bold);
     CHECK_FALSE(red.foreground.isDefault);
@@ -38,7 +38,7 @@ TEST_CASE("a terminal emulator keeps the colour and style escape sequences give 
 
 TEST_CASE("a terminal emulator keeps the lines that scroll off the top", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(2, 10);
+    KitUI::TerminalEmulator emulator(2, 10);
 
     emulator.write("one\r\ntwo\r\nthree\r\nfour");
 
@@ -52,7 +52,7 @@ TEST_CASE("a terminal emulator keeps the lines that scroll off the top", "[termi
 
 TEST_CASE("a terminal emulator follows a program onto the alternate screen and the window title", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.write("\x1b]2;Claude\x07");
     emulator.write("\x1b[?1049h");
@@ -67,18 +67,18 @@ TEST_CASE("a terminal emulator follows a program onto the alternate screen and t
 
 TEST_CASE("a terminal emulator turns typing and keys into the bytes a shell expects", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
-    const ArsNovaUI::TerminalEmulator::Modifiers noModifiers;
-    const ArsNovaUI::TerminalEmulator::Modifiers control { false, false, true };
+    const KitUI::TerminalEmulator::Modifiers noModifiers;
+    const KitUI::TerminalEmulator::Modifiers control { false, false, true };
 
     emulator.typeText("ls");
-    emulator.pressKey(ArsNovaUI::TerminalEmulator::Key::Enter, noModifiers);
+    emulator.pressKey(KitUI::TerminalEmulator::Key::Enter, noModifiers);
 
     CHECK(emulator.takeOutput() == "ls\r");
     CHECK(emulator.takeOutput().empty());
 
-    emulator.pressKey(ArsNovaUI::TerminalEmulator::Key::Up, noModifiers);
+    emulator.pressKey(KitUI::TerminalEmulator::Key::Up, noModifiers);
 
     CHECK(emulator.takeOutput() == "\x1b[A");
 
@@ -86,7 +86,7 @@ TEST_CASE("a terminal emulator turns typing and keys into the bytes a shell expe
 
     const std::string plainC = emulator.takeOutput();
 
-    emulator.pressKey(ArsNovaUI::TerminalEmulator::Key::Backspace, noModifiers);
+    emulator.pressKey(KitUI::TerminalEmulator::Key::Backspace, noModifiers);
 
     CHECK(plainC == "c");
     CHECK(emulator.takeOutput() == "\x7f");
@@ -95,14 +95,14 @@ TEST_CASE("a terminal emulator turns typing and keys into the bytes a shell expe
 
     CHECK(emulator.takeOutput() == "\xc3\xa9");
 
-    emulator.pressKey(ArsNovaUI::TerminalEmulator::Key::Escape, control);
+    emulator.pressKey(KitUI::TerminalEmulator::Key::Escape, control);
 
     CHECK_FALSE(emulator.takeOutput().empty());
 }
 
 TEST_CASE("a terminal emulator sends control characters for typed letters held with control", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.typeText("\x03");
 
@@ -111,7 +111,7 @@ TEST_CASE("a terminal emulator sends control characters for typed letters held w
 
 TEST_CASE("a terminal emulator brackets pasted text once the program asks for it", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.paste("echo hi");
 
@@ -127,7 +127,7 @@ TEST_CASE("a terminal emulator brackets pasted text once the program asks for it
 
 TEST_CASE("a terminal emulator sends pasted text without the escape bytes that could end a bracketed paste", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.write("\x1b[?2004h");
 
@@ -138,7 +138,7 @@ TEST_CASE("a terminal emulator sends pasted text without the escape bytes that c
 
 TEST_CASE("a terminal emulator ignores a repeat request before any character is printed", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.write("\x1b[5bok");
 
@@ -147,7 +147,7 @@ TEST_CASE("a terminal emulator ignores a repeat request before any character is 
 
 TEST_CASE("a terminal emulator repeats a wide character only while it fits in the row", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.write("\x1b[1;2H\xe4\xb8\xad\x1b[200b");
 
@@ -157,7 +157,7 @@ TEST_CASE("a terminal emulator repeats a wide character only while it fits in th
 
 TEST_CASE("a terminal emulator restores a cursor saved below a grid that has since shrunk inside the grid", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(50, 80);
+    KitUI::TerminalEmulator emulator(50, 80);
 
     emulator.write("\x1b[45;70H\x1b" "7");
     emulator.resize(10, 20);
@@ -169,7 +169,7 @@ TEST_CASE("a terminal emulator restores a cursor saved below a grid that has sin
 
 TEST_CASE("a terminal emulator drops a scroll region that lies outside a grid that has since shrunk", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(50, 80);
+    KitUI::TerminalEmulator emulator(50, 80);
 
     emulator.write("\x1b[30;45r");
     emulator.resize(10, 20);
@@ -180,7 +180,7 @@ TEST_CASE("a terminal emulator drops a scroll region that lies outside a grid th
 
 TEST_CASE("a terminal emulator resizes its grid and keeps what fits", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.write("abc");
     emulator.resize(10, 40);
@@ -193,7 +193,7 @@ TEST_CASE("a terminal emulator resizes its grid and keeps what fits", "[terminal
 
 TEST_CASE("a terminal emulator answers outside the grid with a blank cell and no text", "[terminal]")
 {
-    ArsNovaUI::TerminalEmulator emulator(4, 20);
+    KitUI::TerminalEmulator emulator(4, 20);
 
     emulator.write("x");
 

@@ -411,7 +411,7 @@ void ProjectWorkspaceSync::addFoundRule(const FoundRule& found)
     undoManager.beginNewTransaction("External edit: " + name);
 
     folderId = folderForPath(found.path);
-    ruleId   = traversalRuleState.addRule(folderId, &undoManager).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    ruleId   = traversalRuleState.addRule(folderId, &undoManager).getProperty(KitUI::CanvasIdentifiers::Id);
 
     traversalRuleState.setRuleName(ruleId, name, &undoManager);
     traversalRuleState.setRuleSource(ruleId, found.source, &undoManager);
@@ -428,7 +428,7 @@ void ProjectWorkspaceSync::renameFoundRule(const FoundRule& found, const juce::S
     const juce::String name    = directory.getChildFile(found.path).getFileNameWithoutExtension();
     const juce::String message = "moved " + lostPath + " to " + found.path + " in the workspace";
 
-    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId));
+    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId));
 
     const int currentFolderId = properties.folderId;
 
@@ -585,7 +585,7 @@ std::map<juce::String, ProjectWorkspaceSync::WrittenRule> ProjectWorkspaceSync::
     for (const juce::ValueTree& rule : traversalRuleState.rules) {
         const RuleProperties properties(rule);
 
-        const int ruleId = rule.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int ruleId = rule.getProperty(KitUI::CanvasIdentifiers::Id);
 
         juce::StringArray segments = traversalRuleState.pathOf(ruleId);
 
@@ -759,7 +759,7 @@ int ProjectWorkspaceSync::folderForPath(const juce::String& path)
 
 juce::String ProjectWorkspaceSync::ruleName(int ruleId) const
 {
-    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
+    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
 
     const RuleProperties properties(rule);
 

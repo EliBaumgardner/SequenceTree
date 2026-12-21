@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-OrnamentMarks::OrnamentMarks(ArsNovaUI::EditCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries)
+OrnamentMarks::OrnamentMarks(KitUI::EditCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries)
     : nodeCanvas       (nodeCanvas),
       ornamentLibraries(ornamentLibraries)
 {
@@ -31,17 +31,17 @@ void OrnamentMarks::refresh(Node& node)
 
     const OrnamentProperties ornamentInfo(ornament);
 
-    ArsNovaUI::SymbolMark mark = ArsNovaUI::SymbolMark::None;
+    KitUI::SymbolMark mark = KitUI::SymbolMark::None;
 
     if (uid.isNotEmpty()) {
-        mark = ArsNovaUI::SymbolMark::Missing;
+        mark = KitUI::SymbolMark::Missing;
     }
 
     if (uid.isNotEmpty() && OrnamentFigure::isComplete(ornament)) {
-        mark = ArsNovaUI::SymbolMark::Symbol;
+        mark = KitUI::SymbolMark::Symbol;
     }
 
-    if (mark == ArsNovaUI::SymbolMark::None) {
+    if (mark == KitUI::SymbolMark::None) {
         views.erase(&node);
 
         node.removeComponentListener(this);
@@ -66,7 +66,7 @@ void OrnamentMarks::refresh(Node& node)
     view->symbol        = ornamentInfo.symbol;
     view->nodeValueTree = node.nodeValueTree;
 
-    if (mark == ArsNovaUI::SymbolMark::Symbol) {
+    if (mark == KitUI::SymbolMark::Symbol) {
         view->setTooltip("Ornament");
     }
     else {

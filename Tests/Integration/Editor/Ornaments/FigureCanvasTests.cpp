@@ -13,12 +13,12 @@ TEST_CASE("the figure canvas shows one chain, grows only from its last node and 
 
     FigureDocument document(libraries, undoManager);
 
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     juce::ValueTree canvasSettings { ValueTreeIdentifiers::CanvasSettings };
 
     const auto storedPosition = [](const juce::ValueTree& nodeTree) {
-        return juce::Point<int> { nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition), nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition) };
+        return juce::Point<int> { nodeTree.getProperty(KitUI::CanvasIdentifiers::XPosition), nodeTree.getProperty(KitUI::CanvasIdentifiers::YPosition) };
     };
 
     document.ornament = libraries.addOrnament({}, nullptr);
@@ -34,15 +34,15 @@ TEST_CASE("the figure canvas shows one chain, grows only from its last node and 
 
     document.addRootNode({ 0, 0 });
 
-    const int firstId = document.nodes.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstId = document.nodes.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree middle = document.addChildNode(firstId, { 100, 0 }, {});
 
-    const int middleId = middle.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int middleId = middle.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree last = document.addChildNode(middleId, { 200, 0 }, {});
 
-    const int lastId = last.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int lastId = last.getProperty(KitUI::CanvasIdentifiers::Id);
 
     document.addDanglingArrow(last, { 100, 0 });
 

@@ -15,12 +15,12 @@ import std;
     reaches the arrowhead.
 */
 
-export class Arrow : public ArsNovaUI::CanvasArrow
+export class Arrow : public KitUI::CanvasArrow
 {
 public:
 
-    Arrow(ArsNovaUI::CanvasNode* startNode, ArsNovaUI::CanvasNode* endNode, juce::UndoManager& undoManager);
-    Arrow(ArsNovaUI::CanvasNode* startNode, juce::Point<int> tipOffset, juce::UndoManager& undoManager);
+    Arrow(KitUI::CanvasNode* startNode, KitUI::CanvasNode* endNode, juce::UndoManager& undoManager);
+    Arrow(KitUI::CanvasNode* startNode, juce::Point<int> tipOffset, juce::UndoManager& undoManager);
 
     void paint  (juce::Graphics& graphics) override;
     void resized() override;
@@ -46,9 +46,9 @@ public:
 
     juce::Path buildDurationPath(double durationRatio, juce::Point<float> origin) const;
 
-    ArsNovaUI::ArrowVisual getArrowVisual() const;
+    KitUI::ArrowVisual getArrowVisual() const;
 
-    ArsNovaUI::ArrowVisual::ShaftStyle shaftStyle() const;
+    KitUI::ArrowVisual::ShaftStyle shaftStyle() const;
 
     static constexpr int millisecondsPerDurationPercent = 10;
     static constexpr int maximumDurationPercent         = 100;
@@ -72,7 +72,7 @@ public:
         BridgeCommands::TrailSource source = BridgeCommands::TrailSource::Live;
     };
 
-    std::unique_ptr<ArsNovaUI::ValueEditor> valueEditor;
+    std::unique_ptr<KitUI::ValueEditor> valueEditor;
 
     std::map<int, Trail> trails;
 
@@ -88,5 +88,5 @@ public:
 
 private:
 
-    void addVisibleTrails(ArsNovaUI::ArrowVisual& visual) const;
+    void addVisibleTrails(KitUI::ArrowVisual& visual) const;
 };

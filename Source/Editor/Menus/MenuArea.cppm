@@ -39,7 +39,7 @@ public:
     std::function<void()> onRulesOpened;
     std::function<void()> onRulesClosed;
 
-    ArsNovaUI::PanelResizer resizer;
+    KitUI::PanelResizer resizer;
 
 private:
 
@@ -50,7 +50,7 @@ private:
 
     enum class ActivePanel { None, Traversal, Node };
 
-    ArsNovaUI::Bar topBar;
+    KitUI::Bar topBar;
 
     NodeCanvas&    nodeCanvas;
     TraversalMenu& traversalMenu;

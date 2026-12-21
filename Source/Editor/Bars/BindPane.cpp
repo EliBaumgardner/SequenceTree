@@ -31,7 +31,7 @@ void BindPane::configureAxis(BindAxis& axis, const juce::String& text)
 {
     axis.button               = &addButton(text + " Binding", [this, &axis]() { toggleAxis(axis); });
     axis.button->onRightClick = [this, &axis]() { showAxisMenu(axis); };
-    axis.button->state.look   = ArsNovaUI::ButtonState::Look::Raised;
+    axis.button->state.look   = KitUI::ButtonState::Look::Raised;
     axis.button->setText(text);
 
     configureField(axis.spaceRow.millisecondsField, axis.properties.milliseconds, millisecondsSpec);
@@ -41,12 +41,12 @@ void BindPane::configureAxis(BindAxis& axis, const juce::String& text)
     valueTreePropertyChanged(canvasSettings, axis.properties.target);
 }
 
-void BindPane::configureField(ArsNovaUI::MenuFieldRow& field, const juce::Identifier& property, const FieldSpec& spec)
+void BindPane::configureField(KitUI::MenuFieldRow& field, const juce::Identifier& property, const FieldSpec& spec)
 {
     field.label.setText(spec.label, juce::dontSendNotification);
 
     field.editor.setTooltip(spec.tooltip);
-    field.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(spec.lowest, spec.highest));
+    field.editor.setFormat(std::make_unique<KitUI::NumberFormat>(spec.lowest, spec.highest));
     field.editor.boundValue.referTo(canvasSettings.getPropertyAsValue(property, nullptr));
 }
 
@@ -67,7 +67,7 @@ void BindPane::toggleAxis(BindAxis& axis)
 
 void BindPane::showAxisMenu(BindAxis& axis)
 {
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     for (const BindTarget& target : bindTargets) {
         const int targetBinding = static_cast<int>(target.binding);
@@ -86,7 +86,7 @@ void BindPane::showAxisMenu(BindAxis& axis)
 
     menu.addSeparator();
 
-    menu.addComponent(axis.spaceRow, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
+    menu.addComponent(axis.spaceRow, KitUI::Theme::menuContentWidth, KitUI::Theme::popupMenuItemHeight);
 
     menu.show(*axis.button);
 }

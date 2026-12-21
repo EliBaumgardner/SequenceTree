@@ -31,7 +31,7 @@ static BridgeCommands::ConsoleCommand printedLine(AudioUIBridge& bridge, std::st
 
 TEST_CASE("a compile fills the rules drawer's Errors pane and counts its errors on the tab", "[editor][rules][bottompanel]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     TraversalRuleState ruleState;
 
@@ -49,13 +49,13 @@ TEST_CASE("a compile fills the rules drawer's Errors pane and counts its errors 
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
     const int ruleId      = 2;
     const int panelWidth  = 600;
-    const int panelHeight = ArsNovaUI::BottomDrawer::barHeight;
+    const int panelHeight = KitUI::BottomDrawer::barHeight;
 
     const std::vector<ScriptDiagnostic> twoErrors { { "first", 1, 1, 1 }, { "second", 2, 1, 1 } };
     const std::vector<ScriptDiagnostic> noErrors;
@@ -79,7 +79,7 @@ TEST_CASE("a compile fills the rules drawer's Errors pane and counts its errors 
 
 TEST_CASE("clicking the rules drawer's status line opens the Errors pane for a problem and the Console otherwise", "[editor][rules][bottompanel]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     TraversalRuleState ruleState;
 
@@ -97,26 +97,26 @@ TEST_CASE("clicking the rules drawer's status line opens the Errors pane for a p
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
     const int panelWidth  = 600;
-    const int panelHeight = ArsNovaUI::BottomDrawer::barHeight;
+    const int panelHeight = KitUI::BottomDrawer::barHeight;
 
     panel.setLookAndFeel(&lookAndFeel);
     panel.setSize(panelWidth, panelHeight);
 
     REQUIRE(panel.drawer.onStatusClicked != nullptr);
 
-    panel.showStatus("1 error", ArsNovaUI::BottomDrawer::StatusTone::Error);
+    panel.showStatus("1 error", KitUI::BottomDrawer::StatusTone::Error);
     panel.drawer.onStatusClicked();
 
-    CHECK(panel.drawer.state == ArsNovaUI::BottomDrawer::State::Expanded);
+    CHECK(panel.drawer.state == KitUI::BottomDrawer::State::Expanded);
     CHECK(panel.drawer.activeTab == RulesBottomPanel::errorsTab);
     CHECK(panel.errorLogPane.isVisible());
 
-    panel.showStatus("compiled to 120 bytes - live", ArsNovaUI::BottomDrawer::StatusTone::Success);
+    panel.showStatus("compiled to 120 bytes - live", KitUI::BottomDrawer::StatusTone::Success);
     panel.drawer.onStatusClicked();
 
     CHECK(panel.drawer.activeTab == RulesBottomPanel::consoleTab);
@@ -143,7 +143,7 @@ TEST_CASE("what the playing script prints reaches the Console as one line, its t
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -186,7 +186,7 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -237,7 +237,7 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
 
 TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the shell outlives the drawer", "[editor][rules][bottompanel][terminal]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     TraversalRuleState ruleState;
 
@@ -255,7 +255,7 @@ TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the s
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     std::unique_ptr<RulesBottomPanel> panel = std::make_unique<RulesBottomPanel>(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -271,7 +271,7 @@ TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the s
     const int childId = terminalSession.pty.childId;
 
     CHECK(panel->drawer.activeTab == RulesBottomPanel::terminalTab);
-    CHECK(terminalSession.status == ArsNovaUI::TerminalSession::Status::Running);
+    CHECK(terminalSession.status == KitUI::TerminalSession::Status::Running);
     CHECK(workspace.opened);
 
     panel->setLookAndFeel(nullptr);
@@ -284,7 +284,7 @@ TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the s
     terminalSession.stop();
 
     CHECK(kill(childId, 0) == -1);
-    CHECK(terminalSession.status == ArsNovaUI::TerminalSession::Status::Ended);
+    CHECK(terminalSession.status == KitUI::TerminalSession::Status::Ended);
 }
 
 TEST_CASE("opening the rules drawer does not report drops that happened before it opened", "[editor][rules][bottompanel]")
@@ -305,7 +305,7 @@ TEST_CASE("opening the rules drawer does not report drops that happened before i
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     bridge.console.overflowed.store(true);
     bridge.faults.overflowed.store(true);
@@ -316,8 +316,8 @@ TEST_CASE("opening the rules drawer does not report drops that happened before i
 
     panel.drainBridge();
 
-    for (const ArsNovaUI::LogConsoleView::Entry& entry : panel.consolePane.log.entries) {
-        CHECK(entry.severity != ArsNovaUI::LogConsoleView::Severity::Warning);
+    for (const KitUI::LogConsoleView::Entry& entry : panel.consolePane.log.entries) {
+        CHECK(entry.severity != KitUI::LogConsoleView::Severity::Warning);
     }
 }
 
@@ -339,7 +339,7 @@ TEST_CASE("the rules drawer reports a full fault queue", "[editor][rules][bottom
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -349,8 +349,8 @@ TEST_CASE("the rules drawer reports a full fault queue", "[editor][rules][bottom
 
     panel.drainBridge();
 
-    for (const ArsNovaUI::LogConsoleView::Entry& entry : panel.consolePane.log.entries) {
-        if (entry.category == "fault" && entry.severity == ArsNovaUI::LogConsoleView::Severity::Warning) {
+    for (const KitUI::LogConsoleView::Entry& entry : panel.consolePane.log.entries) {
+        if (entry.category == "fault" && entry.severity == KitUI::LogConsoleView::Severity::Warning) {
             reported = true;
         }
     }
@@ -376,7 +376,7 @@ TEST_CASE("a fault from a script that has since been replaced is not shown", "[e
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -417,7 +417,7 @@ TEST_CASE("the drawer writes the current problems and the Console's lines into a
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -429,7 +429,7 @@ TEST_CASE("the drawer writes the current problems and the Console's lines into a
 
     panel.showCompileResult(ruleState.activeRuleId, "Default", twoErrorsAndAWarning);
 
-    panel.consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Info, "build", "hello" });
+    panel.consolePane.addReport({ KitUI::LogConsoleView::Severity::Info, "build", "hello" });
 
     panel.exportReports();
 
@@ -469,7 +469,7 @@ TEST_CASE("the Console shows prints and faults in the order the audio thread sen
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -519,7 +519,7 @@ TEST_CASE("the Console notes playback starting and stopping, and notes playback 
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -568,7 +568,7 @@ TEST_CASE("a rule that stops compiling is noted in the Console once for each cha
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -622,7 +622,7 @@ TEST_CASE("a line the full text ring refuses is reported as dropped, not as left
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 
@@ -646,9 +646,9 @@ TEST_CASE("a line the full text ring refuses is reported as dropped, not as left
 
     REQUIRE_FALSE(panel.consolePane.log.entries.empty());
 
-    const ArsNovaUI::LogConsoleView::Entry& last = panel.consolePane.log.entries.back();
+    const KitUI::LogConsoleView::Entry& last = panel.consolePane.log.entries.back();
 
-    CHECK(last.severity == ArsNovaUI::LogConsoleView::Severity::Warning);
+    CHECK(last.severity == KitUI::LogConsoleView::Severity::Warning);
     CHECK(last.text == "some lines were dropped because the console fell behind");
 }
 
@@ -670,7 +670,7 @@ TEST_CASE("the console shows lines again after its queue and its text ring were 
 
     ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
 
-    ArsNovaUI::TerminalSession terminalSession;
+    KitUI::TerminalSession terminalSession;
 
     RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
 

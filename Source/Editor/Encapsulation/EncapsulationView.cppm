@@ -21,7 +21,7 @@ class EncapsulationView
 {
 public:
 
-    EncapsulationView(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState, const CanvasToolHandler::MouseTargets& mouseTargets);
+    EncapsulationView(KitUI::EditCanvas& nodeCanvas, GraphState& graphState, const CanvasToolHandler::MouseTargets& mouseTargets);
 
     void clearOutlines    () const;
     void collapse         (int encapsulatorId) const;
@@ -40,8 +40,8 @@ private:
     bool applyCollapsedState(int encapsulatorId) const;
     void repositionAll() const;
 
-    ArsNovaUI::EditCanvas& nodeCanvas;
-    GraphState&            graphState;
+    KitUI::EditCanvas& nodeCanvas;
+    GraphState&        graphState;
 
     const CanvasToolHandler::MouseTargets& mouseTargets;
 };

@@ -19,7 +19,7 @@ export class Encapsulator : public Node
 {
 public:
 
-    Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view);
+    Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, KitUI::NodeManager& nodeManager, EncapsulationView& view);
 
     void bindToTree            () override;
     void bindValueEditorForMode() override;
@@ -34,6 +34,6 @@ public:
 private:
 
     GraphState&             graphState;
-    ArsNovaUI::NodeManager& nodeManager;
+    KitUI::NodeManager& nodeManager;
     EncapsulationView&      view;
 };

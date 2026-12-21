@@ -35,8 +35,8 @@ public:
 
     static constexpr float resizerWidthRatio = 0.167f;
 
-    ArsNovaUI::PanelResizer resizer;
-    OrnamentToolBar         toolBar;
+    KitUI::PanelResizer resizer;
+    OrnamentToolBar     toolBar;
 
 private:
 

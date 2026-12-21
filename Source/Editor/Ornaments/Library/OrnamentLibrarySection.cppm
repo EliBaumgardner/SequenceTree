@@ -52,10 +52,10 @@ private:
     PublishedLibraries& publishedLibraries;
     juce::UndoManager&  undoManager;
 
-    ArsNovaUI::ValueEditor nameEditor;
-    ArsNovaUI::IconButton  foldButton;
-    ArsNovaUI::IconButton  addCard;
-    juce::Component        body;
+    KitUI::ValueEditor nameEditor;
+    KitUI::IconButton  foldButton;
+    KitUI::IconButton  addCard;
+    juce::Component    body;
 
     Fold fold = Fold::Open;
 

@@ -35,7 +35,7 @@ public:
     static constexpr float dividerAlpha   = 0.25f;
 
     static constexpr int rowCount   = 3;
-    static constexpr int menuHeight = rowCount * ArsNovaUI::Theme::popupMenuItemHeight;
+    static constexpr int menuHeight = rowCount * KitUI::Theme::popupMenuItemHeight;
 
     ValueField& valueField;
 
@@ -44,9 +44,9 @@ public:
 
     ValueField::PaintLayer paintLayer = ValueField::PaintLayer::Pitch;
 
-    ArsNovaUI::CaptionLabel   colourLabel;
-    ArsNovaUI::ColourSelector colourSelector;
+    KitUI::CaptionLabel   colourLabel;
+    KitUI::ColourSelector colourSelector;
 
-    ArsNovaUI::MenuFieldRow sizeField;
-    ArsNovaUI::MenuFieldRow flowField;
+    KitUI::MenuFieldRow sizeField;
+    KitUI::MenuFieldRow flowField;
 };

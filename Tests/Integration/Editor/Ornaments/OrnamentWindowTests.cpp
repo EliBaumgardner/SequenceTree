@@ -15,7 +15,7 @@ TEST_CASE("the ornament window keeps undo and redo without forwarding edits to t
 
     EditorWorkspace& workspace = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).workspace;
 
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     EditorCommandManager commandManager(*processor, workspace.titleBar, workspace.nodeCanvas, workspace.port, workspace.nodeController.selectionGestures);
 

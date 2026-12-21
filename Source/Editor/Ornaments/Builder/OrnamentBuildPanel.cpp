@@ -41,7 +41,7 @@ OrnamentBuildPanel::~OrnamentBuildPanel()
 
 void OrnamentBuildPanel::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
     const auto body = getLocalBounds();
 
@@ -53,7 +53,7 @@ void OrnamentBuildPanel::paint(juce::Graphics& graphics)
     }
 
     graphics.setColour(theme.mutedTextColour);
-    graphics.setFont(theme.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::labelFontHeight));
+    graphics.setFont(theme.font(KitUI::Theme::FontStyle::Regular, KitUI::Theme::labelFontHeight));
     graphics.drawText("Choose an ornament, or add one to a library", body, juce::Justification::centred, true);
 }
 
@@ -131,7 +131,7 @@ void OrnamentBuildPanel::refreshFigure()
 
 void OrnamentBuildPanel::publishOrnament()
 {
-    ArsNovaUI::Dialog dialog;
+    KitUI::Dialog dialog;
 
     dialog.title   = "Not published";
     dialog.message = "The ornament could not be written to its library's folder on disk.";
@@ -193,11 +193,11 @@ void OrnamentBuildPanel::valueTreeChildRemoved(juce::ValueTree& parent, juce::Va
 void OrnamentBuildPanel::configureNameAndPort()
 {
     nameEditor.autoFitText        = true;
-    nameEditor.fontStyle          = ArsNovaUI::Theme::FontStyle::SemiBold;
+    nameEditor.fontStyle          = KitUI::Theme::FontStyle::SemiBold;
     controller.onArrowModeChanged = controller.onClickModeChanged;
     port.initialViewCentre        = { OrnamentCanvas::initialViewColumns * OrnamentInfo::pixelsPerRow, 0.0f };
 
-    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
+    nameEditor.setFormat(std::make_unique<KitUI::TextFormat>(KitUI::TextFormat::labelTextLength, KitUI::TextFormat::labelCharacters));
     nameEditor.setJustification(juce::Justification::centredLeft);
     nameEditor.setTooltip("Ornament name");
 
@@ -215,8 +215,8 @@ void OrnamentBuildPanel::wireToolBar(OrnamentToolBar& toolBar, juce::UndoManager
 
     wireClickModeMirror();
 
-    toolBar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().undo, "Undo", [&undoManager]() { undoManager.undo(); });
-    toolBar.undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().redo, "Redo", [&undoManager]() { undoManager.redo(); });
+    toolBar.undoRedoPane.addButton(KitUI::IconLibrary::get().undo, "Undo", [&undoManager]() { undoManager.undo(); });
+    toolBar.undoRedoPane.addButton(KitUI::IconLibrary::get().redo, "Redo", [&undoManager]() { undoManager.redo(); });
 
     toolBar.publishButton->onClick = [this]() { publishOrnament(); };
 
@@ -254,7 +254,7 @@ void OrnamentBuildPanel::wireClickModeMirror()
 
 void OrnamentBuildPanel::wireToolSelection(OrnamentToolBar& toolBar)
 {
-    toolBar.nodePane.onSelectionChanged = [this](const ArsNovaUI::IconButton* selected) {
+    toolBar.nodePane.onSelectionChanged = [this](const KitUI::IconButton* selected) {
         if (selected == this->toolBar.hostButton) {
             controller.switchClickMode(OrnamentFigureController::ClickMode::PickHost);
         }

@@ -30,7 +30,7 @@ TraversalFlagNode::TraversalFlagNode(juce::UndoManager& undoManager, GraphState&
 
 void TraversalFlagNode::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
     const auto bounds = getLocalBounds().toFloat();
 
@@ -43,7 +43,7 @@ void TraversalFlagNode::paint(juce::Graphics& graphics)
 
     if (isHighlighted) {
         pulseScale = 1.0f + pulseDepth * std::sin(pulsePhase * juce::MathConstants<float>::pi);
-        fillColour = nodeColour.brighter(ArsNovaUI::Theme::hoverFillBrightness);
+        fillColour = nodeColour.brighter(KitUI::Theme::hoverFillBrightness);
     }
 
     if (isHovered) {
@@ -59,7 +59,7 @@ void TraversalFlagNode::paint(juce::Graphics& graphics)
     graphics.setColour(fillColour);
     graphics.fillPath(triangle);
     graphics.setColour(outline);
-    graphics.strokePath(triangle, juce::PathStrokeType(ArsNovaUI::Theme::selectionRingWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    graphics.strokePath(triangle, juce::PathStrokeType(KitUI::Theme::selectionRingWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void TraversalFlagNode::resized()
@@ -131,7 +131,7 @@ bool TraversalFlagNode::hitTest(int x, int y)
     const juce::Point<int>   point(x, y);
     const juce::Point<float> testPoint = point.toFloat();
 
-    for (const ArsNovaUI::ValueEditor* editor : { &countEditor, &switchCountEditor, &nodeValueEditor }) {
+    for (const KitUI::ValueEditor* editor : { &countEditor, &switchCountEditor, &nodeValueEditor }) {
         if (editor->isVisible() && editor->getBounds().contains(point)) {
             return true;
         }
@@ -142,7 +142,7 @@ bool TraversalFlagNode::hitTest(int x, int y)
 
 juce::Rectangle<int> TraversalFlagNode::getBoundsAt(juce::Point<int> position) const
 {
-    const int radius   = ArsNovaUI::Theme::nodeRadius;
+    const int radius   = KitUI::Theme::nodeRadius;
     const int flagSide = radius * 4;
 
     return juce::Rectangle<int>(flagSide, flagSide).withCentre(position);

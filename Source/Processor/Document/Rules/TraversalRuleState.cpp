@@ -22,7 +22,7 @@ juce::ValueTree TraversalRuleState::addRule(int folderId, juce::UndoManager* und
 
     const juce::String ruleName = "rule " + juce::String(ruleIdIncrement);
 
-    rule.setProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleIdIncrement, undoManager);
+    rule.setProperty(KitUI::CanvasIdentifiers::Id, ruleIdIncrement, undoManager);
 
     properties.ruleName  .setValue(ruleName,                       undoManager);
     properties.ruleSource.setValue(defaultTraversalScriptSource(), undoManager);
@@ -54,7 +54,7 @@ juce::ValueTree TraversalRuleState::addFolder(int parentFolderId, juce::UndoMana
 
 void TraversalRuleState::removeRule(int ruleId, juce::UndoManager* undoManager)
 {
-    juce::ValueTree rule = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
 
     int replacementId = noActiveRuleId;
 
@@ -71,7 +71,7 @@ void TraversalRuleState::removeRule(int ruleId, juce::UndoManager* undoManager)
     const juce::ValueTree replacement = rules.getChild(0);
 
     if (replacement.isValid()) {
-        replacementId = replacement.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        replacementId = replacement.getProperty(KitUI::CanvasIdentifiers::Id);
     }
 
     activeRuleId.setValue(replacementId, undoManager);
@@ -108,7 +108,7 @@ void TraversalRuleState::removeFolder(int folderId, juce::UndoManager* undoManag
 
         RuleProperties ruleProperties(rule);
 
-        const int ruleId       = rule.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int ruleId       = rule.getProperty(KitUI::CanvasIdentifiers::Id);
         const int ruleFolderId = ruleProperties.folderId;
 
         if (! isInsideFolder(ruleFolderId, folderId)) {
@@ -125,7 +125,7 @@ void TraversalRuleState::removeFolder(int folderId, juce::UndoManager* undoManag
     }
 
     for (int removedId : removedRuleIds) {
-        rules.removeChild(rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, removedId), undoManager);
+        rules.removeChild(rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, removedId), undoManager);
     }
 
     for (int removedId : removedFolderIds) {
@@ -136,7 +136,7 @@ void TraversalRuleState::removeFolder(int folderId, juce::UndoManager* undoManag
 void TraversalRuleState::setRuleSource(int ruleId, const juce::String& source,
                                        juce::UndoManager* undoManager)
 {
-    juce::ValueTree rule = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
 
     RuleProperties properties(rule);
 
@@ -147,7 +147,7 @@ void TraversalRuleState::setRuleSource(int ruleId, const juce::String& source,
 
 void TraversalRuleState::setRuleName(int ruleId, const juce::String& name, juce::UndoManager* undoManager)
 {
-    juce::ValueTree rule = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
 
     RuleProperties properties(rule);
 
@@ -169,7 +169,7 @@ void TraversalRuleState::setFolderName(int folderId, const juce::String& name, j
 
 void TraversalRuleState::moveRule(int ruleId, int folderId, std::optional<int> beforeRuleId, juce::UndoManager* undoManager)
 {
-    juce::ValueTree rule = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
     juce::ValueTree anchor;
 
     RuleProperties properties(rule);
@@ -177,7 +177,7 @@ void TraversalRuleState::moveRule(int ruleId, int folderId, std::optional<int> b
     int targetIndex = rules.getNumChildren() - 1;
 
     if (beforeRuleId.has_value()) {
-        anchor = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, *beforeRuleId);
+        anchor = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, *beforeRuleId);
     }
 
     if (! rule.isValid() || beforeRuleId == ruleId) {
@@ -234,9 +234,9 @@ void TraversalRuleState::ensureDefaultRule()
     }
 
     const int liveRuleId  = activeRuleId;
-    const int firstRuleId = rules.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstRuleId = rules.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id);
 
-    const juce::ValueTree activeRule = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, liveRuleId);
+    const juce::ValueTree activeRule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, liveRuleId);
 
     if (! activeRule.isValid()) {
         activeRuleId.setValue(firstRuleId, nullptr);
@@ -269,7 +269,7 @@ void TraversalRuleState::replaceState(const juce::ValueTree& restoredRules, cons
     ruleIdIncrement = 0;
 
     for (int i = 0; i < rules.getNumChildren(); ++i) {
-        const int id = rules.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int id = rules.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
 
         if (id > ruleIdIncrement) {
             ruleIdIncrement = id;
@@ -308,7 +308,7 @@ bool TraversalRuleState::isInsideFolder(int folderId, int ancestorId) const
 
 int TraversalRuleState::folderOfRule(int ruleId) const
 {
-    const RuleProperties rule(rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId));
+    const RuleProperties rule(rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId));
 
     const int folderId = rule.folderId;
 
@@ -337,7 +337,7 @@ int TraversalRuleState::countRulesInside(int folderId) const
     int count = 0;
 
     for (int i = 0; i < rules.getNumChildren(); ++i) {
-        const int ruleId = rules.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int ruleId = rules.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
 
         if (isInsideFolder(folderOfRule(ruleId), folderId)) {
             ++count;
@@ -351,7 +351,7 @@ juce::String TraversalRuleState::activeRuleSource() const
 {
     const int liveRuleId = activeRuleId;
 
-    const juce::ValueTree rule = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, liveRuleId);
+    const juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, liveRuleId);
 
     const RuleProperties properties(rule);
 
@@ -364,7 +364,7 @@ juce::String TraversalRuleState::activeRuleSource() const
 
 juce::StringArray TraversalRuleState::pathOf(int ruleId) const
 {
-    const juce::ValueTree rule = rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
+    const juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
 
     const RuleProperties properties(rule);
 

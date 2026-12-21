@@ -31,7 +31,7 @@ public:
 
     enum class CanvasTool : std::size_t;
 
-    NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, OrnamentLibraries& ornamentLibraries, ArsNovaUI::CustomLookAndFeel& lookAndFeel);
+    NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, OrnamentLibraries& ornamentLibraries, KitUI::CustomLookAndFeel& lookAndFeel);
 
     ~NodeCanvas() override;
 
@@ -40,11 +40,11 @@ public:
     void rebuildFromNodeMap(const juce::ValueTree& stateTree) override;
     void handleAsyncUpdate () override;
 
-    void nodeCreated      (ArsNovaUI::CanvasNode& node) override;
-    void nodeAdded        (ArsNovaUI::CanvasNode& node) override;
-    void nodeRemoving     (ArsNovaUI::CanvasNode& node) override;
-    void prepareArrow     (ArsNovaUI::CanvasArrow& arrow) override;
-    void connectionCreated(ArsNovaUI::CanvasArrow& arrow) override;
+    void nodeCreated      (KitUI::CanvasNode& node) override;
+    void nodeAdded        (KitUI::CanvasNode& node) override;
+    void nodeRemoving     (KitUI::CanvasNode& node) override;
+    void prepareArrow     (KitUI::CanvasArrow& arrow) override;
+    void connectionCreated(KitUI::CanvasArrow& arrow) override;
     void updateApplied    (const AsyncUpdate& update) override;
 
     void setActiveTool(CanvasTool tool);
@@ -66,7 +66,7 @@ public:
 
     juce::Point<int> drawnPosition(const juce::ValueTree& nodeTree) const override;
 
-    std::unique_ptr<ArsNovaUI::CanvasNode> makeNode(const juce::ValueTree& nodeTree) override;
+    std::unique_ptr<KitUI::CanvasNode> makeNode(const juce::ValueTree& nodeTree) override;
 
     enum class CanvasTool : std::size_t { None, Paint, Span, NotePreview, Ornament };
 
@@ -98,5 +98,5 @@ public:
     DurationArrowView durationArrowView;
 
     OrnamentMarks  ornamentMarks;
-    ArsNovaUI::GridMultiplier gridMultiplier;
+    KitUI::GridMultiplier gridMultiplier;
 };

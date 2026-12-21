@@ -13,7 +13,7 @@ NodeFactory::NodeFactory(GraphState& state, juce::UndoManager* undoManager)
 void NodeFactory::createRootNode(const NodeInfo::Position& nodePosition)
 {
     const juce::ValueTree rootNodeValueTree = state.addRootNode(undoManager);
-    const int             rootId            = rootNodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int             rootId            = rootNodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
     state.setNodePosition(rootNodeValueTree, nodePosition, undoManager);
 
@@ -28,19 +28,19 @@ void NodeFactory::createDanglingArrow(juce::ValueTree nodeTree, const juce::Poin
         return;
     }
 
-    juce::ValueTree arrowList = nodeTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::DanglingArrows);
-    juce::ValueTree arrowTree(ArsNovaUI::CanvasIdentifiers::DanglingArrow);
+    juce::ValueTree arrowList = nodeTree.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
+    juce::ValueTree arrowTree(KitUI::CanvasIdentifiers::DanglingArrow);
 
     ArrowProperties arrowProperties(arrowTree);
 
     if (!arrowList.isValid()) {
-        arrowList = juce::ValueTree(ArsNovaUI::CanvasIdentifiers::DanglingArrows);
+        arrowList = juce::ValueTree(KitUI::CanvasIdentifiers::DanglingArrows);
 
         nodeTree.addChild(arrowList, -1, undoManager);
     }
 
-    arrowTree.setProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
-    arrowTree.setProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
+    arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
+    arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
 
     arrowProperties.countLimit.setValue(NodePropertyTable::defaultNodeCountLimit, undoManager);
 
@@ -48,7 +48,7 @@ void NodeFactory::createDanglingArrow(juce::ValueTree nodeTree, const juce::Poin
 
     arrowList.addChild(arrowTree, -1, undoManager);
 
-    state.arrows.syncPitchBindings(nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id), undoManager);
+    state.arrows.syncPitchBindings(nodeTree.getProperty(KitUI::CanvasIdentifiers::Id), undoManager);
 }
 
 void NodeFactory::setDanglingArrowTip(juce::ValueTree arrowTree, const juce::Point<int>& tipOffset)
@@ -59,12 +59,12 @@ void NodeFactory::setDanglingArrowTip(juce::ValueTree arrowTree, const juce::Poi
 
     ArrowProperties arrowProperties(arrowTree);
 
-    arrowTree.setProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
-    arrowTree.setProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
+    arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
+    arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
 
     arrowProperties.durationOverride.setValue(ArrowInfo::noDurationOverride, undoManager);
 
-    state.arrows.syncPitchBindings(arrowTree.getParent().getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id), undoManager);
+    state.arrows.syncPitchBindings(arrowTree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id), undoManager);
 }
 
 void NodeFactory::destroyDanglingArrow(juce::ValueTree arrowTree)
@@ -137,7 +137,7 @@ juce::ValueTree NodeFactory::create(NodeCreationMode mode, int parentNodeId, boo
 juce::ValueTree NodeFactory::createNode(int parentNodeId, const juce::Identifier& nodeType, const NodeInfo::Position& nodePosition)
 {
     const juce::ValueTree childNodeValueTree = state.addChildNode(parentNodeId, nodeType, undoManager);
-    const int             nodeId             = childNodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int             nodeId             = childNodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
     state.setNodePosition(childNodeValueTree, nodePosition, undoManager);
 
@@ -246,11 +246,11 @@ void NodeFactory::inheritFromParent(int parentNodeId, int newNodeId, juce::Value
 
 void NodeFactory::swapBindingsForAlternative(ArrowInfo::Settings& arrowInfo, const juce::ValueTree& newArrow) const
 {
-    if (! newArrow.hasProperty(ArsNovaUI::CanvasIdentifiers::Id)) {
+    if (! newArrow.hasProperty(KitUI::CanvasIdentifiers::Id)) {
         return;
     }
 
-    const int targetId = newArrow.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int targetId = newArrow.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const NodeInfo::KindTraits& targetTraits = NodeInfo::kindTraits[GraphState::kindOf(state.getNode(targetId))];
 

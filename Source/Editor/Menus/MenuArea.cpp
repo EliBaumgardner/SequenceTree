@@ -8,8 +8,8 @@ import std;
 import :MenuBar;
 
 MenuArea::MenuArea(NodeCanvas& nodeCanvas, TraversalMenu& traversalMenu, NodeMenu& nodeMenu)
-    : resizer      (ArsNovaUI::PanelResizer::Edge::Right),
-      topBar       (nodeCanvas, ArsNovaUI::Bar::Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio),
+    : resizer      (KitUI::PanelResizer::Edge::Right),
+      topBar       (nodeCanvas, KitUI::Bar::Orientation::Horizontal, KitUI::Theme::contentInsetRatio),
       nodeCanvas   (nodeCanvas),
       traversalMenu(traversalMenu),
       nodeMenu     (nodeMenu)
@@ -33,7 +33,7 @@ MenuArea::~MenuArea() = default;
 
 void MenuArea::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const juce::Rectangle<int> menuGlass = getLocalBounds().withRight(menuBar->getX()).withTrimmedTop(topBar.getBottom());
 
@@ -43,7 +43,7 @@ void MenuArea::paint(juce::Graphics& graphics)
 
 void MenuArea::resized()
 {
-    const int barHeight    = ArsNovaUI::Theme::barHeight;
+    const int barHeight    = KitUI::Theme::barHeight;
     const int resizerWidth = juce::roundToInt(barHeight * resizerWidthRatio);
     const int menuBarWidth = juce::roundToInt(barHeight * menuBarWidthRatio);
 
@@ -69,12 +69,12 @@ void MenuArea::setRulesSelected(bool isSelected)
 
 int MenuArea::narrowestHeight() const
 {
-    const int barHeight    = ArsNovaUI::Theme::barHeight;
+    const int barHeight    = KitUI::Theme::barHeight;
     const int menuBarWidth = juce::roundToInt(barHeight * menuBarWidthRatio);
     const int iconInset    = juce::roundToInt(menuBarWidth * MenuBar::iconInsetRatio);
     const int iconWidth    = menuBarWidth - iconInset * 2;
-    const int iconHeight   = juce::roundToInt(iconWidth * ArsNovaUI::Theme::buttonAspectRatio);
-    const int iconGap      = juce::roundToInt(iconWidth * ArsNovaUI::Theme::iconGapRatio);
+    const int iconHeight   = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
+    const int iconGap      = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
     const int groupGap     = juce::roundToInt(iconWidth * MenuBar::groupGapRatio);
     const int iconGapCount = menuIconCount - 2;
     const int columnHeight = iconInset * 2 + iconHeight * menuIconCount + iconGap * iconGapCount + groupGap;

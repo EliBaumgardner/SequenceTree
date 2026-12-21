@@ -26,7 +26,7 @@ public:
 
     enum class PaintLayer;
 
-    ValueField(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState);
+    ValueField(KitUI::EditCanvas& nodeCanvas, GraphState& graphState);
     ~ValueField() override;
 
     bool respondToToolMouse(const juce::MouseEvent& event, MouseAction action) override;
@@ -86,8 +86,8 @@ private:
         BrushStroke state = BrushStroke::Idle;
     };
 
-    ArsNovaUI::EditCanvas& nodeCanvas;
-    GraphState&            graphState;
+    KitUI::EditCanvas& nodeCanvas;
+    GraphState&        graphState;
 
     bool paintActive = false;
 

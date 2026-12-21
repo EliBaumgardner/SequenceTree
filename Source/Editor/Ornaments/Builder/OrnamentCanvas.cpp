@@ -28,7 +28,7 @@ OrnamentCanvas::OrnamentCanvas(FigureDocument& document, juce::ValueTree canvasS
 
 void OrnamentCanvas::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
     const juce::Rectangle<float> visible = getLocalBounds().toFloat().transformedBy(modelTransform);
 
@@ -55,14 +55,14 @@ void OrnamentCanvas::paint(juce::Graphics& graphics)
 
 void OrnamentCanvas::rebuildFromNodeMap(const juce::ValueTree& stateTree)
 {
-    ArsNovaUI::EditCanvas::rebuildFromNodeMap(stateTree);
+    KitUI::EditCanvas::rebuildFromNodeMap(stateTree);
 
     gridOrigin    = { 0.0f, 0.0f };
     gridOriginSet = true;
     gridVisible   = true;
 }
 
-void OrnamentCanvas::nodeCreated(ArsNovaUI::CanvasNode& canvasNode)
+void OrnamentCanvas::nodeCreated(KitUI::CanvasNode& canvasNode)
 {
     Node& node = static_cast<Node&>(canvasNode);
 
@@ -72,14 +72,14 @@ void OrnamentCanvas::nodeCreated(ArsNovaUI::CanvasNode& canvasNode)
 
     const int hostId = storedHostId;
 
-    node.nodeColour  = ArsNovaUI::CustomLookAndFeel::get(*this).defaultNodeColour;
+    node.nodeColour  = KitUI::CustomLookAndFeel::get(*this).defaultNodeColour;
     node.hasInnerRim = node.nodeId == hostId;
 
     node.bindToTree();
     node.setDisplayMode(Node::DisplayMode::Pitch);
 }
 
-void OrnamentCanvas::prepareArrow(ArsNovaUI::CanvasArrow& arrow)
+void OrnamentCanvas::prepareArrow(KitUI::CanvasArrow& arrow)
 {
     static_cast<Arrow&>(arrow).valueEditor->setVisible(false);
 }
@@ -103,7 +103,7 @@ void OrnamentCanvas::refreshHost()
     }
 }
 
-std::unique_ptr<ArsNovaUI::CanvasNode> OrnamentCanvas::makeNode(const juce::ValueTree&)
+std::unique_ptr<KitUI::CanvasNode> OrnamentCanvas::makeNode(const juce::ValueTree&)
 {
     return std::make_unique<OrnamentNode>(document.undoManager);
 }

@@ -5,7 +5,7 @@ import SequenceTree.Processor;
 import std;
 
 OrnamentSelectionPanel::OrnamentSelectionPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::UndoManager& undoManager)
-    : resizer           (ArsNovaUI::PanelResizer::Edge::Left),
+    : resizer           (KitUI::PanelResizer::Edge::Left),
       ornamentLibraries (ornamentLibraries),
       publishedLibraries(publishedLibraries),
       undoManager       (undoManager)
@@ -32,7 +32,7 @@ OrnamentSelectionPanel::~OrnamentSelectionPanel()
 
 void OrnamentSelectionPanel::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const float lineBottom = static_cast<float>(getHeight());
 
@@ -51,16 +51,16 @@ void OrnamentSelectionPanel::resized()
 {
     auto bounds = getLocalBounds();
 
-    const int resizerWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * resizerWidthRatio);
+    const int resizerWidth = juce::roundToInt(KitUI::Theme::barHeight * resizerWidthRatio);
 
-    bounds.removeFromLeft(ArsNovaUI::Theme::windowGutter);
+    bounds.removeFromLeft(KitUI::Theme::windowGutter);
 
     resizer.setBounds(bounds.removeFromLeft(resizerWidth));
     toolBar.setBounds(bounds.removeFromLeft(OrnamentToolBar::barWidth));
 
-    bounds.removeFromRight(ArsNovaUI::Theme::windowGutter);
+    bounds.removeFromRight(KitUI::Theme::windowGutter);
 
-    listFrame.setBounds(bounds.withTrimmedLeft(ArsNovaUI::Theme::windowGutter).reduced(0, ArsNovaUI::Theme::windowGutter));
+    listFrame.setBounds(bounds.withTrimmedLeft(KitUI::Theme::windowGutter).reduced(0, KitUI::Theme::windowGutter));
 
     const int viewportWidth = juce::jmax(listFrame.getWidth(), listMinimumWidth());
     const int viewportX     = listFrame.getWidth() - viewportWidth;
@@ -72,16 +72,16 @@ void OrnamentSelectionPanel::resized()
 
 int OrnamentSelectionPanel::retractedWidth() const
 {
-    const int resizerWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * resizerWidthRatio);
+    const int resizerWidth = juce::roundToInt(KitUI::Theme::barHeight * resizerWidthRatio);
 
-    return ArsNovaUI::Theme::windowGutter * 2 + resizerWidth + OrnamentToolBar::barWidth;
+    return KitUI::Theme::windowGutter * 2 + resizerWidth + OrnamentToolBar::barWidth;
 }
 
 juce::Point<int> OrnamentSelectionPanel::narrowestSize() const
 {
     const int sectionHeight   = OrnamentLibrarySection::headerHeight + OrnamentLibrarySection::tileGap * 2 + OrnamentTile::tileHeight;
-    const int listHeight      = ArsNovaUI::Theme::windowGutter * 2 + sectionHeight;
-    const int narrowestWidth  = retractedWidth() + ArsNovaUI::Theme::windowGutter + listMinimumWidth();
+    const int listHeight      = KitUI::Theme::windowGutter * 2 + sectionHeight;
+    const int narrowestWidth  = retractedWidth() + KitUI::Theme::windowGutter + listMinimumWidth();
     const int narrowestHeight = juce::jmax(toolBar.narrowestHeight(), listHeight);
 
     return { narrowestWidth, narrowestHeight };
@@ -89,7 +89,7 @@ juce::Point<int> OrnamentSelectionPanel::narrowestSize() const
 
 void OrnamentSelectionPanel::showAddMenu()
 {
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     publishedLibraries.rescan();
 
@@ -98,9 +98,9 @@ void OrnamentSelectionPanel::showAddMenu()
 
         const juce::String libraryName = libraryInfo.libraryName;
 
-        ArsNovaUI::ContextMenu libraryMenu;
+        KitUI::ContextMenu libraryMenu;
 
-        libraryMenu.addItem("whole library", ArsNovaUI::ContextMenu::ItemKind::Action, [this, library]() {
+        libraryMenu.addItem("whole library", KitUI::ContextMenu::ItemKind::Action, [this, library]() {
             undoManager.beginNewTransaction();
 
             ornamentLibraries.addPublished(library, {}, &undoManager);
@@ -114,7 +114,7 @@ void OrnamentSelectionPanel::showAddMenu()
             const juce::String ornamentUid  = ornamentInfo.ornamentUid;
             const juce::String ornamentName = ornamentInfo.ornamentName;
 
-            libraryMenu.addItem(ornamentName, ArsNovaUI::ContextMenu::ItemKind::Action, [this, library, ornament, ornamentUid]() {
+            libraryMenu.addItem(ornamentName, KitUI::ContextMenu::ItemKind::Action, [this, library, ornament, ornamentUid]() {
                 undoManager.beginNewTransaction();
 
                 ornamentLibraries.addPublished(library, ornament, &undoManager);
@@ -127,18 +127,18 @@ void OrnamentSelectionPanel::showAddMenu()
     }
 
     if (publishedLibraries.libraries.getNumChildren() == 0) {
-        menu.addItem("no saved libraries", ArsNovaUI::ContextMenu::ItemKind::Action, nullptr, false);
+        menu.addItem("no saved libraries", KitUI::ContextMenu::ItemKind::Action, nullptr, false);
     }
 
     menu.addSeparator();
 
-    menu.addItem("new library", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() {
+    menu.addItem("new library", KitUI::ContextMenu::ItemKind::Action, [this]() {
         undoManager.beginNewTransaction();
 
         ornamentLibraries.addLibrary("New Library", &undoManager);
     });
 
-    menu.addItem("import from file...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { chooseLibraryFile(); });
+    menu.addItem("import from file...", KitUI::ContextMenu::ItemKind::Action, [this]() { chooseLibraryFile(); });
 
     menu.show(*toolBar.addButton);
 }
@@ -152,7 +152,7 @@ void OrnamentSelectionPanel::chooseLibraryFile()
     fileChooser->launchAsync(chooserFlags, [this](const juce::FileChooser& chooser) {
         const juce::File file = chooser.getResult();
 
-        ArsNovaUI::Dialog dialog;
+        KitUI::Dialog dialog;
 
         if (file == juce::File()) {
             return;

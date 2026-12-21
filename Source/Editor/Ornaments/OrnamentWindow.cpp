@@ -4,7 +4,7 @@ import "Libraries/JuceInterface.h";
 import SequenceTree.Processor;
 import std;
 
-OrnamentWindow::OrnamentWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
+OrnamentWindow::OrnamentWindow(KitUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
                                juce::UndoManager& undoManager, juce::ApplicationCommandManager& commandManager)
     : undoManager   (undoManager),
       commandManager(commandManager),
@@ -35,7 +35,7 @@ OrnamentWindow::~OrnamentWindow()
 
 void OrnamentWindow::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
     graphics.setColour(theme.surfaceColour);
     graphics.fillRect(getLocalBounds());

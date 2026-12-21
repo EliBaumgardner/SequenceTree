@@ -20,7 +20,7 @@ OrnamentSymbolEditor::OrnamentSymbolEditor(OrnamentLibraries& ornamentLibraries,
 
 void OrnamentSymbolEditor::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const float strokeWidth = drawingArea.getWidth() * brushWidth;
     const float dashes[]    = { dashLength, dashLength };
@@ -31,7 +31,7 @@ void OrnamentSymbolEditor::paint(juce::Graphics& graphics)
     graphics.fillRect(getLocalBounds());
 
     graphics.setColour(lookAndFeel.borderStrongColour);
-    graphics.drawRoundedRectangle(drawingArea, ArsNovaUI::Theme::paneCornerRadius, ArsNovaUI::Theme::borderThickness);
+    graphics.drawRoundedRectangle(drawingArea, KitUI::Theme::paneCornerRadius, KitUI::Theme::borderThickness);
 
     graphics.setColour(lookAndFeel.textColour);
 
@@ -39,7 +39,7 @@ void OrnamentSymbolEditor::paint(juce::Graphics& graphics)
 
     const juce::String storedSymbol = properties.symbol;
 
-    const std::vector<ArsNovaUI::SymbolStroke> symbolStrokes = OrnamentSymbol::read(storedSymbol);
+    const std::vector<KitUI::SymbolStroke> symbolStrokes = OrnamentSymbol::read(storedSymbol);
 
     lookAndFeel.drawStrokeSymbol(graphics, drawingArea, symbolStrokes);
 
@@ -51,7 +51,7 @@ void OrnamentSymbolEditor::paint(juce::Graphics& graphics)
 
     toolOutline.addEllipse(juce::Rectangle<float>(strokeWidth, strokeWidth).withCentre(*cursorPosition));
 
-    juce::PathStrokeType(ArsNovaUI::Theme::borderThickness).createDashedStroke(toolOutline, toolOutline, dashes, 2);
+    juce::PathStrokeType(KitUI::Theme::borderThickness).createDashedStroke(toolOutline, toolOutline, dashes, 2);
 
     graphics.setColour(lookAndFeel.textColour);
     graphics.fillPath(toolOutline);
@@ -154,7 +154,7 @@ void OrnamentSymbolEditor::mouseExit(const juce::MouseEvent& event)
 
 juce::MouseCursor OrnamentSymbolEditor::getMouseCursor()
 {
-    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     if (tool == SymbolTool::Eraser) {
         return lookAndFeel.eraserCursor;
@@ -165,14 +165,14 @@ juce::MouseCursor OrnamentSymbolEditor::getMouseCursor()
 
 void OrnamentSymbolEditor::configureToolButtons()
 {
-    ArsNovaUI::IconButton& pencilButton = toolPane.addButton(ArsNovaUI::IconLibrary::get().pencil, "Pencil: draw the symbol", [this]() { tool = SymbolTool::Pencil; });
+    KitUI::IconButton& pencilButton = toolPane.addButton(KitUI::IconLibrary::get().pencil, "Pencil: draw the symbol", [this]() { tool = SymbolTool::Pencil; });
 
-    toolPane.addButton(ArsNovaUI::IconLibrary::get().eraser, "Eraser: rub out what it touches", [this]() { tool = SymbolTool::Eraser; });
+    toolPane.addButton(KitUI::IconLibrary::get().eraser, "Eraser: rub out what it touches", [this]() { tool = SymbolTool::Eraser; });
 
-    toolPane.selection = ArsNovaUI::ButtonPane::Selection::Exclusive;
+    toolPane.selection = KitUI::ButtonPane::Selection::Exclusive;
     toolPane.setSelectedButton(&pencilButton);
 
-    clearButton.icon = &ArsNovaUI::IconLibrary::get().remove;
+    clearButton.icon = &KitUI::IconLibrary::get().remove;
     clearButton.setTooltip("Clear symbol");
 
     clearButton.onClick = [this]() {
@@ -192,10 +192,10 @@ void OrnamentSymbolEditor::configureSizeField()
     sizeField.label.setJustificationType(juce::Justification::centredRight);
     sizeField.label.setText("Size", juce::dontSendNotification);
 
-    sizeField.editor.wheelResponse = ArsNovaUI::ValueEditor::WheelResponse::StepValue;
-    sizeField.editor.backdrop      = ArsNovaUI::ValueEditor::Backdrop::Gauge;
+    sizeField.editor.wheelResponse = KitUI::ValueEditor::WheelResponse::StepValue;
+    sizeField.editor.backdrop      = KitUI::ValueEditor::Backdrop::Gauge;
     sizeField.editor.setJustification(juce::Justification::centredLeft);
-    sizeField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(minBrushPercent, maxBrushPercent, brushDecimalPlaces));
+    sizeField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(minBrushPercent, maxBrushPercent, brushDecimalPlaces));
     sizeField.editor.boundValue = brushWidth * percent;
 
     sizeField.editor.onValueChange = [this]() {

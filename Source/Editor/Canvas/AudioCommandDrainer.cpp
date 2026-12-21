@@ -95,7 +95,7 @@ void AudioCommandDrainer::drainArrows()
             return;
         }
 
-        ArsNovaUI::CanvasNode* const parentNode = nodeCanvas.nodeManager.find(canvasParentId);
+        KitUI::CanvasNode* const parentNode = nodeCanvas.nodeManager.find(canvasParentId);
 
         if (parentNode == nullptr) {
             return;

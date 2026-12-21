@@ -24,7 +24,7 @@ OrnamentLibrarySection::OrnamentLibrarySection(OrnamentLibraries& ornamentLibrar
 
 void OrnamentLibrarySection::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
     if (getY() > 0) {
         const float lineLeft  = static_cast<float>(tileGap);
@@ -108,13 +108,13 @@ int OrnamentLibrarySection::heightForWidth(int width) const
 void OrnamentLibrarySection::configureLibraryControls()
 {
     nameEditor.autoFitText = true;
-    nameEditor.fontStyle   = ArsNovaUI::Theme::FontStyle::SemiBold;
-    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
+    nameEditor.fontStyle   = KitUI::Theme::FontStyle::SemiBold;
+    nameEditor.setFormat(std::make_unique<KitUI::TextFormat>(KitUI::TextFormat::labelTextLength, KitUI::TextFormat::labelCharacters));
     nameEditor.setJustification(juce::Justification::centredLeft);
     nameEditor.bindEditor(library, ValueTreeIdentifiers::LibraryName);
     nameEditor.setTooltip("Library name");
 
-    foldButton.icon    = &ArsNovaUI::IconLibrary::get().chevronUp;
+    foldButton.icon    = &KitUI::IconLibrary::get().chevronUp;
     foldButton.onClick = [this]() { toggleFold(); };
     foldButton.setTooltip("Fold library");
 
@@ -122,17 +122,17 @@ void OrnamentLibrarySection::configureLibraryControls()
     addCard.setTooltip("Add ornament");
     addCard.setSize(OrnamentTile::tileWidth, OrnamentTile::tileHeight);
 
-    addCard.painter = [this](juce::Graphics& graphics, juce::Rectangle<float> bounds, const ArsNovaUI::ButtonState& state) {
-        ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    addCard.painter = [this](juce::Graphics& graphics, juce::Rectangle<float> bounds, const KitUI::ButtonState& state) {
+        KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-        const auto card = bounds.reduced(ArsNovaUI::Theme::borderThickness);
+        const auto card = bounds.reduced(KitUI::Theme::borderThickness);
 
         lookAndFeel.drawButtonTile(graphics, card, state);
 
         graphics.setColour(lookAndFeel.borderColour);
-        graphics.drawRoundedRectangle(card, ArsNovaUI::Theme::paneCornerRadius, ArsNovaUI::Theme::borderThickness);
+        graphics.drawRoundedRectangle(card, KitUI::Theme::paneCornerRadius, KitUI::Theme::borderThickness);
 
-        lookAndFeel.drawIcon(graphics, card.withSizeKeepingCentre(addGlyphSide, addGlyphSide), ArsNovaUI::IconLibrary::get().add, state);
+        lookAndFeel.drawIcon(graphics, card.withSizeKeepingCentre(addGlyphSide, addGlyphSide), KitUI::IconLibrary::get().add, state);
     };
 }
 
@@ -140,11 +140,11 @@ void OrnamentLibrarySection::toggleFold()
 {
     if (fold == Fold::Open) {
         fold            = Fold::Closed;
-        foldButton.icon = &ArsNovaUI::IconLibrary::get().chevronDown;
+        foldButton.icon = &KitUI::IconLibrary::get().chevronDown;
     }
     else {
         fold            = Fold::Open;
-        foldButton.icon = &ArsNovaUI::IconLibrary::get().chevronUp;
+        foldButton.icon = &KitUI::IconLibrary::get().chevronUp;
     }
 
     body.setVisible(fold == Fold::Open);
@@ -179,14 +179,14 @@ void OrnamentLibrarySection::showMenu()
 
     juce::File revealed = publishedLibraries.folder;
 
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     if (libraryFolder != publishedLibraries.libraryFolders.end()) {
         revealed = libraryFolder->second.folder;
     }
 
-    menu.addItem("reveal in finder", ArsNovaUI::ContextMenu::ItemKind::Action, [revealed]() { revealed.revealToUser(); });
-    menu.addItem("remove library...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { confirmRemove(); });
+    menu.addItem("reveal in finder", KitUI::ContextMenu::ItemKind::Action, [revealed]() { revealed.revealToUser(); });
+    menu.addItem("remove library...", KitUI::ContextMenu::ItemKind::Action, [this]() { confirmRemove(); });
 
     menu.show(*this);
 }
@@ -198,7 +198,7 @@ void OrnamentLibrarySection::confirmRemove()
     const juce::String uid  = properties.libraryUid;
     const juce::String name = properties.libraryName;
 
-    ArsNovaUI::Dialog dialog;
+    KitUI::Dialog dialog;
 
     dialog.title   = "Remove library";
     dialog.message = "Remove \"" + name + "\" from this patch? Its folder on disk stays.";

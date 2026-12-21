@@ -46,7 +46,7 @@ public:
 
     struct CompileProblem
     {
-        ArsNovaUI::RowList::Row row;
+        KitUI::RowList::Row row;
 
         juce::String message;
 
@@ -72,7 +72,7 @@ public:
 
     juce::Viewport viewport;
 
-    ArsNovaUI::RowList rowList;
+    KitUI::RowList rowList;
 
     std::vector<CompileProblem> compileProblems;
     std::vector<Fault>          faults;

@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-ValueField::ValueField(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState)
+ValueField::ValueField(KitUI::EditCanvas& nodeCanvas, GraphState& graphState)
     : renderer  (nodeCanvas.nodeManager, graphState),
       nodeCanvas(nodeCanvas),
       graphState(graphState)
@@ -89,7 +89,7 @@ void ValueField::updateBrushCursor()
 
 void ValueField::refreshAround(int nodeId)
 {
-    const ArsNovaUI::CanvasNode* const node = nodeCanvas.nodeManager.find(nodeId);
+    const KitUI::CanvasNode* const node = nodeCanvas.nodeManager.find(nodeId);
 
     if (!paintActive || node == nullptr || !renderer.image.isValid()) {
         return;

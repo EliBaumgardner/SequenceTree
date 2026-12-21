@@ -135,11 +135,11 @@ static DragScene makeDragScene(int treeNodes)
 
         REQUIRE(modulator.isValid());
 
-        scene.movedIds.push_back(modulator.getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+        scene.movedIds.push_back(modulator.getProperty(KitUI::CanvasIdentifiers::Id));
     }
 
     for (std::size_t index = crossRootEvery - 1; index < scene.treeIds.size(); index += crossRootEvery) {
-        editor.workspace.graphDocument.connect(scene.treeIds[index], scene.neighbourIds.front(), ArsNovaUI::CanvasDocument::ConnectionGesture::NodeOntoRoot);
+        editor.workspace.graphDocument.connect(scene.treeIds[index], scene.neighbourIds.front(), KitUI::CanvasDocument::ConnectionGesture::NodeOntoRoot);
     }
 
     rebuildAndPublish(*scene.processor);
@@ -151,7 +151,7 @@ static DragScene makeDragScene(int treeNodes)
     return scene;
 }
 
-static juce::MouseEvent dragEventOn(ArsNovaUI::CanvasNode& node, juce::Point<float> canvasCursor, juce::Point<float> canvasPress)
+static juce::MouseEvent dragEventOn(KitUI::CanvasNode& node, juce::Point<float> canvasCursor, juce::Point<float> canvasPress)
 {
     const juce::MouseInputSource source = juce::Desktop::getInstance().getMainMouseSource();
 
@@ -226,7 +226,7 @@ static DragPhaseTimes dragAcrossFrames(DragScene& scene, bool playing)
     SequenceTreeAudioProcessor&       processor = *scene.processor;
     SequenceTreeAudioProcessorEditor& editor    = dynamic_cast<SequenceTreeAudioProcessorEditor&>(*scene.openedEditor);
 
-    ArsNovaUI::CanvasNode* const rootNode = editor.workspace.nodeCanvas.nodeManager.find(scene.treeIds.front());
+    KitUI::CanvasNode* const rootNode = editor.workspace.nodeCanvas.nodeManager.find(scene.treeIds.front());
 
     REQUIRE(rootNode != nullptr);
 

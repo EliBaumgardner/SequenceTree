@@ -28,6 +28,6 @@ public:
     PaintToolSettings& settings;
 
     static constexpr int anchorGap  = 4;
-    static constexpr int paneWidth  = ArsNovaUI::Theme::menuContentWidth + ArsNovaUI::Theme::popupMenuBorderSize * 2;
-    static constexpr int paneHeight = PaintToolSettings::menuHeight + ArsNovaUI::Theme::popupMenuBorderSize * 2;
+    static constexpr int paneWidth  = KitUI::Theme::menuContentWidth + KitUI::Theme::popupMenuBorderSize * 2;
+    static constexpr int paneHeight = PaintToolSettings::menuHeight + KitUI::Theme::popupMenuBorderSize * 2;
 };

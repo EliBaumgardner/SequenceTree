@@ -15,7 +15,7 @@ TEST_CASE("making another rule live publishes its script with no rules window op
 
     const std::string sourceWithGlobal = markedSource;
 
-    const int ruleId = processor.document.traversalRuleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int ruleId = processor.document.traversalRuleState.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     processor.document.traversalRuleState.setRuleSource(ruleId, sourceWithGlobal, nullptr);
 
@@ -76,7 +76,7 @@ TEST_CASE("typing in a rule that is not live publishes nothing", "[graph][rules]
 
     const std::string sourceWithGlobal = markedSource;
 
-    const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     const std::uint64_t generationBefore = processor.snapshots.getPublished()->traversalScript->generation;
 
@@ -101,7 +101,7 @@ TEST_CASE("a rule change that leaves the live rule and its text alone publishes 
 
     CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
 
-    const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int otherRuleId = ruleState.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
     const int folderId    = ruleState.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
 
     CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);

@@ -46,7 +46,7 @@ void RTGraphConverter::fillDurationMap(const juce::ValueTree& nodeValueTree, Gra
         juce::ValueTree parent = graphState.getNodeParent(storedNodeId);
 
         if (parent.isValid()) {
-            const int parentId = parent.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+            const int parentId = parent.getProperty(KitUI::CanvasIdentifiers::Id);
 
             const juce::ValueTree parentArrow = graphState.getConnection(parentId, storedNodeId);
 
@@ -63,13 +63,13 @@ void RTGraphConverter::fillDurationMap(const juce::ValueTree& nodeValueTree, Gra
 void RTGraphConverter::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildMap& builtNodes, std::unordered_map<NodeInfo::Id, juce::ValueTree>& tempNodeMap) const {
     std::vector<juce::ValueTree> stack = {rootNodeValueTree};
 
-    const int builtRootId = rootNodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int builtRootId = rootNodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
     while(!stack.empty()) {
 
         juce::ValueTree currentValueTree = stack.back();
 
-        const NodeInfo::Id nodeId { static_cast<int>(currentValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id)) };
+        const NodeInfo::Id nodeId { static_cast<int>(currentValueTree.getProperty(KitUI::CanvasIdentifiers::Id)) };
 
         stack.pop_back();
 
@@ -79,13 +79,13 @@ void RTGraphConverter::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuil
 
         GraphSnapshot::Node rtNode = makeRTNode(currentValueTree, nodeId);
 
-        juce::ValueTree nodeValueTreeChildren = currentValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+        juce::ValueTree nodeValueTreeChildren = currentValueTree.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
         tempNodeMap[nodeId] = currentValueTree;
 
         if (rtNode.nodeType != NodeInfo::Kind::TraversalFlag) {
             for (const juce::ValueTree& childIdTree : nodeValueTreeChildren) {
-                const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+                const int childId = childIdTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
                 const juce::ValueTree childDataTree = graphState.getNode(childId);
 
@@ -110,7 +110,7 @@ void RTGraphConverter::linkRTNodeParents(NodeBuildMap& builtNodes, const std::un
 
         const juce::ValueTree parentValueTree = graphState.getNodeParent(storedNodeId);
 
-        const NodeInfo::Id parentId { static_cast<int>(parentValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id)) };
+        const NodeInfo::Id parentId { static_cast<int>(parentValueTree.getProperty(KitUI::CanvasIdentifiers::Id)) };
 
         if (parentValueTree.isValid() && builtNodes.count(parentId) > 0) {
             rtNode.parentId = parentId;
@@ -178,12 +178,12 @@ void RTGraphConverter::createRTNodeConnections(NodeBuildMap& builtNodes, std::un
             continue;
         }
 
-        juce::ValueTree nodeChildrenIds = nodeValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+        juce::ValueTree nodeChildrenIds = nodeValueTree.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
         for (int i = 0; i < nodeChildrenIds.getNumChildren(); i++) {
             juce::ValueTree childIdTree = nodeChildrenIds.getChild(i);
 
-            const int storedChildId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+            const int storedChildId = childIdTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
             const NodeInfo::Id childId { storedChildId };
 
@@ -207,12 +207,12 @@ void RTGraphConverter::createRTNodeConnections(NodeBuildMap& builtNodes, std::un
 void RTGraphConverter::fillConnectionDurations(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode) const
 {
     if (nodeValueTree.getType() != ValueTreeIdentifiers::TraversalFlagData) {
-        juce::ValueTree childIds = nodeValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+        juce::ValueTree childIds = nodeValueTree.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
         for (int i = 0; i < childIds.getNumChildren(); i++) {
             juce::ValueTree childIdTree = childIds.getChild(i);
 
-            const int storedChildId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+            const int storedChildId = childIdTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
             const NodeInfo::Id childId { storedChildId };
 
@@ -234,13 +234,13 @@ void RTGraphConverter::fillConnectionDurations(const juce::ValueTree& nodeValueT
 
 void RTGraphConverter::fillDanglingArrows(const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode) const
 {
-    juce::ValueTree danglingArrows = nodeValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::DanglingArrows);
+    juce::ValueTree danglingArrows = nodeValueTree.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
 
     for (int i = 0; i < danglingArrows.getNumChildren(); i++) {
         juce::ValueTree arrowTree = danglingArrows.getChild(i);
 
-        const int tipX = arrowTree.getProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipX);
-        const int tipY = arrowTree.getProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipY);
+        const int tipX = arrowTree.getProperty(KitUI::CanvasIdentifiers::ArrowTipX);
+        const int tipY = arrowTree.getProperty(KitUI::CanvasIdentifiers::ArrowTipY);
 
         const ArrowProperties arrow(arrowTree);
 
@@ -344,7 +344,7 @@ void RTGraphConverter::fillTraversalFlag(const juce::ValueTree& nodeValueTree, G
     const int flagValue    = flag.traversalFlagValue;
     const int flagInstance = flag.traversalInstance;
 
-    juce::ValueTree flagChildren = nodeValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    juce::ValueTree flagChildren = nodeValueTree.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     if (flagValue == 0) {
         return;
@@ -354,7 +354,7 @@ void RTGraphConverter::fillTraversalFlag(const juce::ValueTree& nodeValueTree, G
     rtNode.flag.removesTraversal = flagValue < 0;
 
     if (flagChildren.getNumChildren() > 0) {
-        rtNode.flag.targetId = NodeInfo::Id { static_cast<int>(flagChildren.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id)) };
+        rtNode.flag.targetId = NodeInfo::Id { static_cast<int>(flagChildren.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id)) };
     }
     else if (!rtNode.flag.removesTraversal) {
         rtNode.flag.targetId = rtNode.parentId;
@@ -416,7 +416,7 @@ void RTGraphConverter::classifyRootConnection(const juce::ValueTree& parentValue
 
     const ArrowProperties arrow(childIdTree);
 
-    const int childId   = childValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int childId   = childValueTree.getProperty(KitUI::CanvasIdentifiers::Id);
     const int arrowType = arrow.arrowType;
 
     const bool isRootChild = childValueTree.getType() == ValueTreeIdentifiers::RootNodeData;
@@ -448,11 +448,11 @@ GraphSnapshot::Connection& RTGraphConverter::connectionFor(GraphSnapshot::Node& 
 
 double RTGraphConverter::durationTo(const juce::ValueTree& arrowTree, const juce::ValueTree& fromNode, const juce::ValueTree& toNode)
 {
-    const int fromX = fromNode.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
-    const int fromY = fromNode.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
+    const int fromX = fromNode.getProperty(KitUI::CanvasIdentifiers::XPosition);
+    const int fromY = fromNode.getProperty(KitUI::CanvasIdentifiers::YPosition);
 
-    const int toX = toNode.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
-    const int toY = toNode.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
+    const int toX = toNode.getProperty(KitUI::CanvasIdentifiers::XPosition);
+    const int toY = toNode.getProperty(KitUI::CanvasIdentifiers::YPosition);
 
     const int deltaX = toX - fromX;
     const int deltaY = toY - fromY;

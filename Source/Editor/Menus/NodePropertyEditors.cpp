@@ -11,11 +11,11 @@ NodePropertyEditors::NodePropertyEditors(juce::UndoManager& undo)
     setInterceptsMouseClicks(false, true);
 
     for (auto& row : rows) {
-        auto format = std::make_unique<ArsNovaUI::NumberFormat>(row.minimum, row.maximum);
+        auto format = std::make_unique<KitUI::NumberFormat>(row.minimum, row.maximum);
 
         format->prefix            = row.prefix;
         format->suffix            = row.suffix;
-        row.field.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
+        row.field.editor.backdrop = KitUI::ValueEditor::Backdrop::None;
 
         row.field.editor.setFormat(std::move(format));
 
@@ -27,9 +27,9 @@ NodePropertyEditors::NodePropertyEditors(juce::UndoManager& undo)
 
 void NodePropertyEditors::paint(juce::Graphics& graphics)
 {
-    auto& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    auto& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const int spacing = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuSpacingRatio);
+    const int spacing = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuSpacingRatio);
 
     graphics.setColour(lookAndFeel.borderColour);
 
@@ -42,7 +42,7 @@ void NodePropertyEditors::paint(juce::Graphics& graphics)
 
         const float dividerY = fieldBounds.getY() - spacing * 0.5f;
 
-        const auto divider = fieldBounds.withY(dividerY).withHeight(ArsNovaUI::Theme::borderThickness);
+        const auto divider = fieldBounds.withY(dividerY).withHeight(KitUI::Theme::borderThickness);
 
         graphics.fillRect(divider);
     }
@@ -83,7 +83,7 @@ void NodePropertyEditors::layoutRows(const juce::Font& font, int labelWidth, int
     for (auto& row : rows) {
         row.field.label.setFont(font);
 
-        row.field.editor.setFontHeight(ArsNovaUI::Theme::textHeight);
+        row.field.editor.setFontHeight(KitUI::Theme::textHeight);
 
         if (!row.field.isVisible()) {
             continue;

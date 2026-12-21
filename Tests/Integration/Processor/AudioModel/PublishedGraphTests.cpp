@@ -98,15 +98,15 @@ TEST_CASE("a modulator chain built through the graph walks like a node chain", "
 
     const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, storedRootId, NodeInfo::Position { 0, 200, 25 });
 
-    const int storedModulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int storedModulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree modulatorMiddle = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, storedModulatorRootId, NodeInfo::Position { 100, 200, 25 });
 
-    const int storedModulatorMiddleId = modulatorMiddle.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int storedModulatorMiddleId = modulatorMiddle.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree modulatorLeaf = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, storedModulatorMiddleId, NodeInfo::Position { 200, 200, 25 });
 
-    const int storedModulatorLeafId = modulatorLeaf.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int storedModulatorLeafId = modulatorLeaf.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const NodeInfo::Id rootId            { storedRootId };
     const NodeInfo::Id middleId          { storedMiddleId };

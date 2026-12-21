@@ -99,13 +99,13 @@ TEST_CASE("a new arrow takes the milliseconds and semitones per grid space the c
     const int rootId = createRoot(processor.document.graphState, 0, 0);
 
     const juce::ValueTree child    = document.addChildNode(rootId, childPosition, noModifiers);
-    const juce::ValueTree children = processor.document.graphState.getNode(rootId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree children = processor.document.graphState.getNode(rootId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     REQUIRE(child.isValid());
 
-    const int childId = child.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int childId = child.getProperty(KitUI::CanvasIdentifiers::Id);
 
-    const juce::ValueTree arrow = children.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, childId);
+    const juce::ValueTree arrow = children.getChildWithProperty(KitUI::CanvasIdentifiers::Id, childId);
 
     REQUIRE(arrow.isValid());
 
@@ -138,16 +138,16 @@ TEST_CASE("a new arrow takes the bindings the canvas settings hold, even from a 
     processor.document.canvasSettings.setProperty(ValueTreeIdentifiers::ArrowYBinding, pitchBinding, nullptr);
 
     const juce::ValueTree secondChild = document.addChildNode(rootId, secondChildPosition, noModifiers);
-    const juce::ValueTree children    = processor.document.graphState.getNode(rootId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree children    = processor.document.graphState.getNode(rootId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     REQUIRE(firstChild.isValid());
     REQUIRE(secondChild.isValid());
 
-    const int firstChildId  = firstChild.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int secondChildId = secondChild.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstChildId  = firstChild.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int secondChildId = secondChild.getProperty(KitUI::CanvasIdentifiers::Id);
 
-    const juce::ValueTree firstArrow  = children.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, firstChildId);
-    const juce::ValueTree secondArrow = children.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, secondChildId);
+    const juce::ValueTree firstArrow  = children.getChildWithProperty(KitUI::CanvasIdentifiers::Id, firstChildId);
+    const juce::ValueTree secondArrow = children.getChildWithProperty(KitUI::CanvasIdentifiers::Id, secondChildId);
 
     REQUIRE(firstArrow.isValid());
     REQUIRE(secondArrow.isValid());

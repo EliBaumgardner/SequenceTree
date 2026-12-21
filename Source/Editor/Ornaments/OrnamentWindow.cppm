@@ -18,7 +18,7 @@ export class OrnamentWindow : public juce::Component, public juce::ApplicationCo
 {
 public:
 
-    OrnamentWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
+    OrnamentWindow(KitUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
                    juce::UndoManager& undoManager, juce::ApplicationCommandManager& commandManager);
     ~OrnamentWindow() override;
 

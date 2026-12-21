@@ -23,5 +23,5 @@ public:
 
 private:
 
-    ArsNovaUI::TerminalSession projectTerminal;
+    KitUI::TerminalSession projectTerminal;
 };

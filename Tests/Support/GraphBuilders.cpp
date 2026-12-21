@@ -14,14 +14,14 @@ int createRoot(GraphState& graph, int x, int y)
 
     REQUIRE(root.getType() == ValueTreeIdentifiers::RootNodeData);
 
-    return root.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    return root.getProperty(KitUI::CanvasIdentifiers::Id);
 }
 
 int createChild(GraphState& graph, int parentId, int x, int y)
 {
     const juce::ValueTree child = NodeFactory(graph, nullptr).createNode(parentId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { x, y, nodeRadius });
 
-    return child.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    return child.getProperty(KitUI::CanvasIdentifiers::Id);
 }
 
 void setNodePitch(GraphState& graph, int nodeId, int pitch)

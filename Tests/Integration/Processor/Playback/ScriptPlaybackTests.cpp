@@ -150,7 +150,7 @@ TEST_CASE("a saved patch with branches and a live rule loads and plays exactly a
     const int rootId   = createRoot(graph, 0, 0);
     const int firstId  = createChild(graph, rootId, 100, 0);
     const int secondId = createChild(graph, rootId, 100, 100);
-    const int ruleId   = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int ruleId   = ruleState.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     createChild(graph, firstId, 220, 0);
     createChild(graph, secondId, 220, 100);

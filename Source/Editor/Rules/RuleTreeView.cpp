@@ -17,7 +17,7 @@ RuleTreeView::RuleTreeView(TraversalRuleState& traversalRuleState, juce::UndoMan
 
 void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
 {
-    const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
     const RuleReorderGestures::DropPlacement placement = reorderGestures.dropPlacement;
 
@@ -268,7 +268,7 @@ void RuleTreeView::beginRename(RuleItemKind kind, int id)
     juce::Identifier property = ValueTreeIdentifiers::FolderName;
 
     if (kind == RuleItemKind::Rule) {
-        tree     = traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, id);
+        tree     = traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, id);
         property = ValueTreeIdentifiers::RuleName;
     }
 
@@ -336,10 +336,10 @@ int RuleTreeView::folderForNewItem() const
 
 void RuleTreeView::configureRenameEditor()
 {
-    auto nameFormat = std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters);
+    auto nameFormat = std::make_unique<KitUI::TextFormat>(KitUI::TextFormat::labelTextLength, KitUI::TextFormat::labelCharacters);
 
     nameFormat->rejectsEmptyText = true;
-    renameEditor.fontStyle       = ArsNovaUI::Theme::FontStyle::Regular;
+    renameEditor.fontStyle       = KitUI::Theme::FontStyle::Regular;
     renameEditor.fontHeight      = rowFontHeight;
     renameEditor.setFormat(std::move(nameFormat));
     renameEditor.setJustification(juce::Justification::centredLeft);
@@ -405,7 +405,7 @@ void RuleTreeView::styleRows()
 
 void RuleTreeView::showRowMenu(int itemIndex)
 {
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     RuleTreeItem item;
 
@@ -421,18 +421,18 @@ void RuleTreeView::showRowMenu(int itemIndex)
     }
 
     if (itemIndex >= 0 && item.kind == RuleItemKind::Rule) {
-        menu.addItem("open",      ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { onRuleOpened(item.id); });
-        menu.addItem("make live", ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { onRuleMadeLive(item.id); }, item.id != liveRuleId);
+        menu.addItem("open",      KitUI::ContextMenu::ItemKind::Action, [this, item] { onRuleOpened(item.id); });
+        menu.addItem("make live", KitUI::ContextMenu::ItemKind::Action, [this, item] { onRuleMadeLive(item.id); }, item.id != liveRuleId);
         menu.addSeparator();
     }
 
-    menu.addItem("new rule",   ArsNovaUI::ContextMenu::ItemKind::Action, [this, targetFolder] { onRuleAdded(targetFolder); });
-    menu.addItem("new folder", ArsNovaUI::ContextMenu::ItemKind::Action, [this, targetFolder] { addFolder(targetFolder); });
+    menu.addItem("new rule",   KitUI::ContextMenu::ItemKind::Action, [this, targetFolder] { onRuleAdded(targetFolder); });
+    menu.addItem("new folder", KitUI::ContextMenu::ItemKind::Action, [this, targetFolder] { addFolder(targetFolder); });
 
     if (itemIndex >= 0) {
         menu.addSeparator();
-        menu.addItem("rename",    ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { beginRename(item.kind, item.id); });
-        menu.addItem("delete...", ArsNovaUI::ContextMenu::ItemKind::Action, [this, item] { confirmRemoval(item); });
+        menu.addItem("rename",    KitUI::ContextMenu::ItemKind::Action, [this, item] { beginRename(item.kind, item.id); });
+        menu.addItem("delete...", KitUI::ContextMenu::ItemKind::Action, [this, item] { confirmRemoval(item); });
     }
 
     menu.show(*this);
@@ -450,14 +450,14 @@ void RuleTreeView::confirmRemoval(const RuleTreeItem& item)
 
     const bool holdsLiveRule = kind == RuleItemKind::Folder && traversalRuleState.isInsideFolder(traversalRuleState.folderOfRule(liveRuleId), id);
 
-    const RuleProperties   rule  (traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, id));
+    const RuleProperties   rule  (traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, id));
     const FolderProperties folder(traversalRuleState.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, id));
 
     juce::String name = rule.ruleName;
     juce::String noun = "rules";
     juce::String message;
 
-    ArsNovaUI::Dialog dialog;
+    KitUI::Dialog dialog;
 
     if (kind == RuleItemKind::Folder) {
         name      = folder.folderName;
@@ -515,7 +515,7 @@ bool RuleTreeView::folderHasMatch(int folderId) const
     for (int i = 0; i < rules.getNumChildren(); ++i) {
         const juce::ValueTree rule = rules.getChild(i);
 
-        const int ruleId = rule.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int ruleId = rule.getProperty(KitUI::CanvasIdentifiers::Id);
 
         const RuleProperties properties(rule);
 
@@ -537,7 +537,7 @@ void RuleTreeView::addRuleItems(const juce::ValueTree& rules, int parentId, cons
 
         const RuleProperties properties(rule);
 
-        const int id = rule.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int id = rule.getProperty(KitUI::CanvasIdentifiers::Id);
 
         RuleTreeItem item;
 
@@ -583,10 +583,10 @@ void RuleTreeView::addFolderItems(const juce::ValueTree& folders, int parentId, 
         item.depth    = depth;
         item.expanded = filtering || collapsedFolders.count(id) == 0;
         row.depth     = depth;
-        row.icon      = &ArsNovaUI::IconLibrary::get().chevronRight;
+        row.icon      = &KitUI::IconLibrary::get().chevronRight;
 
         if (item.expanded) {
-            row.icon = &ArsNovaUI::IconLibrary::get().chevronDown;
+            row.icon = &KitUI::IconLibrary::get().chevronDown;
         }
 
         if (renaming != ItemRef { RuleItemKind::Folder, id }) {

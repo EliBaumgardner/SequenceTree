@@ -32,7 +32,7 @@ void NodeLimitWarning::handleAsyncUpdate()
 
     NodeLimit reachedLimit = NodeLimit::None;
 
-    ArsNovaUI::Dialog dialog;
+    KitUI::Dialog dialog;
 
     if (isOverPreviewLimit) {
         reachedLimit = NodeLimit::Preview;

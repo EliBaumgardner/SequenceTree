@@ -25,9 +25,9 @@ ScriptConsolePane::ScriptConsolePane()
 
 void ScriptConsolePane::resized()
 {
-    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const std::array<ArsNovaUI::IconButton*, 3> toggles { &userToggle, &runtimeToggle, &lifecycleToggle };
+    const std::array<KitUI::IconButton*, 3> toggles { &userToggle, &runtimeToggle, &lifecycleToggle };
 
     const int controlsWidth = controls.idealWidth(toolbarHeight);
 
@@ -39,7 +39,7 @@ void ScriptConsolePane::resized()
 
     toolbar.removeFromLeft(toggleInset);
 
-    for (ArsNovaUI::IconButton* const toggle : toggles) {
+    for (KitUI::IconButton* const toggle : toggles) {
         const int toggleWidth = lookAndFeel.dotToggleWidth(toggle->state.text);
 
         toggle->setBounds(toolbar.removeFromLeft(toggleWidth));
@@ -65,7 +65,7 @@ void ScriptConsolePane::addCommand(const BridgeCommands::ConsoleCommand& command
     }
 }
 
-void ScriptConsolePane::addReport(const ArsNovaUI::LogConsoleView::Entry& entry)
+void ScriptConsolePane::addReport(const KitUI::LogConsoleView::Entry& entry)
 {
     if (paused || ! showLifecycle) {
         return;
@@ -76,9 +76,9 @@ void ScriptConsolePane::addReport(const ArsNovaUI::LogConsoleView::Entry& entry)
 
 void ScriptConsolePane::configureToggles()
 {
-    userToggle.state.look      = ArsNovaUI::ButtonState::Look::Dot;
-    runtimeToggle.state.look   = ArsNovaUI::ButtonState::Look::Dot;
-    lifecycleToggle.state.look = ArsNovaUI::ButtonState::Look::Dot;
+    userToggle.state.look      = KitUI::ButtonState::Look::Dot;
+    runtimeToggle.state.look   = KitUI::ButtonState::Look::Dot;
+    lifecycleToggle.state.look = KitUI::ButtonState::Look::Dot;
 
     userToggle.setText("User");
     runtimeToggle.setText("Runtime");
@@ -113,10 +113,10 @@ void ScriptConsolePane::configureToggles()
 
 void ScriptConsolePane::configureControls()
 {
-    ArsNovaUI::IconButton& pauseButton = controls.addButton(ArsNovaUI::IconLibrary::get().pause, "Stop adding lines until pressed again");
-    ArsNovaUI::IconButton& resetButton = controls.addButton(ArsNovaUI::IconLibrary::get().reset, "Clear the console");
+    KitUI::IconButton& pauseButton = controls.addButton(KitUI::IconLibrary::get().pause, "Stop adding lines until pressed again");
+    KitUI::IconButton& resetButton = controls.addButton(KitUI::IconLibrary::get().reset, "Clear the console");
 
-    controls.look       = ArsNovaUI::ButtonPane::Look::Flat;
+    controls.look       = KitUI::ButtonPane::Look::Flat;
     controls.insetRatio = 0.0f;
 
     pauseButton.onClick = [this, &pauseButton] {
@@ -139,18 +139,18 @@ void ScriptConsolePane::addPrint(const BridgeCommands::ConsoleCommand& command, 
     }
 
     if (command.printKind == ScriptPrintKind::Throttled) {
-        log.append({ ArsNovaUI::LogConsoleView::Severity::Muted, runCategory, "more lines this call were left out" });
+        log.append({ KitUI::LogConsoleView::Severity::Muted, runCategory, "more lines this call were left out" });
 
         return;
     }
 
     if (command.printKind == ScriptPrintKind::Dropped) {
-        log.append({ ArsNovaUI::LogConsoleView::Severity::Warning, runCategory, "some lines were dropped because the console fell behind" });
+        log.append({ KitUI::LogConsoleView::Severity::Warning, runCategory, "some lines were dropped because the console fell behind" });
 
         return;
     }
 
-    log.append({ ArsNovaUI::LogConsoleView::Severity::Info, runCategory, text });
+    log.append({ KitUI::LogConsoleView::Severity::Info, runCategory, text });
 }
 
 void ScriptConsolePane::addTrace(const BridgeCommands::ConsoleCommand& command)
@@ -189,6 +189,6 @@ void ScriptConsolePane::addTrace(const BridgeCommands::ConsoleCommand& command)
         text = "jumped to the tree at " + nodeText;
     }
 
-    log.append({ ArsNovaUI::LogConsoleView::Severity::Muted, runCategory, text });
+    log.append({ KitUI::LogConsoleView::Severity::Muted, runCategory, text });
 }
 

@@ -14,7 +14,7 @@ import std;
     cannot contain a second arrow between the same two nodes.
 */
 
-export class GraphDocument : public ArsNovaUI::CanvasDocument
+export class GraphDocument : public KitUI::CanvasDocument
 {
 public:
 
@@ -36,7 +36,7 @@ public:
     void connect   (int parentNodeId, int childNodeId, ConnectionGesture gesture) override;
     void disconnect(int startNodeId, int endNodeId) override;
 
-    bool canConnect(const ArsNovaUI::CanvasNode& startNode, const ArsNovaUI::CanvasNode& endNode) const override;
+    bool canConnect(const KitUI::CanvasNode& startNode, const KitUI::CanvasNode& endNode) const override;
 
     NodeCreationMode creationMode = NodeCreationMode::Node;
 

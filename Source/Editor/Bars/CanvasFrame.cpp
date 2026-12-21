@@ -16,11 +16,11 @@ CanvasFrame::CanvasFrame(NodeCanvas& nodeCanvas, juce::Component& menuArea, juce
 
 void CanvasFrame::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const float halfBorder = ArsNovaUI::Theme::borderThickness * 0.5f;
+    const float halfBorder = KitUI::Theme::borderThickness * 0.5f;
 
-    const int cornerReach = juce::roundToInt(ArsNovaUI::Theme::canvasCornerRadius) + borderReach;
+    const int cornerReach = juce::roundToInt(KitUI::Theme::canvasCornerRadius) + borderReach;
 
     const juce::Rectangle<float> frame = canvasArea.toFloat().reduced(halfBorder);
 
@@ -36,7 +36,7 @@ void CanvasFrame::paint(juce::Graphics& graphics)
     juce::Path surround;
 
     surround.addRectangle(getLocalBounds().toFloat());
-    surround.addRoundedRectangle(frame, ArsNovaUI::Theme::canvasCornerRadius);
+    surround.addRoundedRectangle(frame, KitUI::Theme::canvasCornerRadius);
     surround.setUsingNonZeroWinding(false);
 
     gutters.subtract(wideInterior);
@@ -59,5 +59,5 @@ void CanvasFrame::paint(juce::Graphics& graphics)
     }
 
     graphics.setColour(lookAndFeel.borderColour);
-    graphics.drawRoundedRectangle(frame, ArsNovaUI::Theme::canvasCornerRadius, ArsNovaUI::Theme::borderThickness);
+    graphics.drawRoundedRectangle(frame, KitUI::Theme::canvasCornerRadius, KitUI::Theme::borderThickness);
 }

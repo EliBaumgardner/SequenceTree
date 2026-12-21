@@ -11,17 +11,17 @@ import std;
     sign removes it.
 */
 
-export class TraversalFlagFormat : public ArsNovaUI::NumberFormat
+export class TraversalFlagFormat : public KitUI::NumberFormat
 {
 public:
 
     TraversalFlagFormat();
 
-    [[nodiscard]] ArsNovaUI::InputRestrictions restrictions () const override;
+    [[nodiscard]] KitUI::InputRestrictions restrictions () const override;
 
-    [[nodiscard]] juce::String text (const ArsNovaUI::ValueBinding& binding, ArsNovaUI::TextPurpose purpose) const override;
+    [[nodiscard]] juce::String text (const KitUI::ValueBinding& binding, KitUI::TextPurpose purpose) const override;
 
-    [[nodiscard]] ArsNovaUI::ParsedValue parse(const ArsNovaUI::ValueBinding& binding, const juce::String& enteredText) const override;
+    [[nodiscard]] KitUI::ParsedValue parse(const KitUI::ValueBinding& binding, const juce::String& enteredText) const override;
 
     static std::vector<TraversalInfo::Key> parseKeys(const juce::String& text);
     static juce::String              describe (const TraversalInfo::Key& key);

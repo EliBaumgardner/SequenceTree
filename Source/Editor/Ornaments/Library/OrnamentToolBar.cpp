@@ -4,7 +4,7 @@ import "Libraries/JuceInterface.h";
 import std;
 
 OrnamentToolBar::OrnamentToolBar()
-    : ArsNovaUI::Bar(Orientation::Vertical, insetRatio)
+    : KitUI::Bar(Orientation::Vertical, insetRatio)
 {
     configurePanes();
 
@@ -20,7 +20,7 @@ void OrnamentToolBar::resized()
 {
     const auto bounds = getContentBounds();
 
-    const ArsNovaUI::ButtonPane::Grid grid = gridForWidth(bounds.getWidth());
+    const KitUI::ButtonPane::Grid grid = gridForWidth(bounds.getWidth());
 
     const PaneStack topStack    = shownPanes({ &libraryPane, &undoRedoPane });
     const PaneStack bottomStack = shownPanes({ &nodePane, &symbolPane, &publishPane });
@@ -41,7 +41,7 @@ int OrnamentToolBar::narrowestHeight() const
     const int barInset  = juce::roundToInt(barWidth * insetRatio);
     const int paneWidth = barWidth - barInset * 2;
 
-    const ArsNovaUI::ButtonPane::Grid grid = gridForWidth(paneWidth);
+    const KitUI::ButtonPane::Grid grid = gridForWidth(paneWidth);
 
     const ConstPaneStack topStack    { &libraryPane, &undoRedoPane };
     const ConstPaneStack bottomStack { &nodePane, &symbolPane, &publishPane };
@@ -51,7 +51,7 @@ int OrnamentToolBar::narrowestHeight() const
 
 void OrnamentToolBar::paintOverBar(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const float dividerLength = getWidth() * dividerWidthRatio;
     const float dividerLeft   = (getWidth() - dividerLength) * 0.5f;
@@ -68,25 +68,25 @@ void OrnamentToolBar::paintOverBar(juce::Graphics& graphics)
 
 void OrnamentToolBar::configurePanes()
 {
-    nodePane.selection     = ArsNovaUI::ButtonPane::Selection::ExclusiveOrNone;
-    addButton              = &libraryPane.addButton(ArsNovaUI::IconLibrary::get().add, "Add a library or ornament");
-    hostButton             = &nodePane.addButton(ArsNovaUI::IconLibrary::get().hostNode, "Host node");
-    nodeButton             = &nodePane.addButton(ArsNovaUI::IconLibrary::get().circle, "Node (deselect for arrows)");
-    symbolButton           = &symbolPane.addButton(ArsNovaUI::IconLibrary::get().pencil, "Draw symbol");
-    publishButton          = &publishPane.addButton(ArsNovaUI::IconLibrary::get().upload, "Publish");
-    hostButton->state.look = ArsNovaUI::ButtonState::Look::Raised;
-    nodeButton->state.look = ArsNovaUI::ButtonState::Look::Raised;
+    nodePane.selection     = KitUI::ButtonPane::Selection::ExclusiveOrNone;
+    addButton              = &libraryPane.addButton(KitUI::IconLibrary::get().add, "Add a library or ornament");
+    hostButton             = &nodePane.addButton(KitUI::IconLibrary::get().hostNode, "Host node");
+    nodeButton             = &nodePane.addButton(KitUI::IconLibrary::get().circle, "Node (deselect for arrows)");
+    symbolButton           = &symbolPane.addButton(KitUI::IconLibrary::get().pencil, "Draw symbol");
+    publishButton          = &publishPane.addButton(KitUI::IconLibrary::get().upload, "Publish");
+    hostButton->state.look = KitUI::ButtonState::Look::Raised;
+    nodeButton->state.look = KitUI::ButtonState::Look::Raised;
 
-    for (ArsNovaUI::ButtonPane* pane : { &libraryPane, &undoRedoPane, &nodePane, &symbolPane, &publishPane }) {
-        pane->look = ArsNovaUI::ButtonPane::Look::Flat;
+    for (KitUI::ButtonPane* pane : { &libraryPane, &undoRedoPane, &nodePane, &symbolPane, &publishPane }) {
+        pane->look = KitUI::ButtonPane::Look::Flat;
     }
 }
 
-void OrnamentToolBar::placeStack(const PaneStack& stack, juce::Rectangle<int> area, const ArsNovaUI::ButtonPane::Grid& grid)
+void OrnamentToolBar::placeStack(const PaneStack& stack, juce::Rectangle<int> area, const KitUI::ButtonPane::Grid& grid)
 {
     constexpr int spaceBelowDivider = dividerWidth + unrelatedItemSpace;
 
-    for (ArsNovaUI::ButtonPane* pane : stack) {
+    for (KitUI::ButtonPane* pane : stack) {
         const int height = paneHeight(*pane, grid);
 
         pane->gridLayout = grid;
@@ -108,7 +108,7 @@ OrnamentToolBar::PaneStack OrnamentToolBar::shownPanes(const PaneStack& stack)
 {
     PaneStack shown;
 
-    for (ArsNovaUI::ButtonPane* pane : stack) {
+    for (KitUI::ButtonPane* pane : stack) {
         if (pane->isVisible()) {
             shown.push_back(pane);
         }
@@ -117,16 +117,16 @@ OrnamentToolBar::PaneStack OrnamentToolBar::shownPanes(const PaneStack& stack)
     return shown;
 }
 
-ArsNovaUI::ButtonPane::Grid OrnamentToolBar::gridForWidth(int paneWidth)
+KitUI::ButtonPane::Grid OrnamentToolBar::gridForWidth(int paneWidth)
 {
     constexpr int edgeInset = 0;
 
-    const int cellHeight = juce::roundToInt(paneWidth * ArsNovaUI::Theme::buttonAspectRatio);
+    const int cellHeight = juce::roundToInt(paneWidth * KitUI::Theme::buttonAspectRatio);
 
-    return { paneWidth, cellHeight, ArsNovaUI::Theme::buttonGap, edgeInset };
+    return { paneWidth, cellHeight, KitUI::Theme::buttonGap, edgeInset };
 }
 
-int OrnamentToolBar::paneHeight(const ArsNovaUI::ButtonPane& pane, const ArsNovaUI::ButtonPane::Grid& grid)
+int OrnamentToolBar::paneHeight(const KitUI::ButtonPane& pane, const KitUI::ButtonPane::Grid& grid)
 {
     const int buttonCount  = pane.getNumChildComponents();
     const int trailingGaps = buttonCount - 1;
@@ -135,11 +135,11 @@ int OrnamentToolBar::paneHeight(const ArsNovaUI::ButtonPane& pane, const ArsNova
     return grid.edgeInset * 2 + buttonCount * grid.cellHeight + gapCount * grid.gap;
 }
 
-int OrnamentToolBar::stackHeight(const ConstPaneStack& stack, const ArsNovaUI::ButtonPane::Grid& grid)
+int OrnamentToolBar::stackHeight(const ConstPaneStack& stack, const KitUI::ButtonPane::Grid& grid)
 {
     int height = 0;
 
-    for (const ArsNovaUI::ButtonPane* pane : stack) {
+    for (const KitUI::ButtonPane* pane : stack) {
         height += paneHeight(*pane, grid) + dividerSeparation;
     }
 

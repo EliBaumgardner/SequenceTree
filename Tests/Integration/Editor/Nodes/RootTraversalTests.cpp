@@ -47,7 +47,7 @@ TEST_CASE("undoing traversals typed on a root puts the root's traversals back, a
 
     REQUIRE(rootNode != nullptr);
 
-    ArsNovaUI::ValueEditor& traversalEditor = rootNode->rootRectangle.traversalEditor;
+    KitUI::ValueEditor& traversalEditor = rootNode->rootRectangle.traversalEditor;
 
     traversalEditor.commitText("4");
 
@@ -83,16 +83,16 @@ TEST_CASE("a traversal typed on a flag is created inside the typing's undo step"
 
     const juce::ValueTree flag = NodeFactory(fixture.graph, nullptr).createTraversalFlagNode(rootId, { 200, GestureCanvas::nodeRowY, GestureCanvas::nodeRadius });
 
-    const int flagId = flag.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int flagId = flag.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const int typedTraversalId = 7;
 
-    ArsNovaUI::ValueEditor* flagEditor = nullptr;
+    KitUI::ValueEditor* flagEditor = nullptr;
 
     fixture.canvas.handleAsyncUpdate();
 
     for (juce::Component* child : fixture.nodeComponent(flagId).getChildren()) {
-        ArsNovaUI::ValueEditor* const editor = dynamic_cast<ArsNovaUI::ValueEditor*>(child);
+        KitUI::ValueEditor* const editor = dynamic_cast<KitUI::ValueEditor*>(child);
 
         if (editor != nullptr && editor->getTooltip().startsWith("Type +N")) {
             flagEditor = editor;

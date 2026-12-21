@@ -18,13 +18,13 @@ import :SelectionGestures;
     before passing the event to the matching gesture handler.
 
     For example, an Option-click on a node starts a note preview through NotePreviewGestures.
-    Ordinary canvas gestures use ArsNovaUI::CanvasController.
+    Ordinary canvas gestures use KitUI::CanvasController.
 */
 
 export class GraphDocument;
 export class NodeCanvas;
 
-export class NodeController : public ArsNovaUI::CanvasController
+export class NodeController : public KitUI::CanvasController
 {
 public:
 

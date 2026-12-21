@@ -45,14 +45,14 @@ TEST_CASE("node colours and colour presets survive saving and restoring the plug
 
     juce::MemoryBlock savedState;
 
-    juce::ValueTree preset { ArsNovaUI::InterfaceIdentifiers::ColourPreset };
+    juce::ValueTree preset { KitUI::InterfaceIdentifiers::ColourPreset };
 
     juce::TemporaryFile patchFile { StateJson::patchExtension };
 
     const int rootId = createRoot(original.document.graphState, 0, 0);
 
     original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
-    preset.setProperty(ArsNovaUI::InterfaceIdentifiers::PresetColour, "ff00ff00", nullptr);
+    preset.setProperty(KitUI::InterfaceIdentifiers::PresetColour, "ff00ff00", nullptr);
 
     original.document.graphState.setNodeColour(rootId, "ff993300", nullptr);
 
@@ -67,5 +67,5 @@ TEST_CASE("node colours and colour presets survive saving and restoring the plug
     REQUIRE(restored.document.colourPresets.getNumChildren() == 1);
 
     CHECK(restored.document.graphState.getNode(rootId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff993300");
-    CHECK(restored.document.colourPresets.getChild(0).getProperty(ArsNovaUI::InterfaceIdentifiers::PresetColour).toString() == "ff00ff00");
+    CHECK(restored.document.colourPresets.getChild(0).getProperty(KitUI::InterfaceIdentifiers::PresetColour).toString() == "ff00ff00");
 }

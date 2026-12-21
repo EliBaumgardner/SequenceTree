@@ -108,7 +108,7 @@ TEST_CASE("a brush stroke on the value field is one undo step", "[editor][paint]
     canvas.handleAsyncUpdate();
     canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
 
-    const ArsNovaUI::CanvasNode* const node = canvas.nodeManager.find(nodeId);
+    const KitUI::CanvasNode* const node = canvas.nodeManager.find(nodeId);
 
     REQUIRE(node != nullptr);
 
@@ -193,8 +193,8 @@ TEST_CASE("panning the canvas during a brush stroke paints each node from its ow
     canvas.handleAsyncUpdate();
     canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
 
-    const ArsNovaUI::CanvasNode* const highNode = canvas.nodeManager.find(highId);
-    const ArsNovaUI::CanvasNode* const lowNode  = canvas.nodeManager.find(lowId);
+    const KitUI::CanvasNode* const highNode = canvas.nodeManager.find(highId);
+    const KitUI::CanvasNode* const lowNode      = canvas.nodeManager.find(lowId);
 
     REQUIRE(highNode != nullptr);
     REQUIRE(lowNode != nullptr);

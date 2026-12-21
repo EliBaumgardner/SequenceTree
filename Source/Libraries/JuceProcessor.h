@@ -10,9 +10,9 @@ import std;
 #include <juce_events/juce_events.h>
 #include <juce_graphics/juce_graphics.h>
 
-#include <ArsNovaUI/Canvas/CanvasIdentifiers.h>
-#include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
-#include <ArsNovaUI/Theme/Visuals.h>
+#include <UI/Canvas/CanvasIdentifiers.h>
+#include <UI/Theme/InterfaceIdentifiers.h>
+#include <UI/Theme/Visuals.h>
 
 #if JUCE_IOS || JUCE_LINUX || JUCE_BSD
 #include <signal.h>
@@ -21,7 +21,7 @@ import std;
 /*
     JuceProcessor is what the processor side of the program may use from its libraries: the JUCE
     modules the processor builds on (core, events, data structures, graphics and the audio
-    modules) and the three ArsNovaUI identifier headers the document schema reads. The build
+    modules) and the three KitUI identifier headers the document schema reads. The build
     compiles it once as a header unit, and a file takes it with `import "Libraries/JuceProcessor.h";`.
     Unlike a named module, the import carries JUCE's macros (jassert, JUCE_WINDOWS) and its
     internal constants (juce::Colours), so no file includes a JUCE header of its own. The header

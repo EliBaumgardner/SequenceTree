@@ -7,7 +7,7 @@ import std;
 
 TEST_CASE("the error log lists every compile error of a rule with its place and the rule's name", "[editor][rules][errorlog]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     ErrorLogPane pane;
 
@@ -37,7 +37,7 @@ TEST_CASE("the error log lists every compile error of a rule with its place and 
 
 TEST_CASE("a new compile replaces the error log's rows, and a clean compile leaves it empty", "[editor][rules][errorlog]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     ErrorLogPane pane;
 
@@ -68,7 +68,7 @@ TEST_CASE("a new compile replaces the error log's rows, and a clean compile leav
 
 TEST_CASE("clicking an error log row asks to go to that error's place in its rule", "[editor][rules][errorlog]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     ErrorLogPane pane;
 

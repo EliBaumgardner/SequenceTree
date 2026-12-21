@@ -1,4 +1,4 @@
-import "ArsNova/StandardMacros.h";
+import "JuceKit/StandardMacros.h";
 import "Support/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;

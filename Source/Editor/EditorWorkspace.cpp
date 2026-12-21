@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-EditorWorkspace::EditorWorkspace(SequenceTreeAudioProcessor& processor, ArsNovaUI::CustomLookAndFeel& lookAndFeel)
+EditorWorkspace::EditorWorkspace(SequenceTreeAudioProcessor& processor, KitUI::CustomLookAndFeel& lookAndFeel)
     : graphDocument      (processor.document.graphState, processor.document.undoManager, processor.document.canvasSettings),
       nodeCanvas         (graphDocument, processor.bridge, processor.document.ornamentLibraries, lookAndFeel),
       notePreviewGestures(nodeCanvas, processor.playback.traversalSession, graphDocument.graphState.traversals),
@@ -35,26 +35,26 @@ EditorWorkspace::EditorWorkspace(SequenceTreeAudioProcessor& processor, ArsNovaU
 
 void EditorWorkspace::layout()
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const int barHeight    = ArsNovaUI::Theme::barHeight;
+    const int barHeight    = KitUI::Theme::barHeight;
     const int barRowHeight = MenuArea::stripHeight + barCanvasGap;
 
-    const int panelSpacing = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
+    const int panelSpacing = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
     const int menuBarWidth = juce::roundToInt(barHeight * MenuArea::menuBarWidthRatio);
     const int resizerWidth = juce::roundToInt(barHeight * MenuArea::resizerWidthRatio);
 
-    const int fullMenuWidth = menuBarWidth + resizerWidth + ArsNovaUI::Theme::menuContentWidth + panelSpacing * 2;
+    const int fullMenuWidth = menuBarWidth + resizerWidth + KitUI::Theme::menuContentWidth + panelSpacing * 2;
 
-    const auto windowArea = getLocalBounds().reduced(ArsNovaUI::Theme::windowGutter);
+    const auto windowArea = getLocalBounds().reduced(KitUI::Theme::windowGutter);
 
     auto bounds = windowArea;
 
     menuWidth = juce::jlimit(minimumMenuWidth, fullMenuWidth, menuWidth);
 
-    const int menuColumnWidth = menuWidth + ArsNovaUI::Theme::windowGutter;
+    const int menuColumnWidth = menuWidth + KitUI::Theme::windowGutter;
 
-    const auto menuAreaBounds = bounds.removeFromLeft(menuColumnWidth).withTrimmedRight(ArsNovaUI::Theme::windowGutter);
+    const auto menuAreaBounds = bounds.removeFromLeft(menuColumnWidth).withTrimmedRight(KitUI::Theme::windowGutter);
     const auto titleArea      = bounds.removeFromTop(barRowHeight).withTrimmedBottom(barCanvasGap);
     const auto bottomArea     = bounds.removeFromBottom(barRowHeight).withTrimmedTop(barCanvasGap);
 

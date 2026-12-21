@@ -12,7 +12,7 @@ import std;
     host sync in step with changes from the host and edits in the controls.
 */
 
-class TransportControls : public ArsNovaUI::ButtonPane
+class TransportControls : public KitUI::ButtonPane
 {
 public:
 
@@ -21,7 +21,7 @@ public:
     std::function<void()> onPlayRequested;
     std::function<void()> onResetRequested;
 
-    ArsNovaUI::IconButton* playButton = nullptr;
+    KitUI::IconButton* playButton = nullptr;
 
 private:
 
@@ -29,9 +29,9 @@ private:
     void configureHostSync(juce::RangedAudioParameter& parameter);
     void configureTempo   (juce::RangedAudioParameter& parameter);
 
-    ArsNovaUI::MenuFieldRow tempoField;
+    KitUI::MenuFieldRow tempoField;
 
-    ArsNovaUI::IconButton* syncButton = nullptr;
+    KitUI::IconButton* syncButton = nullptr;
 
     std::unique_ptr<juce::ParameterAttachment> tempoAttachment;
     std::unique_ptr<juce::ParameterAttachment> syncAttachment;

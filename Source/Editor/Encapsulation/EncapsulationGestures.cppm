@@ -23,7 +23,7 @@ class EncapsulationGestures : public CanvasToolHandler
 {
 public:
 
-    EncapsulationGestures(ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view, GraphState& graphState, juce::UndoManager& undoManager);
+    EncapsulationGestures(KitUI::NodeManager& nodeManager, EncapsulationView& view, GraphState& graphState, juce::UndoManager& undoManager);
 
     bool respondToToolMouse          (const juce::MouseEvent& event, MouseAction action) override;
     bool toggleEncapsulationExpansion(Node& node);
@@ -39,10 +39,10 @@ private:
 
     void extendSpan(Node& clickedNode);
 
-    ArsNovaUI::NodeManager& nodeManager;
-    EncapsulationView&      view;
-    GraphState&             graphState;
-    juce::UndoManager&      undoManager;
+    KitUI::NodeManager& nodeManager;
+    EncapsulationView&  view;
+    GraphState&         graphState;
+    juce::UndoManager&  undoManager;
 
     static constexpr int spanCursorSize = 16;
 };

@@ -178,7 +178,7 @@ void AudioSnapshotPublisher::valueTreeChildOrderChanged(juce::ValueTree& parent,
 
 void AudioSnapshotPublisher::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
-    const int changedRuleId = tree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int changedRuleId = tree.getProperty(KitUI::CanvasIdentifiers::Id);
     const int liveRuleId    = traversalRuleState.activeRuleId;
 
     if (property != ValueTreeIdentifiers::RuleSource) {

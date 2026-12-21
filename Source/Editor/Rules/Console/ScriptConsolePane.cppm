@@ -22,7 +22,7 @@ public:
     void resized() override;
 
     void addCommand(const BridgeCommands::ConsoleCommand& command, const juce::String& text);
-    void addReport (const ArsNovaUI::LogConsoleView::Entry& entry);
+    void addReport (const KitUI::LogConsoleView::Entry& entry);
 
     static constexpr int toolbarHeight = 18;
     static constexpr int toggleInset   = 8;
@@ -32,11 +32,11 @@ public:
 
     std::function<void(int)> onOpenErrorLogRequested;
 
-    ArsNovaUI::IconButton     userToggle;
-    ArsNovaUI::IconButton     runtimeToggle;
-    ArsNovaUI::IconButton     lifecycleToggle;
-    ArsNovaUI::ButtonPane     controls;
-    ArsNovaUI::LogConsoleView log;
+    KitUI::IconButton     userToggle;
+    KitUI::IconButton     runtimeToggle;
+    KitUI::IconButton     lifecycleToggle;
+    KitUI::ButtonPane     controls;
+    KitUI::LogConsoleView log;
 
     bool showUser      = true;
     bool showRuntime   = false;

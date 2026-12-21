@@ -236,7 +236,7 @@ void PluginDocument::restore(const juce::ValueTree& savedTree)
         restoredTraversalMap   = restoredTree.getChildWithName(ValueTreeIdentifiers::TraversalMap);
         restoredRules          = restoredTree.getChildWithName(ValueTreeIdentifiers::TraversalRules);
         restoredFolders        = restoredTree.getChildWithName(ValueTreeIdentifiers::TraversalRuleFolders);
-        restoredPresets        = restoredTree.getChildWithName(ArsNovaUI::InterfaceIdentifiers::ColourPresets);
+        restoredPresets        = restoredTree.getChildWithName(KitUI::InterfaceIdentifiers::ColourPresets);
         restoredCanvasSettings = restoredTree.getChildWithName(ValueTreeIdentifiers::CanvasSettings);
         restoredPatch          = restoredTree.getChildWithName(ValueTreeIdentifiers::Patch);
         restoredLibraries      = restoredTree.getChildWithName(ValueTreeIdentifiers::OrnamentLibraries);

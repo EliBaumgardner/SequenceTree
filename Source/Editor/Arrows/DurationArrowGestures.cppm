@@ -22,7 +22,7 @@ class DurationArrowGestures
 {
 public:
 
-    DurationArrowGestures(ArsNovaUI::CanvasHitTester& hitTester, DurationArrowView& view, juce::UndoManager& undoManager);
+    DurationArrowGestures(KitUI::CanvasHitTester& hitTester, DurationArrowView& view, juce::UndoManager& undoManager);
 
     void updateHover(juce::Point<float> cursor, bool controlHeld);
     void dragTo     (juce::Point<float> cursor);
@@ -35,9 +35,9 @@ private:
 
     static double ratioAt(const Arrow& arrow, juce::Point<float> cursor);
 
-    ArsNovaUI::CanvasHitTester& hitTester;
-    DurationArrowView&          view;
-    juce::UndoManager&          undoManager;
+    KitUI::CanvasHitTester& hitTester;
+    DurationArrowView&      view;
+    juce::UndoManager&      undoManager;
 
     double grabOffset = 0.0;
 };

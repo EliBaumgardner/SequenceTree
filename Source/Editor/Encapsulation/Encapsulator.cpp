@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-Encapsulator::Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, ArsNovaUI::NodeManager& nodeManager, EncapsulationView& view)
+Encapsulator::Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, KitUI::NodeManager& nodeManager, EncapsulationView& view)
     : Node       (undoManager),
       graphState (graphState),
       nodeManager(nodeManager),
@@ -26,7 +26,7 @@ void Encapsulator::bindToTree()
 
     firstMemberValueTree = {};
 
-    memberNodeIds = graphState.encapsulation.memberIds(nodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+    memberNodeIds = graphState.encapsulation.memberIds(nodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id));
 
     if (! memberNodeIds.empty()) {
         firstMemberValueTree = graphState.getNode(memberNodeIds.front());
@@ -63,7 +63,7 @@ void Encapsulator::bindToTree()
 
 void Encapsulator::bindValueEditorForMode()
 {
-    nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::GreekLetterFormat>());
+    nodeValueEditor.setFormat(std::make_unique<KitUI::GreekLetterFormat>());
 
     nodeValueEditor.editable = false;
 

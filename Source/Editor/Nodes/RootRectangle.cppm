@@ -17,5 +17,5 @@ public:
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
-    ArsNovaUI::ValueEditor traversalEditor;
+    KitUI::ValueEditor traversalEditor;
 };

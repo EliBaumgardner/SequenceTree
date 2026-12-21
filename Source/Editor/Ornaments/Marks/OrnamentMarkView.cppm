@@ -14,7 +14,7 @@ public:
 
     void paint(juce::Graphics& graphics) override;
 
-    ArsNovaUI::SymbolMark mark = ArsNovaUI::SymbolMark::None;
+    KitUI::SymbolMark mark = KitUI::SymbolMark::None;
     juce::String          symbol;
     juce::ValueTree       nodeValueTree;
 };

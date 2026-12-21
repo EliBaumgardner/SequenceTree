@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-ValueFieldRenderer::ValueFieldRenderer(const ArsNovaUI::NodeManager& nodeManager, const GraphState& graph)
+ValueFieldRenderer::ValueFieldRenderer(const KitUI::NodeManager& nodeManager, const GraphState& graph)
     : nodes     (nodeManager),
       graphState(graph)
 {

@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-ArrowTraversalGate::ArrowTraversalGate(ArsNovaUI::CustomLookAndFeel& lookAndFeel, GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree connection)
+ArrowTraversalGate::ArrowTraversalGate(KitUI::CustomLookAndFeel& lookAndFeel, GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree connection)
     : undoManager(undoManager),
       connection (connection)
 {
@@ -20,7 +20,7 @@ ArrowTraversalGate::ArrowTraversalGate(ArsNovaUI::CustomLookAndFeel& lookAndFeel
 
 void ArrowTraversalGate::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
     graphics.fillAll(theme.popupMenuColour);
 
@@ -33,10 +33,10 @@ void ArrowTraversalGate::resized()
     auto bounds = getLocalBounds().reduced(contentInset);
 
     for (auto& row : rows) {
-        juce::Rectangle<int> rowArea = bounds.removeFromTop(ArsNovaUI::Theme::popupMenuItemHeight);
+        juce::Rectangle<int> rowArea = bounds.removeFromTop(KitUI::Theme::popupMenuItemHeight);
 
-        const juce::Rectangle<int> controlArea = rowArea.removeFromRight(ArsNovaUI::MenuFieldRow::controlWidth);
-        const juce::Rectangle<int> toggleArea  = controlArea.withSizeKeepingCentre(ArsNovaUI::MenuFieldRow::controlWidth, ArsNovaUI::MenuFieldRow::controlHeight);
+        const juce::Rectangle<int> controlArea = rowArea.removeFromRight(KitUI::MenuFieldRow::controlWidth);
+        const juce::Rectangle<int> toggleArea  = controlArea.withSizeKeepingCentre(KitUI::MenuFieldRow::controlWidth, KitUI::MenuFieldRow::controlHeight);
 
         row.toggle->setBounds(toggleArea);
         row.label->setBounds(rowArea);
@@ -48,7 +48,7 @@ int ArrowTraversalGate::getIdealHeight() const
     const int rowCount  = static_cast<int>(rows.size());
     const int shownRows = juce::jmax(1, rowCount);
 
-    return contentInset * 2 + ArsNovaUI::Theme::popupMenuItemHeight * shownRows;
+    return contentInset * 2 + KitUI::Theme::popupMenuItemHeight * shownRows;
 }
 
 bool ArrowTraversalGate::isTraversalEnabled(const TraversalInfo::Key& key) const
@@ -89,15 +89,15 @@ void ArrowTraversalGate::displayTraversals(const std::vector<TraversalInfo::Key>
         TraversalRow row;
 
         row.key          = key;
-        row.label        = std::make_unique<ArsNovaUI::CaptionLabel>();
-        row.toggle       = std::make_unique<ArsNovaUI::ToggleSwitch>();
+        row.label        = std::make_unique<KitUI::CaptionLabel>();
+        row.toggle       = std::make_unique<KitUI::ToggleSwitch>();
         row.toggle->isOn = isTraversalEnabled(key);
 
         row.toggle->onToggle = [this, key](bool enabled) {
             setTraversalEnabled(key, enabled);
         };
 
-        row.label->fontHeight = ArsNovaUI::Theme::labelFontHeight;
+        row.label->fontHeight = KitUI::Theme::labelFontHeight;
         row.label->setText("Traversal " + TraversalFlagFormat::describe(key), juce::dontSendNotification);
 
         addAndMakeVisible(row.label.get());

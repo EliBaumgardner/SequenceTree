@@ -88,7 +88,7 @@ TEST_CASE("a span click on a member of an open group is ignored, so a span never
 
     const juce::ValueTree group = NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
 
-    const int groupId   = group.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int groupId   = group.getProperty(KitUI::CanvasIdentifiers::Id);
     const int nodeCount = fixture.graph.nodeMap.getNumChildren();
 
     const juce::ModifierKeys leftButton(juce::ModifierKeys::leftButtonModifier);
@@ -125,7 +125,7 @@ TEST_CASE("right-clicking expands a collapsed group, and collapses it from its f
 
     const juce::ValueTree group = NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
 
-    const int groupId = group.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int groupId = group.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ModifierKeys rightButton(juce::ModifierKeys::rightButtonModifier);
 
@@ -163,7 +163,7 @@ TEST_CASE("a child dragged out of an expanded group's member joins the group aft
 
     const juce::ValueTree group = NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
 
-    const int groupId = group.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int groupId = group.getProperty(KitUI::CanvasIdentifiers::Id);
 
     fixture.canvas.handleAsyncUpdate();
 

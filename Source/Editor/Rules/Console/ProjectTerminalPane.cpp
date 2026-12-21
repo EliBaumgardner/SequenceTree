@@ -4,14 +4,14 @@ import "Libraries/JuceInterface.h";
 import SequenceTree.Processor;
 import std;
 
-ProjectTerminalPane::ProjectTerminalPane(ProjectWorkspaceSync& workspace, ArsNovaUI::TerminalSession& terminalSession)
+ProjectTerminalPane::ProjectTerminalPane(ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession)
     : session      (terminalSession),
       terminal     (terminalSession),
       workspaceSync(workspace)
 {
-    ArsNovaUI::IconButton& restartButton = bannerButtons.addButton("Start the shell again in this patch's workspace");
+    KitUI::IconButton& restartButton = bannerButtons.addButton("Start the shell again in this patch's workspace");
 
-    bannerButtons.look = ArsNovaUI::ButtonPane::Look::Flat;
+    bannerButtons.look = KitUI::ButtonPane::Look::Flat;
 
     restartButton.setText("Restart shell");
 
@@ -36,7 +36,7 @@ ProjectTerminalPane::~ProjectTerminalPane()
 
 void ProjectTerminalPane::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     juce::Rectangle<int> banner = getLocalBounds().removeFromTop(bannerHeight);
 
@@ -51,7 +51,7 @@ void ProjectTerminalPane::paint(juce::Graphics& graphics)
     banner.removeFromLeft(textInset);
 
     graphics.setColour(lookAndFeel.softTextColour);
-    graphics.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, bannerFontHeight));
+    graphics.setFont(lookAndFeel.font(KitUI::Theme::FontStyle::Regular, bannerFontHeight));
     graphics.drawFittedText(bannerText, banner, juce::Justification::centredLeft, 1);
 }
 
@@ -70,7 +70,7 @@ void ProjectTerminalPane::resized()
 
 void ProjectTerminalPane::startShell()
 {
-    if (session.status == ArsNovaUI::TerminalSession::Status::Running) {
+    if (session.status == KitUI::TerminalSession::Status::Running) {
         return;
     }
 
@@ -81,20 +81,20 @@ void ProjectTerminalPane::startShell()
 
 void ProjectTerminalPane::showStatus()
 {
-    const ArsNovaUI::TerminalSession::Status status = session.status;
+    const KitUI::TerminalSession::Status status = session.status;
 
     const juce::String workspacePath = workspaceSync.directory.getFullPathName();
 
-    const bool running   = status == ArsNovaUI::TerminalSession::Status::Running;
+    const bool running   = status == KitUI::TerminalSession::Status::Running;
     const bool movedAway = running && session.workingDirectory != workspacePath.toStdString();
 
     bannerText.clear();
 
-    if (status == ArsNovaUI::TerminalSession::Status::Ended) {
+    if (status == KitUI::TerminalSession::Status::Ended) {
         bannerText = "The shell has ended.";
     }
 
-    if (status == ArsNovaUI::TerminalSession::Status::Failed) {
+    if (status == KitUI::TerminalSession::Status::Failed) {
         bannerText = "The shell could not start here; a sandboxed host may block terminals. The workspace is at " + workspacePath;
     }
 
@@ -112,13 +112,13 @@ void ProjectTerminalPane::showStatus()
     }
 }
 
-ArsNovaUI::PtySession::Launch ProjectTerminalPane::makeLaunch() const
+KitUI::PtySession::Launch ProjectTerminalPane::makeLaunch() const
 {
     const char* const userShell = std::getenv("SHELL");
 
     const juce::String workspacePath = workspaceSync.directory.getFullPathName();
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     launch.program          = defaultShell;
     launch.workingDirectory = workspacePath.toStdString();

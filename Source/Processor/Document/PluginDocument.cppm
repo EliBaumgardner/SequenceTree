@@ -64,7 +64,7 @@ public:
 
     RecentPatches recentPatches;
 
-    juce::ValueTree colourPresets  { ArsNovaUI::InterfaceIdentifiers::ColourPresets };
+    juce::ValueTree colourPresets  { KitUI::InterfaceIdentifiers::ColourPresets };
     juce::ValueTree canvasSettings { ValueTreeIdentifiers::CanvasSettings };
     juce::ValueTree patch          { ValueTreeIdentifiers::Patch };
 

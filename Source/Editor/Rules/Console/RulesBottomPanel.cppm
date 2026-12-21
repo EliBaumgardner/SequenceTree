@@ -24,13 +24,13 @@ export class RulesBottomPanel : public juce::Component,
 {
 public:
 
-    RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotPublisher& publisher, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, ArsNovaUI::TerminalSession& terminalSession);
+    RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotPublisher& publisher, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession);
     ~RulesBottomPanel() override;
 
     void resized() override;
 
     void showCompileResult(int ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics);
-    void showStatus       (const juce::String& text, ArsNovaUI::BottomDrawer::StatusTone tone);
+    void showStatus       (const juce::String& text, KitUI::BottomDrawer::StatusTone tone);
     void drainBridge      ();
     void exportReports    ();
 
@@ -47,7 +47,7 @@ public:
     ErrorLogPane        errorLogPane;
     ProjectTerminalPane terminalPane;
 
-    ArsNovaUI::BottomDrawer drawer;
+    KitUI::BottomDrawer drawer;
 
 private:
 
@@ -83,7 +83,7 @@ private:
 
     juce::String compileStatus;
 
-    ArsNovaUI::BottomDrawer::StatusTone compileTone = ArsNovaUI::BottomDrawer::StatusTone::Neutral;
+    KitUI::BottomDrawer::StatusTone compileTone = KitUI::BottomDrawer::StatusTone::Neutral;
 
     int compileErrorCount = 0;
 

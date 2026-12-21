@@ -10,14 +10,14 @@ const juce::String TraversalFlagFormat::instanceLetters { "abcdefghijklmnopqrstu
 static constexpr int maximumTraversalTypeId = 9999;
 
 TraversalFlagFormat::TraversalFlagFormat()
-    : ArsNovaUI::NumberFormat(-maximumTraversalTypeId, maximumTraversalTypeId)
+    : KitUI::NumberFormat(-maximumTraversalTypeId, maximumTraversalTypeId)
 {
     extraProperties = { ValueTreeIdentifiers::TraversalInstance };
 }
 
-ArsNovaUI::InputRestrictions TraversalFlagFormat::restrictions() const
+KitUI::InputRestrictions TraversalFlagFormat::restrictions() const
 {
-    ArsNovaUI::InputRestrictions limits = ArsNovaUI::NumberFormat::restrictions();
+    KitUI::InputRestrictions limits = KitUI::NumberFormat::restrictions();
 
     limits.allowedCharacters = "+" + limits.allowedCharacters + instanceLetters;
     limits.maxLength        += 1;
@@ -25,7 +25,7 @@ ArsNovaUI::InputRestrictions TraversalFlagFormat::restrictions() const
     return limits;
 }
 
-juce::String TraversalFlagFormat::text(const ArsNovaUI::ValueBinding& binding, ArsNovaUI::TextPurpose purpose) const
+juce::String TraversalFlagFormat::text(const KitUI::ValueBinding& binding, KitUI::TextPurpose purpose) const
 {
     const int value = static_cast<int>(binding.primary.getValue());
 
@@ -52,14 +52,14 @@ juce::String TraversalFlagFormat::text(const ArsNovaUI::ValueBinding& binding, A
     return "-" + juce::String(-value) + instanceText;
 }
 
-ArsNovaUI::ParsedValue TraversalFlagFormat::parse(const ArsNovaUI::ValueBinding& binding, const juce::String& enteredText) const
+KitUI::ParsedValue TraversalFlagFormat::parse(const KitUI::ValueBinding& binding, const juce::String& enteredText) const
 {
     const juce::String trimmed = enteredText.trim();
 
     const bool spawns  = trimmed.startsWithChar('+');
     const bool removes = trimmed.startsWithChar('-');
 
-    const ArsNovaUI::ParsedValue cleared { 0, { 0 } };
+    const KitUI::ParsedValue cleared { 0, { 0 } };
 
     if (! spawns && ! removes) {
         return cleared;

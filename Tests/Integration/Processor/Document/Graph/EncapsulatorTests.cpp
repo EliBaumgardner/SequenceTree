@@ -23,7 +23,7 @@ TEST_CASE("removing an encapsulator removes its members and every link to them",
 
     const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
 
-    const int encapsulatorId = encapsulator.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int encapsulatorId = encapsulator.getProperty(KitUI::CanvasIdentifiers::Id);
 
     graph.removeNode(encapsulatorId, nullptr);
 
@@ -58,7 +58,7 @@ TEST_CASE("dissolving an encapsulator keeps its members and their arrows", "[gra
 
     const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
 
-    const int encapsulatorId = encapsulator.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int encapsulatorId = encapsulator.getProperty(KitUI::CanvasIdentifiers::Id);
 
     CHECK(graph.encapsulation.memberIds(encapsulatorId) == std::vector<int> { firstId, lastId });
 
@@ -91,7 +91,7 @@ TEST_CASE("removing an encapsulator's last member dissolves it", "[graph][encaps
 
     const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
 
-    const int encapsulatorId = encapsulator.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int encapsulatorId = encapsulator.getProperty(KitUI::CanvasIdentifiers::Id);
 
     graph.removeNode(memberId, nullptr);
 

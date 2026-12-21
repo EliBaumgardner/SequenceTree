@@ -25,7 +25,7 @@ export class TraversalRulesWindow : public juce::Component,
 {
 public:
 
-    TraversalRulesWindow(ArsNovaUI::CustomLookAndFeel& lookAndFeel, PluginDocument& document, AudioSnapshotPublisher& snapshots, AudioUIBridge& bridge, const std::atomic<bool>& isPlaying, ArsNovaUI::TerminalSession& terminalSession);
+    TraversalRulesWindow(KitUI::CustomLookAndFeel& lookAndFeel, PluginDocument& document, AudioSnapshotPublisher& snapshots, AudioUIBridge& bridge, const std::atomic<bool>& isPlaying, KitUI::TerminalSession& terminalSession);
 
     ~TraversalRulesWindow() override;
 
@@ -46,7 +46,7 @@ public:
 
 private:
 
-    void configureWindowComponents(ArsNovaUI::CustomLookAndFeel& lookAndFeel);
+    void configureWindowComponents(KitUI::CustomLookAndFeel& lookAndFeel);
 
     void addRule     (int folderId);
     void removeRule  (int ruleId);
@@ -82,7 +82,7 @@ private:
 
     struct ViewedRule
     {
-        ArsNovaUI::FilePage* page = nullptr;
+        KitUI::FilePage* page = nullptr;
 
         ScriptOutline outline;
 
@@ -91,22 +91,22 @@ private:
         int ruleId = -1;
     };
 
-    ArsNovaUI::PanelResizer resizer;
-    juce::Component         sidePanel;
+    KitUI::PanelResizer resizer;
+    juce::Component     sidePanel;
 
-    ArsNovaUI::CaptionLabel panelTitle;
+    KitUI::CaptionLabel panelTitle;
 
     RuleTreePanel    treePanel;
     RulesBottomPanel bottomPanel;
 
     RuleTabBar  tabBar;
-    ArsNovaUI::PathBar pathBar;
+    KitUI::PathBar pathBar;
 
     TraversalRuleState&     traversalRuleState;
     juce::UndoManager&      undoManager;
     AudioSnapshotPublisher& snapshots;
 
-    std::unordered_map<int, std::unique_ptr<ArsNovaUI::FilePage>> filePages;
+    std::unordered_map<int, std::unique_ptr<KitUI::FilePage>> filePages;
 
     ViewedRule viewed;
 

@@ -24,7 +24,7 @@ void DroppedNotesWarning::timerCallback()
     const bool startedPlaying = playing && !wasPlaying;
     const bool warningRaised  = notesDropped || eventsDeferred || flagStartsRushed || traversalsDropped;
 
-    ArsNovaUI::Dialog dialog;
+    KitUI::Dialog dialog;
 
     wasPlaying = playing;
 

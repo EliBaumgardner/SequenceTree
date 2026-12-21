@@ -33,15 +33,15 @@ TEST_CASE("a node added to the chain does not get a dangling arrow and assumes t
 
     const juce::ValueTree first = OrnamentFigure::addNode(ornament, std::nullopt, { 0, 0 }, nullptr);
 
-    const int firstId = first.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstId = first.getProperty(KitUI::CanvasIdentifiers::Id);
 
-    CHECK(! first.getChildWithName(ArsNovaUI::CanvasIdentifiers::DanglingArrows).isValid());
+    CHECK(! first.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows).isValid());
 
     const juce::ValueTree second = OrnamentFigure::addNode(ornament, firstId, { 150, 50 }, nullptr);
 
-    const int secondId = second.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int secondId = second.getProperty(KitUI::CanvasIdentifiers::Id);
 
-    CHECK(! second.getChildWithName(ArsNovaUI::CanvasIdentifiers::DanglingArrows).isValid());
+    CHECK(! second.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows).isValid());
 
     const std::vector<OrnamentInfo::Step> initialSteps = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
 
@@ -77,8 +77,8 @@ TEST_CASE("a figure stays one chain", "[ornament]")
 
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
-    const int noteId = figure.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int hostId = figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int noteId = figure.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int hostId = figure.getChild(1).getProperty(KitUI::CanvasIdentifiers::Id);
 
     CHECK(! OrnamentFigure::addNode(ornament, noteId, { 50, 0 }, nullptr).isValid());
     CHECK(! OrnamentFigure::addNode(ornament, std::nullopt, { 0, 100 }, nullptr).isValid());
@@ -95,8 +95,8 @@ TEST_CASE("the host is a mark one node carries: picking another node moves it, p
     juce::ValueTree ornament = buildLowerGrace(libraries, {});
     juce::ValueTree figure   = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
-    const int noteId = figure.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int hostId = figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int noteId = figure.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int hostId = figure.getChild(1).getProperty(KitUI::CanvasIdentifiers::Id);
 
     OrnamentFigure::toggleHost(ornament, noteId, nullptr);
 
@@ -132,18 +132,18 @@ TEST_CASE("removing the middle of three nodes joins its neighbours", "[ornament]
     juce::ValueTree ornament = libraries.addOrnament({}, nullptr);
 
     const juce::ValueTree first  = OrnamentFigure::addNode(ornament, std::nullopt, { 0, 0 }, nullptr);
-    const juce::ValueTree middle = OrnamentFigure::addNode(ornament, first.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 100, 0 }, nullptr);
-    const juce::ValueTree last   = OrnamentFigure::addNode(ornament, middle.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 300, 0 }, nullptr);
+    const juce::ValueTree middle = OrnamentFigure::addNode(ornament, first.getProperty(KitUI::CanvasIdentifiers::Id), { 100, 0 }, nullptr);
+    const juce::ValueTree last   = OrnamentFigure::addNode(ornament, middle.getProperty(KitUI::CanvasIdentifiers::Id), { 300, 0 }, nullptr);
 
-    OrnamentFigure::toggleHost(ornament, last.getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
+    OrnamentFigure::toggleHost(ornament, last.getProperty(KitUI::CanvasIdentifiers::Id), nullptr);
 
-    OrnamentFigure::removeNode(ornament, middle.getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
+    OrnamentFigure::removeNode(ornament, middle.getProperty(KitUI::CanvasIdentifiers::Id), nullptr);
 
     const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure));
 
     REQUIRE(steps.size() == 2);
 
-    CHECK(first.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id) == last.getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+    CHECK(first.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getChild(0).getProperty(KitUI::CanvasIdentifiers::Id) == last.getProperty(KitUI::CanvasIdentifiers::Id));
     CHECK(steps[0].durationWeight == 750);
     CHECK(steps[1].kind           == OrnamentInfo::NodeKind::Host);
     CHECK(steps[1].durationWeight == 750);
@@ -158,13 +158,13 @@ TEST_CASE("removing the last node hands its length to the node before it", "[orn
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
     const juce::ValueTree note   = figure.getChild(0);
 
-    OrnamentFigure::removeNode(ornament, figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
+    OrnamentFigure::removeNode(ornament, figure.getChild(1).getProperty(KitUI::CanvasIdentifiers::Id), nullptr);
 
     const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(figure);
 
     REQUIRE(steps.size() == 1);
 
-    CHECK(note.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() == 0);
+    CHECK(note.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() == 0);
     CHECK(steps[0].durationWeight == 500);
 }
 
@@ -176,7 +176,7 @@ TEST_CASE("moving the host sideways retimes the arrow that reaches it", "[orname
 
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
-    OrnamentFigure::setNodePosition(ornament, figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 150, 0 }, nullptr);
+    OrnamentFigure::setNodePosition(ornament, figure.getChild(1).getProperty(KitUI::CanvasIdentifiers::Id), { 150, 0 }, nullptr);
 
     const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(figure);
 
@@ -196,11 +196,11 @@ TEST_CASE("moving a node to another row shifts only its own offset", "[ornament]
     const juce::ValueTree note   = figure.getChild(0);
     const juce::ValueTree host   = figure.getChild(1);
 
-    OrnamentFigure::setNodePosition(ornament, note.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 0, -10 }, nullptr);
+    OrnamentFigure::setNodePosition(ornament, note.getProperty(KitUI::CanvasIdentifiers::Id), { 0, -10 }, nullptr);
 
     CHECK(note.getProperty(ValueTreeIdentifiers::OrnamentOffset) == juce::var(-1));
 
-    OrnamentFigure::setNodePosition(ornament, note.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 0, -100 }, nullptr);
+    OrnamentFigure::setNodePosition(ornament, note.getProperty(KitUI::CanvasIdentifiers::Id), { 0, -100 }, nullptr);
 
     CHECK(note.getProperty(ValueTreeIdentifiers::OrnamentOffset) == juce::var(1));
     CHECK(host.getProperty(ValueTreeIdentifiers::OrnamentOffset) == juce::var(0));
@@ -215,14 +215,14 @@ TEST_CASE("moving a node carries the nodes after it, so the arrows after it keep
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
     const juce::ValueTree host   = figure.getChild(1);
 
-    OrnamentFigure::setNodePosition(ornament, figure.getChild(0).getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 50, -100 }, nullptr);
+    OrnamentFigure::setNodePosition(ornament, figure.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id), { 50, -100 }, nullptr);
 
     const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(figure);
 
     REQUIRE(steps.size() == 2);
 
-    CHECK(host.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition)      == juce::var(150));
-    CHECK(host.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition)      == juce::var(-100));
+    CHECK(host.getProperty(KitUI::CanvasIdentifiers::XPosition)          == juce::var(150));
+    CHECK(host.getProperty(KitUI::CanvasIdentifiers::YPosition)          == juce::var(-100));
     CHECK(host.getProperty(ValueTreeIdentifiers::OrnamentOffset) == juce::var(0));
     CHECK(steps[0].durationWeight == 250);
     CHECK(steps[1].durationWeight == 500);
@@ -236,13 +236,13 @@ TEST_CASE("moving a node clears a typed duration on the arrow into it", "[orname
 
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
-    juce::ValueTree connection = figure.getChild(0).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);
+    juce::ValueTree connection = figure.getChild(0).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);
 
     connection.setProperty(ValueTreeIdentifiers::ArrowDuration, 300, nullptr);
 
     REQUIRE(OrnamentFigure::steps(figure)[0].durationWeight == 300);
 
-    OrnamentFigure::setNodePosition(ornament, figure.getChild(1).getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 150, 0 }, nullptr);
+    OrnamentFigure::setNodePosition(ornament, figure.getChild(1).getProperty(KitUI::CanvasIdentifiers::Id), { 150, 0 }, nullptr);
 
     CHECK(OrnamentFigure::steps(figure)[0].durationWeight == 375);
 }
@@ -259,14 +259,14 @@ TEST_CASE("moving a node in a figure whose chain loops back on itself moves each
     juce::ValueTree host = figure.getChild(1);
     juce::ValueTree loopBack { ValueTreeIdentifiers::NodeId };
 
-    const int noteId = note.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int noteId = note.getProperty(KitUI::CanvasIdentifiers::Id);
 
-    loopBack.setProperty(ArsNovaUI::CanvasIdentifiers::Id, noteId, nullptr);
+    loopBack.setProperty(KitUI::CanvasIdentifiers::Id, noteId, nullptr);
 
-    host.getOrCreateChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds, nullptr).addChild(loopBack, -1, nullptr);
+    host.getOrCreateChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds, nullptr).addChild(loopBack, -1, nullptr);
 
     OrnamentFigure::setNodePosition(ornament, noteId, { 50, 0 }, nullptr);
 
-    CHECK(note.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition) == juce::var(50));
-    CHECK(host.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition) == juce::var(150));
+    CHECK(note.getProperty(KitUI::CanvasIdentifiers::XPosition) == juce::var(50));
+    CHECK(host.getProperty(KitUI::CanvasIdentifiers::XPosition) == juce::var(150));
 }

@@ -29,15 +29,15 @@ export class EditorWorkspace : public juce::Component
 {
 public:
 
-    EditorWorkspace(SequenceTreeAudioProcessor& processor, ArsNovaUI::CustomLookAndFeel& lookAndFeel);
+    EditorWorkspace(SequenceTreeAudioProcessor& processor, KitUI::CustomLookAndFeel& lookAndFeel);
 
     void layout();
 
-    GraphDocument          graphDocument;
-    NodeCanvas             nodeCanvas;
-    NotePreviewGestures    notePreviewGestures;
-    NodeController         nodeController;
-    ArsNovaUI::DynamicPort port { nodeCanvas };
+    GraphDocument       graphDocument;
+    NodeCanvas          nodeCanvas;
+    NotePreviewGestures notePreviewGestures;
+    NodeController      nodeController;
+    KitUI::DynamicPort  port { nodeCanvas };
 
     TraversalMenu traversalMenu;
     NodeMenu      nodeMenu;
@@ -49,9 +49,9 @@ public:
 
     int menuWidth = 0;
 
-    const int minimumMenuWidth = juce::roundToInt(ArsNovaUI::Theme::barHeight * (MenuArea::menuBarWidthRatio + MenuArea::resizerWidthRatio));
+    const int minimumMenuWidth = juce::roundToInt(KitUI::Theme::barHeight * (MenuArea::menuBarWidthRatio + MenuArea::resizerWidthRatio));
 
 private:
 
-    static constexpr int barCanvasGap = ArsNovaUI::Theme::windowGutter;
+    static constexpr int barCanvasGap = KitUI::Theme::windowGutter;
 };

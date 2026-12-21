@@ -19,32 +19,32 @@ RuleTreePanel::RuleTreePanel(TraversalRuleState& traversalRuleState, juce::UndoM
 
 void RuleTreePanel::paint(juce::Graphics& graphics)
 {
-    const int separatorX       = ArsNovaUI::RowList::rowInset / 2;
-    const int separatorWidth   = getWidth() - ArsNovaUI::RowList::rowInset;
+    const int separatorX       = KitUI::RowList::rowInset / 2;
+    const int separatorWidth   = getWidth() - KitUI::RowList::rowInset;
     const int filterSeparatorY = filterEditor.getY() - separatorHeight;
 
-    graphics.setColour(ArsNovaUI::CustomLookAndFeel::get(*this).borderColour);
+    graphics.setColour(KitUI::CustomLookAndFeel::get(*this).borderColour);
     graphics.fillRect(separatorX, filterSeparatorY, separatorWidth, separatorHeight);
 }
 
 void RuleTreePanel::resized()
 {
     auto bounds    = getLocalBounds();
-    auto header    = bounds.removeFromTop(ArsNovaUI::Theme::barHeight).reduced(headerInset);
-    auto filterRow = bounds.removeFromBottom(ArsNovaUI::RowList::rowHeight);
+    auto header    = bounds.removeFromTop(KitUI::Theme::barHeight).reduced(headerInset);
+    auto filterRow = bounds.removeFromBottom(KitUI::RowList::rowHeight);
 
     const int buttonSize   = header.getHeight();
-    const int filterIndent = ArsNovaUI::RowList::rowInset + ArsNovaUI::RowList::leadingWidth;
+    const int filterIndent = KitUI::RowList::rowInset + KitUI::RowList::leadingWidth;
 
     moreButton.setBounds(header.removeFromRight(buttonSize));
 
-    header.removeFromRight(ArsNovaUI::Theme::buttonGap);
+    header.removeFromRight(KitUI::Theme::buttonGap);
 
     addButton.setBounds(header.removeFromRight(buttonSize));
 
     bounds.removeFromBottom(separatorHeight);
 
-    filterEditor.setBounds(filterRow.withTrimmedLeft(filterIndent).withTrimmedRight(ArsNovaUI::RowList::rowInset));
+    filterEditor.setBounds(filterRow.withTrimmedLeft(filterIndent).withTrimmedRight(KitUI::RowList::rowInset));
     viewport    .setBounds(bounds);
 
     treeView.minimumHeight = viewport.getMaximumVisibleHeight();
@@ -58,18 +58,18 @@ void RuleTreePanel::resized()
 
 void RuleTreePanel::lookAndFeelChanged()
 {
-    const ArsNovaUI::Theme& theme = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
     filterEditor.setColour(juce::TextEditor::textColourId, theme.softTextColour);
     filterEditor.applyColourToAllText(theme.softTextColour);
-    filterEditor.applyFontToAllText(theme.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::RowList::rowFontHeight));
+    filterEditor.applyFontToAllText(theme.font(KitUI::Theme::FontStyle::Regular, KitUI::RowList::rowFontHeight));
     filterEditor.setTextToShowWhenEmpty("Filter", theme.mutedTextColour);
 }
 
 void RuleTreePanel::configureHeaderControls()
 {
-    addButton .icon = &ArsNovaUI::IconLibrary::get().add;
-    moreButton.icon = &ArsNovaUI::IconLibrary::get().more;
+    addButton .icon = &KitUI::IconLibrary::get().add;
+    moreButton.icon = &KitUI::IconLibrary::get().more;
 
     addButton .onClick = [this] { treeView.onRuleAdded(treeView.folderForNewItem()); };
     moreButton.onClick = [this] { showMoreMenu(); };
@@ -94,15 +94,15 @@ void RuleTreePanel::configureHeaderControls()
 
 void RuleTreePanel::showMoreMenu()
 {
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
-    menu.addItem("new rule", ArsNovaUI::ContextMenu::ItemKind::Action, [this] { treeView.onRuleAdded(treeView.folderForNewItem()); });
-    menu.addItem("new folder", ArsNovaUI::ContextMenu::ItemKind::Action, [this] { treeView.addFolder(treeView.folderForNewItem()); });
+    menu.addItem("new rule", KitUI::ContextMenu::ItemKind::Action, [this] { treeView.onRuleAdded(treeView.folderForNewItem()); });
+    menu.addItem("new folder", KitUI::ContextMenu::ItemKind::Action, [this] { treeView.addFolder(treeView.folderForNewItem()); });
 
     menu.addSeparator();
 
-    menu.addItem("expand all folders", ArsNovaUI::ContextMenu::ItemKind::Action, [this] { treeView.showFolders(RuleTreeView::FolderDisplay::Expanded); });
-    menu.addItem("collapse all folders", ArsNovaUI::ContextMenu::ItemKind::Action, [this] { treeView.showFolders(RuleTreeView::FolderDisplay::Collapsed); });
+    menu.addItem("expand all folders", KitUI::ContextMenu::ItemKind::Action, [this] { treeView.showFolders(RuleTreeView::FolderDisplay::Expanded); });
+    menu.addItem("collapse all folders", KitUI::ContextMenu::ItemKind::Action, [this] { treeView.showFolders(RuleTreeView::FolderDisplay::Collapsed); });
 
     menu.show(moreButton);
 }

@@ -40,7 +40,7 @@ public:
 
     FigureDocument           document;
     OrnamentCanvas           canvas;
-    ArsNovaUI::DynamicPort   port;
+    KitUI::DynamicPort       port;
     OrnamentFigureController controller;
 
     juce::ValueTree ornament;
@@ -67,5 +67,5 @@ private:
     OrnamentToolBar&    toolBar;
 
     OrnamentSymbolEditor   symbolEditor;
-    ArsNovaUI::ValueEditor nameEditor;
+    KitUI::ValueEditor nameEditor;
 };

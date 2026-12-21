@@ -6,7 +6,7 @@ import SequenceTree.Processor;
 import std;
 
 Titlebar::Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures)
-    : ArsNovaUI::Bar     (nodeCanvas, Orientation::Horizontal, 0.0f),
+    : KitUI::Bar         (nodeCanvas, Orientation::Horizontal, 0.0f),
       patchControls      (processor, processor.document.patch, processor.document.patchFolder),
       processor          (processor),
       nodeCanvas         (nodeCanvas),
@@ -18,10 +18,10 @@ Titlebar::Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas
       displaySelector    (undoManager),
       countField         (undoManager)
 {
-    buttonPane.look      = ArsNovaUI::ButtonPane::Look::Flat;
-    undoRedoPane.look    = ArsNovaUI::ButtonPane::Look::Flat;
-    quaverPane.look      = ArsNovaUI::ButtonPane::Look::Flat;
-    displaySelector.look = ArsNovaUI::ItemSelector::Look::Flat;
+    buttonPane.look      = KitUI::ButtonPane::Look::Flat;
+    undoRedoPane.look    = KitUI::ButtonPane::Look::Flat;
+    quaverPane.look      = KitUI::ButtonPane::Look::Flat;
+    displaySelector.look = KitUI::ItemSelector::Look::Flat;
 
     addAndMakeVisible(transportControls);
     addAndMakeVisible(quaverPane);
@@ -55,9 +55,9 @@ Titlebar::~Titlebar()
 
 void Titlebar::resized()
 {
-    const float textHeight = ArsNovaUI::Theme::textHeight;
+    const float textHeight = KitUI::Theme::textHeight;
 
-    const ArsNovaUI::Bar::Layout layout = makeLayout();
+    const KitUI::Bar::Layout layout = makeLayout();
 
     displaySelector.labelEditor.setFontHeight(textHeight);
 
@@ -75,60 +75,60 @@ void Titlebar::applyPlaybackState(bool shouldPlay)
 
 int Titlebar::narrowestWidth()
 {
-    const ArsNovaUI::Bar::Layout layout = makeLayout();
+    const KitUI::Bar::Layout layout = makeLayout();
 
     return layoutWidth(layout);
 }
 
-ArsNovaUI::Bar::Layout Titlebar::makeLayout()
+KitUI::Bar::Layout Titlebar::makeLayout()
 {
     const int height          = getContentBounds().getHeight();
     const int transportWidth  = transportControls.idealWidth(height);
     const int quaverWidth     = quaverPane.idealWidth(height);
     const int patchWidth      = patchControls.idealWidth(height);
     const int undoRedoWidth   = undoRedoPane.idealWidth(height);
-    const int patchInset      = juce::roundToInt(height * ArsNovaUI::Theme::contentInsetRatio);
+    const int patchInset      = juce::roundToInt(height * KitUI::Theme::contentInsetRatio);
     const int undoRedoInset   = juce::roundToInt(height * undoRedoPane.insetRatio);
     const int saveToUndoSpace = -(patchInset + undoRedoInset);
 
-    const ArsNovaUI::Bar::Group transportGroup { { &transportControls, transportWidth }, { &quaverPane, quaverWidth, unrelatedItemSpace } };
-    const ArsNovaUI::Bar::Group patchGroup     { { &patchControls, patchWidth, saveToUndoSpace }, { &undoRedoPane, undoRedoWidth } };
-    const ArsNovaUI::Bar::Group createGroup    { { &buttonPane, buttonPane.idealWidth(height) } };
-    const ArsNovaUI::Bar::Group viewGroup      { { &displaySelector, displaySelectorWidth } };
+    const KitUI::Bar::Group transportGroup { { &transportControls, transportWidth }, { &quaverPane, quaverWidth, unrelatedItemSpace } };
+    const KitUI::Bar::Group patchGroup         { { &patchControls, patchWidth, saveToUndoSpace }, { &undoRedoPane, undoRedoWidth } };
+    const KitUI::Bar::Group createGroup        { { &buttonPane, buttonPane.idealWidth(height) } };
+    const KitUI::Bar::Group viewGroup          { { &displaySelector, displaySelectorWidth } };
 
     return { { transportGroup, patchGroup }, { createGroup, viewGroup } };
 }
 
 void Titlebar::configureModePane()
 {
-    buttonPane.selection = ArsNovaUI::ButtonPane::Selection::ExclusiveOrNone;
+    buttonPane.selection = KitUI::ButtonPane::Selection::ExclusiveOrNone;
 
-    buttonPane.onSelectionChanged = [this](const ArsNovaUI::IconButton* selected) {
+    buttonPane.onSelectionChanged = [this](const KitUI::IconButton* selected) {
         nodeController.arrowGestures.setArrowMode(selected == nullptr);
     };
 
-    ArsNovaUI::IconButton& nodeButton = buttonPane.addButton(ArsNovaUI::IconLibrary::get().circle, "Node",
+    KitUI::IconButton& nodeButton = buttonPane.addButton(KitUI::IconLibrary::get().circle, "Node",
         [this]() { graphDocument.creationMode = NodeCreationMode::Node; });
 
-    ArsNovaUI::IconButton& modulatorButton = buttonPane.addButton(ArsNovaUI::IconLibrary::get().roundedSquare, "Modulator",
+    KitUI::IconButton& modulatorButton = buttonPane.addButton(KitUI::IconLibrary::get().roundedSquare, "Modulator",
         [this]() { graphDocument.creationMode = NodeCreationMode::Modulator; });
 
-    ArsNovaUI::IconButton& flagButton = buttonPane.addButton(ArsNovaUI::IconLibrary::get().triangle, "Flag",
+    KitUI::IconButton& flagButton = buttonPane.addButton(KitUI::IconLibrary::get().triangle, "Flag",
         [this]() { graphDocument.creationMode = NodeCreationMode::TraversalFlag; });
 
-    nodeButton.state.look      = ArsNovaUI::ButtonState::Look::Raised;
-    modulatorButton.state.look = ArsNovaUI::ButtonState::Look::Raised;
-    flagButton.state.look      = ArsNovaUI::ButtonState::Look::Raised;
+    nodeButton.state.look      = KitUI::ButtonState::Look::Raised;
+    modulatorButton.state.look = KitUI::ButtonState::Look::Raised;
+    flagButton.state.look      = KitUI::ButtonState::Look::Raised;
 
     buttonPane.setSelectedButton(&nodeButton);
 }
 
 void Titlebar::configureUndoRedoPane()
 {
-    undoButton = &undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().undo, "Undo",
+    undoButton = &undoRedoPane.addButton(KitUI::IconLibrary::get().undo, "Undo",
         [this]() { undoManager.undo(); });
 
-    redoButton = &undoRedoPane.addButton(ArsNovaUI::IconLibrary::get().redo, "Redo",
+    redoButton = &undoRedoPane.addButton(KitUI::IconLibrary::get().redo, "Redo",
         [this]() { undoManager.redo(); });
 
     undoManager.addChangeListener(this);
@@ -138,12 +138,12 @@ void Titlebar::configureUndoRedoPane()
 
 void Titlebar::configureQuaverPane()
 {
-    auto countFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit);
+    auto countFormat = std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit);
 
-    quaverTool = &quaverPane.addButton(ArsNovaUI::IconLibrary::get().quaver, "Note",
+    quaverTool = &quaverPane.addButton(KitUI::IconLibrary::get().quaver, "Note",
         [this]() { nodeCanvas.toggleTool(NodeCanvas::CanvasTool::NotePreview); });
 
-    quaverTool->state.look   = ArsNovaUI::ButtonState::Look::Raised;
+    quaverTool->state.look   = KitUI::ButtonState::Look::Raised;
     quaverTool->onRightClick = [this]() { showQuaverMenu(); };
 
     countFormat->suffix = "x";
@@ -169,7 +169,7 @@ void Titlebar::configureDisplaySelector()
     };
 
     displaySelector.labelEditor.autoFitText = false;
-    displaySelector.leadingIcon             = &ArsNovaUI::IconLibrary::get().eye;
+    displaySelector.leadingIcon             = &KitUI::IconLibrary::get().eye;
 
     addDisplayMode(1, "pitch",       Node::DisplayMode::Pitch);
     addDisplayMode(2, "velocity",    Node::DisplayMode::Velocity);
@@ -190,11 +190,11 @@ void Titlebar::resetTraversals()
 
 void Titlebar::showQuaverMenu()
 {
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
-    menu.addItem("repeat", ArsNovaUI::ContextMenu::ItemKind::Toggle, [this]() { notePreviewGestures.toggleRepeat(); }, true, notePreviewGestures.repeat);
+    menu.addItem("repeat", KitUI::ContextMenu::ItemKind::Toggle, [this]() { notePreviewGestures.toggleRepeat(); }, true, notePreviewGestures.repeat);
     menu.addSeparator();
-    menu.addComponent(countField, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
+    menu.addComponent(countField, KitUI::Theme::menuContentWidth, KitUI::Theme::popupMenuItemHeight);
     menu.show(*quaverTool);
 }
 

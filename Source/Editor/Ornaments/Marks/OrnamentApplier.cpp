@@ -62,7 +62,7 @@ void OrnamentApplier::switchTool(juce::Component& canvas, ToolSwitch toolSwitch)
 void OrnamentApplier::respondToMarkClick(const juce::MouseEvent& event, OrnamentMarkView& markView)
 {
     juce::ValueTree        ornamentedNode = markView.nodeValueTree;
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     if (! event.mods.isRightButtonDown()) {
         return;
@@ -78,7 +78,7 @@ void OrnamentApplier::respondToMarkClick(const juce::MouseEvent& event, Ornament
         return;
     }
 
-    menu.addItem("delete ornament", ArsNovaUI::ContextMenu::ItemKind::Action, [this, ornamentedNode]() mutable {
+    menu.addItem("delete ornament", KitUI::ContextMenu::ItemKind::Action, [this, ornamentedNode]() mutable {
         NodeProperties properties(ornamentedNode);
 
         undoManager.beginNewTransaction();

@@ -36,9 +36,9 @@ void RootNode::paint(juce::Graphics& graphics)
 
     const auto circleBounds = getLocalBounds().toFloat().withTrimmedLeft(rectangleWidth);
 
-    const ArsNovaUI::NodeVisual visual = getNodeVisual(circleBounds);
+    const KitUI::NodeVisual visual = getNodeVisual(circleBounds);
 
-    ArsNovaUI::CustomLookAndFeel::get(*this).drawCircleNode(graphics, visual);
+    KitUI::CustomLookAndFeel::get(*this).drawCircleNode(graphics, visual);
 }
 
 void RootNode::resized()
@@ -76,7 +76,7 @@ juce::Point<int> RootNode::getNodeCentre() const
 
 juce::Rectangle<int> RootNode::getBoundsAt(juce::Point<int> position) const
 {
-    const int radius = ArsNovaUI::Theme::nodeRadius;
+    const int radius = KitUI::Theme::nodeRadius;
 
     return { position.x - radius - loopLimitRectangleWidth, position.y - radius, radius * 2 + loopLimitRectangleWidth, radius * 2 };
 }
@@ -88,7 +88,7 @@ float RootNode::getBodyExtent(juce::Point<float> approachDirection) const
     const float rectangleWidth = static_cast<float>(loopLimitRectangleWidth);
 
     const juce::Rectangle<float> circleArea = getLocalBounds().toFloat().withTrimmedLeft(rectangleWidth);
-    const juce::Rectangle<float> circle     = ArsNovaUI::CustomLookAndFeel::getNodeCircleBounds(circleArea);
+    const juce::Rectangle<float> circle     = KitUI::CustomLookAndFeel::getNodeCircleBounds(circleArea);
 
     const juce::Point<float> centre   = (getNodeCentre() - getPosition()).toFloat();
     const juce::Point<float> toCircle = circle.getCentre() - centre;

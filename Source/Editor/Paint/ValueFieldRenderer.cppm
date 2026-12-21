@@ -19,7 +19,7 @@ class ValueFieldRenderer
 {
 public:
 
-    ValueFieldRenderer(const ArsNovaUI::NodeManager& nodes, const GraphState& graphState);
+    ValueFieldRenderer(const KitUI::NodeManager& nodes, const GraphState& graphState);
 
     void rebuild(const juce::Identifier& valueId, juce::Colour brushColour);
 
@@ -50,8 +50,8 @@ private:
     static constexpr float colourBoost     = 1.6f;
     static constexpr float maximumWhiteMix = 0.4f;
 
-    const ArsNovaUI::NodeManager& nodes;
-    const GraphState&             graphState;
+    const KitUI::NodeManager& nodes;
+    const GraphState&         graphState;
 
     std::vector<float> fieldWeightedSum;
     std::vector<float> fieldTotalWeight;

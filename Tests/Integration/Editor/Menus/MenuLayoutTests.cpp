@@ -3,13 +3,13 @@ import "Support/Catch2.h";
 
 TEST_CASE("a context menu hosted inside its window is a child of the top-level component, so its text editors can take key presses", "[editor][menu]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     juce::Component topLevel;
 
     juce::TextButton target;
 
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     topLevel.setLookAndFeel(&lookAndFeel);
     topLevel.setSize(400, 300);
@@ -19,8 +19,8 @@ TEST_CASE("a context menu hosted inside its window is a child of the top-level c
 
     const int childrenBefore = topLevel.getNumChildComponents();
 
-    menu.hosting = ArsNovaUI::ContextMenu::Hosting::InsideWindow;
-    menu.addItem("repeat", ArsNovaUI::ContextMenu::ItemKind::Toggle, []() {});
+    menu.hosting = KitUI::ContextMenu::Hosting::InsideWindow;
+    menu.addItem("repeat", KitUI::ContextMenu::ItemKind::Toggle, []() {});
     menu.show(target);
 
     CHECK(topLevel.getNumChildComponents() == childrenBefore + 1);
@@ -43,8 +43,8 @@ TEST_CASE("a menu hosted inside the window is parented to the outermost zoomed c
 
     content.setTransform(juce::AffineTransform::scale(2.0f));
 
-    CHECK(ArsNovaUI::ContextMenu::insideHost(button) == &content);
-    CHECK(ArsNovaUI::ContextMenu::insideHost(content) == &window);
+    CHECK(KitUI::ContextMenu::insideHost(button) == &content);
+    CHECK(KitUI::ContextMenu::insideHost(content) == &window);
 }
 
 static juce::PopupMenu::CustomComponent* findCustomItem(juce::Component& parent, int& skip)
@@ -69,13 +69,13 @@ static juce::PopupMenu::CustomComponent* findCustomItem(juce::Component& parent,
 
 TEST_CASE("clicking a live toggle runs its action and leaves the menu open, with the toggle filling its row like an ordinary item", "[editor][menu]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     juce::Component topLevel;
 
     juce::TextButton target;
 
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     int chosen = 0;
 
@@ -85,7 +85,7 @@ TEST_CASE("clicking a live toggle runs its action and leaves the menu open, with
 
     target.setBounds(10, 250, 40, 20);
 
-    menu.hosting = ArsNovaUI::ContextMenu::Hosting::InsideWindow;
+    menu.hosting = KitUI::ContextMenu::Hosting::InsideWindow;
     menu.addLiveToggle("pitch",    [&chosen]() { chosen = 1; }, [&chosen]() { return chosen == 1; });
     menu.addLiveToggle("duration", [&chosen]() { chosen = 2; }, [&chosen]() { return chosen == 2; });
     menu.show(target);

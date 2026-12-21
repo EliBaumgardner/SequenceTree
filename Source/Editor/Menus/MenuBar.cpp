@@ -8,11 +8,11 @@ import std;
 import :MenuBar;
 
 void MenuBar::configureIcons() {
-    treeIcon.icon      = &ArsNovaUI::IconLibrary::get().fork;
-    settingsIcon.icon  = &ArsNovaUI::IconLibrary::get().settings;
-    nodeIcon.icon      = &ArsNovaUI::IconLibrary::get().ringDot;
-    traversalIcon.icon = &ArsNovaUI::IconLibrary::get().route;
-    terminalIcon.icon  = &ArsNovaUI::IconLibrary::get().terminal;
+    treeIcon.icon      = &KitUI::IconLibrary::get().fork;
+    settingsIcon.icon  = &KitUI::IconLibrary::get().settings;
+    nodeIcon.icon      = &KitUI::IconLibrary::get().ringDot;
+    traversalIcon.icon = &KitUI::IconLibrary::get().route;
+    terminalIcon.icon  = &KitUI::IconLibrary::get().terminal;
 
     treeIcon     .setTooltip("Tree");
     settingsIcon .setTooltip("Settings");
@@ -24,7 +24,7 @@ void MenuBar::configureIcons() {
 }
 
 MenuBar::MenuBar(NodeCanvas& nodeCanvas)
-    : ArsNovaUI::Bar(nodeCanvas, Orientation::Vertical, iconInsetRatio)
+    : KitUI::Bar(nodeCanvas, Orientation::Vertical, iconInsetRatio)
 {
     configureIcons();
 
@@ -38,18 +38,18 @@ MenuBar::MenuBar(NodeCanvas& nodeCanvas)
 
 void MenuBar::paintOverBar(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     graphics.setColour(lookAndFeel.accentColour);
 
-    for (const ArsNovaUI::IconButton* icon : { &nodeIcon, &traversalIcon, &terminalIcon }) {
+    for (const KitUI::IconButton* icon : { &nodeIcon, &traversalIcon, &terminalIcon }) {
         if (icon->state.isSelected) {
             const auto iconBounds = icon->getBounds().toFloat();
 
             const float markerInset  = iconBounds.getHeight() * markerInsetRatio;
-            const float markerRadius = ArsNovaUI::Theme::selectedMarkerWidth * 0.5f;
+            const float markerRadius = KitUI::Theme::selectedMarkerWidth * 0.5f;
 
-            const auto marker = juce::Rectangle<float>(0.0f, iconBounds.getY(), ArsNovaUI::Theme::selectedMarkerWidth, iconBounds.getHeight())
+            const auto marker = juce::Rectangle<float>(0.0f, iconBounds.getY(), KitUI::Theme::selectedMarkerWidth, iconBounds.getHeight())
                                     .reduced(0.0f, markerInset);
 
             graphics.fillRoundedRectangle(marker, markerRadius);
@@ -62,10 +62,10 @@ void MenuBar::resized()
     const auto bounds = getContentBounds();
 
     const int iconWidth      = bounds.getWidth();
-    const int iconHeight     = juce::roundToInt(iconWidth * ArsNovaUI::Theme::buttonAspectRatio);
-    const int iconGap        = juce::roundToInt(iconWidth * ArsNovaUI::Theme::iconGapRatio);
+    const int iconHeight     = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
+    const int iconGap        = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
     const int groupGap       = juce::roundToInt(iconWidth * groupGapRatio);
-    const int titlebarInset  = juce::roundToInt(MenuArea::stripHeight * ArsNovaUI::Theme::contentInsetRatio);
+    const int titlebarInset  = juce::roundToInt(MenuArea::stripHeight * KitUI::Theme::contentInsetRatio);
     const int titlebarButton = MenuArea::stripHeight - titlebarInset * 2;
 
     int iconY = bounds.getY();

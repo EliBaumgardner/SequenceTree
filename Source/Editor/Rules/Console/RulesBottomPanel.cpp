@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotPublisher& publisher, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, ArsNovaUI::TerminalSession& terminalSession)
+RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotPublisher& publisher, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession)
     : terminalPane      (workspace, terminalSession),
       drawer            ({ { "Console", &consolePane }, { "Errors", &errorLogPane }, { "Terminal", &terminalPane } }),
       traversalRuleState(ruleState),
@@ -68,7 +68,7 @@ void RulesBottomPanel::showCompileResult(int ruleId, const juce::String& ruleNam
     const juce::String failedText = "'" + ruleName + "' does not compile (errors: " + juce::String(errorCount) + ")";
 
     if (errorCount > 0 && errorCount != compileErrorCount) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Error, "build", failedText });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Error, "build", failedText });
     }
 
     compileErrorCount = errorCount;
@@ -78,7 +78,7 @@ void RulesBottomPanel::showCompileResult(int ruleId, const juce::String& ruleNam
     refreshStatus();
 }
 
-void RulesBottomPanel::showStatus(const juce::String& text, ArsNovaUI::BottomDrawer::StatusTone tone)
+void RulesBottomPanel::showStatus(const juce::String& text, KitUI::BottomDrawer::StatusTone tone)
 {
     compileStatus = text;
     compileTone   = tone;
@@ -92,11 +92,11 @@ void RulesBottomPanel::drainBridge()
     const bool faultsDropped  = bridge.faults.overflowed.exchange(false);
 
     if (consoleDropped) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Warning, "console", "some lines were dropped because the console fell behind" });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Warning, "console", "some lines were dropped because the console fell behind" });
     }
 
     if (faultsDropped) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Warning, "fault", "some faults were dropped because the Errors pane fell behind" });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Warning, "fault", "some faults were dropped because the Errors pane fell behind" });
     }
 
     reportPlayback();
@@ -122,7 +122,7 @@ void RulesBottomPanel::drainBridge()
         exportPending = true;
     }
 
-    if (consoleCount > 0 && (drawer.state == ArsNovaUI::BottomDrawer::State::Collapsed || drawer.activeTab != consoleTab)) {
+    if (consoleCount > 0 && (drawer.state == KitUI::BottomDrawer::State::Collapsed || drawer.activeTab != consoleTab)) {
         drawer.tabs[consoleTab].hasActivity = true;
 
         drawer.repaint();
@@ -131,7 +131,7 @@ void RulesBottomPanel::drainBridge()
 
 void RulesBottomPanel::exportReports()
 {
-    const ArsNovaUI::LogConsoleView& log = consolePane.log;
+    const KitUI::LogConsoleView& log = consolePane.log;
 
     const juce::var diagnostics = errorLogPane.problemReport(workspaceSync);
 
@@ -141,7 +141,7 @@ void RulesBottomPanel::exportReports()
     juce::StringArray consoleLines;
 
     for (int entryIndex = firstEntry; entryIndex < entryCount; ++entryIndex) {
-        const ArsNovaUI::LogConsoleView::Entry& entry = log.entries[static_cast<std::size_t>(entryIndex)];
+        const KitUI::LogConsoleView::Entry& entry = log.entries[static_cast<std::size_t>(entryIndex)];
 
         consoleLines.add("[" + entry.category + "] " + entry.text);
     }
@@ -154,7 +154,7 @@ void RulesBottomPanel::exportReports()
 
 void RulesBottomPanel::timerCallback()
 {
-    const bool consoleOpen = drawer.state == ArsNovaUI::BottomDrawer::State::Expanded && drawer.activeTab == consoleTab;
+    const bool consoleOpen = drawer.state == KitUI::BottomDrawer::State::Expanded && drawer.activeTab == consoleTab;
     const bool following   = isShowing() && consoleOpen && consolePane.showRuntime;
 
     const juce::uint32 now = juce::Time::getMillisecondCounter();
@@ -179,7 +179,7 @@ void RulesBottomPanel::configureCallbacks()
     drawer.onTabShown = [this](int tabIndex) {
         const int tabCount = static_cast<int>(drawer.tabs.size());
 
-        const bool shellRunning = terminalPane.session.status == ArsNovaUI::TerminalSession::Status::Running;
+        const bool shellRunning = terminalPane.session.status == KitUI::TerminalSession::Status::Running;
 
         drawer.tabs[terminalTab].hasActivity = shellRunning && tabIndex != terminalTab;
 
@@ -199,7 +199,7 @@ void RulesBottomPanel::configureCallbacks()
     };
 
     drawer.onStatusClicked = [this] {
-        if (drawer.statusTone == ArsNovaUI::BottomDrawer::StatusTone::Error) {
+        if (drawer.statusTone == KitUI::BottomDrawer::StatusTone::Error) {
             drawer.showTab(errorsTab);
 
             return;
@@ -212,7 +212,7 @@ void RulesBottomPanel::configureCallbacks()
 void RulesBottomPanel::wireWorkspace()
 {
     workspaceSync.onExternalChange = [this](const juce::String& message) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Info, "sync", message });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Info, "sync", message });
 
         exportPending = true;
     };
@@ -220,7 +220,7 @@ void RulesBottomPanel::wireWorkspace()
     workspaceSync.onDirectoryChanged = [this] { terminalPane.showStatus(); };
 
     terminalPane.onShellActivityChanged = [this](bool running) {
-        const bool terminalHidden = drawer.state == ArsNovaUI::BottomDrawer::State::Collapsed || drawer.activeTab != terminalTab;
+        const bool terminalHidden = drawer.state == KitUI::BottomDrawer::State::Collapsed || drawer.activeTab != terminalTab;
 
         drawer.tabs[terminalTab].hasActivity = running && terminalHidden;
 
@@ -258,7 +258,7 @@ void RulesBottomPanel::showFault(const BridgeCommands::RuntimeFaultCommand& comm
     const std::size_t addedIndex = static_cast<std::size_t>(faultIndex);
 
     if (errorLogPane.faults[addedIndex].repeatCount == 1) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Error, "fault", text, faultIndex });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Error, "fault", text, faultIndex });
     }
 }
 
@@ -296,23 +296,23 @@ void RulesBottomPanel::reportPlayback()
     const bool flagStartsRushed = bridge.consoleFlagStartsRushed.exchange(false);
 
     if (playingNow && ! wasPlaying) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Info, "playback", "started" });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Info, "playback", "started" });
     }
 
     if (! playingNow && wasPlaying) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Info, "playback", "stopped" });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Info, "playback", "stopped" });
     }
 
     if (notesDropped) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Warning, "playback", "too many notes at once: some were left out of the host's MIDI buffer" });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Warning, "playback", "too many notes at once: some were left out of the host's MIDI buffer" });
     }
 
     if (eventsDeferred) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Warning, "playback", "playback fell behind: some notes started a moment late" });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Warning, "playback", "playback fell behind: some notes started a moment late" });
     }
 
     if (flagStartsRushed) {
-        consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Warning, "playback", "too many delayed traversal starts: a flag started its traversal at once" });
+        consolePane.addReport({ KitUI::LogConsoleView::Severity::Warning, "playback", "too many delayed traversal starts: a flag started its traversal at once" });
     }
 
     wasPlaying = playingNow;
@@ -326,7 +326,7 @@ void RulesBottomPanel::scriptPublished(int ruleId, const ScriptProgram& script)
 
     errorLogPane.clearStaleFaults(script.generation);
 
-    consolePane.addReport({ ArsNovaUI::LogConsoleView::Severity::Success, "build", text });
+    consolePane.addReport({ KitUI::LogConsoleView::Severity::Success, "build", text });
 
     refreshStatus();
 }
@@ -337,16 +337,16 @@ void RulesBottomPanel::refreshStatus()
 
     juce::String text = compileStatus;
 
-    ArsNovaUI::BottomDrawer::StatusTone tone = compileTone;
+    KitUI::BottomDrawer::StatusTone tone = compileTone;
 
     if (compileErrorCount == 0 && faultCount == 1) {
         text = "1 runtime fault";
-        tone = ArsNovaUI::BottomDrawer::StatusTone::Error;
+        tone = KitUI::BottomDrawer::StatusTone::Error;
     }
 
     if (compileErrorCount == 0 && faultCount > 1) {
         text = juce::String(faultCount) + " runtime faults";
-        tone = ArsNovaUI::BottomDrawer::StatusTone::Error;
+        tone = KitUI::BottomDrawer::StatusTone::Error;
     }
 
     drawer.tabs[errorsTab].badgeCount = compileErrorCount + faultCount;
@@ -359,7 +359,7 @@ void RulesBottomPanel::refreshStatus()
 
 juce::String RulesBottomPanel::ruleName(int ruleId) const
 {
-    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ruleId);
+    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
 
     const RuleProperties properties(rule);
 

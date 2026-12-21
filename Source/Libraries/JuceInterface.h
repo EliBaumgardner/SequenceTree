@@ -7,69 +7,69 @@ export import "Libraries/JuceProcessor.h";
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 
-#include <ArsNovaUI/Bars/Bar.h>
-#include <ArsNovaUI/Bars/BottomDrawer.h>
-#include <ArsNovaUI/Bars/PathBar.h>
-#include <ArsNovaUI/Bars/TabBar.h>
-#include <ArsNovaUI/Buttons/ButtonPane.h>
-#include <ArsNovaUI/Buttons/IconButton.h>
-#include <ArsNovaUI/Buttons/ToggleSwitch.h>
-#include <ArsNovaUI/Buttons/ValueSlider.h>
-#include <ArsNovaUI/Canvas/ArrowAnimation.h>
-#include <ArsNovaUI/Canvas/ArrowGestures.h>
-#include <ArsNovaUI/Canvas/ArrowManager.h>
-#include <ArsNovaUI/Canvas/BoxSelectionGestures.h>
-#include <ArsNovaUI/Canvas/CanvasArrow.h>
-#include <ArsNovaUI/Canvas/CanvasController.h>
-#include <ArsNovaUI/Canvas/CanvasDocument.h>
-#include <ArsNovaUI/Canvas/CanvasHitTester.h>
-#include <ArsNovaUI/Canvas/CanvasNode.h>
-#include <ArsNovaUI/Canvas/CanvasTreeListener.h>
-#include <ArsNovaUI/Canvas/DynamicPort.h>
-#include <ArsNovaUI/Canvas/EditCanvas.h>
-#include <ArsNovaUI/Canvas/FrameClock.h>
-#include <ArsNovaUI/Canvas/GridMultiplier.h>
-#include <ArsNovaUI/Canvas/NodeGestures.h>
-#include <ArsNovaUI/Canvas/NodeManager.h>
-#include <ArsNovaUI/Canvas/PanZoom.h>
-#include <ArsNovaUI/Editors/CaptionLabel.h>
-#include <ArsNovaUI/Editors/FileLabel.h>
-#include <ArsNovaUI/Editors/FilePage.h>
-#include <ArsNovaUI/Editors/Formats/ValueFormat.h>
-#include <ArsNovaUI/Editors/LabeledEditor.h>
-#include <ArsNovaUI/Editors/LogConsoleView.h>
-#include <ArsNovaUI/Editors/ValueEditor.h>
-#include <ArsNovaUI/LabelPanel.h>
-#include <ArsNovaUI/Menus/ColourSelector.h>
-#include <ArsNovaUI/Menus/ContextMenu.h>
-#include <ArsNovaUI/Menus/Dialog.h>
-#include <ArsNovaUI/Menus/ItemSelector.h>
-#include <ArsNovaUI/Menus/MenuFieldRow.h>
-#include <ArsNovaUI/Menus/SettingsMenu.h>
-#include <ArsNovaUI/OwnedWindows.h>
-#include <ArsNovaUI/PanelResizer.h>
-#include <ArsNovaUI/PianoKeyboard.h>
-#include <ArsNovaUI/PopupWindow.h>
-#include <ArsNovaUI/RowList.h>
-#include <ArsNovaUI/ScaledView.h>
-#include <ArsNovaUI/Terminal/PtySession.h>
-#include <ArsNovaUI/Terminal/TerminalEmulator.h>
-#include <ArsNovaUI/Terminal/TerminalSession.h>
-#include <ArsNovaUI/Terminal/TerminalView.h>
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-#include <ArsNovaUI/Theme/CustomTextCaret.h>
-#include <ArsNovaUI/Theme/Icon.h>
-#include <ArsNovaUI/Theme/IconLibrary.h>
-#include <ArsNovaUI/Theme/Theme.h>
+#include <UI/Bars/Bar.h>
+#include <UI/Bars/BottomDrawer.h>
+#include <UI/Bars/PathBar.h>
+#include <UI/Bars/TabBar.h>
+#include <UI/Buttons/ButtonPane.h>
+#include <UI/Buttons/IconButton.h>
+#include <UI/Buttons/ToggleSwitch.h>
+#include <UI/Buttons/ValueSlider.h>
+#include <UI/Canvas/ArrowAnimation.h>
+#include <UI/Canvas/ArrowGestures.h>
+#include <UI/Canvas/ArrowManager.h>
+#include <UI/Canvas/BoxSelectionGestures.h>
+#include <UI/Canvas/CanvasArrow.h>
+#include <UI/Canvas/CanvasController.h>
+#include <UI/Canvas/CanvasDocument.h>
+#include <UI/Canvas/CanvasHitTester.h>
+#include <UI/Canvas/CanvasNode.h>
+#include <UI/Canvas/CanvasTreeListener.h>
+#include <UI/Canvas/DynamicPort.h>
+#include <UI/Canvas/EditCanvas.h>
+#include <UI/Canvas/FrameClock.h>
+#include <UI/Canvas/GridMultiplier.h>
+#include <UI/Canvas/NodeGestures.h>
+#include <UI/Canvas/NodeManager.h>
+#include <UI/Canvas/PanZoom.h>
+#include <UI/Editors/CaptionLabel.h>
+#include <UI/Editors/FileLabel.h>
+#include <UI/Editors/FilePage.h>
+#include <UI/Editors/Formats/ValueFormat.h>
+#include <UI/Editors/LabeledEditor.h>
+#include <UI/Editors/LogConsoleView.h>
+#include <UI/Editors/ValueEditor.h>
+#include <UI/LabelPanel.h>
+#include <UI/Menus/ColourSelector.h>
+#include <UI/Menus/ContextMenu.h>
+#include <UI/Menus/Dialog.h>
+#include <UI/Menus/ItemSelector.h>
+#include <UI/Menus/MenuFieldRow.h>
+#include <UI/Menus/SettingsMenu.h>
+#include <UI/OwnedWindows.h>
+#include <UI/PanelResizer.h>
+#include <UI/PianoKeyboard.h>
+#include <UI/PopupWindow.h>
+#include <UI/RowList.h>
+#include <UI/ScaledView.h>
+#include <UI/Terminal/PtySession.h>
+#include <UI/Terminal/TerminalEmulator.h>
+#include <UI/Terminal/TerminalSession.h>
+#include <UI/Terminal/TerminalView.h>
+#include <UI/Theme/CustomLookAndFeel.h>
+#include <UI/Theme/CustomTextCaret.h>
+#include <UI/Theme/Icon.h>
+#include <UI/Theme/IconLibrary.h>
+#include <UI/Theme/Theme.h>
 
 /*
     JuceInterface is what the editor side of the program may use from its libraries: everything
     JuceProcessor gives the processor, which it imports and passes on, plus JUCE's interface
-    modules (gui_basics and gui_extra) and every ArsNovaUI header. The build compiles it once as a
+    modules (gui_basics and gui_extra) and every KitUI header. The build compiles it once as a
     header unit, and a file of the editor, the plugin or a test that opens a window takes it with
     `import "Libraries/JuceInterface.h";`, which carries JUCE's macros and constants as well as its
     declarations.
 
     The processor never imports this header, so a processor file that names a component or an
-    ArsNovaUI class fails to compile.
+    KitUI class fails to compile.
 */

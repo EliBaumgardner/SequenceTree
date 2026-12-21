@@ -13,7 +13,7 @@ import std;
     different roles in the graph.
 */
 
-export class Node : public ArsNovaUI::CanvasNode, public juce::SettableTooltipClient
+export class Node : public KitUI::CanvasNode, public juce::SettableTooltipClient
 {
 public:
 
@@ -44,7 +44,7 @@ public:
 
     juce::String getTooltip() override;
 
-    ArsNovaUI::NodeVisual getNodeVisual(juce::Rectangle<float> bounds) const;
+    KitUI::NodeVisual getNodeVisual(juce::Rectangle<float> bounds) const;
 
     static constexpr float pulseRatePerSecond          = 4.2f;
     static constexpr float nodeEditorWidthFactor       = 0.45f;
@@ -60,9 +60,9 @@ public:
 
     Node::DisplayMode mode = Node::DisplayMode::Pitch;
 
-    ArsNovaUI::ValueEditor countEditor;
-    ArsNovaUI::ValueEditor switchCountEditor;
-    ArsNovaUI::ValueEditor subLoopLimitEditor;
+    KitUI::ValueEditor countEditor;
+    KitUI::ValueEditor switchCountEditor;
+    KitUI::ValueEditor subLoopLimitEditor;
 
     juce::Rectangle<int> incrementUpBounds;
     juce::Rectangle<int> incrementDownBounds;
@@ -83,7 +83,7 @@ public:
 
     float                  pulsePhase        = 1.0f;
     double                 lastPulseFrameSec = 0.0;
-    ArsNovaUI::FrameClock::Subscription pulseFrames;
+    KitUI::FrameClock::Subscription pulseFrames;
 
     int displayCurrentCount = 0;
     int displayCountLimit   = 1;

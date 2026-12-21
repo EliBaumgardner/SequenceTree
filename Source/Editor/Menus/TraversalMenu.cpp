@@ -42,14 +42,14 @@ TraversalMenu::~TraversalMenu()
 
 void TraversalMenu::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const int barHeight = ArsNovaUI::Theme::barHeight;
-    const int spacing   = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
+    const int barHeight = KitUI::Theme::barHeight;
+    const int spacing   = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
 
     if (! currentTraversalData.isValid()) {
         graphics.setColour(lookAndFeel.mutedTextColour);
-        graphics.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::textHeight));
+        graphics.setFont(lookAndFeel.font(KitUI::Theme::FontStyle::Regular, KitUI::Theme::textHeight));
         graphics.drawFittedText("Shift + click the canvas to create a node", getLocalBounds().reduced(spacing), juce::Justification::centred, 2);
 
         return;
@@ -61,14 +61,14 @@ void TraversalMenu::paint(juce::Graphics& graphics)
     const float dividerWidth = static_cast<float>(getWidth());
 
     graphics.setColour(lookAndFeel.borderColour);
-    graphics.fillRect(0.0f, dividerTop, dividerWidth, ArsNovaUI::Theme::borderThickness);
+    graphics.fillRect(0.0f, dividerTop, dividerWidth, KitUI::Theme::borderThickness);
 
-    for (const ArsNovaUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
+    for (const KitUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
         const juce::Rectangle<float> fieldBounds = field->getBounds().toFloat();
 
         const float rowDividerY = fieldBounds.getBottom() + spacing * 0.5f;
 
-        const juce::Rectangle<float> rowDivider = fieldBounds.withY(rowDividerY).withHeight(ArsNovaUI::Theme::borderThickness);
+        const juce::Rectangle<float> rowDivider = fieldBounds.withY(rowDividerY).withHeight(KitUI::Theme::borderThickness);
 
         graphics.fillRect(rowDivider);
     }
@@ -76,17 +76,17 @@ void TraversalMenu::paint(juce::Graphics& graphics)
 
 void TraversalMenu::resized()
 {
-    const float textHeight = ArsNovaUI::Theme::textHeight;
+    const float textHeight = KitUI::Theme::textHeight;
 
-    const juce::Font textFont = ArsNovaUI::CustomLookAndFeel::get(*this).font(ArsNovaUI::Theme::FontStyle::Regular, textHeight);
+    const juce::Font textFont = KitUI::CustomLookAndFeel::get(*this).font(KitUI::Theme::FontStyle::Regular, textHeight);
 
     const juce::String widestValue = juce::String(NodeInfo::maximumMidiPitch);
 
-    const int barHeight      = ArsNovaUI::Theme::barHeight;
-    const int spacing        = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
-    const int rowHeight      = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
+    const int barHeight      = KitUI::Theme::barHeight;
+    const int spacing        = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
+    const int rowHeight      = juce::roundToInt(barHeight * KitUI::Theme::menuRowHeightRatio);
 
-    const int valueWidth     = juce::GlyphArrangement::getStringWidthInt(textFont, widestValue) + juce::roundToInt(ArsNovaUI::Theme::fieldTextInset) * 2;
+    const int valueWidth     = juce::GlyphArrangement::getStringWidthInt(textFont, widestValue) + juce::roundToInt(KitUI::Theme::fieldTextInset) * 2;
     const int availableWidth = getWidth() - spacing * 2;
 
     int labelTextWidth = juce::GlyphArrangement::getStringWidthInt(textFont, colourLabel.getText());
@@ -94,14 +94,14 @@ void TraversalMenu::resized()
     auto bounds  = getLocalBounds();
     auto barArea = bounds.removeFromTop(barHeight);
 
-    for (ArsNovaUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
+    for (KitUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
         const int fieldLabelWidth = juce::GlyphArrangement::getStringWidthInt(textFont, field->label.getText());
 
         labelTextWidth = juce::jmax(labelTextWidth, fieldLabelWidth);
     }
 
     const int narrowestContent = labelTextWidth + valueWidth;
-    const int contentWidth     = juce::jlimit(narrowestContent, ArsNovaUI::Theme::menuContentWidth, availableWidth);
+    const int contentWidth     = juce::jlimit(narrowestContent, KitUI::Theme::menuContentWidth, availableWidth);
     const int labelWidth       = juce::jmax(labelTextWidth, contentWidth / 2);
 
     displayMenu.labelEditor.setFontHeight(textHeight);
@@ -114,7 +114,7 @@ void TraversalMenu::resized()
 
     bounds = bounds.reduced(spacing).withWidth(contentWidth);
 
-    for (ArsNovaUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
+    for (KitUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
         auto rowArea = bounds.removeFromTop(rowHeight);
 
         field->label.setFont(textFont);
@@ -174,9 +174,9 @@ void TraversalMenu::selectTraversal(int traversalId)
 
 int TraversalMenu::narrowestHeight() const
 {
-    const int barHeight     = ArsNovaUI::Theme::barHeight;
-    const int spacing       = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuSpacingRatio);
-    const int rowHeight     = juce::roundToInt(barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
+    const int barHeight     = KitUI::Theme::barHeight;
+    const int spacing       = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
+    const int rowHeight     = juce::roundToInt(barHeight * KitUI::Theme::menuRowHeightRatio);
 
     const int fieldRowCount = 4;
 
@@ -272,10 +272,10 @@ void TraversalMenu::wireControls()
 
 void TraversalMenu::configureFields()
 {
-    auto transposeFormat = std::make_unique<ArsNovaUI::NumberFormat>(TraversalInfo::Settings::minimumTranspose, TraversalInfo::Settings::maximumTranspose);
+    auto transposeFormat = std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumTranspose, TraversalInfo::Settings::maximumTranspose);
 
     displayMenu.labelEditor.autoFitText = false;
-    displayMenu.look                    = ArsNovaUI::ItemSelector::Look::Header;
+    displayMenu.look                    = KitUI::ItemSelector::Look::Header;
     transposeFormat->showsPositiveSign  = true;
 
     multiplierField.label.setText("Multiplier", juce::dontSendNotification);
@@ -284,14 +284,14 @@ void TraversalMenu::configureFields()
     velocityField.label.setText("Velocity", juce::dontSendNotification);
     colourLabel.setText("Colour", juce::dontSendNotification);
 
-    multiplierField.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
-    channelField.editor.backdrop    = ArsNovaUI::ValueEditor::Backdrop::None;
-    transposeField.editor.backdrop  = ArsNovaUI::ValueEditor::Backdrop::None;
-    velocityField.editor.backdrop   = ArsNovaUI::ValueEditor::Backdrop::None;
+    multiplierField.editor.backdrop = KitUI::ValueEditor::Backdrop::None;
+    channelField.editor.backdrop    = KitUI::ValueEditor::Backdrop::None;
+    transposeField.editor.backdrop  = KitUI::ValueEditor::Backdrop::None;
+    velocityField.editor.backdrop   = KitUI::ValueEditor::Backdrop::None;
 
-    multiplierField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(TraversalInfo::Settings::minimumEditableTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
-                                                                               ArsNovaUI::ValueFormat::editableDecimalPlaces));
-    channelField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
+    multiplierField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumEditableTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
+                                                                               KitUI::ValueFormat::editableDecimalPlaces));
+    channelField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
     transposeField.editor.setFormat(std::move(transposeFormat));
-    velocityField.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, ArsNovaUI::ValueFormat::editableDecimalPlaces));
+    velocityField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(0.0, 1.0, KitUI::ValueFormat::editableDecimalPlaces));
 }

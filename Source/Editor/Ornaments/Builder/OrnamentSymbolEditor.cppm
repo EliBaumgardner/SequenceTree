@@ -54,9 +54,9 @@ public:
 
     float brushWidth = OrnamentSymbol::defaultStrokeWidth;
 
-    ArsNovaUI::ButtonPane    toolPane;
-    ArsNovaUI::IconButton    clearButton;
-    ArsNovaUI::LabeledEditor sizeField;
+    KitUI::ButtonPane    toolPane;
+    KitUI::IconButton    clearButton;
+    KitUI::LabeledEditor sizeField;
 
 private:
 

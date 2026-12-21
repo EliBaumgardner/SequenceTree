@@ -73,11 +73,11 @@ For real-time playback and previews, `processBlock` also calls `VirtualMidiOutpu
 
 ### 3.1 `NodeCanvas`
 
-`NodeCanvas` displays the graph. It inherits the shared drawing and editing behavior of `NodeArrowCanvas` and `ArsNovaUI::EditCanvas`. `CanvasTreeListener` queues changes to the document. When `NodeCanvas::handleAsyncUpdate` runs, it drains playback commands and applies pending changes through the canvas's node and arrow managers. Undo and redo update the screen through the same listener.
+`NodeCanvas` displays the graph. It inherits the shared drawing and editing behavior of `NodeArrowCanvas` and `KitUI::EditCanvas`. `CanvasTreeListener` queues changes to the document. When `NodeCanvas::handleAsyncUpdate` runs, it drains playback commands and applies pending changes through the canvas's node and arrow managers. Undo and redo update the screen through the same listener.
 
 ### 3.2 `NodeController`
 
-`NodeController` routes canvas input to the active tool or gesture. For example, when the user Shift-drags a child from a note, `ArsNovaUI::CanvasController` routes the drag to `NodeGestures`. `GraphDocument::addChildNode` calls `NodeFactory::create` to add the child to `GraphState`. The canvas listener and playback graph builder both see that change.
+`NodeController` routes canvas input to the active tool or gesture. For example, when the user Shift-drags a child from a note, `KitUI::CanvasController` routes the drag to `NodeGestures`. `GraphDocument::addChildNode` calls `NodeFactory::create` to add the child to `GraphState`. The canvas listener and playback graph builder both see that change.
 
 Holding Control and dragging the duration arrow takes a different path. `DurationArrowGestures::dragTo` changes the sounding fraction used by `NotePlan`. The next node stays in place, so its start time stays the same.
 
@@ -87,9 +87,9 @@ Holding Control and dragging the duration arrow takes a different path. `Duratio
 
 The editor opens `TraversalRulesWindow` for the rule selected in the rules list. Viewing a rule and selecting it for playback are separate actions. In `OrnamentWindow`, `OrnamentFigureController` edits the figure through `FigureDocument`, and `OrnamentCanvas` displays the result.
 
-### 3.4 ArsNovaUI
+### 3.4 KitUI
 
-[ArsNovaUI](../ArsNovaUI) supplies the reusable canvas, viewport, controls, theme and window components. The graph and ornament editors both use its canvas framework. Their document adapters decide whether a gesture changes the graph or an ornament figure.
+KitUI, the component library of the [JuceKit](../External/JuceKit) submodule, supplies the reusable canvas, viewport, controls, theme and window components. The graph and ornament editors both use its canvas framework. Their document adapters decide whether a gesture changes the graph or an ornament figure.
 
 ## 4. How the parts talk
 
@@ -123,7 +123,7 @@ Each folder under `Source/` is a C++20 named module. `SequenceTree.Editor` handl
 
 A module sees only the declarations another module marks `export`, and the compiler refuses an import against the direction, because a library can import only the libraries it links. Inside a module, no two directories may depend on each other, directly or through others, and the layer check reports a cycle. For example, the editor can issue commands to the processor. The processor reports a restore through `onStateRestored` without importing the editor. See [Directory responsibilities](Development.md#directory-responsibilities) before adding a file.
 
-No module includes a JUCE or ArsNovaUI header. JUCE and ArsNovaUI reach the modules through two headers in `Source/Libraries/`, which the build compiles once each as header units. `JuceProcessor.h` holds what the processor may use, and `JuceInterface.h` adds JUCE's interface modules and all of ArsNovaUI for the editor and the plugin. A file imports one of them (`import "Libraries/JuceProcessor.h";`), so the compiler parses JUCE once instead of once per file, and the import carries JUCE's macros and constants as well as its declarations. The layer check holds each file to the library headers its imports reach, so the processor cannot reach the interface libraries. Luau, the operating system's calls, Catch2 and the standard library's macros come the same way, through headers the files import. [Header units: libraries and macros](Development.md#header-units-libraries-and-macros) describes them.
+No module includes a JUCE or KitUI header. JUCE and KitUI reach the modules through two headers in `Source/Libraries/`, which the build compiles once each as header units. `JuceProcessor.h` holds what the processor may use, and `JuceInterface.h` adds JUCE's interface modules and all of KitUI for the editor and the plugin. A file imports one of them (`import "Libraries/JuceProcessor.h";`), so the compiler parses JUCE once instead of once per file, and the import carries JUCE's macros and constants as well as its declarations. The layer check holds each file to the library headers its imports reach, so the processor cannot reach the interface libraries. Luau, the operating system's calls, Catch2 and the standard library's macros come the same way, through headers the files import. [Header units: libraries and macros](Development.md#header-units-libraries-and-macros) describes them.
 
 ## 6. Tests
 

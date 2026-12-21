@@ -40,7 +40,7 @@ private:
     static constexpr float bladeLengthRatio = 0.7f;
     static constexpr float pulseDepth       = 0.1f;
 
-    ArsNovaUI::ValueEditor traversalNumEditor;
+    KitUI::ValueEditor traversalNumEditor;
     GraphState& graphState;
 
     juce::UndoManager& undoManager;

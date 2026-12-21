@@ -17,7 +17,7 @@ class ProjectTerminalPane : public juce::Component
 {
 public:
 
-    ProjectTerminalPane(ProjectWorkspaceSync& workspace, ArsNovaUI::TerminalSession& terminalSession);
+    ProjectTerminalPane(ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession);
     ~ProjectTerminalPane() override;
 
     void paint  (juce::Graphics& graphics) override;
@@ -39,16 +39,16 @@ public:
 
     std::function<void(bool)> onShellActivityChanged;
 
-    ArsNovaUI::TerminalSession& session;
+    KitUI::TerminalSession& session;
 
-    ArsNovaUI::TerminalView terminal;
-    ArsNovaUI::ButtonPane   bannerButtons;
+    KitUI::TerminalView terminal;
+    KitUI::ButtonPane   bannerButtons;
 
     juce::String bannerText;
 
 private:
 
-    ArsNovaUI::PtySession::Launch makeLaunch() const;
+    KitUI::PtySession::Launch makeLaunch() const;
 
     ProjectWorkspaceSync& workspaceSync;
 };

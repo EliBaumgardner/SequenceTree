@@ -63,11 +63,11 @@ void SelectionGestures::showSelectionMenu(juce::Point<int> canvasPoint)
     const bool hasCopiedNodes = ! selectedNodeIds().empty();
     const bool hasClipboard   = clipboard.contents.getNumChildren() > 0;
 
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
-    menu.addItem("copy",   ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { copySelection(); }, hasCopiedNodes);
-    menu.addItem("paste",  ArsNovaUI::ContextMenu::ItemKind::Action, [this, canvasPoint]() { pasteAt(canvasPoint); }, hasClipboard);
-    menu.addItem("delete", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { deleteSelection(); }, hasCopiedNodes);
+    menu.addItem("copy",   KitUI::ContextMenu::ItemKind::Action, [this]() { copySelection(); }, hasCopiedNodes);
+    menu.addItem("paste",  KitUI::ContextMenu::ItemKind::Action, [this, canvasPoint]() { pasteAt(canvasPoint); }, hasClipboard);
+    menu.addItem("delete", KitUI::ContextMenu::ItemKind::Action, [this]() { deleteSelection(); }, hasCopiedNodes);
 
     menu.show(nodeCanvas);
 }

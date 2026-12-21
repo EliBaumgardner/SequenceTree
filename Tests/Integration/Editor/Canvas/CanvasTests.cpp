@@ -10,7 +10,7 @@ struct PlainCanvas : public NodeArrowCanvas
 {
     using NodeArrowCanvas::NodeArrowCanvas;
 
-    std::unique_ptr<ArsNovaUI::CanvasNode> makeNode(const juce::ValueTree&) override
+    std::unique_ptr<KitUI::CanvasNode> makeNode(const juce::ValueTree&) override
     {
         return std::make_unique<Node>(document.undoManager);
     }
@@ -25,17 +25,17 @@ TEST_CASE("moving a graph node carries its descendants and the group its first m
     GraphDocument document(graph, processor.document.undoManager, processor.document.canvasSettings);
 
     const auto storedPosition = [](const juce::ValueTree& nodeTree) {
-        return juce::Point<int> { nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition), nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition) };
+        return juce::Point<int> { nodeTree.getProperty(KitUI::CanvasIdentifiers::XPosition), nodeTree.getProperty(KitUI::CanvasIdentifiers::YPosition) };
     };
 
     NodeFactory(graph, nullptr).createRootNode({ 0, 0, 25 });
 
     const juce::ValueTree root       = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1);
-    const juce::ValueTree first      = NodeFactory(graph, nullptr).createNode(root.getProperty(ArsNovaUI::CanvasIdentifiers::Id), ValueTreeIdentifiers::NodeData, { 100, 0, 25 });
-    const juce::ValueTree second     = NodeFactory(graph, nullptr).createNode(root.getProperty(ArsNovaUI::CanvasIdentifiers::Id), ValueTreeIdentifiers::NodeData, { 100, 100, 25 });
-    const juce::ValueTree grandchild = NodeFactory(graph, nullptr).createNode(first.getProperty(ArsNovaUI::CanvasIdentifiers::Id), ValueTreeIdentifiers::NodeData, { 200, 0, 25 });
+    const juce::ValueTree first      = NodeFactory(graph, nullptr).createNode(root.getProperty(KitUI::CanvasIdentifiers::Id), ValueTreeIdentifiers::NodeData, { 100, 0, 25 });
+    const juce::ValueTree second     = NodeFactory(graph, nullptr).createNode(root.getProperty(KitUI::CanvasIdentifiers::Id), ValueTreeIdentifiers::NodeData, { 100, 100, 25 });
+    const juce::ValueTree grandchild = NodeFactory(graph, nullptr).createNode(first.getProperty(KitUI::CanvasIdentifiers::Id), ValueTreeIdentifiers::NodeData, { 200, 0, 25 });
 
-    const std::vector<int> members { first.getProperty(ArsNovaUI::CanvasIdentifiers::Id), grandchild.getProperty(ArsNovaUI::CanvasIdentifiers::Id) };
+    const std::vector<int> members { first.getProperty(KitUI::CanvasIdentifiers::Id), grandchild.getProperty(KitUI::CanvasIdentifiers::Id) };
 
     const juce::ValueTree group = NodeFactory(graph, nullptr).createEncapsulator(members);
 
@@ -65,7 +65,7 @@ TEST_CASE("an edit canvas builds, places and removes components as its document'
 
     GraphDocument document(graph, processor.document.undoManager, processor.document.canvasSettings);
 
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     PlainCanvas canvas(document);
 
@@ -76,9 +76,9 @@ TEST_CASE("an edit canvas builds, places and removes components as its document'
     NodeFactory(graph, nullptr).createRootNode({ 0, 0, 25 });
 
     const juce::ValueTree root  = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1);
-    const juce::ValueTree child = NodeFactory(graph, nullptr).createNode(root.getProperty(ArsNovaUI::CanvasIdentifiers::Id), ValueTreeIdentifiers::NodeData, { 150, 50, 25 });
+    const juce::ValueTree child = NodeFactory(graph, nullptr).createNode(root.getProperty(KitUI::CanvasIdentifiers::Id), ValueTreeIdentifiers::NodeData, { 150, 50, 25 });
 
-    const int childId = child.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int childId = child.getProperty(KitUI::CanvasIdentifiers::Id);
 
     NodeFactory(graph, nullptr).createDanglingArrow(child, { 100, 0 }, ArrowInfo::Settings {});
 

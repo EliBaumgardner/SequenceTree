@@ -23,7 +23,7 @@ import :PaintToolSettings;
 
 export class GraphDocument;
 
-class BottomBar : public ArsNovaUI::Bar
+class BottomBar : public KitUI::Bar
 {
 public:
     void configureComponents();
@@ -44,7 +44,7 @@ public:
 
 private:
 
-    ArsNovaUI::Bar::Layout makeLayout();
+    KitUI::Bar::Layout makeLayout();
 
     void showPaintMenu     ();
     void placePaintSettings();
@@ -53,11 +53,11 @@ private:
 
     PaintToolSettings paintPanel;
 
-    ArsNovaUI::ButtonPane paintPane;
-    ArsNovaUI::ButtonPane toolPane;
+    KitUI::ButtonPane paintPane;
+    KitUI::ButtonPane toolPane;
 
     BindPane bindPane;
 
-    ArsNovaUI::IconButton* paintTool = nullptr;
-    ArsNovaUI::IconButton* spanTool  = nullptr;
+    KitUI::IconButton* paintTool = nullptr;
+    KitUI::IconButton* spanTool      = nullptr;
 };

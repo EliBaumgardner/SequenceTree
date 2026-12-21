@@ -18,7 +18,7 @@ class OrnamentMarks : private juce::ValueTree::Listener, private juce::Component
 {
 public:
 
-    OrnamentMarks(ArsNovaUI::EditCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries);
+    OrnamentMarks(KitUI::EditCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries);
     ~OrnamentMarks() override;
 
     void refresh(Node& node);
@@ -38,8 +38,8 @@ private:
     void place     (Node& node);
     void refreshAll();
 
-    ArsNovaUI::EditCanvas& nodeCanvas;
-    OrnamentLibraries&     ornamentLibraries;
+    KitUI::EditCanvas& nodeCanvas;
+    OrnamentLibraries& ornamentLibraries;
 
     std::map<juce::Component*, std::unique_ptr<OrnamentMarkView>> views;
 };

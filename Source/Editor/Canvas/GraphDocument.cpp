@@ -6,10 +6,10 @@ import SequenceTree.Processor;
 import std;
 
 GraphDocument::GraphDocument(GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree canvasSettings)
-    : ArsNovaUI::CanvasDocument(graphState.nodeMap, undoManager),
-      graphState    (graphState),
-      canvasSettings(canvasSettings),
-      nodeFactory   (graphState, &undoManager)
+    : KitUI::CanvasDocument(graphState.nodeMap, undoManager),
+      graphState           (graphState),
+      canvasSettings       (canvasSettings),
+      nodeFactory          (graphState, &undoManager)
 {
 }
 
@@ -22,14 +22,14 @@ juce::ValueTree GraphDocument::addChildNode(int parentNodeId, juce::Point<int> p
 {
     const bool makeAlternative = mods.isCtrlDown() && mods.isShiftDown();
 
-    const NodeInfo::Position nodePosition { position.x, position.y, ArsNovaUI::Theme::nodeRadius };
+    const NodeInfo::Position nodePosition { position.x, position.y, KitUI::Theme::nodeRadius };
 
     const juce::ValueTree child = nodeFactory.create(creationMode, parentNodeId, makeAlternative, nodePosition);
 
     if (child.isValid()) {
         const ArrowInfo::Settings arrowInfo = ArrowBindingOps::getArrowInfo(canvasSettings);
 
-        nodeFactory.applyArrowInfo(parentNodeId, child.getProperty(ArsNovaUI::CanvasIdentifiers::Id), arrowInfo, ArrowInfo::Type::StepIntoTree);
+        nodeFactory.applyArrowInfo(parentNodeId, child.getProperty(KitUI::CanvasIdentifiers::Id), arrowInfo, ArrowInfo::Type::StepIntoTree);
     }
 
     return child;
@@ -49,7 +49,7 @@ int GraphDocument::growFrom(int nodeId) const
 
 void GraphDocument::addRootNode(juce::Point<int> position)
 {
-    const NodeInfo::Position nodePosition { position.x, position.y, ArsNovaUI::Theme::nodeRadius };
+    const NodeInfo::Position nodePosition { position.x, position.y, KitUI::Theme::nodeRadius };
 
     nodeFactory.createRootNode(nodePosition);
 }
@@ -86,10 +86,10 @@ static std::unordered_set<int> collectAncestorIds(const GraphState& graphState, 
 
 void GraphDocument::moveNode(juce::ValueTree nodeTree, juce::Point<int> position)
 {
-    const int nodeId = nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int nodeId = nodeTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const NodeInfo::Position oldPosition = graphState.getNodePosition(nodeId);
-    const NodeInfo::Position newPosition { position.x, position.y, ArsNovaUI::Theme::nodeRadius };
+    const NodeInfo::Position newPosition { position.x, position.y, KitUI::Theme::nodeRadius };
 
     const int deltaX = newPosition.xPosition - oldPosition.xPosition;
     const int deltaY = newPosition.yPosition - oldPosition.yPosition;
@@ -154,7 +154,7 @@ void GraphDocument::disconnect(int startNodeId, int endNodeId)
     graphState.disconnectNodes(ownerNodeId, childNodeId, &undoManager);
 }
 
-bool GraphDocument::canConnect(const ArsNovaUI::CanvasNode& startNode, const ArsNovaUI::CanvasNode& endNode) const
+bool GraphDocument::canConnect(const KitUI::CanvasNode& startNode, const KitUI::CanvasNode& endNode) const
 {
     const bool startsOnModulator = NodeInfo::kindTraits[GraphState::kindOf(startNode.nodeValueTree)].isModulator;
 
@@ -167,7 +167,7 @@ bool GraphDocument::canConnect(const ArsNovaUI::CanvasNode& startNode, const Ars
 
 void GraphDocument::moveDescendants(juce::ValueTree nodeTree, int deltaX, int deltaY, std::unordered_set<int>& visited, int draggedNodeId)
 {
-    juce::Identifier childIdListType = ArsNovaUI::CanvasIdentifiers::NodeChildrenIds;
+    juce::Identifier childIdListType = KitUI::CanvasIdentifiers::NodeChildrenIds;
 
     if (nodeTree.getType() == ValueTreeIdentifiers::EncapsulatorData) {
         childIdListType = ValueTreeIdentifiers::EncapsulatedIds;
@@ -176,7 +176,7 @@ void GraphDocument::moveDescendants(juce::ValueTree nodeTree, int deltaX, int de
     const juce::ValueTree childIds = nodeTree.getChildWithName(childIdListType);
 
     for (int childIndex = 0; childIndex < childIds.getNumChildren(); ++childIndex) {
-        const int childId = childIds.getChild(childIndex).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int childId = childIds.getChild(childIndex).getProperty(KitUI::CanvasIdentifiers::Id);
 
         if (! visited.insert(childId).second) {
             continue;

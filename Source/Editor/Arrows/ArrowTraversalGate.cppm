@@ -16,14 +16,14 @@ export class ArrowTraversalGate : public juce::Component
 {
 public:
 
-    ArrowTraversalGate(ArsNovaUI::CustomLookAndFeel& lookAndFeel, GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree connection);
+    ArrowTraversalGate(KitUI::CustomLookAndFeel& lookAndFeel, GraphState& graphState, juce::UndoManager& undoManager, juce::ValueTree connection);
 
     void paint  (juce::Graphics& graphics) override;
     void resized() override;
 
     int getIdealHeight() const;
 
-    static constexpr int contentInset = ArsNovaUI::MenuFieldRow::edgeInset;
+    static constexpr int contentInset = KitUI::MenuFieldRow::edgeInset;
 
 private:
 
@@ -39,8 +39,8 @@ private:
     {
         TraversalInfo::Key key;
 
-        std::unique_ptr<ArsNovaUI::CaptionLabel> label;
-        std::unique_ptr<ArsNovaUI::ToggleSwitch> toggle;
+        std::unique_ptr<KitUI::CaptionLabel> label;
+        std::unique_ptr<KitUI::ToggleSwitch> toggle;
     };
 
     juce::UndoManager& undoManager;

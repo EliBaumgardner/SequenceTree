@@ -6,11 +6,11 @@ import SequenceTree.Processor;
 import std;
 
 OrnamentFigureController::OrnamentFigureController(OrnamentCanvas& ornamentCanvas, FigureDocument& figureDocument, OrnamentLibraries& ornamentLibraries)
-    : ArsNovaUI::CanvasController(ornamentCanvas, figureDocument),
-      ornamentCanvas             (ornamentCanvas),
-      figureDocument             (figureDocument),
-      ornamentLibraries          (ornamentLibraries),
-      undoManager                (figureDocument.undoManager)
+    : KitUI::CanvasController(ornamentCanvas, figureDocument),
+      ornamentCanvas         (ornamentCanvas),
+      figureDocument         (figureDocument),
+      ornamentLibraries      (ornamentLibraries),
+      undoManager            (figureDocument.undoManager)
 {
 }
 
@@ -44,7 +44,7 @@ void OrnamentFigureController::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    ArsNovaUI::CanvasController::mouseDown(event);
+    KitUI::CanvasController::mouseDown(event);
 }
 
 void OrnamentFigureController::switchClickMode(ClickMode mode)

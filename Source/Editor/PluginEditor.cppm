@@ -26,7 +26,7 @@ export class SequenceTreeAudioProcessorEditor  : public juce::AudioProcessorEdit
 
 public:
 
-    SequenceTreeAudioProcessorEditor (SequenceTreeAudioProcessor&, ArsNovaUI::TerminalSession& projectTerminal);
+    SequenceTreeAudioProcessorEditor (SequenceTreeAudioProcessor&, KitUI::TerminalSession& projectTerminal);
     ~SequenceTreeAudioProcessorEditor() override;
 
     void paint  (juce::Graphics&) override;
@@ -37,8 +37,8 @@ public:
 
     std::unique_ptr<juce::PropertiesFile> interfaceSettings;
 
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-    EditorWorkspace              workspace;
+    KitUI::CustomLookAndFeel lookAndFeel;
+    EditorWorkspace          workspace;
 
 private:
 
@@ -52,18 +52,18 @@ private:
     std::unique_ptr<juce::Component> makeOrnamentWindow();
 
     SequenceTreeAudioProcessor& audioProcessor;
-    ArsNovaUI::TerminalSession& projectTerminal;
+    KitUI::TerminalSession&     projectTerminal;
 
-    std::unique_ptr<ArsNovaUI::ScaledView> scaledView;
+    std::unique_ptr<KitUI::ScaledView> scaledView;
 
     NodeLimitWarning    nodeLimitWarning;
     DroppedNotesWarning droppedNotesWarning;
 
     EditorCommandManager commandManager;
 
-    ArsNovaUI::PopupWindowLauncher traversalRulesLauncher;
-    ArsNovaUI::PopupWindowLauncher settingsLauncher;
-    ArsNovaUI::PopupWindowLauncher ornamentLauncher;
+    KitUI::PopupWindowLauncher traversalRulesLauncher;
+    KitUI::PopupWindowLauncher settingsLauncher;
+    KitUI::PopupWindowLauncher ornamentLauncher;
 
     juce::Component::SafePointer<juce::Component> keyListenerTarget;
 

@@ -16,24 +16,24 @@ static juce::ValueTree buildOrnamentedGraph(SequenceTreeAudioProcessor& processo
     juce::ValueTree ornament = ornaments.addOrnament(library, nullptr);
     juce::ValueTree grace    = OrnamentFigure::addNode(ornament, std::nullopt, { 0, 0 }, nullptr);
 
-    const juce::ValueTree host = OrnamentFigure::addNode(ornament, grace.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 100, 0 }, nullptr);
+    const juce::ValueTree host = OrnamentFigure::addNode(ornament, grace.getProperty(KitUI::CanvasIdentifiers::Id), { 100, 0 }, nullptr);
 
     const juce::var ornamentUid = ornament.getProperty(ValueTreeIdentifiers::OrnamentUid);
 
     grace.setProperty(ValueTreeIdentifiers::OrnamentOffset, -1, nullptr);
 
-    OrnamentFigure::addNode(ornament, host.getProperty(ArsNovaUI::CanvasIdentifiers::Id), { 150, 0 }, nullptr);
+    OrnamentFigure::addNode(ornament, host.getProperty(KitUI::CanvasIdentifiers::Id), { 150, 0 }, nullptr);
 
-    OrnamentFigure::toggleHost(ornament, host.getProperty(ArsNovaUI::CanvasIdentifiers::Id), nullptr);
+    OrnamentFigure::toggleHost(ornament, host.getProperty(KitUI::CanvasIdentifiers::Id), nullptr);
 
     NodeFactory(graph, nullptr).createRootNode(NodeInfo::Position { 0, 0, 25 });
 
     const int lastIndex = graph.nodeMap.getNumChildren() - 1;
-    const int rootId    = graph.nodeMap.getChild(lastIndex).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int rootId    = graph.nodeMap.getChild(lastIndex).getProperty(KitUI::CanvasIdentifiers::Id);
 
     juce::ValueTree first = NodeFactory(graph, nullptr).createNode(rootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 100, 0, 25 });
 
-    const int firstId = first.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstId = first.getProperty(KitUI::CanvasIdentifiers::Id);
 
     NodeFactory(graph, nullptr).createNode(rootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 150, 50, 25 });
     NodeFactory(graph, nullptr).createNode(firstId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 200, 0, 25 });
@@ -80,18 +80,18 @@ static void addTreeWithModulator(GraphState& graph)
 {
     NodeFactory(graph, nullptr).createRootNode(NodeInfo::Position { 0, 0, 25 });
 
-    const int rootId = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int rootId = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1).getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree first = NodeFactory(graph, nullptr).createNode(rootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 100, 0, 25 });
 
-    const int firstId = first.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstId = first.getProperty(KitUI::CanvasIdentifiers::Id);
 
     NodeFactory(graph, nullptr).createNode(firstId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 200, 0, 25 });
     NodeFactory(graph, nullptr).createNode(rootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 150, 50, 25 });
 
     const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 200, 25 });
 
-    const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
 
     NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 100, 200, 25 });
 }
@@ -239,7 +239,7 @@ TEST_CASE("processBlock stays realtime-safe while playing, editing, retiming, re
 
     juce::ValueTree first = buildOrnamentedGraph(processor);
 
-    const int firstId = first.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstId = first.getProperty(KitUI::CanvasIdentifiers::Id);
 
     host.playHead.position.setIsPlaying(true);
     host.playHead.position.setBpm(120.0);
@@ -312,7 +312,7 @@ TEST_CASE("processBlock stays realtime-safe while the note preview tool pauses t
     NodeFactory(graph, nullptr).createRootNode(NodeInfo::Position { 0, 0, 25 });
 
     const int rootId = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1)
-                                    .getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+                                    .getProperty(KitUI::CanvasIdentifiers::Id);
 
     NodeFactory(graph, nullptr).createNode(rootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 100, 0, 25 });
 
@@ -364,7 +364,7 @@ TEST_CASE("a chord wider than a block's MIDI room stays realtime-safe", "[realti
     NodeFactory(graph, nullptr).createRootNode(NodeInfo::Position { 0, 0, 25 });
 
     const int rootId = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1)
-                                    .getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+                                    .getProperty(KitUI::CanvasIdentifiers::Id);
 
     for (int voice = 1; voice <= chordVoices; ++voice) {
         const int voiceY = voice * voiceSpacing;
@@ -406,17 +406,17 @@ TEST_CASE("starting a walk stays realtime-safe with more root-bound arrows than 
     NodeFactory(graph, nullptr).createRootNode(NodeInfo::Position { 0, 0, 25 });
 
     const int sourceRootId = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1)
-                                          .getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+                                          .getProperty(KitUI::CanvasIdentifiers::Id);
 
     NodeFactory(graph, nullptr).createRootNode(NodeInfo::Position { 0, 600, 25 });
 
     const int targetRootId = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1)
-                                          .getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+                                          .getProperty(KitUI::CanvasIdentifiers::Id);
 
     for (int i = 0; i < rootBoundArrows; ++i) {
         const juce::ValueTree child = NodeFactory(graph, nullptr).createNode(sourceRootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 100 + 10 * i, 40 * (i % 8) - 140, 25 });
 
-        graph.connectNodes(child.getProperty(ArsNovaUI::CanvasIdentifiers::Id), targetRootId, nullptr);
+        graph.connectNodes(child.getProperty(KitUI::CanvasIdentifiers::Id), targetRootId, nullptr);
     }
 
     processor.rtGraphBuilder.rebuildAllGraphs();
@@ -523,9 +523,9 @@ TEST_CASE("processBlock stays realtime-safe while a script prints, is traced ste
         "end\n"
         "return Traversal\n";
 
-    const int printingRuleId = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int loopingRuleId  = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int growingRuleId  = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int printingRuleId = rules.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int loopingRuleId  = rules.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int growingRuleId  = rules.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     int faultCount = 0;
 
@@ -583,8 +583,8 @@ TEST_CASE("processBlock stays realtime-safe while a script with shared and own v
     const std::string replacementSource = scriptedSource + "-- marker\n";
 
     const int defaultRuleId     = rules.activeRuleId;
-    const int scriptedRuleId    = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int replacementRuleId = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int scriptedRuleId    = rules.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int replacementRuleId = rules.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     addTreeWithModulator(processor.document.graphState);
 
@@ -748,7 +748,7 @@ TEST_CASE("processBlock stays realtime-safe while a script turns text into numbe
         "end\n"
         "return Traversal\n";
 
-    const int libraryCallsRuleId = rules.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int libraryCallsRuleId = rules.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     addTreeWithModulator(processor.document.graphState);
 

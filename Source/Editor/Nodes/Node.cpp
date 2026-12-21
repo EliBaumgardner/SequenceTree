@@ -6,10 +6,10 @@ import SequenceTree.Processor;
 import std;
 
 Node::Node(juce::UndoManager& undoManager)
-    : ArsNovaUI::CanvasNode(undoManager),
-      countEditor          (undoManager),
-      switchCountEditor    (undoManager),
-      subLoopLimitEditor   (undoManager)
+    : KitUI::CanvasNode (undoManager),
+      countEditor       (undoManager),
+      switchCountEditor (undoManager),
+      subLoopLimitEditor(undoManager)
 {
     configureEditorBehaviour();
     configureEditors();
@@ -26,25 +26,25 @@ Node::Node(juce::UndoManager& undoManager)
 void Node::configureEditors()
 {
     nodeValueEditor.autoFitInsetRatio = nodeValueTextInsetRatio;
-    nodeValueEditor.fontStyle         = ArsNovaUI::Theme::FontStyle::SemiBold;
+    nodeValueEditor.fontStyle         = KitUI::Theme::FontStyle::SemiBold;
 
-    countEditor       .backdrop       = ArsNovaUI::ValueEditor::Backdrop::Badge;
-    switchCountEditor .backdrop       = ArsNovaUI::ValueEditor::Backdrop::Badge;
-    subLoopLimitEditor.backdrop       = ArsNovaUI::ValueEditor::Backdrop::Badge;
+    countEditor       .backdrop       = KitUI::ValueEditor::Backdrop::Badge;
+    switchCountEditor .backdrop       = KitUI::ValueEditor::Backdrop::Badge;
+    subLoopLimitEditor.backdrop       = KitUI::ValueEditor::Backdrop::Badge;
 
-    nodeValueEditor   .setFormat(std::make_unique<ArsNovaUI::PitchFormat>());
-    countEditor       .setFormat(std::make_unique<ArsNovaUI::DualIntFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit, ValueTreeIdentifiers::TriggerLimit));
-    subLoopLimitEditor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumSubLoopLimit, NodeInfo::maximumSubLoopLimit));
-    switchCountEditor .setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit));
+    nodeValueEditor   .setFormat(std::make_unique<KitUI::PitchFormat>());
+    countEditor       .setFormat(std::make_unique<KitUI::DualIntFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit, ValueTreeIdentifiers::TriggerLimit));
+    subLoopLimitEditor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumSubLoopLimit, NodeInfo::maximumSubLoopLimit));
+    switchCountEditor .setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit));
 
     nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiPitch);
 }
 
 void Node::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::NodeVisual visual = getNodeVisual(getLocalBounds().toFloat());
+    const KitUI::NodeVisual visual = getNodeVisual(getLocalBounds().toFloat());
 
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     lookAndFeel.drawCircleNode(graphics, visual);
 
@@ -58,7 +58,7 @@ void Node::resized()
 {
     const juce::Rectangle<int> nodeSquare = getLocalBounds().withTrimmedLeft(interiorLeftInset);
 
-    auto editorArea = ArsNovaUI::CustomLookAndFeel::getNodeCircleBounds(nodeSquare.toFloat()).toNearestInt()
+    auto editorArea = KitUI::CustomLookAndFeel::getNodeCircleBounds(nodeSquare.toFloat()).toNearestInt()
                           .reduced(editorAreaBoundsReduction);
 
     const int minimumButtonHeight = 2;
@@ -103,7 +103,7 @@ void Node::setDisplayMode(Node::DisplayMode newMode)
 
 void Node::setHoverVisual(bool isHovered)
 {
-    ArsNovaUI::CanvasNode::setHoverVisual(isHovered);
+    KitUI::CanvasNode::setHoverVisual(isHovered);
 
     if (onHoverChanged) {
         onHoverChanged(isHovered);
@@ -203,7 +203,7 @@ void Node::mouseExit(const juce::MouseEvent& event)
 
 void Node::lookAndFeelChanged()
 {
-    const juce::String defaultColourText = ArsNovaUI::CustomLookAndFeel::get(*this).defaultNodeColour.toString();
+    const juce::String defaultColourText = KitUI::CustomLookAndFeel::get(*this).defaultNodeColour.toString();
 
     const NodeProperties properties(nodeValueTree);
 
@@ -245,31 +245,31 @@ void Node::bindValueEditorForMode()
 
     switch (mode) {
         case Node::DisplayMode::Pitch:
-            nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::PitchFormat>());
+            nodeValueEditor.setFormat(std::make_unique<KitUI::PitchFormat>());
             nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiPitch);
             nodeValueEditor.setTooltip("Pitch");
             break;
 
         case Node::DisplayMode::Velocity:
-            nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiVelocity, NodeInfo::maximumMidiVelocity));
+            nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumMidiVelocity, NodeInfo::maximumMidiVelocity));
             nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiVelocity);
             nodeValueEditor.setTooltip("Velocity");
             break;
 
         case Node::DisplayMode::CountLimit:
-            nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::DualIntFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit, ValueTreeIdentifiers::TriggerLimit));
+            nodeValueEditor.setFormat(std::make_unique<KitUI::DualIntFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit, ValueTreeIdentifiers::TriggerLimit));
             nodeValueEditor.bindEditor(nodeValueTree, ValueTreeIdentifiers::CountLimit);
             nodeValueEditor.setTooltip("Count Limit");
             break;
 
         case Node::DisplayMode::Channel:
-            nodeValueEditor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
+            nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
             nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiChannel);
             nodeValueEditor.setTooltip("MIDI Channel");
             break;
 
         case Node::DisplayMode::RepeatValue: {
-            auto repeatFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumRepeatValue, NodeInfo::maximumRepeatValue);
+            auto repeatFormat = std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumRepeatValue, NodeInfo::maximumRepeatValue);
 
             repeatFormat->prefix = "x";
 
@@ -280,7 +280,7 @@ void Node::bindValueEditorForMode()
         }
 
         case Node::DisplayMode::Probability: {
-            auto probabilityFormat = std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumProbability, NodeInfo::maximumProbability);
+            auto probabilityFormat = std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumProbability, NodeInfo::maximumProbability);
 
             probabilityFormat->suffix = "%";
 
@@ -294,7 +294,7 @@ void Node::bindValueEditorForMode()
 
 void Node::respondToClick(juce::Point<int> localPoint)
 {
-    for (ArsNovaUI::ValueEditor* badge : { &countEditor, &switchCountEditor, &subLoopLimitEditor }) {
+    for (KitUI::ValueEditor* badge : { &countEditor, &switchCountEditor, &subLoopLimitEditor }) {
         if (badge->isVisible() && badge->getBounds().contains(localPoint)) {
             badge->beginEditing();
             return;
@@ -311,7 +311,7 @@ void Node::respondToClick(juce::Point<int> localPoint)
         return;
     }
 
-    ArsNovaUI::CanvasNode::respondToClick(localPoint);
+    KitUI::CanvasNode::respondToClick(localPoint);
 }
 
 juce::String Node::getTooltip()
@@ -319,7 +319,7 @@ juce::String Node::getTooltip()
     const juce::Point<int> mousePoint = getMouseXYRelative();
 
     for (juce::Component* child : getChildren()) {
-        auto* const editor = dynamic_cast<ArsNovaUI::ValueEditor*>(child);
+        auto* const editor = dynamic_cast<KitUI::ValueEditor*>(child);
 
         if (editor != nullptr && editor->isVisible() && editor->getBounds().contains(mousePoint) && editor->getTooltip().isNotEmpty()) {
             return editor->getTooltip();
@@ -329,9 +329,9 @@ juce::String Node::getTooltip()
     return juce::SettableTooltipClient::getTooltip();
 }
 
-ArsNovaUI::NodeVisual Node::getNodeVisual(juce::Rectangle<float> bounds) const
+KitUI::NodeVisual Node::getNodeVisual(juce::Rectangle<float> bounds) const
 {
-    const juce::AffineTransform toTopLevel = ArsNovaUI::CustomLookAndFeel::transformToTopLevel(*this);
+    const juce::AffineTransform toTopLevel = KitUI::CustomLookAndFeel::transformToTopLevel(*this);
 
     return { bounds, nodeColour, activeHighlights, isHovered, isSelected, isOutlined,
              isEncapsulationRinged, hasInnerRim, encapsulationRingColour, toTopLevel };

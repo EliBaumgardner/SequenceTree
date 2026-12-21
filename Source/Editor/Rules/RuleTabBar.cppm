@@ -7,7 +7,7 @@ import "Libraries/JuceInterface.h";
     editor. TraversalRulesWindow supplies the tabs and handles the actions the user selects.
 */
 
-class RuleTabBar : public ArsNovaUI::Bar
+class RuleTabBar : public KitUI::Bar
 {
 public:
 
@@ -15,12 +15,12 @@ public:
 
     void resized () override;
 
-    static constexpr int preferredHeight = ArsNovaUI::Theme::barHeight;
+    static constexpr int preferredHeight = KitUI::Theme::barHeight;
 
-    ArsNovaUI::TabBar tabStrip;
+    KitUI::TabBar tabStrip;
 
-    ArsNovaUI::ButtonPane transportPane;
-    ArsNovaUI::ButtonPane undoRedoPane;
+    KitUI::ButtonPane transportPane;
+    KitUI::ButtonPane undoRedoPane;
 
 private:
 

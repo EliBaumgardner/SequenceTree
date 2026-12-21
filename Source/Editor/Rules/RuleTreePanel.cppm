@@ -31,8 +31,8 @@ private:
 
     void showMoreMenu();
 
-    ArsNovaUI::IconButton addButton;
-    ArsNovaUI::IconButton moreButton;
+    KitUI::IconButton addButton;
+    KitUI::IconButton moreButton;
 
     juce::TextEditor filterEditor;
 

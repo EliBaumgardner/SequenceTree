@@ -37,7 +37,7 @@ private:
 
     struct LabeledRow
     {
-        ArsNovaUI::LabeledEditor field;
+        KitUI::LabeledEditor field;
 
         juce::String labelText;
 
@@ -54,13 +54,13 @@ private:
     juce::UndoManager& undoManager;
 
     std::array<LabeledRow, rowCount> rows {{
-        { ArsNovaUI::LabeledEditor(undoManager), "CNT", ValueTreeIdentifiers::CountLimit,        RowSource::NodeTree, NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
-        { ArsNovaUI::LabeledEditor(undoManager), "RPT", ValueTreeIdentifiers::RepeatValue,       RowSource::NodeTree, NodeInfo::minimumRepeatValue,  NodeInfo::maximumRepeatValue,  "x", ""  },
-        { ArsNovaUI::LabeledEditor(undoManager), "SW",  ValueTreeIdentifiers::SwitchCountLimit,  RowSource::NodeTree, NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
-        { ArsNovaUI::LabeledEditor(undoManager), "SUB", ValueTreeIdentifiers::SubLoopCountLimit, RowSource::SubLoop,  NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
-        { ArsNovaUI::LabeledEditor(undoManager), "PRB", ValueTreeIdentifiers::Probability,       RowSource::NodeTree, NodeInfo::minimumProbability,  NodeInfo::maximumProbability,  "",  "%" },
-        { ArsNovaUI::LabeledEditor(undoManager), "VEL", ValueTreeIdentifiers::MidiVelocity,      RowSource::MidiNote, NodeInfo::minimumMidiVelocity, NodeInfo::maximumMidiVelocity, "",  ""  },
-        { ArsNovaUI::LabeledEditor(undoManager), "PIT", ValueTreeIdentifiers::MidiPitch,         RowSource::MidiNote, NodeInfo::minimumMidiPitch,    NodeInfo::maximumMidiPitch,    "",  ""  },
-        { ArsNovaUI::LabeledEditor(undoManager), "CH",  ValueTreeIdentifiers::MidiChannel,       RowSource::MidiNote, NodeInfo::minimumMidiChannel,  NodeInfo::maximumMidiChannel,  "",  ""  }
+        { KitUI::LabeledEditor(undoManager), "CNT", ValueTreeIdentifiers::CountLimit,            RowSource::NodeTree, NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
+        { KitUI::LabeledEditor(undoManager), "RPT", ValueTreeIdentifiers::RepeatValue,           RowSource::NodeTree, NodeInfo::minimumRepeatValue,  NodeInfo::maximumRepeatValue,  "x", ""  },
+        { KitUI::LabeledEditor(undoManager), "SW",      ValueTreeIdentifiers::SwitchCountLimit,  RowSource::NodeTree, NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
+        { KitUI::LabeledEditor(undoManager), "SUB", ValueTreeIdentifiers::SubLoopCountLimit, RowSource::SubLoop,      NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
+        { KitUI::LabeledEditor(undoManager), "PRB", ValueTreeIdentifiers::Probability,           RowSource::NodeTree, NodeInfo::minimumProbability,  NodeInfo::maximumProbability,  "",  "%" },
+        { KitUI::LabeledEditor(undoManager), "VEL", ValueTreeIdentifiers::MidiVelocity,          RowSource::MidiNote, NodeInfo::minimumMidiVelocity, NodeInfo::maximumMidiVelocity, "",  ""  },
+        { KitUI::LabeledEditor(undoManager), "PIT", ValueTreeIdentifiers::MidiPitch,             RowSource::MidiNote, NodeInfo::minimumMidiPitch,    NodeInfo::maximumMidiPitch,    "",  ""  },
+        { KitUI::LabeledEditor(undoManager), "CH",      ValueTreeIdentifiers::MidiChannel,       RowSource::MidiNote, NodeInfo::minimumMidiChannel,  NodeInfo::maximumMidiChannel,  "",  ""  }
     }};
 };

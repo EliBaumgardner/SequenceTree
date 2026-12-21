@@ -13,10 +13,10 @@ OrnamentPane::OrnamentPane(OrnamentLibraries& ornamentLibraries)
         }
     });
 
-    button->state.look   = ArsNovaUI::ButtonState::Look::Raised;
+    button->state.look   = KitUI::ButtonState::Look::Raised;
     button->onRightClick = [this]() { onWindowRequested(); };
 
-    button->painter = [this](juce::Graphics& graphics, juce::Rectangle<float> bounds, const ArsNovaUI::ButtonState& state) {
+    button->painter = [this](juce::Graphics& graphics, juce::Rectangle<float> bounds, const KitUI::ButtonState& state) {
         paintGlyph(graphics, bounds, state);
     };
 
@@ -30,13 +30,13 @@ OrnamentPane::~OrnamentPane()
     ornamentLibraries.libraries.removeListener(this);
 }
 
-void OrnamentPane::paintGlyph(juce::Graphics& graphics, juce::Rectangle<float> bounds, const ArsNovaUI::ButtonState& state)
+void OrnamentPane::paintGlyph(juce::Graphics& graphics, juce::Rectangle<float> bounds, const KitUI::ButtonState& state)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const juce::Rectangle<float> tile = lookAndFeel.drawButtonTile(graphics, bounds, state);
 
-    const float glyphSide = juce::jmin(tile.getWidth(), tile.getHeight()) * ArsNovaUI::Theme::glyphSizeRatio;
+    const float glyphSide = juce::jmin(tile.getWidth(), tile.getHeight()) * KitUI::Theme::glyphSizeRatio;
 
     const juce::Rectangle<float> glyphArea = tile.withSizeKeepingCentre(glyphSide, glyphSide);
 
@@ -52,36 +52,36 @@ void OrnamentPane::paintGlyph(juce::Graphics& graphics, juce::Rectangle<float> b
 
     const juce::String symbol = active.symbol;
 
-    const std::vector<ArsNovaUI::SymbolStroke> strokes = OrnamentSymbol::read(symbol);
+    const std::vector<KitUI::SymbolStroke> strokes = OrnamentSymbol::read(symbol);
 
     juce::Rectangle<float> extent;
 
     juce::Path tileOutline;
 
-    tileOutline.addRoundedRectangle(glyphArea, ArsNovaUI::Theme::paneCornerRadius);
+    tileOutline.addRoundedRectangle(glyphArea, KitUI::Theme::paneCornerRadius);
 
     graphics.saveState();
     graphics.reduceClipRegion(tileOutline);
     graphics.setColour(lookAndFeel.gridColour);
 
     for (float x = firstColumn; x < glyphArea.getRight(); x += cellSide) {
-        graphics.drawLine(x, glyphArea.getY(), x, glyphArea.getBottom(), ArsNovaUI::Theme::borderThickness);
+        graphics.drawLine(x, glyphArea.getY(), x, glyphArea.getBottom(), KitUI::Theme::borderThickness);
     }
 
     for (float y = firstRow; y < glyphArea.getBottom(); y += cellSide) {
-        graphics.drawLine(glyphArea.getX(), y, glyphArea.getRight(), y, ArsNovaUI::Theme::borderThickness);
+        graphics.drawLine(glyphArea.getX(), y, glyphArea.getRight(), y, KitUI::Theme::borderThickness);
     }
 
     graphics.restoreState();
 
-    for (const ArsNovaUI::SymbolStroke& stroke : strokes) {
+    for (const KitUI::SymbolStroke& stroke : strokes) {
         const float halfWidth = stroke.width * 0.5f;
 
         extent = extent.getUnion(stroke.path.getBounds().expanded(halfWidth));
     }
 
     if (extent.isEmpty()) {
-        lookAndFeel.drawIcon(graphics, tile, ArsNovaUI::IconLibrary::get().wave, state);
+        lookAndFeel.drawIcon(graphics, tile, KitUI::IconLibrary::get().wave, state);
 
         return;
     }

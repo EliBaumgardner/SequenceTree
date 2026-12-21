@@ -5,28 +5,28 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-NodeArrowCanvas::NodeArrowCanvas(ArsNovaUI::CanvasDocument& document) : ArsNovaUI::EditCanvas(document)
+NodeArrowCanvas::NodeArrowCanvas(KitUI::CanvasDocument& document) : KitUI::EditCanvas(document)
 {
 }
 
 void NodeArrowCanvas::treePropertyChanged(const juce::ValueTree& tree, const juce::Identifier& propertyIdentifier)
 {
     if (propertyIdentifier == ValueTreeIdentifiers::Radius) {
-        asyncUpdates.push_back({ .type = AsyncUpdateType::NodeMoved, .nodeId = tree.getProperty(ArsNovaUI::CanvasIdentifiers::Id) });
+        asyncUpdates.push_back({ .type = AsyncUpdateType::NodeMoved, .nodeId = tree.getProperty(KitUI::CanvasIdentifiers::Id) });
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::MidiPitch
         || propertyIdentifier == ValueTreeIdentifiers::MidiVelocity) {
         asyncUpdates.push_back({ .type   = AsyncUpdateType::ValueChanged,
-                                 .nodeId = tree.getParent().getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id) });
+                                 .nodeId = tree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id) });
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::NodeColour || propertyIdentifier == ValueTreeIdentifiers::OrnamentUid) {
         asyncUpdates.push_back({ .type     = AsyncUpdateType::PropertyChanged,
-                                 .nodeId   = tree.getProperty(ArsNovaUI::CanvasIdentifiers::Id),
+                                 .nodeId   = tree.getProperty(KitUI::CanvasIdentifiers::Id),
                                  .property = propertyIdentifier });
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::ArrowDuration || propertyIdentifier == ValueTreeIdentifiers::ArrowDurationRatio) {
         asyncUpdates.push_back({ .type     = AsyncUpdateType::PropertyChanged,
-                                 .nodeId   = tree.getParent().getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id),
+                                 .nodeId   = tree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id),
                                  .property = propertyIdentifier });
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::ArrowType
@@ -38,8 +38,8 @@ void NodeArrowCanvas::treePropertyChanged(const juce::ValueTree& tree, const juc
         || propertyIdentifier == ValueTreeIdentifiers::ArrowXSemitonesPerSpace
         || propertyIdentifier == ValueTreeIdentifiers::ArrowYSemitonesPerSpace) {
         asyncUpdates.push_back({ .type        = AsyncUpdateType::ArrowInfoChanged,
-                                 .nodeId      = tree.getParent().getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id),
-                                 .childNodeId = tree.getProperty(ArsNovaUI::CanvasIdentifiers::Id) });
+                                 .nodeId      = tree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id),
+                                 .childNodeId = tree.getProperty(KitUI::CanvasIdentifiers::Id) });
     }
 }
 
@@ -47,14 +47,14 @@ juce::String NodeArrowCanvas::getTooltip()
 {
     const juce::Point<float> mousePoint = getMouseXYRelative().toFloat().transformedBy(modelTransform);
 
-    Arrow* arrow = static_cast<Arrow*>(hitTester.danglingHeadNear(mousePoint, ArsNovaUI::ArrowGestures::danglingArrowGrabRadius));
+    Arrow* arrow = static_cast<Arrow*>(hitTester.danglingHeadNear(mousePoint, KitUI::ArrowGestures::danglingArrowGrabRadius));
 
     if (arrow == nullptr) {
-        arrow = static_cast<Arrow*>(hitTester.arrowHeadNear(mousePoint, ArsNovaUI::ArrowGestures::arrowHeadGrabRadius));
+        arrow = static_cast<Arrow*>(hitTester.arrowHeadNear(mousePoint, KitUI::ArrowGestures::arrowHeadGrabRadius));
     }
 
     if (arrow == nullptr) {
-        arrow = static_cast<Arrow*>(hitTester.arrowNear(mousePoint, ArsNovaUI::ArrowGestures::arrowHoverRadius));
+        arrow = static_cast<Arrow*>(hitTester.arrowNear(mousePoint, KitUI::ArrowGestures::arrowHoverRadius));
     }
 
     if (arrow == nullptr) {
@@ -76,12 +76,12 @@ juce::String NodeArrowCanvas::getTooltip()
     return "Arrow";
 }
 
-std::unique_ptr<ArsNovaUI::CanvasArrow> NodeArrowCanvas::makeArrow(ArsNovaUI::CanvasNode* startNode, ArsNovaUI::CanvasNode* endNode)
+std::unique_ptr<KitUI::CanvasArrow> NodeArrowCanvas::makeArrow(KitUI::CanvasNode* startNode, KitUI::CanvasNode* endNode)
 {
     return std::make_unique<Arrow>(startNode, endNode, document.undoManager);
 }
 
-std::unique_ptr<ArsNovaUI::CanvasArrow> NodeArrowCanvas::makeDanglingArrow(ArsNovaUI::CanvasNode* startNode, juce::Point<int> tipOffset)
+std::unique_ptr<KitUI::CanvasArrow> NodeArrowCanvas::makeDanglingArrow(KitUI::CanvasNode* startNode, juce::Point<int> tipOffset)
 {
     return std::make_unique<Arrow>(startNode, tipOffset, document.undoManager);
 }

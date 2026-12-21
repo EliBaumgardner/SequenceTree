@@ -21,7 +21,7 @@ juce::ValueTree GraphState::addRootNode(juce::UndoManager* undoManager)
     const int rootId = allocateNodeId();
 
     juce::ValueTree rootNode             {ValueTreeIdentifiers::RootNodeData};
-    juce::ValueTree nodeChildrenIds      {ArsNovaUI::CanvasIdentifiers::NodeChildrenIds};
+    juce::ValueTree nodeChildrenIds      {KitUI::CanvasIdentifiers::NodeChildrenIds};
     juce::ValueTree midiNotesData        {ValueTreeIdentifiers::MidiNotesData};
     juce::ValueTree traversalChildrenIds {ValueTreeIdentifiers::TraversalChildrenIds};
 
@@ -36,7 +36,7 @@ juce::ValueTree GraphState::addRootNode(juce::UndoManager* undoManager)
     properties.loopLimit .setValue(NodePropertyTable::defaultRootLoopLimit, undoManager);
     properties.rootNodeId.setValue(rootId,               undoManager);
 
-    rootNode.setProperty(ArsNovaUI::CanvasIdentifiers::Id, rootId, undoManager);
+    rootNode.setProperty(KitUI::CanvasIdentifiers::Id, rootId, undoManager);
 
     nodeMap.addChild(rootNode, -1, undoManager);
 
@@ -48,7 +48,7 @@ juce::ValueTree GraphState::addChildNode(int parentNodeId, const juce::Identifie
 {
     juce::ValueTree parentNode = getNode(parentNodeId);
 
-    if (!parentNode.isValid() || !parentNode.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).isValid()) {
+    if (!parentNode.isValid() || !parentNode.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).isValid()) {
         return {};
     }
 
@@ -58,7 +58,7 @@ juce::ValueTree GraphState::addChildNode(int parentNodeId, const juce::Identifie
     const int newNodeId = allocateNodeId();
 
     juce::ValueTree node            {nodeType};
-    juce::ValueTree nodeChildrenIds {ArsNovaUI::CanvasIdentifiers::NodeChildrenIds};
+    juce::ValueTree nodeChildrenIds {KitUI::CanvasIdentifiers::NodeChildrenIds};
     juce::ValueTree midiNotesData   {ValueTreeIdentifiers::MidiNotesData};
 
     NodeProperties properties(node);
@@ -70,7 +70,7 @@ juce::ValueTree GraphState::addChildNode(int parentNodeId, const juce::Identifie
 
     properties.rootNodeId.setValue(rootId, undoManager);
 
-    node.setProperty(ArsNovaUI::CanvasIdentifiers::Id, newNodeId, undoManager);
+    node.setProperty(KitUI::CanvasIdentifiers::Id, newNodeId, undoManager);
 
     if (! parentProperties.nodeColour.isUsingDefault()) {
         properties.nodeColour.setValue(parentProperties.nodeColour, undoManager);
@@ -185,16 +185,16 @@ juce::ValueTree GraphState::getMidiNotes(int nodeId) const
 
 juce::ValueTree GraphState::getConnection(int parentNodeId, int childNodeId) const
 {
-    juce::ValueTree nodeChildrenIds = getNode(parentNodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    juce::ValueTree nodeChildrenIds = getNode(parentNodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
-    return nodeChildrenIds.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, childNodeId);
+    return nodeChildrenIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, childNodeId);
 }
 
 GraphState::ArrowOwnership GraphState::ownershipOf(int startNodeId, int endNodeId) const
 {
-    const juce::ValueTree startChildren = getNode(startNodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree startChildren = getNode(startNodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
-    if (startChildren.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, endNodeId).isValid()) {
+    if (startChildren.getChildWithProperty(KitUI::CanvasIdentifiers::Id, endNodeId).isValid()) {
         return { startNodeId, endNodeId };
     }
 
@@ -213,7 +213,7 @@ void GraphState::connectNodes(int parentNodeId, int childNodeId, juce::UndoManag
     const NodeInfo::Kind parentKind = kindOf(parentNode);
 
     juce::ValueTree childId {ValueTreeIdentifiers::NodeId};
-    childId.setProperty(ArsNovaUI::CanvasIdentifiers::Id, childNodeId, undoManager);
+    childId.setProperty(KitUI::CanvasIdentifiers::Id, childNodeId, undoManager);
 
     ArrowInfo::Settings arrowInfo;
 
@@ -224,7 +224,7 @@ void GraphState::connectNodes(int parentNodeId, int childNodeId, juce::UndoManag
 
     ArrowBindingOps::setArrowInfo(childId, arrowInfo, undoManager);
 
-    parentNode.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).addChild(childId, -1, undoManager);
+    parentNode.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).addChild(childId, -1, undoManager);
 
     if (! childNode.isValid()) {
         return;
@@ -246,13 +246,13 @@ void GraphState::disconnectNodes(int parentNodeId, int childNodeId, juce::UndoMa
 {
     juce::ValueTree parentNode = getNode(parentNodeId);
 
-    juce::ValueTree nodeChildrenIds = parentNode.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    juce::ValueTree nodeChildrenIds = parentNode.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     if (! nodeChildrenIds.isValid()) {
         return;
     }
 
-    juce::ValueTree childId = nodeChildrenIds.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, childNodeId);
+    juce::ValueTree childId = nodeChildrenIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, childNodeId);
 
     if (childId.isValid()) {
         nodeChildrenIds.removeChild(childId, undoManager);
@@ -338,12 +338,12 @@ void GraphState::setNodeColour(int nodeId, const juce::String& colourText, juce:
     }
 
     while (! pendingIds.empty()) {
-        const juce::ValueTree childIds = getNode(pendingIds.back()).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+        const juce::ValueTree childIds = getNode(pendingIds.back()).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
         pendingIds.pop_back();
 
         for (int childIndex = 0; childIndex < childIds.getNumChildren(); ++childIndex) {
-            const int       childId = childIds.getChild(childIndex).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+            const int       childId = childIds.getChild(childIndex).getProperty(KitUI::CanvasIdentifiers::Id);
             juce::ValueTree child   = getNode(childId);
 
             NodeProperties childProperties(child);
@@ -371,12 +371,12 @@ void GraphState::setNodePosition(juce::ValueTree node, NodeInfo::Position nodePo
 
     jassert(node.isValid());
 
-    node.setProperty(ArsNovaUI::CanvasIdentifiers::XPosition, nodePosition.xPosition, undoManager);
-    node.setProperty(ArsNovaUI::CanvasIdentifiers::YPosition, nodePosition.yPosition, undoManager);
+    node.setProperty(KitUI::CanvasIdentifiers::XPosition, nodePosition.xPosition, undoManager);
+    node.setProperty(KitUI::CanvasIdentifiers::YPosition, nodePosition.yPosition, undoManager);
 
     properties.radius.setValue(nodePosition.radius, undoManager);
 
-    const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
 
     arrows.clearArrowDurations(nodeId, undoManager);
     arrows.syncPitchBindings(nodeId, undoManager);
@@ -415,7 +415,7 @@ void GraphState::replaceState(const juce::ValueTree& restoredNodeMap,
     nodeIdIncrement = 0;
 
     for (int i = 0; i < nodeMap.getNumChildren(); ++i) {
-        const int id = nodeMap.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int id = nodeMap.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
 
         if (id > nodeIdIncrement) {
             nodeIdIncrement = id;
@@ -433,8 +433,8 @@ NodeInfo::Position GraphState::getNodePosition(int nodeId) const
 
     jassert(node.isValid());
 
-    nodePosition.xPosition = node.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
-    nodePosition.yPosition = node.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
+    nodePosition.xPosition = node.getProperty(KitUI::CanvasIdentifiers::XPosition);
+    nodePosition.yPosition = node.getProperty(KitUI::CanvasIdentifiers::YPosition);
     nodePosition.radius    = properties.radius;
 
     return nodePosition;
@@ -534,7 +534,7 @@ juce::String GraphState::findNodeMapProblem(const juce::ValueTree& restoredNodeM
     std::unordered_set<int> seenIds;
 
     for (const juce::ValueTree& node : restoredNodeMap) {
-        const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
 
         const bool isUnknownType = kindOf(node) == NodeInfo::Kind::Node && node.getType() != ValueTreeIdentifiers::NodeData;
 
@@ -548,8 +548,8 @@ juce::String GraphState::findNodeMapProblem(const juce::ValueTree& restoredNodeM
 
         std::unordered_set<int> targets;
 
-        for (const auto& arrow : node.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds)) {
-            const int target = arrow.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        for (const auto& arrow : node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds)) {
+            const int target = arrow.getProperty(KitUI::CanvasIdentifiers::Id);
 
             if (!targets.insert(target).second) {
                 return "A node has more than one arrow to the same child.";
@@ -578,8 +578,8 @@ void GraphState::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& c
     if (parent.getType() == ValueTreeIdentifiers::NodeMap) {
         indexNode(child);
     }
-    else if (parent.getType() == ArsNovaUI::CanvasIdentifiers::NodeChildrenIds) {
-        linkParent(parent.getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id), child.getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+    else if (parent.getType() == KitUI::CanvasIdentifiers::NodeChildrenIds) {
+        linkParent(parent.getParent().getProperty(KitUI::CanvasIdentifiers::Id), child.getProperty(KitUI::CanvasIdentifiers::Id));
     }
 }
 
@@ -590,34 +590,34 @@ void GraphState::valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree&
     if (parent.getType() == ValueTreeIdentifiers::NodeMap) {
         unindexNode(child);
     }
-    else if (parent.getType() == ArsNovaUI::CanvasIdentifiers::NodeChildrenIds) {
-        unlinkParent(parent.getParent().getProperty(ArsNovaUI::CanvasIdentifiers::Id), child.getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+    else if (parent.getType() == KitUI::CanvasIdentifiers::NodeChildrenIds) {
+        unlinkParent(parent.getParent().getProperty(KitUI::CanvasIdentifiers::Id), child.getProperty(KitUI::CanvasIdentifiers::Id));
     }
 }
 
 void GraphState::indexNode(const juce::ValueTree& node)
 {
-    const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
 
     nodeIndex[nodeId] = node;
 
-    const juce::ValueTree childIds = node.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     for (int i = 0; i < childIds.getNumChildren(); ++i) {
-        linkParent(nodeId, childIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+        linkParent(nodeId, childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id));
     }
 }
 
 void GraphState::unindexNode(const juce::ValueTree& node)
 {
-    const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
 
     nodeIndex.erase(nodeId);
 
-    const juce::ValueTree childIds = node.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     for (int i = 0; i < childIds.getNumChildren(); ++i) {
-        unlinkParent(nodeId, childIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+        unlinkParent(nodeId, childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id));
     }
 }
 
@@ -676,7 +676,7 @@ juce::ValueTree GraphState::addModulatorNode(juce::ValueTree parentNode, NodeInf
     int rootId = parentProperties.rootNodeId;
 
     juce::ValueTree modulatorNode        {modulatorIdentifier(kind)};
-    juce::ValueTree modulatorChildrenIds {ArsNovaUI::CanvasIdentifiers::NodeChildrenIds};
+    juce::ValueTree modulatorChildrenIds {KitUI::CanvasIdentifiers::NodeChildrenIds};
 
     NodeProperties properties(modulatorNode);
 
@@ -691,13 +691,13 @@ juce::ValueTree GraphState::addModulatorNode(juce::ValueTree parentNode, NodeInf
     properties.rootNodeId.setValue(rootId,           undoManager);
     properties.modAmount .setValue(NodePropertyTable::defaultModAmount, undoManager);
 
-    modulatorNode.setProperty(ArsNovaUI::CanvasIdentifiers::Id, newNodeId, undoManager);
+    modulatorNode.setProperty(KitUI::CanvasIdentifiers::Id, newNodeId, undoManager);
 
     if (! parentProperties.nodeColour.isUsingDefault()) {
         properties.nodeColour.setValue(parentProperties.nodeColour, undoManager);
     }
 
-    connectNodes(parentNode.getProperty(ArsNovaUI::CanvasIdentifiers::Id), newNodeId, undoManager);
+    connectNodes(parentNode.getProperty(KitUI::CanvasIdentifiers::Id), newNodeId, undoManager);
 
     return modulatorNode;
 }
@@ -712,10 +712,10 @@ void GraphState::collectDescendants(std::vector<int>& spanNodeIds) const
         const int nodeId = descendantFrontier.back();
         descendantFrontier.pop_back();
 
-        const juce::ValueTree childIds = getNode(nodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+        const juce::ValueTree childIds = getNode(nodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
         for (int i = 0; i < childIds.getNumChildren(); ++i) {
-            const int childId = childIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+            const int childId = childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
 
             const juce::ValueTree child = getNode(childId);
 
@@ -750,10 +750,10 @@ std::unordered_map<int, int> GraphState::searchParentLinks(int startNodeId, int 
         for (const int nodeId : frontier) {
             neighbourIds.clear();
 
-            const juce::ValueTree childIds = getNode(nodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+            const juce::ValueTree childIds = getNode(nodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
             for (int i = 0; i < childIds.getNumChildren(); ++i) {
-                neighbourIds.push_back(childIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+                neighbourIds.push_back(childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id));
             }
 
             const auto parents = parentIdsOf.find(nodeId);

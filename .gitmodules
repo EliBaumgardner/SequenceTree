@@ -4,9 +4,9 @@
 [submodule "Catch2"]
 	path = External/Catch2
 	url = https://github.com/catchorg/Catch2.git
-[submodule "ArsNovaUI"]
-	path = External/ArsNova
-	url = https://github.com/EliBaumgardner/ArsNovaUI.git
+[submodule "JuceKit"]
+	path = External/JuceKit
+	url = https://github.com/EliBaumgardner/JuceKit.git
 [submodule "Luau"]
 	path = External/Luau
 	url = https://github.com/luau-lang/luau.git

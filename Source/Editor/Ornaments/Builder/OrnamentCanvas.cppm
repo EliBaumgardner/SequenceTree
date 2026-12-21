@@ -25,12 +25,12 @@ public:
     void paint(juce::Graphics& graphics) override;
 
     void rebuildFromNodeMap(const juce::ValueTree& stateTree) override;
-    void nodeCreated       (ArsNovaUI::CanvasNode& node) override;
-    void prepareArrow      (ArsNovaUI::CanvasArrow& arrow) override;
+    void nodeCreated       (KitUI::CanvasNode& node) override;
+    void prepareArrow      (KitUI::CanvasArrow& arrow) override;
 
     void refreshHost();
 
-    std::unique_ptr<ArsNovaUI::CanvasNode> makeNode(const juce::ValueTree& nodeTree) override;
+    std::unique_ptr<KitUI::CanvasNode> makeNode(const juce::ValueTree& nodeTree) override;
 
     static constexpr int initialViewColumns = 4;
 
@@ -38,5 +38,5 @@ public:
 
     juce::VBlankAttachment updateFrames;
 
-    ArsNovaUI::GridMultiplier gridMultiplier;
+    KitUI::GridMultiplier gridMultiplier;
 };

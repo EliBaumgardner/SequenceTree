@@ -8,8 +8,8 @@ import std;
 
 TEST_CASE("the rules window shows a rule's source when it is changed from outside the window", "[editor][rules]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-    ArsNovaUI::TerminalSession   terminalSession;
+    KitUI::CustomLookAndFeel lookAndFeel;
+    KitUI::TerminalSession       terminalSession;
 
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
 
@@ -21,7 +21,7 @@ TEST_CASE("the rules window shows a rule's source when it is changed from outsid
 
     const int ruleId = ruleState.activeRuleId;
 
-    ArsNovaUI::FilePage* shownPage = nullptr;
+    KitUI::FilePage* shownPage = nullptr;
 
     window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
     window.openRule(ruleId);
@@ -29,7 +29,7 @@ TEST_CASE("the rules window shows a rule's source when it is changed from outsid
     ruleState.setRuleSource(ruleId, changedSource, nullptr);
 
     for (juce::Component* child : window.getChildren()) {
-        if (auto* page = dynamic_cast<ArsNovaUI::FilePage*>(child)) {
+        if (auto* page = dynamic_cast<KitUI::FilePage*>(child)) {
             shownPage = page;
         }
     }
@@ -41,8 +41,8 @@ TEST_CASE("the rules window shows a rule's source when it is changed from outsid
 
 TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an error's row takes the caret to it", "[editor][rules]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-    ArsNovaUI::TerminalSession   terminalSession;
+    KitUI::CustomLookAndFeel lookAndFeel;
+    KitUI::TerminalSession       terminalSession;
 
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
 
@@ -54,8 +54,8 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
 
     const int ruleId = ruleState.activeRuleId;
 
-    RulesBottomPanel*    bottomPanel = nullptr;
-    ArsNovaUI::FilePage* shownPage   = nullptr;
+    RulesBottomPanel* bottomPanel = nullptr;
+    KitUI::FilePage*  shownPage       = nullptr;
 
     window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
 
@@ -68,7 +68,7 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
             bottomPanel = panel;
         }
 
-        if (auto* page = dynamic_cast<ArsNovaUI::FilePage*>(child)) {
+        if (auto* page = dynamic_cast<KitUI::FilePage*>(child)) {
             shownPage = page;
         }
     }
@@ -96,7 +96,7 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
     const int errorTotal = static_cast<int>(bottomPanel->errorLogPane.locations.size());
 
     CHECK(bottomPanel->drawer.tabs[RulesBottomPanel::errorsTab].badgeCount == errorTotal);
-    CHECK(bottomPanel->drawer.statusTone == ArsNovaUI::BottomDrawer::StatusTone::Error);
+    CHECK(bottomPanel->drawer.statusTone == KitUI::BottomDrawer::StatusTone::Error);
     CHECK(bottomPanel->getBottom() == window.getHeight());
 
     REQUIRE(bottomPanel->errorLogPane.onNavigateToLocation != nullptr);
@@ -111,8 +111,8 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
 
 TEST_CASE("the rules window reports a rule that fails when it first runs instead of calling it compiled", "[editor][rules]")
 {
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
-    ArsNovaUI::TerminalSession   terminalSession;
+    KitUI::CustomLookAndFeel lookAndFeel;
+    KitUI::TerminalSession       terminalSession;
 
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
 
@@ -128,7 +128,7 @@ TEST_CASE("the rules window reports a rule that fails when it first runs instead
 
     window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
 
-    const int otherRule = ruleState.addRule(0, nullptr).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int otherRule = ruleState.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
 
     window.openRule(otherRule);
 

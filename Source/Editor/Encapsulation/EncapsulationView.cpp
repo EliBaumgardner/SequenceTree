@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-EncapsulationView::EncapsulationView(ArsNovaUI::EditCanvas& nodeCanvas, GraphState& graphState, const CanvasToolHandler::MouseTargets& mouseTargets)
+EncapsulationView::EncapsulationView(KitUI::EditCanvas& nodeCanvas, GraphState& graphState, const CanvasToolHandler::MouseTargets& mouseTargets)
     : nodeCanvas  (nodeCanvas),
       graphState  (graphState),
       mouseTargets(mouseTargets)
@@ -91,7 +91,7 @@ void EncapsulationView::collapseAll() const
         const juce::ValueTree nodeValueTree = nodeMap.getChild(i);
 
         if (nodeValueTree.getType() == ValueTreeIdentifiers::EncapsulatorData) {
-            applyCollapsedState(nodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+            applyCollapsedState(nodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id));
         }
     }
 

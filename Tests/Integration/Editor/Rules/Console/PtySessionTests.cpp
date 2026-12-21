@@ -6,14 +6,14 @@ import std;
 static constexpr int attempts      = 300;
 static constexpr int attemptWaitMs = 10;
 
-static void waitForExit(ArsNovaUI::PtySession& session)
+static void waitForExit(KitUI::PtySession& session)
 {
     for (int attempt = 0; attempt < attempts && session.running; ++attempt) {
         std::this_thread::sleep_for(std::chrono::milliseconds(attemptWaitMs));
     }
 }
 
-static std::string waitForOutput(ArsNovaUI::PtySession& session, const std::string& expected)
+static std::string waitForOutput(KitUI::PtySession& session, const std::string& expected)
 {
     std::string collected;
 
@@ -28,16 +28,16 @@ static std::string waitForOutput(ArsNovaUI::PtySession& session, const std::stri
 
 TEST_CASE("a pty session runs a program on a terminal and reads what it prints", "[pty]")
 {
-    ArsNovaUI::PtySession session;
+    KitUI::PtySession session;
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     launch.program   = "/bin/sh";
     launch.arguments = { "-c", "test -t 1 && echo onterminal; echo \"$PTYTEST\"; pwd" };
     launch.environment.push_back({ "PTYTEST", "fromenvironment" });
     launch.workingDirectory = "/tmp";
 
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::Started);
 
     const std::string output = waitForOutput(session, "tmp");
 
@@ -52,9 +52,9 @@ TEST_CASE("a pty session runs a program on a terminal and reads what it prints",
 
 TEST_CASE("a pty session's program starts with default signal handling and none of the host's open files", "[pty]")
 {
-    ArsNovaUI::PtySession session;
+    KitUI::PtySession session;
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     struct sigaction ignoreAction {};
     struct sigaction previousAction {};
@@ -70,7 +70,7 @@ TEST_CASE("a pty session's program starts with default signal handling and none 
     launch.program   = "/bin/sh";
     launch.arguments = { "-c", "if [ -e " + descriptorPath + " ]; then echo inherited; fi; echo checked; kill -INT $$; echo survived" };
 
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::Started);
 
     const std::string output = waitForOutput(session, "checked");
 
@@ -88,15 +88,15 @@ TEST_CASE("a pty session's program starts with default signal handling and none 
 
 TEST_CASE("a pty session whose working folder cannot be entered does not start its program", "[pty]")
 {
-    ArsNovaUI::PtySession session;
+    KitUI::PtySession session;
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     launch.program          = "/bin/sh";
     launch.arguments        = { "-c", "echo started" };
     launch.workingDirectory = "/nonexistent-sequencetree-folder";
 
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::Started);
 
     waitForExit(session);
 
@@ -105,9 +105,9 @@ TEST_CASE("a pty session whose working folder cannot be entered does not start i
 
 TEST_CASE("a pty session passes typed bytes to the program and tells when it exits", "[pty]")
 {
-    ArsNovaUI::PtySession session;
+    KitUI::PtySession session;
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     std::atomic<int> exitCalls { 0 };
     std::atomic<int> outputCalls { 0 };
@@ -118,7 +118,7 @@ TEST_CASE("a pty session passes typed bytes to the program and tells when it exi
     session.onExit   = [&exitCalls](int) { ++exitCalls; };
     session.onOutput = [&outputCalls] { ++outputCalls; };
 
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::Started);
 
     session.write("abc\n");
 
@@ -142,16 +142,16 @@ TEST_CASE("writing more than a program reads returns at once and the rest waits 
 
     constexpr auto writeLimit = std::chrono::milliseconds(500);
 
-    ArsNovaUI::PtySession session;
+    KitUI::PtySession session;
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     const std::string pasted(pastedBytes, 'a');
 
     launch.program   = "/bin/sh";
     launch.arguments = { "-c", "stty raw -echo; echo ready; sleep 5" };
 
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::Started);
 
     waitForOutput(session, "ready");
 
@@ -168,16 +168,16 @@ TEST_CASE("writing more than a program reads returns at once and the rest waits 
 
 TEST_CASE("a pty session tells the program its new size", "[pty]")
 {
-    ArsNovaUI::PtySession session;
+    KitUI::PtySession session;
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     launch.program   = "/bin/sh";
     launch.arguments = { "-c", "stty size; read line; stty size; sleep 5" };
     launch.rows      = 30;
     launch.columns   = 100;
 
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::Started);
 
     const std::string firstSize = waitForOutput(session, "30 100");
 
@@ -196,15 +196,15 @@ TEST_CASE("a pty session tells the program its new size", "[pty]")
 
 TEST_CASE("a pty session stops a program that ignores the hang-up and starts only once", "[pty]")
 {
-    ArsNovaUI::PtySession session;
+    KitUI::PtySession session;
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     launch.program   = "/bin/sh";
     launch.arguments = { "-c", "trap '' HUP; echo ready; sleep 30" };
 
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::AlreadyRunning);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::Started);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::AlreadyRunning);
 
     waitForOutput(session, "ready");
 
@@ -221,9 +221,9 @@ TEST_CASE("a pty session stops a program that ignores the hang-up and starts onl
 
 TEST_CASE("a pty session reports a program that cannot be started as an exit", "[pty]")
 {
-    ArsNovaUI::PtySession session;
+    KitUI::PtySession session;
 
-    ArsNovaUI::PtySession::Launch launch;
+    KitUI::PtySession::Launch launch;
 
     std::atomic<int> exitStatus { 0 };
 
@@ -231,7 +231,7 @@ TEST_CASE("a pty session reports a program that cannot be started as an exit", "
 
     session.onExit = [&exitStatus](int status) { exitStatus = status; };
 
-    REQUIRE(session.start(launch) == ArsNovaUI::PtySession::StartResult::Started);
+    REQUIRE(session.start(launch) == KitUI::PtySession::StartResult::Started);
 
     waitForExit(session);
 

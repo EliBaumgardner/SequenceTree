@@ -4,7 +4,7 @@
     "Core": {
       "deny": [
         "juce_",
-        "ArsNovaUI/"
+        "UI/"
       ]
     },
     "Processor": {
@@ -14,12 +14,12 @@
         "juce_audio_utils/",
         "juce_opengl/",
         "juce_audio_plugin_client/",
-        "ArsNovaUI/"
+        "UI/"
       ],
       "allow": [
-        "ArsNovaUI/Canvas/CanvasIdentifiers.h",
-        "ArsNovaUI/Theme/InterfaceIdentifiers.h",
-        "ArsNovaUI/Theme/Visuals.h"
+        "UI/Canvas/CanvasIdentifiers.h",
+        "UI/Theme/InterfaceIdentifiers.h",
+        "UI/Theme/Visuals.h"
       ]
     }
   },

@@ -19,7 +19,7 @@ TEST_CASE("undo and redo keep the node index, parent links and published graph i
 
     const juce::ValueTree child = NodeFactory(graph, &undoManager).createNode(rootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 100, 0, 25 });
 
-    const int childId = child.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int childId = child.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const std::vector<int> rootOnly { rootId };
 

@@ -25,7 +25,7 @@ int GestureCanvas::addRoot(int x)
 
     const int lastIndex = graph.nodeMap.getNumChildren() - 1;
 
-    return graph.nodeMap.getChild(lastIndex).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    return graph.nodeMap.getChild(lastIndex).getProperty(KitUI::CanvasIdentifiers::Id);
 }
 
 int GestureCanvas::addChild(int parentId, int x)
@@ -34,7 +34,7 @@ int GestureCanvas::addChild(int parentId, int x)
 
     REQUIRE(child.isValid());
 
-    return child.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    return child.getProperty(KitUI::CanvasIdentifiers::Id);
 }
 
 int GestureCanvas::dragOutChild(int parentId)
@@ -54,7 +54,7 @@ int GestureCanvas::dragOutChild(int parentId)
 
     const int lastIndex = graph.nodeMap.getNumChildren() - 1;
 
-    return graph.nodeMap.getChild(lastIndex).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    return graph.nodeMap.getChild(lastIndex).getProperty(KitUI::CanvasIdentifiers::Id);
 }
 
 Node& GestureCanvas::nodeComponent(int nodeId)

@@ -5,7 +5,7 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTreeAudioProcessor& p, ArsNovaUI::TerminalSession& projectTerminal)
+SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTreeAudioProcessor& p, KitUI::TerminalSession& projectTerminal)
     : AudioProcessorEditor  (p),
       workspace             (p, lookAndFeel),
       audioProcessor        (p),
@@ -21,7 +21,7 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
 
     setLookAndFeel(&lookAndFeel);
 
-    scaledView = std::make_unique<ArsNovaUI::ScaledView>(workspace, *interfaceSettings);
+    scaledView = std::make_unique<KitUI::ScaledView>(workspace, *interfaceSettings);
 
     wireCallbacks();
 
@@ -59,9 +59,9 @@ SequenceTreeAudioProcessorEditor::~SequenceTreeAudioProcessorEditor()
 {
     audioProcessor.onStateRestored = {};
 
-    ArsNovaUI::OwnedWindows::release(traversalRulesLauncher);
-    ArsNovaUI::OwnedWindows::release(settingsLauncher);
-    ArsNovaUI::OwnedWindows::release(ornamentLauncher);
+    KitUI::OwnedWindows::release(traversalRulesLauncher);
+    KitUI::OwnedWindows::release(settingsLauncher);
+    KitUI::OwnedWindows::release(ornamentLauncher);
 
     if (keyListenerTarget != nullptr) {
         keyListenerTarget->removeKeyListener(commandManager.getKeyMappings());
@@ -153,8 +153,8 @@ void SequenceTreeAudioProcessorEditor::configureWindowSize()
 
     const int barsWidth = juce::jmax(workspace.titleBar.narrowestWidth(), workspace.bottomBar.narrowestWidth());
 
-    const int minimumContentWidth  = ArsNovaUI::Theme::windowGutter * horizontalGutterCount + workspace.minimumMenuWidth + barsWidth;
-    const int minimumContentHeight = ArsNovaUI::Theme::windowGutter * verticalGutterCount + workspace.menuArea.narrowestHeight();
+    const int minimumContentWidth  = KitUI::Theme::windowGutter * horizontalGutterCount + workspace.minimumMenuWidth + barsWidth;
+    const int minimumContentHeight = KitUI::Theme::windowGutter * verticalGutterCount + workspace.menuArea.narrowestHeight();
 
     scaledView->minimumContentSize = { minimumContentWidth, minimumContentHeight };
 
@@ -171,7 +171,7 @@ void SequenceTreeAudioProcessorEditor::updateResizeLimits()
     const int barsWidth       = juce::jmax(workspace.titleBar.narrowestWidth(), workspace.bottomBar.narrowestWidth());
     const int menuColumnWidth = juce::jmax(workspace.menuWidth, workspace.minimumMenuWidth);
 
-    scaledView->minimumContentSize.x = ArsNovaUI::Theme::windowGutter * horizontalGutterCount + menuColumnWidth + barsWidth;
+    scaledView->minimumContentSize.x = KitUI::Theme::windowGutter * horizontalGutterCount + menuColumnWidth + barsWidth;
 
     const juce::Point<int> minimumWindowSize = scaledView->scaledMinimumSize();
 
@@ -184,22 +184,22 @@ void SequenceTreeAudioProcessorEditor::updateResizeLimits()
 
 void SequenceTreeAudioProcessorEditor::wireCallbacks()
 {
-    settingsLauncher.openingScale = ArsNovaUI::SettingsMenu::openingScale;
+    settingsLauncher.openingScale = KitUI::SettingsMenu::openingScale;
     ornamentLauncher.openingScale = OrnamentWindow::openingScale;
 
-    workspace.menuArea.onSettingsClicked = [this]() { ArsNovaUI::OwnedWindows::show(settingsLauncher, workspace.menuArea); };
-    workspace.menuArea.onRulesOpened     = [this]() { ArsNovaUI::OwnedWindows::show(traversalRulesLauncher, workspace.menuArea); };
+    workspace.menuArea.onSettingsClicked = [this]() { KitUI::OwnedWindows::show(settingsLauncher, workspace.menuArea); };
+    workspace.menuArea.onRulesOpened     = [this]() { KitUI::OwnedWindows::show(traversalRulesLauncher, workspace.menuArea); };
     traversalRulesLauncher.onClosed      = [this]() { workspace.menuArea.setRulesSelected(false); };
 
     workspace.menuArea.onRulesClosed = [this]() {
         if (traversalRulesLauncher.window != nullptr) {
-            ArsNovaUI::OwnedWindows::release(traversalRulesLauncher);
+            KitUI::OwnedWindows::release(traversalRulesLauncher);
 
             traversalRulesLauncher.window->setVisible(false);
         }
     };
 
-    workspace.bottomBar.ornamentPane.onWindowRequested = [this]() { ArsNovaUI::OwnedWindows::show(ornamentLauncher, workspace.bottomBar); };
+    workspace.bottomBar.ornamentPane.onWindowRequested = [this]() { KitUI::OwnedWindows::show(ornamentLauncher, workspace.bottomBar); };
 
     workspace.menuArea.resizer.onWidthDragged = [this](int newWidth) {
         workspace.menuWidth = newWidth;
@@ -225,8 +225,8 @@ void SequenceTreeAudioProcessorEditor::loadInterfaceSettings()
 
     interfaceSettings = std::make_unique<juce::PropertiesFile>(settingsFile, interfaceSettingsOptions);
 
-    if (interfaceSettings->containsKey(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString())) {
-        const juce::String savedThemeColour = interfaceSettings->getValue(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString());
+    if (interfaceSettings->containsKey(KitUI::InterfaceIdentifiers::ThemeColour.toString())) {
+        const juce::String savedThemeColour = interfaceSettings->getValue(KitUI::InterfaceIdentifiers::ThemeColour.toString());
 
         lookAndFeel.applyThemeColour(juce::Colour::fromString(savedThemeColour));
     }
@@ -245,17 +245,17 @@ std::unique_ptr<juce::Component> SequenceTreeAudioProcessorEditor::makeSettingsM
 {
     GraphDocument& graphDocument = workspace.graphDocument;
 
-    std::unique_ptr<ArsNovaUI::SettingsMenu> menu = std::make_unique<ArsNovaUI::SettingsMenu>(lookAndFeel, *scaledView,
+    std::unique_ptr<KitUI::SettingsMenu> menu = std::make_unique<KitUI::SettingsMenu>(lookAndFeel, *scaledView,
                                                                                           audioProcessor.document.colourPresets, graphDocument.undoManager);
 
-    std::unique_ptr<ArsNovaUI::NumberFormat> graphGridFormat    = std::make_unique<ArsNovaUI::NumberFormat>(ArsNovaUI::GridMultiplier::minimumMultiplier, ArsNovaUI::GridMultiplier::maximumMultiplier, ArsNovaUI::ValueFormat::editableDecimalPlaces);
-    std::unique_ptr<ArsNovaUI::NumberFormat> ornamentGridFormat = std::make_unique<ArsNovaUI::NumberFormat>(ArsNovaUI::GridMultiplier::minimumMultiplier, ArsNovaUI::GridMultiplier::maximumMultiplier, ArsNovaUI::ValueFormat::editableDecimalPlaces);
+    std::unique_ptr<KitUI::NumberFormat> graphGridFormat        = std::make_unique<KitUI::NumberFormat>(KitUI::GridMultiplier::minimumMultiplier, KitUI::GridMultiplier::maximumMultiplier, KitUI::ValueFormat::editableDecimalPlaces);
+    std::unique_ptr<KitUI::NumberFormat> ornamentGridFormat = std::make_unique<KitUI::NumberFormat>(KitUI::GridMultiplier::minimumMultiplier, KitUI::GridMultiplier::maximumMultiplier, KitUI::ValueFormat::editableDecimalPlaces);
 
     graphGridFormat->suffix    = "x";
     ornamentGridFormat->suffix = "x";
 
-    ArsNovaUI::ValueEditor& graphGridEditor    = menu->addEditorRow("Grid spacing", std::move(graphGridFormat));
-    ArsNovaUI::ValueEditor& ornamentGridEditor = menu->addEditorRow("Ornament grid spacing", std::move(ornamentGridFormat));
+    KitUI::ValueEditor& graphGridEditor        = menu->addEditorRow("Grid spacing", std::move(graphGridFormat));
+    KitUI::ValueEditor& ornamentGridEditor = menu->addEditorRow("Ornament grid spacing", std::move(ornamentGridFormat));
 
     graphGridEditor.bindEditor(graphDocument.canvasSettings, ValueTreeIdentifiers::GraphGridMultiplier);
     ornamentGridEditor.bindEditor(graphDocument.canvasSettings, ValueTreeIdentifiers::OrnamentGridMultiplier);

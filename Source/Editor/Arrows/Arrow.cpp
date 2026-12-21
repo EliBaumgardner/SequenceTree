@@ -5,20 +5,20 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-Arrow::Arrow(ArsNovaUI::CanvasNode* startNode, ArsNovaUI::CanvasNode* endNode, juce::UndoManager& undoManager)
-    : ArsNovaUI::CanvasArrow(startNode, endNode, undoManager)
+Arrow::Arrow(KitUI::CanvasNode* startNode, KitUI::CanvasNode* endNode, juce::UndoManager& undoManager)
+    : KitUI::CanvasArrow(startNode, endNode, undoManager)
 {
     watchDurationEdit();
 }
 
-Arrow::Arrow(ArsNovaUI::CanvasNode* startNode, juce::Point<int> tipOffset, juce::UndoManager& undoManager)
-    : ArsNovaUI::CanvasArrow(startNode, tipOffset, undoManager)
+Arrow::Arrow(KitUI::CanvasNode* startNode, juce::Point<int> tipOffset, juce::UndoManager& undoManager)
+    : KitUI::CanvasArrow(startNode, tipOffset, undoManager)
 {
-    valueEditor = std::make_unique<ArsNovaUI::ValueEditor>(undoManager);
+    valueEditor = std::make_unique<KitUI::ValueEditor>(undoManager);
 
     valueEditor->setInterceptsMouseClicks(true, false);
     valueEditor->setTooltip("Count Limit");
-    valueEditor->setFormat(std::make_unique<ArsNovaUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit));
+    valueEditor->setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit));
 
     addAndMakeVisible(*valueEditor);
 
@@ -29,7 +29,7 @@ Arrow::Arrow(ArsNovaUI::CanvasNode* startNode, juce::Point<int> tipOffset, juce:
 
 void Arrow::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const juce::Point<float> origin = getPosition().toFloat();
 
@@ -50,12 +50,12 @@ void Arrow::paint(juce::Graphics& graphics)
     const juce::Colour markColour = lookAndFeel.accentColour.withAlpha(durationMarkAlpha);
 
     graphics.setColour(markColour);
-    graphics.strokePath(durationMark, juce::PathStrokeType(ArsNovaUI::Theme::arrowShaftThickness));
+    graphics.strokePath(durationMark, juce::PathStrokeType(KitUI::Theme::arrowShaftThickness));
 }
 
 void Arrow::resized()
 {
-    ArsNovaUI::CanvasArrow::resized();
+    KitUI::CanvasArrow::resized();
 
     if (valueEditor == nullptr) {
         return;
@@ -76,12 +76,12 @@ void Arrow::beginLabelEdit()
 
     const bool percentDuration = NodeInfo::kindTraits[startKind].isModulator;
 
-    auto durationFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, NodeInfo::maximumDurationMs);
+    auto durationFormat = std::make_unique<KitUI::NumberFormat>(0.0, NodeInfo::maximumDurationMs);
 
     if (percentDuration) {
         const double maximumPercentDuration = maximumDurationPercent * millisecondsPerDurationPercent;
 
-        durationFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, maximumPercentDuration);
+        durationFormat = std::make_unique<KitUI::NumberFormat>(0.0, maximumPercentDuration);
         durationFormat->displayDivisor = millisecondsPerDurationPercent;
         durationFormat->suffix         = "%";
     }
@@ -335,7 +335,7 @@ juce::String Arrow::getLabelText() const
 
 juce::Path Arrow::buildDurationPath(double durationRatio, juce::Point<float> origin) const
 {
-    const ArsNovaUI::ArrowGeometry geometry = getGeometry(1.0f);
+    const KitUI::ArrowGeometry geometry = getGeometry(1.0f);
 
     const juce::Path fullShaft = buildShaftPath(geometry, 0.0f, origin);
 
@@ -377,9 +377,9 @@ juce::Path Arrow::buildDurationPath(double durationRatio, juce::Point<float> ori
     return durationPath;
 }
 
-ArsNovaUI::ArrowVisual Arrow::getArrowVisual() const
+KitUI::ArrowVisual Arrow::getArrowVisual() const
 {
-    ArsNovaUI::ArrowVisual visual;
+    KitUI::ArrowVisual visual;
 
     visual.geometry = getGeometry(animation.snapProgress);
 
@@ -401,12 +401,12 @@ ArsNovaUI::ArrowVisual Arrow::getArrowVisual() const
         visual.headLength = arrowHeadLengthHover;
     }
 
-    if (visual.shaftStyle == ArsNovaUI::ArrowVisual::ShaftStyle::Ruler) {
+    if (visual.shaftStyle == KitUI::ArrowVisual::ShaftStyle::Ruler) {
         visual.rulerOpacity = 1.0f;
     }
 
     if (isTraversalArrow()) {
-        visual.head = ArsNovaUI::ArrowVisual::HeadStyle::Outlined;
+        visual.head = KitUI::ArrowVisual::HeadStyle::Outlined;
     }
 
     visual.shaft = buildShaftPath(visual.geometry, visual.headLength, visual.origin);
@@ -420,42 +420,42 @@ ArsNovaUI::ArrowVisual Arrow::getArrowVisual() const
     return visual;
 }
 
-ArsNovaUI::ArrowVisual::ShaftStyle Arrow::shaftStyle() const
+KitUI::ArrowVisual::ShaftStyle Arrow::shaftStyle() const
 {
     if (dragging) {
         const juce::Point<int> span = getTip() - startNode->getNodeCentre();
 
         if (span != dragStartSpan) {
-            return ArsNovaUI::ArrowVisual::ShaftStyle::Ruler;
+            return KitUI::ArrowVisual::ShaftStyle::Ruler;
         }
     }
 
     if (isGhost) {
-        return ArsNovaUI::ArrowVisual::ShaftStyle::Dashed;
+        return KitUI::ArrowVisual::ShaftStyle::Dashed;
     }
 
     if (startNode == nullptr) {
-        return ArsNovaUI::ArrowVisual::ShaftStyle::Solid;
+        return KitUI::ArrowVisual::ShaftStyle::Solid;
     }
 
     if (static_cast<const Node*>(startNode)->nodeType == NodeInfo::Kind::TraversalFlag) {
-        return ArsNovaUI::ArrowVisual::ShaftStyle::Dashed;
+        return KitUI::ArrowVisual::ShaftStyle::Dashed;
     }
 
     if (endNode == nullptr || static_cast<const Node*>(endNode)->nodeType != NodeInfo::Kind::Root || startNode->arrowPointsToParent) {
-        return ArsNovaUI::ArrowVisual::ShaftStyle::Solid;
+        return KitUI::ArrowVisual::ShaftStyle::Solid;
     }
 
     const ArrowInfo::Type arrowType = ArrowBindingOps::getArrowInfo(arrowTree).type;
 
     if (arrowType == ArrowInfo::Type::Traversal || arrowType == ArrowInfo::Type::StepIntoTree) {
-        return ArsNovaUI::ArrowVisual::ShaftStyle::Solid;
+        return KitUI::ArrowVisual::ShaftStyle::Solid;
     }
 
-    return ArsNovaUI::ArrowVisual::ShaftStyle::Dashed;
+    return KitUI::ArrowVisual::ShaftStyle::Dashed;
 }
 
-void Arrow::addVisibleTrails(ArsNovaUI::ArrowVisual& visual) const
+void Arrow::addVisibleTrails(KitUI::ArrowVisual& visual) const
 {
     for (const auto& entry : trails) {
         const Trail& trail = entry.second;
@@ -464,10 +464,10 @@ void Arrow::addVisibleTrails(ArsNovaUI::ArrowVisual& visual) const
             continue;
         }
 
-        ArsNovaUI::ArrowTrail drawnTrail { trail.colour, trail.progress };
+        KitUI::ArrowTrail drawnTrail { trail.colour, trail.progress };
 
         if (trail.source == BridgeCommands::TrailSource::Preview) {
-            drawnTrail.stroke = ArsNovaUI::ArrowTrail::Stroke::Dashed;
+            drawnTrail.stroke = KitUI::ArrowTrail::Stroke::Dashed;
         }
 
         visual.trails.push_back(drawnTrail);

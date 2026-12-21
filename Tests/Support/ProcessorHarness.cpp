@@ -139,8 +139,8 @@ PlaybackMechanicIds addEveryPlaybackMechanic(SequenceTreeAudioProcessor& process
     const juce::ValueTree flag          = factory.createTraversalFlagNode(stepId, NodeInfo::Position { 600, 0, 25 });
     const juce::ValueTree modulatorRoot = factory.createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 400, 25 });
 
-    const int alternativeId   = alternative.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int alternativeId   = alternative.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
 
     factory.createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 200, 400, 25 });
     factory.createDanglingArrow(graph.getNode(stepId), { 200, 0 }, ArrowInfo::Settings {});

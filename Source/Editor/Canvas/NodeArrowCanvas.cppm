@@ -10,16 +10,16 @@ import std;
     components for its own document.
 */
 
-export class NodeArrowCanvas : public ArsNovaUI::EditCanvas, public juce::TooltipClient
+export class NodeArrowCanvas : public KitUI::EditCanvas, public juce::TooltipClient
 {
 public:
 
-    explicit NodeArrowCanvas(ArsNovaUI::CanvasDocument& document);
+    explicit NodeArrowCanvas(KitUI::CanvasDocument& document);
 
     void treePropertyChanged(const juce::ValueTree& tree, const juce::Identifier& propertyIdentifier) override;
 
     juce::String getTooltip() override;
 
-    std::unique_ptr<ArsNovaUI::CanvasArrow> makeArrow        (ArsNovaUI::CanvasNode* startNode, ArsNovaUI::CanvasNode* endNode) override;
-    std::unique_ptr<ArsNovaUI::CanvasArrow> makeDanglingArrow(ArsNovaUI::CanvasNode* startNode, juce::Point<int> tipOffset) override;
+    std::unique_ptr<KitUI::CanvasArrow> makeArrow            (KitUI::CanvasNode* startNode, KitUI::CanvasNode* endNode) override;
+    std::unique_ptr<KitUI::CanvasArrow> makeDanglingArrow(KitUI::CanvasNode* startNode, juce::Point<int> tipOffset) override;
 };

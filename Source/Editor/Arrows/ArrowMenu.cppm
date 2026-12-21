@@ -33,5 +33,5 @@ private:
     GraphState&        graphState;
     juce::UndoManager& undoManager;
 
-    ArsNovaUI::PopupWindowLauncher traversalGateLauncher { "Allowed Traversals" };
+    KitUI::PopupWindowLauncher traversalGateLauncher { "Allowed Traversals" };
 };

@@ -10,7 +10,7 @@ import std;
     OrnamentWindow to choose or edit an ornament.
 */
 
-class OrnamentPane : public ArsNovaUI::ButtonPane, private juce::ValueTree::Listener
+class OrnamentPane : public KitUI::ButtonPane, private juce::ValueTree::Listener
 {
 public:
 
@@ -21,11 +21,11 @@ public:
     std::function<void()> onToolRequested;
     std::function<void()> onWindowRequested;
 
-    ArsNovaUI::IconButton* button = nullptr;
+    KitUI::IconButton* button = nullptr;
 
 private:
 
-    void paintGlyph(juce::Graphics& graphics, juce::Rectangle<float> bounds, const ArsNovaUI::ButtonState& state);
+    void paintGlyph(juce::Graphics& graphics, juce::Rectangle<float> bounds, const KitUI::ButtonState& state);
     void showActiveOrnamentName ();
 
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property) override;

@@ -46,7 +46,7 @@ TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[o
 
     const juce::String storedSymbol = reloaded.libraries.getChild(0).getChildWithProperty(ValueTreeIdentifiers::OrnamentUid, uid).getProperty(ValueTreeIdentifiers::OrnamentSymbol).toString();
 
-    const std::vector<ArsNovaUI::SymbolStroke> strokes = OrnamentSymbol::read(storedSymbol);
+    const std::vector<KitUI::SymbolStroke> strokes = OrnamentSymbol::read(storedSymbol);
 
     REQUIRE(strokes.size() == 2);
 
@@ -59,7 +59,7 @@ TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[o
 
 TEST_CASE("a symbol saved before line widths reads at the default width", "[ornament]")
 {
-    const std::vector<ArsNovaUI::SymbolStroke> strokes = OrnamentSymbol::read("m 0.1 0.5 l 0.9 0.5");
+    const std::vector<KitUI::SymbolStroke> strokes = OrnamentSymbol::read("m 0.1 0.5 l 0.9 0.5");
 
     REQUIRE(strokes.size() == 1);
 
@@ -82,7 +82,7 @@ TEST_CASE("the eraser removes every part of a line's width under its circle, and
 
     OrnamentSymbol::erase(ornament, { 0.5f, 0.58f }, 0.05f, nullptr);
 
-    const std::vector<ArsNovaUI::SymbolStroke> strokes = OrnamentSymbol::read(ornament.getProperty(ValueTreeIdentifiers::OrnamentSymbol).toString());
+    const std::vector<KitUI::SymbolStroke> strokes = OrnamentSymbol::read(ornament.getProperty(ValueTreeIdentifiers::OrnamentSymbol).toString());
 
     const juce::Rectangle<float> kept = strokes.at(0).path.getBounds();
 

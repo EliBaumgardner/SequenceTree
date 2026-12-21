@@ -197,7 +197,7 @@ TEST_CASE("while the note preview tool is in use, playback's trails are hidden a
     fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
 
     REQUIRE(arrow.getArrowVisual().trails.size() == 1);
-    CHECK(arrow.getArrowVisual().trails.front().stroke == ArsNovaUI::ArrowTrail::Stroke::Dashed);
+    CHECK(arrow.getArrowVisual().trails.front().stroke == KitUI::ArrowTrail::Stroke::Dashed);
     CHECK(arrow.trails.count(liveTrailId) == 1);
 
     fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::None);

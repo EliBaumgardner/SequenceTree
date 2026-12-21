@@ -6,14 +6,14 @@ import SequenceTree.Processor;
 import std;
 
 NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, OrnamentLibraries& ornamentLibraries, Clipboard& clipboard)
-    : ArsNovaUI::CanvasController(nodeCanvas, graphDocument),
-      selectionGestures          (graphDocument.graphState, graphDocument.undoManager, nodeCanvas, clipboard),
-      encapsulationGestures      (nodeCanvas.nodeManager, nodeCanvas.encapsulationView, graphDocument.graphState, graphDocument.undoManager),
-      durationArrowGestures      (nodeCanvas.hitTester, nodeCanvas.durationArrowView, graphDocument.undoManager),
-      ornamentApplier            (ornamentLibraries, graphDocument.undoManager),
-      arrowMenu                  (nodeCanvas, graphDocument.graphState, graphDocument.undoManager),
-      notePreviewGestures        (notePreviewGestures),
-      nodeCanvas                 (nodeCanvas)
+    : KitUI::CanvasController(nodeCanvas, graphDocument),
+      selectionGestures      (graphDocument.graphState, graphDocument.undoManager, nodeCanvas, clipboard),
+      encapsulationGestures  (nodeCanvas.nodeManager, nodeCanvas.encapsulationView, graphDocument.graphState, graphDocument.undoManager),
+      durationArrowGestures  (nodeCanvas.hitTester, nodeCanvas.durationArrowView, graphDocument.undoManager),
+      ornamentApplier        (ornamentLibraries, graphDocument.undoManager),
+      arrowMenu              (nodeCanvas, graphDocument.graphState, graphDocument.undoManager),
+      notePreviewGestures    (notePreviewGestures),
+      nodeCanvas             (nodeCanvas)
 {
     ornamentApplier.onDismiss = [this]() {
         this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
@@ -71,7 +71,7 @@ void NodeController::mouseDown(const juce::MouseEvent& e)
 
     if (dynamic_cast<NodeCanvas*>(e.eventComponent) != nullptr) {
         if (!e.mods.isShiftDown() && e.mods.isRightButtonDown()) {
-            if (ArsNovaUI::CanvasArrow* clickedArrow = nodeCanvas.hitTester.arrowNear(clickPoint, ArsNovaUI::ArrowGestures::arrowHoverRadius)) {
+            if (KitUI::CanvasArrow* clickedArrow = nodeCanvas.hitTester.arrowNear(clickPoint, KitUI::ArrowGestures::arrowHoverRadius)) {
                 Arrow* const graphArrow = static_cast<Arrow*>(clickedArrow);
 
                 arrowMenu.showArrowContextMenu(graphArrow);
@@ -101,7 +101,7 @@ void NodeController::mouseDown(const juce::MouseEvent& e)
         }
     }
 
-    ArsNovaUI::CanvasController::mouseDown(e);
+    KitUI::CanvasController::mouseDown(e);
 }
 
 void NodeController::mouseUp(const juce::MouseEvent& e)
@@ -134,7 +134,7 @@ void NodeController::mouseUp(const juce::MouseEvent& e)
         return;
     }
 
-    ArsNovaUI::CanvasController::mouseUp(e);
+    KitUI::CanvasController::mouseUp(e);
 }
 
 void NodeController::mouseEnter(const juce::MouseEvent& e)
@@ -143,7 +143,7 @@ void NodeController::mouseEnter(const juce::MouseEvent& e)
         return;
     }
 
-    ArsNovaUI::CanvasController::mouseEnter(e);
+    KitUI::CanvasController::mouseEnter(e);
 }
 
 void NodeController::mouseExit(const juce::MouseEvent& e)
@@ -152,7 +152,7 @@ void NodeController::mouseExit(const juce::MouseEvent& e)
         return;
     }
 
-    ArsNovaUI::CanvasController::mouseExit(e);
+    KitUI::CanvasController::mouseExit(e);
 }
 
 void NodeController::mouseMove(const juce::MouseEvent& e)
@@ -167,7 +167,7 @@ void NodeController::mouseMove(const juce::MouseEvent& e)
 
     durationArrowGestures.updateHover(cursor, e.mods.isCtrlDown());
 
-    ArsNovaUI::CanvasController::mouseMove(e);
+    KitUI::CanvasController::mouseMove(e);
 }
 
 void NodeController::mouseDrag(const juce::MouseEvent& e)
@@ -196,7 +196,7 @@ void NodeController::mouseDrag(const juce::MouseEvent& e)
         return;
     }
 
-    ArsNovaUI::CanvasController::mouseDrag(e);
+    KitUI::CanvasController::mouseDrag(e);
 }
 
 bool NodeController::respondToOptionClick(const juce::MouseEvent& e)

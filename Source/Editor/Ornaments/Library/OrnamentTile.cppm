@@ -36,5 +36,5 @@ private:
     OrnamentLibraries& ornamentLibraries;
     juce::UndoManager& undoManager;
 
-    ArsNovaUI::ValueEditor nameTag;
+    KitUI::ValueEditor nameTag;
 };

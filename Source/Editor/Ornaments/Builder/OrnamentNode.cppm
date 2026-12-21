@@ -24,5 +24,5 @@ public:
     void bindValueEditorForMode() override;
     void respondToClick        (juce::Point<int> localPoint) override;
 
-    ArsNovaUI::ValueEditor velocityEditor;
+    KitUI::ValueEditor velocityEditor;
 };

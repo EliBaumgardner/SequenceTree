@@ -1,15 +1,15 @@
 cmake_minimum_required(VERSION 3.28)
 
-set(ARSNOVA_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/ArsNova" CACHE PATH "Checkout of the ArsNova library, whose CMake folder holds the build functions and toolchain this project uses")
+set(JUCEKIT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/JuceKit" CACHE PATH "Checkout of the JuceKit library, whose CMake folder holds the build functions and toolchain this project uses")
 
 if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_TOOLCHAIN_FILE ${ARSNOVA_PATH}/CMake/LLVMToolchain.cmake)
+    set(CMAKE_TOOLCHAIN_FILE ${JUCEKIT_PATH}/CMake/LLVMToolchain.cmake)
 endif()
 
 project(SequenceTree VERSION 1.0.0)
 
 option(SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE "Build HostTestPort, the local socket a test program uses to inspect and load the plugin's state inside a host, into release configurations as well as Debug; never for a build that is shipped" OFF)
-option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which ArsNova's LLVMToolchain.cmake provides" OFF)
+option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which JuceKit's LLVMToolchain.cmake provides" OFF)
 
 set(SEQUENCETREE_COPY_PLUGIN TRUE)
 
@@ -20,15 +20,15 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
     set(SEQUENCETREE_COPY_PLUGIN FALSE)
 endif()
 
-# Only SequenceTree's own targets are scanned for module imports; JUCE, ArsNova, Luau and tlsf
+# Only SequenceTree's own targets are scanned for module imports; JUCE, JuceKit, Luau and tlsf
 # are plain headers and sources.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 # Add JUCEIO
 add_subdirectory(External/JUCE)
 
-include(${ARSNOVA_PATH}/CMake/ArsNova.cmake)
-add_subdirectory(${ARSNOVA_PATH} ${CMAKE_CURRENT_BINARY_DIR}/ArsNova)
+include(${JUCEKIT_PATH}/CMake/JuceKit.cmake)
+add_subdirectory(${JUCEKIT_PATH} ${CMAKE_CURRENT_BINARY_DIR}/JuceKit)
 
 set(LUAU_BUILD_CLI   OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -76,19 +76,19 @@ juce_add_binary_data(SequenceTreeDocs
 
 # Each folder under Source/ is one C++20 named module and one static library: SequenceTree.Core
 # (SequenceTreeCore), SequenceTree.Processor (SequenceTreeProcessor), SequenceTree.Editor
-# (SequenceTreeEditor) and SequenceTree.Plugin (SequenceTreePlugin). arsnova_module finds a
+# (SequenceTreeEditor) and SequenceTree.Plugin (SequenceTreePlugin). jucekit_module finds a
 # module's files by their module line: its .cppm files are its interface and its .cpp files are
 # implementation units, and the primary interface (<Module>.cppm) re-exports every interface
 # partition through the generated partition :Exports. A library can import only the modules it
 # links, and it links only the layers below it, so the compiler refuses an import against the
 # direction. A file takes a library's headers, or a project header that carries macros, by
 # importing it as a header unit (`import "Libraries/JuceProcessor.h";`, from Source/ on the include
-# path), and ArsNova builds each header the files import. ArsNova also turns on module scanning
+# path), and JuceKit builds each header the files import. JuceKit also turns on module scanning
 # for every file that uses modules and has Clang write each interface's compiled form reduced to
 # what importers can reach (-fmodules-reduced-bmi).
 #
-# JUCE and ArsNovaUI are compiled once, into the plugin target, as JUCE requires. The module
-# libraries, and the header units they import, therefore take JUCE's and ArsNovaUI's headers from
+# JUCE and KitUI are compiled once, into the plugin target, as JUCE requires. The module
+# libraries, and the header units they import, therefore take JUCE's and KitUI's headers from
 # SequenceTreeLibraryHeaders, which carries no source, and compile with the plugin target's
 # definitions, so every file sees the same JucePlugin_ settings as the JUCE code it links against.
 set(plugin_definitions $<TARGET_GENEX_EVAL:SequenceTree,$<TARGET_PROPERTY:SequenceTree,COMPILE_DEFINITIONS>>)
@@ -154,30 +154,30 @@ endif()
 target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 
 # std: the C++ standard library's own module, which every unit takes with `import std;` instead of
-# including the standard headers. arsnova_standard_library builds it from the source the C++
-# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which ArsNova's LLVMToolchain.cmake sets
+# including the standard headers. jucekit_standard_library builds it from the source the C++
+# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's LLVMToolchain.cmake sets
 # on macOS and a build with another toolchain passes on the command line. The header units import it
 # too, so the standard declarations their JUCE headers reach are the module's. Every module library
 # links it through SequenceTreeCore.
-arsnova_standard_library(SequenceTreeStandard SETUP sequencetree_module)
+jucekit_standard_library(SequenceTreeStandard SETUP sequencetree_module)
 
 # SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
 # graph. It uses no JUCE: its files take Luau and the TLSF allocator from Libraries/Scripting.h and
 # the operating system's calls from Libraries/System.h, and it links the libraries behind them.
-arsnova_module(SequenceTreeCore MODULE SequenceTree.Core DIRECTORY Source/Core SETUP sequencetree_module)
+jucekit_module(SequenceTreeCore MODULE SequenceTree.Core DIRECTORY Source/Core SETUP sequencetree_module)
 target_link_libraries(SequenceTreeCore PUBLIC $<TARGET_NAME_IF_EXISTS:SequenceTreeStandard> Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
 
-# JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and ArsNovaUI as two header
+# JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and KitUI as two header
 # units: JuceProcessor holds what the processor may use, and JuceInterface imports it and adds
-# JUCE's interface modules and ArsNovaUI. The layer check holds a file to the library headers the
+# JUCE's interface modules and KitUI. The layer check holds a file to the library headers the
 # headers it imports reach, so a processor file that imports JuceInterface fails SourceLayers.
 add_library(SequenceTreeLibraryHeaders INTERFACE)
-target_include_directories(SequenceTreeLibraryHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/External/JUCE/modules $<TARGET_PROPERTY:ArsNovaUI,INTERFACE_INCLUDE_DIRECTORIES>)
+target_include_directories(SequenceTreeLibraryHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/External/JUCE/modules $<TARGET_PROPERTY:KitUI,INTERFACE_INCLUDE_DIRECTORIES>)
 
 # SequenceTree.Processor: the plugin instance without its editor - the saved document, the audio
 # model, playback and the output channels. SequenceTreeDocs is the scripting guide's text, which
 # ProjectWorkspaceSync takes from Libraries/EmbeddedDocs.h.
-arsnova_module(SequenceTreeProcessor MODULE SequenceTree.Processor DIRECTORY Source/Processor EXCLUDE Source/Processor/HostTestPort.cpp SETUP sequencetree_juce_module)
+jucekit_module(SequenceTreeProcessor MODULE SequenceTree.Processor DIRECTORY Source/Processor EXCLUDE Source/Processor/HostTestPort.cpp SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreeProcessor PUBLIC SequenceTreeCore SequenceTreeLibraryHeaders PRIVATE SequenceTreeDocs)
 
 # HostTestPort is test machinery: a Debug build outside Windows, or a release build configured with
@@ -189,13 +189,13 @@ target_sources(SequenceTreeProcessor PRIVATE $<${host_test_port}:${CMAKE_CURRENT
 target_compile_definitions(SequenceTreeProcessor PRIVATE SEQUENCETREE_HOST_TEST_PORT=${host_test_port})
 
 # SequenceTree.Editor: the plugin window - the canvas, its gestures, the bars, menus and panes.
-arsnova_module(SequenceTreeEditor MODULE SequenceTree.Editor DIRECTORY Source/Editor SETUP sequencetree_juce_module)
+jucekit_module(SequenceTreeEditor MODULE SequenceTree.Editor DIRECTORY Source/Editor SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreeEditor PUBLIC SequenceTreeProcessor)
 
 # SequenceTree.Plugin: SequenceTreePlugin and createPluginFilter, the one module that imports both
 # the processor and the editor. The standalone application's window is plain JUCE code compiled
 # into the standalone wrapper.
-arsnova_module(SequenceTreePlugin MODULE SequenceTree.Plugin DIRECTORY Source/Plugin SETUP sequencetree_juce_module)
+jucekit_module(SequenceTreePlugin MODULE SequenceTree.Plugin DIRECTORY Source/Plugin SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreePlugin PUBLIC SequenceTreeEditor)
 
 target_sources(SequenceTree_Standalone PRIVATE
@@ -214,7 +214,7 @@ target_link_libraries(SequenceTree PRIVATE
         juce::juce_audio_processors
         juce::juce_audio_devices
         juce::juce_audio_utils
-        ArsNovaUI
+        KitUI
         SequenceTreePlugin
         PUBLIC
         juce::juce_recommended_config_flags
@@ -222,9 +222,9 @@ target_link_libraries(SequenceTree PRIVATE
 )
 
 # plugin_libraries is what a program links to get the plugin. The module libraries call the JUCE
-# and ArsNovaUI code compiled into the plugin target, and the plugin target is listed before them
+# and KitUI code compiled into the plugin target, and the plugin target is listed before them
 # on a link line. A linker that reads each static library once, as GNU ld does, then misses the
-# ArsNovaUI files only a module library uses, so where CMake can ask for it the four libraries are
+# KitUI files only a module library uses, so where CMake can ask for it the four libraries are
 # read as one group, again and again until nothing new is found. Apple's linker already reads them
 # that way, and there plugin_libraries is the plugin target alone.
 set(plugin_libraries SequenceTree)
@@ -244,19 +244,19 @@ include(Catch)
 enable_testing()
 
 
-arsnova_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+jucekit_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
 # Setup more than one test file uses is three modules beside the tests, one per layer under test:
 # SequenceTree.CoreTestSupport, SequenceTree.ProcessorTestSupport and SequenceTree.EditorTestSupport.
 # They put Tests/ on their own and every linking program's include path, so a test file imports
 # Catch2 as "Support/Catch2.h".
-arsnova_module(SequenceTreeCoreTestSupport MODULE SequenceTree.CoreTestSupport DIRECTORY Tests/Support SETUP sequencetree_module)
+jucekit_module(SequenceTreeCoreTestSupport MODULE SequenceTree.CoreTestSupport DIRECTORY Tests/Support SETUP sequencetree_module)
 target_link_libraries(SequenceTreeCoreTestSupport PUBLIC SequenceTreeCore Catch2::Catch2)
 
-arsnova_module(SequenceTreeProcessorTestSupport MODULE SequenceTree.ProcessorTestSupport DIRECTORY Tests/Support SETUP sequencetree_juce_module)
+jucekit_module(SequenceTreeProcessorTestSupport MODULE SequenceTree.ProcessorTestSupport DIRECTORY Tests/Support SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreeProcessorTestSupport PUBLIC SequenceTreeProcessor Catch2::Catch2)
 
-arsnova_module(SequenceTreeEditorTestSupport MODULE SequenceTree.EditorTestSupport DIRECTORY Tests/Support SETUP sequencetree_juce_module)
+jucekit_module(SequenceTreeEditorTestSupport MODULE SequenceTree.EditorTestSupport DIRECTORY Tests/Support SETUP sequencetree_juce_module)
 target_link_libraries(SequenceTreeEditorTestSupport PUBLIC SequenceTreePlugin SequenceTreeProcessorTestSupport)
 
 foreach(support IN ITEMS SequenceTreeCoreTestSupport SequenceTreeProcessorTestSupport SequenceTreeEditorTestSupport)
@@ -290,18 +290,18 @@ add_executable(SequenceTree_GraphTests ${test_main} ${editor_tests} ${canvas_set
 sequencetree_test(SequenceTree_GraphTests)
 
 target_compile_definitions(SequenceTree_GraphTests PRIVATE ${plugin_definitions} SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
-target_link_libraries(SequenceTree_GraphTests PRIVATE ${plugin_libraries} SequenceTreeEditorTestSupport SequenceTreeCoreTestSupport ArsNovaUIVterm Catch2::Catch2)
+target_link_libraries(SequenceTree_GraphTests PRIVATE ${plugin_libraries} SequenceTreeEditorTestSupport SequenceTreeCoreTestSupport KitUIVterm Catch2::Catch2)
 
 catch_discover_tests(SequenceTree_GraphTests DISCOVERY_MODE PRE_TEST)
 
-# Links the processor without the editor or the rest of ArsNovaUI, so any use of either fails to
+# Links the processor without the editor or the rest of KitUI, so any use of either fails to
 # link. JUCE is compiled into this program with the plugin target's definitions, and the two
-# ArsNovaUI identifier files the document schema uses are its only ArsNovaUI code.
+# KitUI identifier files the document schema uses are its only KitUI code.
 add_executable(SequenceTree_ProcessorTests
         ${test_main}
         ${processor_tests}
-        ${ARSNOVA_PATH}/ArsNovaUI/Canvas/CanvasIdentifiers.cpp
-        ${ARSNOVA_PATH}/ArsNovaUI/Theme/InterfaceIdentifiers.cpp
+        ${JUCEKIT_PATH}/UI/Canvas/CanvasIdentifiers.cpp
+        ${JUCEKIT_PATH}/UI/Theme/InterfaceIdentifiers.cpp
         $<${host_test_port}:${host_test_port_tests}>
 )
 sequencetree_test(SequenceTree_ProcessorTests)
@@ -336,7 +336,7 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
     sequencetree_test(SequenceTree_RealtimeTests)
 
     target_compile_definitions(SequenceTree_RealtimeTests PRIVATE ${plugin_definitions})
-    target_link_libraries(SequenceTree_RealtimeTests PRIVATE ${plugin_libraries} SequenceTreeProcessorTestSupport ArsNovaUIVterm Catch2::Catch2)
+    target_link_libraries(SequenceTree_RealtimeTests PRIVATE ${plugin_libraries} SequenceTreeProcessorTestSupport KitUIVterm Catch2::Catch2)
 
     catch_discover_tests(SequenceTree_RealtimeTests DISCOVERY_MODE PRE_TEST)
 endif()

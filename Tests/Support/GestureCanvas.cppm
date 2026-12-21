@@ -39,7 +39,7 @@ export struct GestureCanvas
     GraphState& graph = processor.document.graphState;
 
     GraphDocument                document    { graph, processor.document.undoManager, processor.document.canvasSettings };
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
     NodeCanvas                   canvas      { document, processor.bridge, processor.document.ornamentLibraries, lookAndFeel };
     NotePreviewGestures          notePreview { canvas, processor.playback.traversalSession, graph.traversals };
     NodeController               controller  { canvas, document, notePreview, processor.document.ornamentLibraries, processor.document.clipboard };

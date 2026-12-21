@@ -78,7 +78,7 @@ TEST_CASE("copying a group node brings its members, and copying one member copie
 
     const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
 
-    const int encapsulatorId = encapsulator.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int encapsulatorId = encapsulator.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const std::vector<int> copiedGroup { encapsulatorId };
 
@@ -150,7 +150,7 @@ TEST_CASE("a pasted node keeps a copied parent when its other copied parent is l
     const int rootId    = createRoot(graph, 0, 0);
     const int hostId    = createChild(graph, rootId, 100, 0);
     const int sharedId  = createChild(graph, rootId, 300, 0);
-    const int optionId  = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int optionId  = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(KitUI::CanvasIdentifiers::Id);
 
     const std::vector<int> copiedIds { optionId, rootId, sharedId };
 
@@ -193,8 +193,8 @@ TEST_CASE("a copied cycle of alternatives with no parent that could be a root is
 
     const int rootId   = createRoot(graph, 0, 0);
     const int hostId   = createChild(graph, rootId, 100, 0);
-    const int firstId  = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
-    const int secondId = NodeFactory(graph, nullptr).createNode(firstId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 300, 100, 25 }).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstId  = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int secondId = NodeFactory(graph, nullptr).createNode(firstId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 300, 100, 25 }).getProperty(KitUI::CanvasIdentifiers::Id);
 
     const std::vector<int> copiedIds { firstId, secondId };
 

@@ -14,7 +14,7 @@ import :RuleReorderGestures;
     dragging because the list hides some destinations.
 */
 
-class RuleTreeView : public ArsNovaUI::RowList
+class RuleTreeView : public KitUI::RowList
 {
 public:
 
@@ -80,8 +80,8 @@ private:
     TraversalRuleState& traversalRuleState;
     juce::UndoManager&  undoManager;
 
-    ArsNovaUI::ValueEditor renameEditor;
-    RuleReorderGestures    reorderGestures;
+    KitUI::ValueEditor  renameEditor;
+    RuleReorderGestures reorderGestures;
 
     std::vector<RuleTreeItem> items;
 

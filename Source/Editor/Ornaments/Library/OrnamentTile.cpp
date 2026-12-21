@@ -12,9 +12,9 @@ OrnamentTile::OrnamentTile(OrnamentLibraries& ornamentLibraries, juce::ValueTree
       nameTag          (undoManager)
 {
     nameTag.autoFitText = true;
-    nameTag.fontStyle   = ArsNovaUI::Theme::FontStyle::Regular;
+    nameTag.fontStyle   = KitUI::Theme::FontStyle::Regular;
 
-    nameTag.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
+    nameTag.setFormat(std::make_unique<KitUI::TextFormat>(KitUI::TextFormat::labelTextLength, KitUI::TextFormat::labelCharacters));
     nameTag.bindEditor(ornament, ValueTreeIdentifiers::OrnamentName);
     nameTag.setTooltip("Ornament name");
     setTooltip("Select ornament");
@@ -28,9 +28,9 @@ OrnamentTile::OrnamentTile(OrnamentLibraries& ornamentLibraries, juce::ValueTree
 
 void OrnamentTile::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const auto bounds = getLocalBounds().toFloat().reduced(ArsNovaUI::Theme::borderThickness);
+    const auto bounds = getLocalBounds().toFloat().reduced(KitUI::Theme::borderThickness);
     const auto symbol = getLocalBounds().withTrimmedTop(markerHeight).withTrimmedBottom(nameTagHeight).reduced(nameTagInset).toFloat();
     const auto marker = getLocalBounds().removeFromTop(markerHeight).reduced(nameTagInset, 0);
 
@@ -52,10 +52,10 @@ void OrnamentTile::paint(juce::Graphics& graphics)
     }
 
     graphics.setColour(fill);
-    graphics.fillRoundedRectangle(bounds, ArsNovaUI::Theme::paneCornerRadius);
+    graphics.fillRoundedRectangle(bounds, KitUI::Theme::paneCornerRadius);
 
     graphics.setColour(border);
-    graphics.drawRoundedRectangle(bounds, ArsNovaUI::Theme::paneCornerRadius, ArsNovaUI::Theme::borderThickness);
+    graphics.drawRoundedRectangle(bounds, KitUI::Theme::paneCornerRadius, KitUI::Theme::borderThickness);
 
     switch (OrnamentFigure::statusOf(ornament)) {
         case OrnamentStatus::Draft:          status = "draft";       break;
@@ -64,12 +64,12 @@ void OrnamentTile::paint(juce::Graphics& graphics)
     }
 
     graphics.setColour(lookAndFeel.mutedTextColour);
-    graphics.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::labelFontHeight));
+    graphics.setFont(lookAndFeel.font(KitUI::Theme::FontStyle::Regular, KitUI::Theme::labelFontHeight));
     graphics.drawText(status, marker, juce::Justification::centredRight, true);
 
     graphics.setColour(lookAndFeel.textColour);
 
-    const std::vector<ArsNovaUI::SymbolStroke> symbolStrokes = OrnamentSymbol::read(storedSymbol);
+    const std::vector<KitUI::SymbolStroke> symbolStrokes = OrnamentSymbol::read(storedSymbol);
 
     lookAndFeel.drawStrokeSymbol(graphics, symbol, symbolStrokes);
 }
@@ -93,15 +93,15 @@ void OrnamentTile::confirmRemove()
 
     const juce::String uid = properties.ornamentUid;
 
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
-    menu.addItem("duplicate", ArsNovaUI::ContextMenu::ItemKind::Action, [this, uid]() {
+    menu.addItem("duplicate", KitUI::ContextMenu::ItemKind::Action, [this, uid]() {
         undoManager.beginNewTransaction();
 
         ornamentLibraries.duplicateOrnament(uid, &undoManager);
     });
 
-    menu.addItem("remove...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { confirmDelete(); });
+    menu.addItem("remove...", KitUI::ContextMenu::ItemKind::Action, [this]() { confirmDelete(); });
 
     menu.show(*this);
 }
@@ -113,7 +113,7 @@ void OrnamentTile::confirmDelete()
     const juce::String uid  = properties.ornamentUid;
     const juce::String name = properties.ornamentName;
 
-    ArsNovaUI::Dialog dialog;
+    KitUI::Dialog dialog;
 
     dialog.title   = "Remove ornament";
     dialog.message = "Remove \"" + name + "\" from this patch? A copy published to its library stays on disk.";

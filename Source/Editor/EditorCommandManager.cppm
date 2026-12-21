@@ -21,7 +21,7 @@ export class EditorCommandManager : public juce::ApplicationCommandManager,
 {
 public:
 
-    EditorCommandManager(SequenceTreeAudioProcessor& processor, Titlebar& titleBar, NodeCanvas& nodeCanvas, ArsNovaUI::DynamicPort& port, SelectionGestures& selectionGestures);
+    EditorCommandManager(SequenceTreeAudioProcessor& processor, Titlebar& titleBar, NodeCanvas& nodeCanvas, KitUI::DynamicPort& port, SelectionGestures& selectionGestures);
 
     void getAllCommands(juce::Array<juce::CommandID>& commands) override;
     void getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& info) override;
@@ -37,7 +37,7 @@ private:
     SequenceTreeAudioProcessor& processor;
     Titlebar&                   titleBar;
     NodeCanvas&                 nodeCanvas;
-    ArsNovaUI::DynamicPort&     port;
+    KitUI::DynamicPort&         port;
     SelectionGestures&          selectionGestures;
 
     static constexpr juce::CommandID togglePlaybackCommand    = 1;

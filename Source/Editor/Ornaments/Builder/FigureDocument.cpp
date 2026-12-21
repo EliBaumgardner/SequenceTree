@@ -5,14 +5,14 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 
 FigureDocument::FigureDocument(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
-    : ArsNovaUI::CanvasDocument({}, undoManager),
-      ornamentLibraries        (ornamentLibraries)
+    : KitUI::CanvasDocument({}, undoManager),
+      ornamentLibraries    (ornamentLibraries)
 {
 }
 
 juce::ValueTree FigureDocument::findNode(int nodeId) const
 {
-    return nodes.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, nodeId);
+    return nodes.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId);
 }
 
 juce::ValueTree FigureDocument::addChildNode(int parentNodeId, juce::Point<int> position, const juce::ModifierKeys&)
@@ -24,7 +24,7 @@ int FigureDocument::growFrom(int nodeId) const
 {
     const juce::ValueTree nodeTree = findNode(nodeId);
 
-    if (! nodeTree.isValid() || nodeTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() > 0) {
+    if (! nodeTree.isValid() || nodeTree.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() > 0) {
         return -1;
     }
 
@@ -38,7 +38,7 @@ void FigureDocument::addRootNode(juce::Point<int> position)
 
 void FigureDocument::moveNode(juce::ValueTree nodeTree, juce::Point<int> position)
 {
-    OrnamentFigure::setNodePosition(ornament, nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id), position, &undoManager);
+    OrnamentFigure::setNodePosition(ornament, nodeTree.getProperty(KitUI::CanvasIdentifiers::Id), position, &undoManager);
 }
 
 void FigureDocument::removeNode(int nodeId)
@@ -48,7 +48,7 @@ void FigureDocument::removeNode(int nodeId)
 
 void FigureDocument::addDanglingArrow(juce::ValueTree nodeTree, juce::Point<int> tipOffset)
 {
-    OrnamentFigure::addDanglingArrow(ornament, nodeTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id), tipOffset, &undoManager);
+    OrnamentFigure::addDanglingArrow(ornament, nodeTree.getProperty(KitUI::CanvasIdentifiers::Id), tipOffset, &undoManager);
 }
 
 void FigureDocument::setDanglingArrowTip(juce::ValueTree, juce::Point<int> tipOffset)
@@ -69,7 +69,7 @@ void FigureDocument::disconnect(int, int)
 {
 }
 
-bool FigureDocument::canConnect(const ArsNovaUI::CanvasNode&, const ArsNovaUI::CanvasNode&) const
+bool FigureDocument::canConnect(const KitUI::CanvasNode&, const KitUI::CanvasNode&) const
 {
     return false;
 }

@@ -25,12 +25,12 @@ PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueT
 
 void PatchControls::configureComponents()
 {
-    nameEditor.setFormat(std::make_unique<ArsNovaUI::TextFormat>(ArsNovaUI::TextFormat::labelTextLength, ArsNovaUI::TextFormat::labelCharacters));
+    nameEditor.setFormat(std::make_unique<KitUI::TextFormat>(KitUI::TextFormat::labelTextLength, KitUI::TextFormat::labelCharacters));
     nameEditor.setJustification(juce::Justification::centred);
 
-    nameEditor.fontStyle = ArsNovaUI::Theme::FontStyle::Regular;
-    openButton.icon      = &ArsNovaUI::IconLibrary::get().chevronDown;
-    saveButton.icon      = &ArsNovaUI::IconLibrary::get().save;
+    nameEditor.fontStyle = KitUI::Theme::FontStyle::Regular;
+    openButton.icon      = &KitUI::IconLibrary::get().chevronDown;
+    saveButton.icon      = &KitUI::IconLibrary::get().save;
 
     nameEditor.onEditFinished = [this]() { renamePatch(); };
     saveButton.onClick        = [this]() { savePatch(nullptr); };
@@ -48,12 +48,12 @@ PatchControls::~PatchControls()
 
 void PatchControls::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const float separatorX     = saveButton.getX() - separatorGap * 0.5f - ArsNovaUI::Theme::borderThickness * 0.5f;
+    const float separatorX     = saveButton.getX() - separatorGap * 0.5f - KitUI::Theme::borderThickness * 0.5f;
     const float separatorInset = saveButton.getHeight() * separatorInsetRatio;
 
-    const auto separator = saveButton.getBounds().toFloat().reduced(0.0f, separatorInset).withX(separatorX).withWidth(ArsNovaUI::Theme::borderThickness);
+    const auto separator = saveButton.getBounds().toFloat().reduced(0.0f, separatorInset).withX(separatorX).withWidth(KitUI::Theme::borderThickness);
 
     graphics.setColour(lookAndFeel.borderColour);
     graphics.fillRect(separator);
@@ -61,11 +61,11 @@ void PatchControls::paint(juce::Graphics& graphics)
 
 void PatchControls::resized()
 {
-    const int contentInset = juce::roundToInt(getHeight() * ArsNovaUI::Theme::contentInsetRatio);
+    const int contentInset = juce::roundToInt(getHeight() * KitUI::Theme::contentInsetRatio);
 
     auto contentBounds = getLocalBounds().reduced(contentInset);
 
-    const int buttonWidth = juce::roundToInt(contentBounds.getHeight() * ArsNovaUI::Theme::buttonAspectRatio);
+    const int buttonWidth = juce::roundToInt(contentBounds.getHeight() * KitUI::Theme::buttonAspectRatio);
 
     saveButton.setBounds(contentBounds.removeFromRight(buttonWidth));
 
@@ -77,11 +77,11 @@ void PatchControls::resized()
 
 int PatchControls::idealWidth(int height) const
 {
-    const int inset       = juce::roundToInt(height * ArsNovaUI::Theme::contentInsetRatio);
-    const int buttonWidth = juce::roundToInt((height - inset * 2) * ArsNovaUI::Theme::buttonAspectRatio);
+    const int inset       = juce::roundToInt(height * KitUI::Theme::contentInsetRatio);
+    const int buttonWidth = juce::roundToInt((height - inset * 2) * KitUI::Theme::buttonAspectRatio);
 
     const juce::String sampleName = "Untitled" + juce::String::repeatedString("0", nameExtraCharacterCount);
-    const juce::Font   nameFont   = ArsNovaUI::CustomLookAndFeel::get(*this).font(nameEditor.fontStyle, nameEditor.fontHeight);
+    const juce::Font   nameFont   = KitUI::CustomLookAndFeel::get(*this).font(nameEditor.fontStyle, nameEditor.fontHeight);
 
     const int nameWidth = juce::GlyphArrangement::getStringWidthInt(nameFont, sampleName);
 
@@ -98,7 +98,7 @@ void PatchControls::leavePatch(std::function<void()> proceed)
 
     const juce::Component::SafePointer<PatchControls> safeThis(this);
 
-    ArsNovaUI::Dialog dialog;
+    KitUI::Dialog dialog;
 
     if (! hasChanges) {
         proceed();
@@ -140,7 +140,7 @@ void PatchControls::showPatchMenu()
     const int anchorHeight = getHeight() + menuGap;
     const juce::Rectangle<int> chevronColumn = openButton.getBounds().withY(0).withHeight(anchorHeight);
 
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     if (openFile.existsAsFile()) {
         processor.document.recentPatches.record(openFile);
@@ -153,18 +153,18 @@ void PatchControls::showPatchMenu()
 
         const bool isOpen = recentFile == openFile;
 
-        menu.addItem(recentName, ArsNovaUI::ContextMenu::ItemKind::Toggle, [this, recentFile]() { openPatch(recentFile); }, true, isOpen);
+        menu.addItem(recentName, KitUI::ContextMenu::ItemKind::Toggle, [this, recentFile]() { openPatch(recentFile); }, true, isOpen);
     }
 
     if (! recentFiles.isEmpty()) {
         menu.addSeparator();
     }
 
-    menu.addItem("open from finder...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { chooseFileToOpen(); });
-    menu.addItem("save as...",          ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { saveAs(nullptr); });
-    menu.addItem("new patch",           ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { leavePatch([this]() { createUntitledPatch(); }); });
+    menu.addItem("open from finder...", KitUI::ContextMenu::ItemKind::Action, [this]() { chooseFileToOpen(); });
+    menu.addItem("save as...",          KitUI::ContextMenu::ItemKind::Action, [this]() { saveAs(nullptr); });
+    menu.addItem("new patch",           KitUI::ContextMenu::ItemKind::Action, [this]() { leavePatch([this]() { createUntitledPatch(); }); });
 
-    menu.placement = ArsNovaUI::ContextMenu::Placement::BelowAnchorRightAligned;
+    menu.placement = KitUI::ContextMenu::Placement::BelowAnchorRightAligned;
     menu.anchor    = chevronColumn;
 
     menu.onDismissed = [this]() {

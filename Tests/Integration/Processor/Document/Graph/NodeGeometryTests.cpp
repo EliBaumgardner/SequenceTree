@@ -46,7 +46,7 @@ TEST_CASE("a node the build reaches through its second parent first still takes 
 
     const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
-    const int expectedParentId = graph.getNodeParent(sharedChildId).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int expectedParentId = graph.getNodeParent(sharedChildId).getProperty(KitUI::CanvasIdentifiers::Id);
 
     REQUIRE(expectedParentId == firstParentId);
     REQUIRE(built.find(NodeInfo::Id { sharedChildId }) != nullptr);
@@ -62,7 +62,7 @@ TEST_CASE("moving a node retimes the arrow to its alternative", "[graph]")
 
     const int rootId        = createRoot(graph, 0, 0);
     const int hostId        = createChild(graph, rootId, 100, 0);
-    const int alternativeId = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 100, 150, 25 }).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int alternativeId = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 100, 150, 25 }).getProperty(KitUI::CanvasIdentifiers::Id);
 
     const std::vector<int> movedIds { hostId };
 
@@ -218,15 +218,15 @@ TEST_CASE("only a note node's arrow into another tree's root is a root connectio
 
     const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, nodeId, NodeInfo::Position { 100, 200, 25 });
 
-    const int modulatorRootId = modulatorRoot.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree modulator = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 200, 200, 25 });
 
-    const int modulatorId = modulator.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int modulatorId = modulator.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree alternativeModulator = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::AlternativeModulator, modulatorId, NodeInfo::Position { 200, 300, 25 });
 
-    const int alternativeModulatorId = alternativeModulator.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int alternativeModulatorId = alternativeModulator.getProperty(KitUI::CanvasIdentifiers::Id);
 
     CHECK(graph.connectsToOtherTreeRoot(nodeId, foreignRootId));
 
@@ -279,15 +279,15 @@ TEST_CASE("a node's parent is found through a chain of traversal flags", "[graph
 
     const juce::ValueTree firstFlag = NodeFactory(graph, nullptr).createTraversalFlagNode(noteId, NodeInfo::Position { 200, 0, 25 });
 
-    const int firstFlagId = firstFlag.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int firstFlagId = firstFlag.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const juce::ValueTree secondFlag = NodeFactory(graph, nullptr).createTraversalFlagNode(firstFlagId, NodeInfo::Position { 300, 0, 25 });
 
-    const int secondFlagId = secondFlag.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+    const int secondFlagId = secondFlag.getProperty(KitUI::CanvasIdentifiers::Id);
 
-    CHECK(static_cast<int>(graph.getNodeParent(secondFlagId).getProperty(ArsNovaUI::CanvasIdentifiers::Id)) == noteId);
-    CHECK(static_cast<int>(graph.getNodeParent(firstFlagId).getProperty(ArsNovaUI::CanvasIdentifiers::Id))  == noteId);
-    CHECK(static_cast<int>(graph.getNodeParent(noteId).getProperty(ArsNovaUI::CanvasIdentifiers::Id))       == rootId);
+    CHECK(static_cast<int>(graph.getNodeParent(secondFlagId).getProperty(KitUI::CanvasIdentifiers::Id)) == noteId);
+    CHECK(static_cast<int>(graph.getNodeParent(firstFlagId).getProperty(KitUI::CanvasIdentifiers::Id))      == noteId);
+    CHECK(static_cast<int>(graph.getNodeParent(noteId).getProperty(KitUI::CanvasIdentifiers::Id))           == rootId);
 
     CHECK_FALSE(graph.getNodeParent(rootId).isValid());
 }

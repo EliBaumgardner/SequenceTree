@@ -3,10 +3,10 @@ module SequenceTree.Editor;
 import "Libraries/JuceInterface.h";
 
 RuleTabBar::RuleTabBar()
-    : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio)
+    : KitUI::Bar(Orientation::Horizontal, KitUI::Theme::contentInsetRatio)
 {
-    transportPane.look = ArsNovaUI::ButtonPane::Look::Flat;
-    undoRedoPane.look  = ArsNovaUI::ButtonPane::Look::Flat;
+    transportPane.look = KitUI::ButtonPane::Look::Flat;
+    undoRedoPane.look  = KitUI::ButtonPane::Look::Flat;
 
     addAndMakeVisible(tabStrip);
     addAndMakeVisible(transportPane);
@@ -19,23 +19,23 @@ void RuleTabBar::resized()
     const int undoRedoWidth  = undoRedoPane.idealWidth(paneHeight);
     const int transportWidth = transportPane.idealWidth(paneHeight);
 
-    const ArsNovaUI::Bar::Group transportGroup { { &transportPane, transportWidth } };
-    const ArsNovaUI::Bar::Group undoRedoGroup  { { &undoRedoPane, undoRedoWidth } };
+    const KitUI::Bar::Group transportGroup { { &transportPane, transportWidth } };
+    const KitUI::Bar::Group undoRedoGroup      { { &undoRedoPane, undoRedoWidth } };
 
-    const ArsNovaUI::Bar::Layout layout { {}, { transportGroup, undoRedoGroup } };
+    const KitUI::Bar::Layout layout { {}, { transportGroup, undoRedoGroup } };
 
     placeLayout(layout);
 
-    const int tabStripRight = transportPane.getX() - ArsNovaUI::Theme::windowGutter;
+    const int tabStripRight = transportPane.getX() - KitUI::Theme::windowGutter;
 
     tabStrip.setBounds(getLocalBounds().withRight(tabStripRight));
 }
 
 void RuleTabBar::paintOverBar(juce::Graphics& graphics)
 {
-    const int borderHeight = juce::roundToInt(ArsNovaUI::Theme::borderThickness);
+    const int borderHeight = juce::roundToInt(KitUI::Theme::borderThickness);
     const int borderTop    = getHeight() - borderHeight;
 
-    graphics.setColour(ArsNovaUI::CustomLookAndFeel::get(*this).borderColour);
+    graphics.setColour(KitUI::CustomLookAndFeel::get(*this).borderColour);
     graphics.fillRect(0, borderTop, getWidth(), borderHeight);
 }

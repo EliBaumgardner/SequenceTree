@@ -12,8 +12,8 @@ void ArrowBindingOps::syncPitchBindings(int nodeId, juce::UndoManager* undoManag
         return;
     }
 
-    const int centreX = node.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
-    const int centreY = node.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
+    const int centreX = node.getProperty(KitUI::CanvasIdentifiers::XPosition);
+    const int centreY = node.getProperty(KitUI::CanvasIdentifiers::YPosition);
 
     const auto parents = graphState.parentIdsOf.find(nodeId);
 
@@ -25,8 +25,8 @@ void ArrowBindingOps::syncPitchBindings(int nodeId, juce::UndoManager* undoManag
                 continue;
             }
 
-            const int parentX = parent.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
-            const int parentY = parent.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
+            const int parentX = parent.getProperty(KitUI::CanvasIdentifiers::XPosition);
+            const int parentY = parent.getProperty(KitUI::CanvasIdentifiers::YPosition);
             const int offsetX = centreX - parentX;
             const int offsetY = centreY - parentY;
 
@@ -36,12 +36,12 @@ void ArrowBindingOps::syncPitchBindings(int nodeId, juce::UndoManager* undoManag
         }
     }
 
-    const juce::ValueTree childIds = node.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     for (int i = 0; i < childIds.getNumChildren(); ++i) {
         juce::ValueTree arrowTree = childIds.getChild(i);
 
-        const int childId = arrowTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+        const int childId = arrowTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
         const juce::ValueTree child = graphState.getNode(childId);
 
@@ -49,21 +49,21 @@ void ArrowBindingOps::syncPitchBindings(int nodeId, juce::UndoManager* undoManag
             continue;
         }
 
-        const int childX  = child.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition);
-        const int childY  = child.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition);
+        const int childX  = child.getProperty(KitUI::CanvasIdentifiers::XPosition);
+        const int childY  = child.getProperty(KitUI::CanvasIdentifiers::YPosition);
         const int offsetX = childX - centreX;
         const int offsetY = childY - centreY;
 
         applyArrowPitchOffset(arrowTree, childId, offsetX, offsetY, undoManager);
     }
 
-    const juce::ValueTree danglingArrows = node.getChildWithName(ArsNovaUI::CanvasIdentifiers::DanglingArrows);
+    const juce::ValueTree danglingArrows = node.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
 
     for (int i = 0; i < danglingArrows.getNumChildren(); ++i) {
         juce::ValueTree arrowTree = danglingArrows.getChild(i);
 
-        const int tipX = arrowTree.getProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipX);
-        const int tipY = arrowTree.getProperty(ArsNovaUI::CanvasIdentifiers::ArrowTipY);
+        const int tipX = arrowTree.getProperty(KitUI::CanvasIdentifiers::ArrowTipX);
+        const int tipY = arrowTree.getProperty(KitUI::CanvasIdentifiers::ArrowTipY);
 
         applyArrowPitchOffset(arrowTree, nodeId, tipX, tipY, undoManager);
     }
@@ -99,7 +99,7 @@ void ArrowBindingOps::clearArrowDurations(int nodeId, juce::UndoManager* undoMan
         }
     }
 
-    const juce::ValueTree childIds = node.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     for (int i = 0; i < childIds.getNumChildren(); ++i) {
         clearOverride(childIds.getChild(i));

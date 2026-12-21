@@ -55,14 +55,14 @@ void ErrorLogPane::showDiagnostics(int ruleId, const juce::String& ruleName, con
 
         const Location location { ruleId, diagnostic.line, diagnostic.column };
 
-        ArsNovaUI::RowList::Row row;
+        KitUI::RowList::Row row;
 
         if (diagnostic.severity == ScriptDiagnostic::Severity::Warning) {
             messageText = "warning: " + messageText;
         }
 
-        row.style     = ArsNovaUI::RowList::RowStyle::Item;
-        row.badgeTone = ArsNovaUI::RowList::BadgeTone::Strong;
+        row.style     = KitUI::RowList::RowStyle::Item;
+        row.badgeTone = KitUI::RowList::BadgeTone::Strong;
         row.text      = messageText;
         row.detail    = detailText;
         row.badge     = ruleName;
@@ -211,7 +211,7 @@ void ErrorLogPane::addFaultRows(const Fault& fault)
 {
     juce::String reason = faultReason(fault.command.fault);
 
-    ArsNovaUI::RowList::Row heading;
+    KitUI::RowList::Row heading;
 
     Location headingLocation;
 
@@ -219,8 +219,8 @@ void ErrorLogPane::addFaultRows(const Fault& fault)
         reason << " - " << juce::String(fault.repeatCount) << "x";
     }
 
-    heading.style     = ArsNovaUI::RowList::RowStyle::Emphasised;
-    heading.badgeTone = ArsNovaUI::RowList::BadgeTone::Strong;
+    heading.style     = KitUI::RowList::RowStyle::Emphasised;
+    heading.badgeTone = KitUI::RowList::BadgeTone::Strong;
     heading.text      = reason;
     heading.badge     = fault.ruleName;
 
@@ -242,7 +242,7 @@ void ErrorLogPane::addFrameRows(const Fault& fault)
 
         juce::String framePrefix = "called from ";
 
-        ArsNovaUI::RowList::Row frameRow;
+        KitUI::RowList::Row frameRow;
 
         if (depth == 0) {
             framePrefix = "at ";

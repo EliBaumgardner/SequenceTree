@@ -11,11 +11,11 @@ OrnamentNode::OrnamentNode(juce::UndoManager& undoManager)
     : Node          (undoManager),
       velocityEditor(undoManager)
 {
-    auto velocityFormat = std::make_unique<ArsNovaUI::NumberFormat>(1, OrnamentFigure::maximumVelocityPercent);
+    auto velocityFormat = std::make_unique<KitUI::NumberFormat>(1, OrnamentFigure::maximumVelocityPercent);
 
     velocityFormat->suffix = "%";
 
-    velocityEditor.backdrop = ArsNovaUI::ValueEditor::Backdrop::Badge;
+    velocityEditor.backdrop = KitUI::ValueEditor::Backdrop::Badge;
 
     velocityEditor.setFormat(std::move(velocityFormat));
     velocityEditor.setTooltip("Velocity");
@@ -44,7 +44,7 @@ void OrnamentNode::bindToTree()
 
 void OrnamentNode::bindValueEditorForMode()
 {
-    auto offsetFormat = std::make_unique<ArsNovaUI::NumberFormat>(-OrnamentFigure::maximumOffset, OrnamentFigure::maximumOffset);
+    auto offsetFormat = std::make_unique<KitUI::NumberFormat>(-OrnamentFigure::maximumOffset, OrnamentFigure::maximumOffset);
 
     offsetFormat->showsPositiveSign = true;
 

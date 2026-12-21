@@ -26,16 +26,16 @@ public:
 
     int narrowestHeight() const;
 
-    ArsNovaUI::ItemSelector displayMenu;
+    KitUI::ItemSelector displayMenu;
 
-    ArsNovaUI::LabeledEditor multiplierField;
-    ArsNovaUI::LabeledEditor channelField;
-    ArsNovaUI::LabeledEditor transposeField;
-    ArsNovaUI::LabeledEditor velocityField;
+    KitUI::LabeledEditor multiplierField;
+    KitUI::LabeledEditor channelField;
+    KitUI::LabeledEditor transposeField;
+    KitUI::LabeledEditor velocityField;
 
-    ArsNovaUI::CaptionLabel colourLabel;
+    KitUI::CaptionLabel colourLabel;
 
-    ArsNovaUI::ColourSelector colourSelector;
+    KitUI::ColourSelector colourSelector;
 
 private:
 

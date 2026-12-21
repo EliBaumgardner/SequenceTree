@@ -14,7 +14,7 @@ import std;
 export class OrnamentCanvas;
 export class FigureDocument;
 
-class OrnamentFigureController : public ArsNovaUI::CanvasController
+class OrnamentFigureController : public KitUI::CanvasController
 {
 public:
 

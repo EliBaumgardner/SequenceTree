@@ -38,7 +38,7 @@ juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juc
 
         NodeProperties memberProperties(graphState.getNode(memberNodeId));
 
-        memberId.setProperty(ArsNovaUI::CanvasIdentifiers::Id, memberNodeId, undoManager);
+        memberId.setProperty(KitUI::CanvasIdentifiers::Id, memberNodeId, undoManager);
 
         encapsulatedIds.addChild(memberId, -1, undoManager);
 
@@ -49,7 +49,7 @@ juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juc
 
     encapsulatorProperties.rootNodeId.setValue(firstMemberProperties.rootNodeId, undoManager);
 
-    encapsulator.setProperty(ArsNovaUI::CanvasIdentifiers::Id, encapsulatorId, undoManager);
+    encapsulator.setProperty(KitUI::CanvasIdentifiers::Id, encapsulatorId, undoManager);
 
     graphState.nodeMap.addChild(encapsulator, -1, undoManager);
 
@@ -105,14 +105,14 @@ void EncapsulationOps::insertNodeAfter(int nodeId, int siblingNodeId, juce::Undo
         return;
     }
 
-    const juce::ValueTree siblingId = encapsulatedIds.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, siblingNodeId);
+    const juce::ValueTree siblingId = encapsulatedIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, siblingNodeId);
 
-    if (! siblingId.isValid() || encapsulatedIds.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, nodeId).isValid()) {
+    if (! siblingId.isValid() || encapsulatedIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId).isValid()) {
         return;
     }
 
     juce::ValueTree memberId {ValueTreeIdentifiers::NodeId};
-    memberId.setProperty(ArsNovaUI::CanvasIdentifiers::Id, nodeId, undoManager);
+    memberId.setProperty(KitUI::CanvasIdentifiers::Id, nodeId, undoManager);
 
     const int memberIndex = encapsulatedIds.indexOf(siblingId) + 1;
 
@@ -129,7 +129,7 @@ void EncapsulationOps::removeMember(int nodeId, int encapsulatorId, juce::UndoMa
         return;
     }
 
-    encapsulatedIds.removeChild(encapsulatedIds.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, nodeId), undoManager);
+    encapsulatedIds.removeChild(encapsulatedIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId), undoManager);
 
     if (encapsulatedIds.getNumChildren() == 0) {
         dissolve(encapsulatorId, undoManager);
@@ -144,7 +144,7 @@ std::vector<int> EncapsulationOps::memberIds(int encapsulatorId) const
     std::vector<int> memberNodeIds;
 
     for (int i = 0; i < encapsulatedIds.getNumChildren(); ++i) {
-        memberNodeIds.push_back(encapsulatedIds.getChild(i).getProperty(ArsNovaUI::CanvasIdentifiers::Id));
+        memberNodeIds.push_back(encapsulatedIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id));
     }
 
     return memberNodeIds;

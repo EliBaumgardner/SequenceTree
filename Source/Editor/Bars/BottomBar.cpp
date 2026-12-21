@@ -6,12 +6,12 @@ import SequenceTree.Processor;
 import std;
 
 BottomBar::BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce::ValueTree colourPresets, OrnamentLibraries& ornamentLibraries)
-    : ArsNovaUI::Bar(nodeCanvas, Orientation::Horizontal, 0.0f),
-      ornamentPane  (ornamentLibraries),
-      paintSettings (paintPanel),
-      nodeCanvas    (nodeCanvas),
-      paintPanel    (nodeCanvas.valueField, colourPresets, graphDocument.undoManager),
-      bindPane      (graphDocument.canvasSettings, graphDocument.undoManager)
+    : KitUI::Bar   (nodeCanvas, Orientation::Horizontal, 0.0f),
+      ornamentPane (ornamentLibraries),
+      paintSettings(paintPanel),
+      nodeCanvas   (nodeCanvas),
+      paintPanel   (nodeCanvas.valueField, colourPresets, graphDocument.undoManager),
+      bindPane     (graphDocument.canvasSettings, graphDocument.undoManager)
 {
     configureComponents();
 
@@ -27,7 +27,7 @@ BottomBar::BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce:
 }
 
 void BottomBar::configureComponents() {
-    paintTool = &paintPane.addButton(ArsNovaUI::IconLibrary::get().brush, "Brush", [this]()
+    paintTool = &paintPane.addButton(KitUI::IconLibrary::get().brush, "Brush", [this]()
             {
                  if (this->nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
                      this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
@@ -40,7 +40,7 @@ void BottomBar::configureComponents() {
                  paintPanel.setPaintMode(paintPanel.paintLayer);
             });
 
-    spanTool = &toolPane.addButton(ArsNovaUI::IconLibrary::get().dashedBox, "Node Span", [this]()
+    spanTool = &toolPane.addButton(KitUI::IconLibrary::get().dashedBox, "Node Span", [this]()
             {
                if (this->nodeCanvas.activeTool == NodeCanvas::CanvasTool::Span) {
                    this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
@@ -51,22 +51,22 @@ void BottomBar::configureComponents() {
                this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Span);
             });
 
-    paintTool->state.look = ArsNovaUI::ButtonState::Look::Raised;
-    spanTool->state.look  = ArsNovaUI::ButtonState::Look::Raised;
+    paintTool->state.look = KitUI::ButtonState::Look::Raised;
+    spanTool->state.look  = KitUI::ButtonState::Look::Raised;
 
     paintTool->onRightClick = [this]() {
         showPaintMenu();
     };
 
-    paintPane.look    = ArsNovaUI::ButtonPane::Look::Flat;
-    toolPane.look     = ArsNovaUI::ButtonPane::Look::Flat;
-    bindPane.look     = ArsNovaUI::ButtonPane::Look::Flat;
-    ornamentPane.look = ArsNovaUI::ButtonPane::Look::Flat;
+    paintPane.look    = KitUI::ButtonPane::Look::Flat;
+    toolPane.look     = KitUI::ButtonPane::Look::Flat;
+    bindPane.look     = KitUI::ButtonPane::Look::Flat;
+    ornamentPane.look = KitUI::ButtonPane::Look::Flat;
 }
 
 void BottomBar::resized()
 {
-    const ArsNovaUI::Bar::Layout layout = makeLayout();
+    const KitUI::Bar::Layout layout = makeLayout();
 
     placeLayout(layout);
 
@@ -109,12 +109,12 @@ void BottomBar::applyActiveTool(NodeCanvas::CanvasTool tool)
 
 int BottomBar::narrowestWidth()
 {
-    const ArsNovaUI::Bar::Layout layout = makeLayout();
+    const KitUI::Bar::Layout layout = makeLayout();
 
     return layoutWidth(layout);
 }
 
-ArsNovaUI::Bar::Layout BottomBar::makeLayout()
+KitUI::Bar::Layout BottomBar::makeLayout()
 {
     const int height        = getContentBounds().getHeight();
     const int paintWidth    = paintPane.idealWidth(height);
@@ -123,22 +123,22 @@ ArsNovaUI::Bar::Layout BottomBar::makeLayout()
     const int toolWidth     = toolPane.idealWidth(height);
     const int bindWidth     = bindPane.idealWidth(height);
 
-    const ArsNovaUI::Bar::Group paintGroup { { &paintPane, paintWidth } };
-    const ArsNovaUI::Bar::Group toolGroup  { { &ornamentPane, ornamentWidth, unrelatedItemSpace }, { &toolPane, toolWidth } };
-    const ArsNovaUI::Bar::Group bindGroup  { { &bindPane, bindWidth } };
+    const KitUI::Bar::Group paintGroup { { &paintPane, paintWidth } };
+    const KitUI::Bar::Group toolGroup      { { &ornamentPane, ornamentWidth, unrelatedItemSpace }, { &toolPane, toolWidth } };
+    const KitUI::Bar::Group bindGroup      { { &bindPane, bindWidth } };
 
     return { { paintGroup }, { toolGroup, bindGroup } };
 }
 
 void BottomBar::showPaintMenu()
 {
-    ArsNovaUI::ContextMenu menu;
+    KitUI::ContextMenu menu;
 
     if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
         return;
     }
 
-    menu.addComponent(paintPanel, ArsNovaUI::Theme::menuContentWidth, PaintToolSettings::menuHeight);
+    menu.addComponent(paintPanel, KitUI::Theme::menuContentWidth, PaintToolSettings::menuHeight);
 
     menu.show(*paintTool);
 }

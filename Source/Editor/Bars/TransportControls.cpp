@@ -10,7 +10,7 @@ TransportControls::TransportControls(juce::UndoManager& undoManager, juce::Audio
 {
     auto& tempo = *parameters.getParameter(SequenceTreeAudioProcessor::tempoParameterId);
 
-    look = ArsNovaUI::ButtonPane::Look::Flat;
+    look = KitUI::ButtonPane::Look::Flat;
 
     configurePlayback(standalone);
 
@@ -25,7 +25,7 @@ TransportControls::TransportControls(juce::UndoManager& undoManager, juce::Audio
 
 void TransportControls::configurePlayback(bool standalone)
 {
-    const auto& icons = ArsNovaUI::IconLibrary::get();
+    const auto& icons = KitUI::IconLibrary::get();
 
     playButton = &addButton(icons.play, "Play / Pause", [this]() {
         if (onPlayRequested) {
@@ -33,12 +33,12 @@ void TransportControls::configurePlayback(bool standalone)
         }
     });
 
-    playButton->state.look = ArsNovaUI::ButtonState::Look::Raised;
+    playButton->state.look = KitUI::ButtonState::Look::Raised;
 
     playButton->onRightClick = [this]() {
-        ArsNovaUI::ContextMenu menu;
+        KitUI::ContextMenu menu;
 
-        menu.addComponent(tempoField, ArsNovaUI::Theme::menuContentWidth, ArsNovaUI::Theme::popupMenuItemHeight);
+        menu.addComponent(tempoField, KitUI::Theme::menuContentWidth, KitUI::Theme::popupMenuItemHeight);
 
         menu.show(*playButton);
     };
@@ -58,7 +58,7 @@ void TransportControls::configurePlayback(bool standalone)
 
 void TransportControls::configureHostSync(juce::RangedAudioParameter& parameter)
 {
-    const auto& icons = ArsNovaUI::IconLibrary::get();
+    const auto& icons = KitUI::IconLibrary::get();
 
     syncButton = &addButton(icons.link, "Sync to host playhead", [this]() {
         const float syncValue = static_cast<float>(!syncButton->state.isSelected);
@@ -77,8 +77,8 @@ void TransportControls::configureHostSync(juce::RangedAudioParameter& parameter)
 
 void TransportControls::configureTempo(juce::RangedAudioParameter& parameter)
 {
-    auto tempoFormat = std::make_unique<ArsNovaUI::NumberFormat>(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
-                                                                 ArsNovaUI::ValueFormat::editableDecimalPlaces);
+    auto tempoFormat = std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
+                                                                 KitUI::ValueFormat::editableDecimalPlaces);
 
     tempoFormat->suffix = "x";
 

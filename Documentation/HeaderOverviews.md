@@ -80,8 +80,8 @@ For each problem, identify the exact phrase and the missing fact, competing inte
 From the repository root, run the first command for all headers and module interfaces under `Source/` and `Tests/`. The second command checks just the header responsible for sending virtual MIDI.
 
 ```bash
-python3 External/ArsNova/CMake/CheckHeaderOverviews.py Source Tests
-python3 External/ArsNova/CMake/CheckHeaderOverviews.py Source/Processor/VirtualMidiOutput.cppm
+python3 External/JuceKit/CMake/CheckHeaderOverviews.py Source Tests
+python3 External/JuceKit/CMake/CheckHeaderOverviews.py Source/Processor/VirtualMidiOutput.cppm
 ```
 
 You can also pass a directory or a `.cpp` file. The checker selects the matching header or module interface beside the implementation when one exists. Include any other header whose explanation depends on the changed behavior.

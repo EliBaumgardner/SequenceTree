@@ -28,7 +28,7 @@ void DurationArrowView::paint(juce::Graphics& graphics)
     localPath.applyTransform(canvasToLocal);
 
     const float pathLength = localPath.getLength();
-    const float headStart  = juce::jmax(0.0f, pathLength - ArsNovaUI::CanvasArrow::arrowHeadLengthHover);
+    const float headStart  = juce::jmax(0.0f, pathLength - KitUI::CanvasArrow::arrowHeadLengthHover);
 
     const juce::Point<float> headTip   = localPath.getPointAlongPath(pathLength);
     const juce::Point<float> headBack  = localPath.getPointAlongPath(headStart);

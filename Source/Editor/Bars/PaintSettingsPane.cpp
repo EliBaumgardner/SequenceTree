@@ -11,14 +11,14 @@ PaintSettingsPane::PaintSettingsPane(PaintToolSettings& settings)
 
 void PaintSettingsPane::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     lookAndFeel.drawPopupMenuBackgroundWithOptions(graphics, getWidth(), getHeight(), juce::PopupMenu::Options());
 }
 
 void PaintSettingsPane::resized()
 {
-    const juce::Rectangle<int> settingsArea = getLocalBounds().reduced(ArsNovaUI::Theme::popupMenuBorderSize);
+    const juce::Rectangle<int> settingsArea = getLocalBounds().reduced(KitUI::Theme::popupMenuBorderSize);
 
     settings.setBounds(settingsArea);
 }
@@ -36,7 +36,7 @@ void PaintSettingsPane::setShown(bool shouldShow)
 
 juce::Rectangle<int> PaintSettingsPane::boundsAbove(juce::Rectangle<int> anchor, juce::Rectangle<int> limits)
 {
-    const int shadow    = ArsNovaUI::Theme::popupMenuShadowRadius;
+    const int shadow    = KitUI::Theme::popupMenuShadowRadius;
     const int boxBottom = anchor.getY() - anchorGap;
     const int paneLeft  = anchor.getX() - shadow;
     const int paneTop   = boxBottom + shadow - paneHeight;

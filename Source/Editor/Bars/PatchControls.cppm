@@ -57,10 +57,10 @@ private:
     juce::File            patchFolder;
     juce::UndoManager     nameUndoManager;
 
-    ArsNovaUI::ValueEditor nameEditor;
+    KitUI::ValueEditor nameEditor;
 
-    ArsNovaUI::IconButton saveButton;
-    ArsNovaUI::IconButton openButton;
+    KitUI::IconButton saveButton;
+    KitUI::IconButton openButton;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
 };

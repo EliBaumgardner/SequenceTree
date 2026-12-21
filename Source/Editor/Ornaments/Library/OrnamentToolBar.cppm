@@ -9,7 +9,7 @@ import std;
     OrnamentSelectionPanel and OrnamentBuildPanel assign the actions for their respective buttons.
 */
 
-class OrnamentToolBar : public ArsNovaUI::Bar
+class OrnamentToolBar : public KitUI::Bar
 {
 public:
 
@@ -23,17 +23,17 @@ public:
 
     static constexpr float insetRatio = 0.136f;
 
-    ArsNovaUI::ButtonPane libraryPane;
-    ArsNovaUI::ButtonPane undoRedoPane;
-    ArsNovaUI::ButtonPane nodePane;
-    ArsNovaUI::ButtonPane symbolPane;
-    ArsNovaUI::ButtonPane publishPane;
+    KitUI::ButtonPane libraryPane;
+    KitUI::ButtonPane undoRedoPane;
+    KitUI::ButtonPane nodePane;
+    KitUI::ButtonPane symbolPane;
+    KitUI::ButtonPane publishPane;
 
-    ArsNovaUI::IconButton* addButton     = nullptr;
-    ArsNovaUI::IconButton* hostButton    = nullptr;
-    ArsNovaUI::IconButton* nodeButton    = nullptr;
-    ArsNovaUI::IconButton* symbolButton  = nullptr;
-    ArsNovaUI::IconButton* publishButton = nullptr;
+    KitUI::IconButton* addButton         = nullptr;
+    KitUI::IconButton* hostButton        = nullptr;
+    KitUI::IconButton* nodeButton        = nullptr;
+    KitUI::IconButton* symbolButton      = nullptr;
+    KitUI::IconButton* publishButton = nullptr;
 
 protected:
 
@@ -41,20 +41,20 @@ protected:
 
 private:
 
-    using PaneStack      = std::vector<ArsNovaUI::ButtonPane*>;
-    using ConstPaneStack = std::vector<const ArsNovaUI::ButtonPane*>;
+    using PaneStack      = std::vector<KitUI::ButtonPane*>;
+    using ConstPaneStack = std::vector<const KitUI::ButtonPane*>;
 
     void configurePanes();
 
-    void placeStack(const PaneStack& stack, juce::Rectangle<int> area, const ArsNovaUI::ButtonPane::Grid& grid);
+    void placeStack(const PaneStack& stack, juce::Rectangle<int> area, const KitUI::ButtonPane::Grid& grid);
 
     static PaneStack shownPanes(const PaneStack& stack);
 
-    static ArsNovaUI::ButtonPane::Grid gridForWidth(int paneWidth);
+    static KitUI::ButtonPane::Grid gridForWidth(int paneWidth);
 
-    static int paneHeight(const ArsNovaUI::ButtonPane& pane, const ArsNovaUI::ButtonPane::Grid& grid);
+    static int paneHeight(const KitUI::ButtonPane& pane, const KitUI::ButtonPane::Grid& grid);
 
-    static int stackHeight(const ConstPaneStack& stack, const ArsNovaUI::ButtonPane::Grid& grid);
+    static int stackHeight(const ConstPaneStack& stack, const KitUI::ButtonPane::Grid& grid);
 
     static constexpr int dividerWidth      = 1;
     static constexpr int dividerSeparation = unrelatedItemSpace * 2 + dividerWidth;

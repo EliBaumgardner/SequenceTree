@@ -12,7 +12,7 @@ import std;
     patch retains both values when the user switches between duration and pitch.
 */
 
-class BindPane : public ArsNovaUI::ButtonPane, private juce::ValueTree::Listener
+class BindPane : public KitUI::ButtonPane, private juce::ValueTree::Listener
 {
 public:
 
@@ -26,7 +26,7 @@ private:
     struct FieldSpec;
 
     void configureAxis (BindAxis& axis, const juce::String& text);
-    void configureField(ArsNovaUI::MenuFieldRow& field, const juce::Identifier& property, const FieldSpec& spec);
+    void configureField(KitUI::MenuFieldRow& field, const juce::Identifier& property, const FieldSpec& spec);
     void toggleAxis    (BindAxis& axis);
     void showAxisMenu  (BindAxis& axis);
 
@@ -39,8 +39,8 @@ private:
         void resized() override;
         void showTarget(ArrowInfo::Binding target);
 
-        ArsNovaUI::MenuFieldRow millisecondsField;
-        ArsNovaUI::MenuFieldRow semitonesField;
+        KitUI::MenuFieldRow millisecondsField;
+        KitUI::MenuFieldRow semitonesField;
     };
 
     struct AxisProperties
@@ -53,7 +53,7 @@ private:
 
     struct BindAxis
     {
-        ArsNovaUI::IconButton* button;
+        KitUI::IconButton* button;
 
         SpaceRow spaceRow;
 

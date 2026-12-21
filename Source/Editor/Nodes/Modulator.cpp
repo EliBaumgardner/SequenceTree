@@ -14,9 +14,9 @@ Modulator::Modulator(juce::UndoManager& undoManager) : Node(undoManager)
 
 void Modulator::paint(juce::Graphics& graphics)
 {
-    const ArsNovaUI::NodeVisual visual = getNodeVisual(getSquareBounds());
+    const KitUI::NodeVisual visual = getNodeVisual(getSquareBounds());
 
-    ArsNovaUI::CustomLookAndFeel::get(*this).drawSquareNode(graphics, visual);
+    KitUI::CustomLookAndFeel::get(*this).drawSquareNode(graphics, visual);
 }
 
 void Modulator::bindValueEditorForMode()
@@ -27,7 +27,7 @@ void Modulator::bindValueEditorForMode()
         return;
     }
 
-    auto offsetFormat = std::make_unique<ArsNovaUI::NumberFormat>(minimumPitchOffset, maximumPitchOffset);
+    auto offsetFormat = std::make_unique<KitUI::NumberFormat>(minimumPitchOffset, maximumPitchOffset);
 
     offsetFormat->showsPositiveSign = true;
 
@@ -45,7 +45,7 @@ bool Modulator::hitTest(int x, int y)
         return true;
     }
 
-    for (const ArsNovaUI::ValueEditor* editor : { &countEditor, &switchCountEditor, &subLoopLimitEditor }) {
+    for (const KitUI::ValueEditor* editor : { &countEditor, &switchCountEditor, &subLoopLimitEditor }) {
         if (editor->isVisible() && editor->getBounds().contains(point)) {
             return true;
         }
@@ -84,7 +84,7 @@ float Modulator::getBodyExtent(juce::Point<float> approachDirection) const
 
 juce::Rectangle<float> Modulator::getSquareBounds() const
 {
-    const auto  circleBounds = ArsNovaUI::CustomLookAndFeel::getNodeCircleBounds(getLocalBounds().toFloat());
+    const auto  circleBounds = KitUI::CustomLookAndFeel::getNodeCircleBounds(getLocalBounds().toFloat());
     const float side         = circleBounds.getWidth() * equalAreaSideFactor;
 
     return circleBounds.withSizeKeepingCentre(side, side);
