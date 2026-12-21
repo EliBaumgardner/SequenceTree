@@ -24,20 +24,13 @@ cmake --build cmake-build-release
 
 ### Configure a fresh checkout
 
-Skip this step for a directory already configured by CLion. For a fresh Debug directory with Ninja on your path, run the following command.
+Skip this step for a directory already configured by CLion. JuceKit's toolchain finds Homebrew's LLVM, and Ninja on your path or CLion's copy.
 
 ```bash
 cmake -S . -B cmake-build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug
 ```
 
-If you use CLion's bundled Ninja on Apple silicon, supply its path when configuring the directory.
-
-```bash
-cmake -S . -B cmake-build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_MAKE_PROGRAM=/Applications/CLion.app/Contents/bin/ninja/mac/aarch64/ninja
-```
-
-The [README](../README.md#building) gives the Release configuration. The only separate build directory needed for these checks is the [RealtimeSanitizer build](#realtimesanitizer), which uses another compiler and disables installation.
+The [README](../README.md#building) gives the Release configuration. The only other build directory these checks need is the [RealtimeSanitizer build](#realtimesanitizer), which compiles with the sanitizer and installs nothing.
 
 ### Build on Linux
 
@@ -138,14 +131,11 @@ CTest runs both checks and their fixture tests. For a dependency cycle, `python3
 
 ### RealtimeSanitizer
 
-Use a separate directory outside the checkout for a compiler with `-fsanitize=realtime` support. The example uses Homebrew LLVM on Apple silicon and Ninja on your path. Set `CMAKE_MAKE_PROGRAM` as above if you use CLion's Ninja.
+Use a separate directory outside the checkout. Homebrew's LLVM, which the toolchain picks, supports `-fsanitize=realtime`.
 
 ```bash
 rt_build="${TMPDIR:-/tmp}/SequenceTree-realtime"
-cmake -S . -B "$rt_build" -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang \
-  -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++ \
-  -DSEQUENCETREE_REALTIME_SANITIZER=ON
+cmake -S . -B "$rt_build" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DSEQUENCETREE_REALTIME_SANITIZER=ON
 cmake --build "$rt_build" --target SequenceTree_RealtimeTests
 "$rt_build/SequenceTree_RealtimeTests"
 ```
