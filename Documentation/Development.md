@@ -163,7 +163,7 @@ Load the intended format in a DAW and [connect the virtual port](../README.md#ge
 
 ### Directory Responsibilities
 
-Each folder under `Source/` is a C++20 named module with its own static library. The root `CMakeLists.txt` names each module's folder, not its files: `jucekit_module` collects every `.cppm` and `.cpp` under the folder whose module line names the module, so a new file is in the next build and a file whose first module line names another module, or no module, is left out.
+Each folder under `Source/` is a C++20 named module with its own static library. [JuceKit.json](../JuceKit.json) lists each module with its folder and the libraries it links, and `jucekit_project` in the root `CMakeLists.txt` declares them. A module is named by its folder, not its files: JuceKit collects every `.cppm` and `.cpp` under the folder whose module line names the module, so a new file is in the next build and a file whose first module line names another module, or no module, is left out.
 
 | Directory | What belongs here |
 |---|---|

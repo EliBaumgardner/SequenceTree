@@ -76,8 +76,9 @@ juce_add_binary_data(SequenceTreeDocs
 
 # Each folder under Source/ is one C++20 named module and one static library: SequenceTree.Core
 # (SequenceTreeCore), SequenceTree.Processor (SequenceTreeProcessor), SequenceTree.Editor
-# (SequenceTreeEditor) and SequenceTree.Plugin (SequenceTreePlugin). jucekit_module finds a
-# module's files by their module line: its .cppm files are its interface and its .cpp files are
+# (SequenceTreeEditor) and SequenceTree.Plugin (SequenceTreePlugin). JuceKit.json lists them, with
+# the folder each is in and the libraries each links, and jucekit_project declares them. JuceKit
+# finds a module's files by their module line: its .cppm files are its interface and its .cpp files are
 # implementation units, and the primary interface (<Module>.cppm) re-exports every interface
 # partition through the generated partition :Exports. A library can import only the modules it
 # links, and it links only the layers below it, so the compiler refuses an import against the
@@ -110,11 +111,6 @@ function(sequencetree_module target)
     if(SEQUENCETREE_REALTIME_SANITIZER)
         target_compile_options(${target} PRIVATE -Werror=function-effects)
     endif()
-endfunction()
-
-function(sequencetree_juce_module target)
-    sequencetree_module(${target})
-    target_compile_definitions(${target} PRIVATE ${plugin_definitions})
 endfunction()
 
 sequencetree_warnings(SequenceTree)
@@ -153,20 +149,6 @@ else()
 endif()
 target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 
-# std: the C++ standard library's own module, which every unit takes with `import std;` instead of
-# including the standard headers. jucekit_standard_library builds it from the source the C++
-# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's Toolchain.cmake sets on
-# macOS and Linux and a build with another toolchain passes on the command line. The header units
-# import it too, so the standard declarations their JUCE headers reach are the module's. Every module
-# library links it through SequenceTreeCore.
-jucekit_standard_library(SequenceTreeStandard SETUP sequencetree_module)
-
-# SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
-# graph. It uses no JUCE: its files take Luau and the TLSF allocator from Libraries/Scripting.h and
-# the operating system's calls from Libraries/System.h, and it links the libraries behind them.
-jucekit_module(SequenceTreeCore MODULE SequenceTree.Core DIRECTORY Source/Core SETUP sequencetree_module)
-target_link_libraries(SequenceTreeCore PUBLIC $<TARGET_NAME_IF_EXISTS:SequenceTreeStandard> Luau.VM Luau.Compiler Luau.Ast tlsf PRIVATE Luau.Analysis Luau.Config)
-
 # JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and KitUI as two header
 # units: JuceProcessor holds what the processor may use, and JuceInterface imports it and adds
 # JUCE's interface modules and KitUI. The layer check holds a file to the library headers the
@@ -174,11 +156,32 @@ target_link_libraries(SequenceTreeCore PUBLIC $<TARGET_NAME_IF_EXISTS:SequenceTr
 add_library(SequenceTreeLibraryHeaders INTERFACE)
 target_include_directories(SequenceTreeLibraryHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/External/JUCE/modules $<TARGET_PROPERTY:KitUI,INTERFACE_INCLUDE_DIRECTORIES>)
 
-# SequenceTree.Processor: the plugin instance without its editor - the saved document, the audio
-# model, playback and the output channels. SequenceTreeDocs is the scripting guide's text, which
-# ProjectWorkspaceSync takes from Libraries/EmbeddedDocs.h.
-jucekit_module(SequenceTreeProcessor MODULE SequenceTree.Processor DIRECTORY Source/Processor EXCLUDE Source/Processor/HostTestPort.cpp SETUP sequencetree_juce_module)
-target_link_libraries(SequenceTreeProcessor PUBLIC SequenceTreeCore SequenceTreeLibraryHeaders PRIVATE SequenceTreeDocs)
+# SequenceTreePluginDefinitions gives each module that uses JUCE the plugin target's definitions,
+# through privateUses in JuceKit.json.
+add_library(SequenceTreePluginDefinitions INTERFACE)
+target_compile_definitions(SequenceTreePluginDefinitions INTERFACE ${plugin_definitions})
+
+# The modules JuceKit.json lists, each built with sequencetree_module's settings, and std, the C++
+# standard library's own module, which every unit takes with `import std;` instead of including the
+# standard headers. jucekit_project builds std as SequenceTreeStandard from the source the C++
+# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's Toolchain.cmake sets on
+# macOS and Linux and a build with another toolchain passes on the command line. The header units
+# import it too, so the standard declarations their JUCE headers reach are the module's.
+#
+#   SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
+#   graph. It uses no JUCE: its files take Luau and the TLSF allocator from Libraries/Scripting.h
+#   and the operating system's calls from Libraries/System.h, and it links the libraries behind them.
+#   SequenceTree.Processor: the plugin instance without its editor - the saved document, the audio
+#   model, playback and the output channels. SequenceTreeDocs is the scripting guide's text, which
+#   ProjectWorkspaceSync takes from Libraries/EmbeddedDocs.h.
+#   SequenceTree.Editor: the plugin window - the canvas, its gestures, the bars, menus and panes.
+#   SequenceTree.Plugin: SequenceTreePlugin and createPluginFilter, the one module that imports
+#   both the processor and the editor. The standalone application's window is plain JUCE code
+#   compiled into the standalone wrapper.
+#   SequenceTree.CoreTestSupport, SequenceTree.ProcessorTestSupport and
+#   SequenceTree.EditorTestSupport: the setup more than one test file uses, one module per layer
+#   under test, beside the tests in Tests/Support.
+jucekit_project(SETUP sequencetree_module)
 
 # HostTestPort is test machinery: a Debug build outside Windows, or a release build configured with
 # SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE, compiles HostTestPort.cpp and gives the processor its
@@ -187,16 +190,6 @@ target_link_libraries(SequenceTreeProcessor PUBLIC SequenceTreeCore SequenceTree
 set(host_test_port $<AND:$<NOT:$<PLATFORM_ID:Windows>>,$<OR:$<CONFIG:Debug>,$<BOOL:${SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE}>>>)
 target_sources(SequenceTreeProcessor PRIVATE $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Source/Processor/HostTestPort.cpp>)
 target_compile_definitions(SequenceTreeProcessor PRIVATE SEQUENCETREE_HOST_TEST_PORT=${host_test_port})
-
-# SequenceTree.Editor: the plugin window - the canvas, its gestures, the bars, menus and panes.
-jucekit_module(SequenceTreeEditor MODULE SequenceTree.Editor DIRECTORY Source/Editor SETUP sequencetree_juce_module)
-target_link_libraries(SequenceTreeEditor PUBLIC SequenceTreeProcessor)
-
-# SequenceTree.Plugin: SequenceTreePlugin and createPluginFilter, the one module that imports both
-# the processor and the editor. The standalone application's window is plain JUCE code compiled
-# into the standalone wrapper.
-jucekit_module(SequenceTreePlugin MODULE SequenceTree.Plugin DIRECTORY Source/Plugin SETUP sequencetree_juce_module)
-target_link_libraries(SequenceTreePlugin PUBLIC SequenceTreeEditor)
 
 target_sources(SequenceTree_Standalone PRIVATE
         Source/Plugin/Standalone/StandaloneApp.cpp
@@ -246,19 +239,8 @@ enable_testing()
 
 jucekit_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
-# Setup more than one test file uses is three modules beside the tests, one per layer under test:
-# SequenceTree.CoreTestSupport, SequenceTree.ProcessorTestSupport and SequenceTree.EditorTestSupport.
-# They put Tests/ on their own and every linking program's include path, so a test file imports
-# Catch2 as "Support/Catch2.h".
-jucekit_module(SequenceTreeCoreTestSupport MODULE SequenceTree.CoreTestSupport DIRECTORY Tests/Support SETUP sequencetree_module)
-target_link_libraries(SequenceTreeCoreTestSupport PUBLIC SequenceTreeCore Catch2::Catch2)
-
-jucekit_module(SequenceTreeProcessorTestSupport MODULE SequenceTree.ProcessorTestSupport DIRECTORY Tests/Support SETUP sequencetree_juce_module)
-target_link_libraries(SequenceTreeProcessorTestSupport PUBLIC SequenceTreeProcessor Catch2::Catch2)
-
-jucekit_module(SequenceTreeEditorTestSupport MODULE SequenceTree.EditorTestSupport DIRECTORY Tests/Support SETUP sequencetree_juce_module)
-target_link_libraries(SequenceTreeEditorTestSupport PUBLIC SequenceTreePlugin SequenceTreeProcessorTestSupport)
-
+# The three test-support modules put Tests/ on their own and every linking program's include path,
+# so a test file imports Catch2 as "Support/Catch2.h".
 foreach(support IN ITEMS SequenceTreeCoreTestSupport SequenceTreeProcessorTestSupport SequenceTreeEditorTestSupport)
     target_include_directories(${support} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 endforeach()

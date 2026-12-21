@@ -1,0 +1,39 @@
+{
+  "modules": {
+    "SequenceTree.Core": {
+      "folder": "Source/Core",
+      "uses": ["Luau.VM", "Luau.Compiler", "Luau.Ast", "tlsf"],
+      "privateUses": ["Luau.Analysis", "Luau.Config"]
+    },
+    "SequenceTree.Processor": {
+      "folder": "Source/Processor",
+      "uses": ["SequenceTree.Core", "SequenceTreeLibraryHeaders"],
+      "privateUses": ["SequenceTreeDocs", "SequenceTreePluginDefinitions"],
+      "exclude": ["Source/Processor/HostTestPort.cpp"]
+    },
+    "SequenceTree.Editor": {
+      "folder": "Source/Editor",
+      "uses": ["SequenceTree.Processor"],
+      "privateUses": ["SequenceTreePluginDefinitions"]
+    },
+    "SequenceTree.Plugin": {
+      "folder": "Source/Plugin",
+      "uses": ["SequenceTree.Editor"],
+      "privateUses": ["SequenceTreePluginDefinitions"]
+    },
+    "SequenceTree.CoreTestSupport": {
+      "folder": "Tests/Support",
+      "uses": ["SequenceTree.Core", "Catch2::Catch2"]
+    },
+    "SequenceTree.ProcessorTestSupport": {
+      "folder": "Tests/Support",
+      "uses": ["SequenceTree.Processor", "Catch2::Catch2"],
+      "privateUses": ["SequenceTreePluginDefinitions"]
+    },
+    "SequenceTree.EditorTestSupport": {
+      "folder": "Tests/Support",
+      "uses": ["SequenceTree.Plugin", "SequenceTree.ProcessorTestSupport"],
+      "privateUses": ["SequenceTreePluginDefinitions"]
+    }
+  }
+}
