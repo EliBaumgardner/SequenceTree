@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Processor;
-import std;
-
 OrnamentSymbolEditor::OrnamentSymbolEditor(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
     : sizeField        (undoManager),
       ornamentLibraries(ornamentLibraries),

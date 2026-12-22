@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce::Point<int> position, juce::UndoManager* undoManager)
 {
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);

@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 AudioCommandDrainer::AudioCommandDrainer(NodeCanvas& nodeCanvas, AudioUIBridge& bridge, GraphState& graphState)
     : nodeCanvas(nodeCanvas),
       bridge    (bridge),

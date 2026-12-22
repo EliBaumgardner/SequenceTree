@@ -1,8 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import std;
-
 RuleTreePanel::RuleTreePanel(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : treeView(traversalRuleState, undoManager)
 {

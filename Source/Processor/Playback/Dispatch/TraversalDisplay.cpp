@@ -1,8 +1,6 @@
 module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
 
 TraversalDisplay::TraversalDisplay(AudioUIBridge& b)
     : bridge(b)

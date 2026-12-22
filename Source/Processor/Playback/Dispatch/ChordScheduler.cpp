@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 ChordScheduler::ChordScheduler(NoteScheduler& s, AudioUIBridge& b)
     : scheduler(s),
       bridge   (b)

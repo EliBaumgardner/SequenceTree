@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 Titlebar::Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures)
     : KitUI::Bar         (nodeCanvas, Orientation::Horizontal, 0.0f),
       patchControls      (processor, processor.document.patch, processor.document.patchFolder),

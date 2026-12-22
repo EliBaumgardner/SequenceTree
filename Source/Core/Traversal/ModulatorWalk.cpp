@@ -1,7 +1,5 @@
 module SequenceTree.Core;
 
-import std;
-
 void ModulatorWalk::activate(NodeInfo::Id rootId, NodeInfo::Id hostId)
 {
     gate.activeRootId = rootId;

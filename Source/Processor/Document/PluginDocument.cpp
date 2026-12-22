@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 juce::File PluginDocument::musicFolder        = juce::File::getSpecialLocation(juce::File::userMusicDirectory);
 juce::File PluginDocument::applicationSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support");
 

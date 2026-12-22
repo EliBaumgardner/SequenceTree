@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 void ArrowBindingOps::syncPitchBindings(int nodeId, juce::UndoManager* undoManager)
 {
     juce::ValueTree node = graphState.getNode(nodeId);

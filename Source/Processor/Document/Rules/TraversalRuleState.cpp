@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 TraversalRuleState::TraversalRuleState()
 {
     rules   = juce::ValueTree(ValueTreeIdentifiers::TraversalRules);

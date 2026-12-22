@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
                                        juce::UndoManager& undoManager, OrnamentToolBar& toolBar)
     : document          (ornamentLibraries, undoManager),

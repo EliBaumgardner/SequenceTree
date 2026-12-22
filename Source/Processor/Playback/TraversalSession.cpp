@@ -1,9 +1,6 @@
 module SequenceTree.Processor;
 
 import "Core/TrustedNonblocking.h";
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
 
 TraversalSession::TraversalSession(EventManager& eventManager, EventManager& previewEventManager)
     : traversals         (maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity),

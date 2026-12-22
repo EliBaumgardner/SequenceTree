@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 NotePreviewGestures::NotePreviewGestures(NodeCanvas& nodeCanvas, TraversalSession& traversalSession, TraversalState& traversalState)
     : nodeCanvas      (nodeCanvas),
       traversalSession(traversalSession),

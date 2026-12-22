@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Processor;
-import std;
-
 ProjectTerminalPane::ProjectTerminalPane(ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession)
     : session      (terminalSession),
       terminal     (terminalSession),

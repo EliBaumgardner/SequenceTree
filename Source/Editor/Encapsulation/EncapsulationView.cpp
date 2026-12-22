@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 EncapsulationView::EncapsulationView(KitUI::EditCanvas& nodeCanvas, GraphState& graphState, const CanvasToolHandler::MouseTargets& mouseTargets)
     : nodeCanvas  (nodeCanvas),
       graphState  (graphState),

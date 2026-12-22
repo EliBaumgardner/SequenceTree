@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 DurationArrowGestures::DurationArrowGestures(KitUI::CanvasHitTester& hitTester, DurationArrowView& view, juce::UndoManager& undoManager)
     : hitTester  (hitTester),
       view       (view),

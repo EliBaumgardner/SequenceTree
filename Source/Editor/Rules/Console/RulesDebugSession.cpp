@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 void RulesDebugSession::remember(std::uint64_t generation, int ruleId)
 {
     const int entryCount = static_cast<int>(entries.size());

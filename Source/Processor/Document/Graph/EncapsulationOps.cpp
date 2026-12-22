@@ -1,8 +1,6 @@
 module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
 
 juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juce::UndoManager* undoManager)
 {

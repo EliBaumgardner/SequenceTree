@@ -1,8 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import std;
-
 void OrnamentSymbol::addStroke(juce::ValueTree ornament, const juce::Path& stroke, float width, juce::UndoManager* undoManager)
 {
     OrnamentProperties properties(ornament);

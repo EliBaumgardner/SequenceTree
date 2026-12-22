@@ -1,10 +1,7 @@
 module SequenceTree.Plugin;
 
 import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
 import SequenceTree.Editor;
-import SequenceTree.Processor;
-import std;
 
 juce::AudioProcessorEditor* SequenceTreePlugin::createEditor()
 {

@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Processor;
-import std;
-
 RuleReorderGestures::RuleReorderGestures(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager)
     : traversalRuleState(traversalRuleState),
       undoManager       (undoManager)

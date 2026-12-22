@@ -1,7 +1,6 @@
 module SequenceTree.Core;
 
 import "Libraries/Scripting.h";
-import std;
 
 void TraversalLogic::reset(NodeInfo::Id root, const TraversalInfo::Settings& newTraversal) noexcept [[clang::nonblocking]]
 {

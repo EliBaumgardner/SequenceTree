@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import std;
-
 PaintToolSettings::PaintToolSettings(ValueField& valueField, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
     : valueField    (valueField),
       colourSelector(colourPresets, undoManager),

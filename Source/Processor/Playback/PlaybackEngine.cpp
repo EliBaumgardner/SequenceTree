@@ -1,10 +1,7 @@
 module SequenceTree.Processor;
 
 import "Core/TrustedNonblocking.h";
-import "Libraries/JuceProcessor.h";
 import "Libraries/Scripting.h";
-import SequenceTree.Core;
-import std;
 
 PlaybackEngine::PlaybackEngine(AudioUIBridge& bridge)
     : eventManager       (bridge, noteBudget),

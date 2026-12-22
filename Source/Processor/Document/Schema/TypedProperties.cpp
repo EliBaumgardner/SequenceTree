@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 const NodePropertyTable::Row NodePropertyTable::rows[rowCount] = {
     { .identifier = ValueTreeIdentifiers::CountLimit,        .initialValue = NodePropertyTable::defaultNodeCountLimit,    .isSetOnCreation = true, .isInheritedByChild = true },
     { .identifier = ValueTreeIdentifiers::TriggerLimit,      .initialValue = NodePropertyTable::defaultTriggerLimit,      .isSetOnCreation = true },

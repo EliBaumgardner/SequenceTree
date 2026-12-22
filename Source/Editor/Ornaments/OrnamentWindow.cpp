@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Processor;
-import std;
-
 OrnamentWindow::OrnamentWindow(KitUI::CustomLookAndFeel& lookAndFeel, OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
                                juce::UndoManager& undoManager, juce::ApplicationCommandManager& commandManager)
     : undoManager   (undoManager),

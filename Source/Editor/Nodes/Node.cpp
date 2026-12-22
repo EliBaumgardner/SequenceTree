@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 Node::Node(juce::UndoManager& undoManager)
     : KitUI::CanvasNode (undoManager),
       countEditor       (undoManager),

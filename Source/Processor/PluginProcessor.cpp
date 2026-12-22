@@ -1,9 +1,6 @@
 module SequenceTree.Processor;
 
 import "Core/TrustedNonblocking.h";
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
 
 SequenceTreeAudioProcessor::SequenceTreeAudioProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),

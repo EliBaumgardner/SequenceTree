@@ -1,10 +1,8 @@
-#include "Plugin/Standalone/StandaloneApp.h"
+module SequenceTree.Standalone;
 
 import "Libraries/JuceStandalone.h";
-import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
-import std;
 
 StandaloneApp::StandaloneApp()
 {
@@ -126,4 +124,7 @@ void StandaloneApp::storeLastSavedState()
     holder.settings->setValue(filterStateKey, state->toBase64Encoding());
 }
 
-JUCE_CREATE_APPLICATION_DEFINE(StandaloneApp)
+extern "C++"
+{
+    JUCE_CREATE_APPLICATION_DEFINE(StandaloneApp)
+}

@@ -1,7 +1,6 @@
 module SequenceTree.Core;
 
 import "JuceKit/StandardMacros.h";
-import std;
 
 NodeRowSlab::NodeRowSlab(int capacity)
 {

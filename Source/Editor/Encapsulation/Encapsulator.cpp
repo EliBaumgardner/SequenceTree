@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 Encapsulator::Encapsulator(juce::UndoManager& undoManager, GraphState& graphState, KitUI::NodeManager& nodeManager, EncapsulationView& view)
     : Node       (undoManager),
       graphState (graphState),

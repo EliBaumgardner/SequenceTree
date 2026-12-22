@@ -1,7 +1,5 @@
 module SequenceTree.Core;
 
-import std;
-
 void WeightedPick::tally(int countLimit, int probability) noexcept [[clang::nonblocking]]
 {
     const int weight = std::max(probability, 0);

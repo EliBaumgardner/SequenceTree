@@ -1,8 +1,6 @@
 module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
 
 TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)
     : flagScheduler     (*this, b),

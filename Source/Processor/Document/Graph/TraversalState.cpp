@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 TraversalState::TraversalState(GraphState& graphState) : graphState(graphState)
 {
     map = juce::ValueTree(ValueTreeIdentifiers::TraversalMap);

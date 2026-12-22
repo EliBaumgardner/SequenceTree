@@ -1,4 +1,4 @@
-#pragma once
+export module SequenceTree.Standalone:StandaloneWindow;
 
 import "Libraries/JuceStandalone.h";
 import std;

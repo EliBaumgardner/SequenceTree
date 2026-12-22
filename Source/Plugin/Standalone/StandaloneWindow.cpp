@@ -1,4 +1,4 @@
-#include "Plugin/Standalone/StandaloneWindow.h"
+module SequenceTree.Standalone;
 
 StandaloneWindow::StandaloneWindow(const juce::String& title, juce::Colour backgroundColour, std::unique_ptr<juce::StandalonePluginHolder> pluginHolder)
     : juce::StandaloneFilterWindow(title, backgroundColour, std::move(pluginHolder))

@@ -1,7 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-
 RuleTabBar::RuleTabBar()
     : KitUI::Bar(Orientation::Horizontal, KitUI::Theme::contentInsetRatio)
 {

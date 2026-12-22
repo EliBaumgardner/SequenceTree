@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotPublisher& publisher, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession)
     : terminalPane      (workspace, terminalSession),
       drawer            ({ { "Console", &consolePane }, { "Errors", &errorLogPane }, { "Terminal", &terminalPane } }),

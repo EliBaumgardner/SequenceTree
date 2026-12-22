@@ -1,7 +1,6 @@
 module SequenceTree.Core;
 
 import "Libraries/Scripting.h";
-import std;
 
 import :ScriptBindings;
 import :ScriptDiagnostics;

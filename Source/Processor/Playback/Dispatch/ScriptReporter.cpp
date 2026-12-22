@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 ScriptReporter::ScriptReporter(AudioUIBridge& audioBridge)
     : bridge(audioBridge)
 {

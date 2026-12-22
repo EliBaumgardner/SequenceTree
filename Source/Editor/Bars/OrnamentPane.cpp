@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Processor;
-import std;
-
 OrnamentPane::OrnamentPane(OrnamentLibraries& ornamentLibraries)
     : ornamentLibraries(ornamentLibraries)
 {

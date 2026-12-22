@@ -1,8 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import std;
-
 OrnamentToolBar::OrnamentToolBar()
     : KitUI::Bar(Orientation::Vertical, insetRatio)
 {

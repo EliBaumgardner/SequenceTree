@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 NodeFactory::NodeFactory(GraphState& state, juce::UndoManager* undoManager)
     : state      (state),
       undoManager(undoManager)

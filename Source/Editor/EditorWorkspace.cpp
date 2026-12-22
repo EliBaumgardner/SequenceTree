@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 EditorWorkspace::EditorWorkspace(SequenceTreeAudioProcessor& processor, KitUI::CustomLookAndFeel& lookAndFeel)
     : graphDocument      (processor.document.graphState, processor.document.undoManager, processor.document.canvasSettings),
       nodeCanvas         (graphDocument, processor.bridge, processor.document.ornamentLibraries, lookAndFeel),

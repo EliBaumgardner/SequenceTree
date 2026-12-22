@@ -1,9 +1,6 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
 import "Libraries/Scripting.h";
-import SequenceTree.Core;
-import std;
 
 TraversalStepper::TraversalStepper(TraversalDisplay& d, AudioUIBridge& b)
     : ScriptReporter(b),

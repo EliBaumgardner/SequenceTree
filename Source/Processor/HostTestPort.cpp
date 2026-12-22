@@ -2,7 +2,6 @@ module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
 import "Libraries/System.h";
-import std;
 
 #if JUCE_WINDOWS
 static const int thisProcessId = 0;

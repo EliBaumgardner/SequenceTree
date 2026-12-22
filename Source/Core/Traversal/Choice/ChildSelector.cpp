@@ -1,7 +1,5 @@
 module SequenceTree.Core;
 
-import std;
-
 void ChildSelector::advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walker& walker, Walk walk, std::optional<NodeInfo::Id> parentId) noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Node* const parentNode = nodes.find(parentId);

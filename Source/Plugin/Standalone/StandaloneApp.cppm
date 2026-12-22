@@ -1,8 +1,7 @@
-#pragma once
-
-#include "Plugin/Standalone/StandaloneWindow.h"
+export module SequenceTree.Standalone:StandaloneApp;
 
 import "Libraries/JuceStandalone.h";
+import :StandaloneWindow;
 import std;
 
 /*

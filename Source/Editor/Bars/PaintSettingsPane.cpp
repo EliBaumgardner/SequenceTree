@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import std;
-
 PaintSettingsPane::PaintSettingsPane(PaintToolSettings& settings)
     : settings(settings)
 {

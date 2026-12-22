@@ -1,7 +1,5 @@
 module SequenceTree.Core;
 
-import std;
-
 const GraphSnapshot::Node* RuleContext::eligibleChild(NodeInfo::Id childId) const noexcept [[clang::nonblocking]]
 {
     const GraphSnapshot::Connection* const connection = parent.findConnection(childId);

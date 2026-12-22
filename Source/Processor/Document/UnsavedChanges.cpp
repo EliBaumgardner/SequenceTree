@@ -1,8 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import std;
-
 void UnsavedChanges::setHasChanges(bool changed)
 {
     const bool hadChanges = hasChanges.exchange(changed);

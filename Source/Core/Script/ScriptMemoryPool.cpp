@@ -1,8 +1,6 @@
 module SequenceTree.Core;
 
-import "Libraries/Scripting.h";
 import "Libraries/System.h";
-import std;
 
 ScriptMemoryPool::ScriptMemoryPool()
     : memory(std::make_unique<std::byte[]>(poolBytes))

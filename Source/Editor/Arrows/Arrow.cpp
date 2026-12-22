@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 Arrow::Arrow(KitUI::CanvasNode* startNode, KitUI::CanvasNode* endNode, juce::UndoManager& undoManager)
     : KitUI::CanvasArrow(startNode, endNode, undoManager)
 {

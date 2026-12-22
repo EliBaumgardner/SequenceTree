@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 void PublishedLibraries::load(const juce::File& libraryFolder)
 {
     juce::PropertiesFile::Options settingsOptions;

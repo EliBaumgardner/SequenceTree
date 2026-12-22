@@ -21,6 +21,11 @@
       "uses": ["SequenceTree.Editor"],
       "privateUses": ["SequenceTreePluginDefinitions"]
     },
+    "SequenceTree.Standalone": {
+      "folder": "Source/Plugin/Standalone",
+      "uses": ["SequenceTree.Editor"],
+      "privateUses": ["SequenceTreePluginDefinitions"]
+    },
     "SequenceTree.CoreTestSupport": {
       "folder": "Tests/Support",
       "uses": ["SequenceTree.Core", "Catch2::Catch2"]

@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 RTGraphConverter::RTGraphConverter(const GraphState& graphState, const OrnamentLibraries& ornamentLibraries)
     : graphState       (graphState),
       ornamentLibraries(ornamentLibraries)

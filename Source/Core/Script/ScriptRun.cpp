@@ -2,7 +2,6 @@ module SequenceTree.Core;
 
 import "Core/TrustedNonblocking.h";
 import "Libraries/Scripting.h";
-import std;
 
 import :ScriptBindings;
 

@@ -1,8 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import std;
-
 juce::var StateJson::toVar(const juce::XmlElement& element)
 {
     auto object     = std::make_unique<juce::DynamicObject>();

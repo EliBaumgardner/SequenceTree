@@ -1,8 +1,5 @@
 module SequenceTree.Core;
 
-import "Libraries/Scripting.h";
-import std;
-
 import :ScriptDiagnostics;
 import :ScriptTypeChecker;
 

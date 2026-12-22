@@ -1,9 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import std;
-
 static constexpr int traversalRefListLength = 24;
 
 RootRectangle::RootRectangle(juce::UndoManager& undoManager) : traversalEditor(undoManager)

@@ -1,7 +1,6 @@
 module SequenceTree.Core;
 
 import "JuceKit/StandardMacros.h";
-import std;
 
 TraversalPool::TraversalPool(int capacity, int rowCapacity, int scriptSlotBase)
     : nodeStateRows(rowCapacity),

@@ -1,8 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import std;
-
 StateCopy::StateCopy()
 {
     startTimer(settleMs);

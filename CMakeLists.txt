@@ -76,7 +76,8 @@ juce_add_binary_data(SequenceTreeDocs
 
 # Each folder under Source/ is one C++20 named module and one static library: SequenceTree.Core
 # (SequenceTreeCore), SequenceTree.Processor (SequenceTreeProcessor), SequenceTree.Editor
-# (SequenceTreeEditor) and SequenceTree.Plugin (SequenceTreePlugin). JuceKit.json lists them, with
+# (SequenceTreeEditor) and SequenceTree.Plugin (SequenceTreePlugin). The standalone application, in
+# Source/Plugin/Standalone, is a fifth (SequenceTreeStandalone). JuceKit.json lists them, with
 # the folder each is in and the libraries each links, and jucekit_project declares them. JuceKit
 # finds a module's files by their module line: its .cppm files are its interface and its .cpp files are
 # implementation units, and the primary interface (<Module>.cppm) re-exports every interface
@@ -176,8 +177,9 @@ target_compile_definitions(SequenceTreePluginDefinitions INTERFACE ${plugin_defi
 #   ProjectWorkspaceSync takes from Libraries/EmbeddedDocs.h.
 #   SequenceTree.Editor: the plugin window - the canvas, its gestures, the bars, menus and panes.
 #   SequenceTree.Plugin: SequenceTreePlugin and createPluginFilter, the one module that imports
-#   both the processor and the editor. The standalone application's window is plain JUCE code
-#   compiled into the standalone wrapper.
+#   both the processor and the editor.
+#   SequenceTree.Standalone: the standalone application and its window, in Source/Plugin/Standalone.
+#   Only the standalone program links it; JUCE's wrapper calls the juce_CreateApplication it defines.
 #   SequenceTree.CoreTestSupport, SequenceTree.ProcessorTestSupport and
 #   SequenceTree.EditorTestSupport: the setup more than one test file uses, one module per layer
 #   under test, beside the tests in Tests/Support.
@@ -191,11 +193,7 @@ set(host_test_port $<AND:$<NOT:$<PLATFORM_ID:Windows>>,$<OR:$<CONFIG:Debug>,$<BO
 target_sources(SequenceTreeProcessor PRIVATE $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Source/Processor/HostTestPort.cpp>)
 target_compile_definitions(SequenceTreeProcessor PRIVATE SEQUENCETREE_HOST_TEST_PORT=${host_test_port})
 
-target_sources(SequenceTree_Standalone PRIVATE
-        Source/Plugin/Standalone/StandaloneApp.cpp
-        Source/Plugin/Standalone/StandaloneWindow.cpp
-)
-target_link_libraries(SequenceTree_Standalone PRIVATE SequenceTreeEditor)
+target_link_libraries(SequenceTree_Standalone PRIVATE SequenceTreeStandalone)
 
 target_link_libraries(SequenceTree PRIVATE
         juce::juce_core

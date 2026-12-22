@@ -1,9 +1,5 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
-import SequenceTree.Core;
-import std;
-
 void Clipboard::copy(std::span<const int> selectedIds)
 {
     const std::vector<int> ids = withEncapsulatedMembers(selectedIds);

@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 BindPane::BindPane(juce::ValueTree canvasSettings, juce::UndoManager& undoManager)
     : canvasSettings(canvasSettings),
       xAxis         { nullptr, SpaceRow(undoManager) },

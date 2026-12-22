@@ -1,10 +1,5 @@
 module SequenceTree.Editor;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
-
 OrnamentMarks::OrnamentMarks(KitUI::EditCanvas& nodeCanvas, OrnamentLibraries& ornamentLibraries)
     : nodeCanvas       (nodeCanvas),
       ornamentLibraries(ornamentLibraries)
