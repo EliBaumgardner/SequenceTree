@@ -4,7 +4,7 @@
 
 **Draw a graph. Hear a sequence.**
 
-A polyphonic, generative MIDI sequencer. You draw trees of notes, and traversals walk them: counting their visits, branching, looping, spawning one another, and playing many voices at once.
+A graph based music sequencer. You create trees of nodes containing midi note information, and traversals walk them: counting their visits, branching, looping, spawning one another, and playing the notes. 
 
 ![C++23](https://img.shields.io/badge/C%2B%2B23-1f2328?style=for-the-badge&logo=cplusplus&logoColor=white)
 ![JUCE 8](https://img.shields.io/badge/JUCE_8-1f2328?style=for-the-badge&logo=juce&logoColor=white)
@@ -24,11 +24,11 @@ A polyphonic, generative MIDI sequencer. You draw trees of notes, and traversals
 
 ## What it is
 
-A music sequencer is a device which generates and modifies a musical pattern (sequence) over time. SequenceTree displays musical information on an editable graph which allows the user to create complex sequences.
+My personal definition of a music sequencer is: a device which generates and modifies a musical pattern (sequence) over time. SequenceTree is a device that lets a user create and generate musical patterns on an editable graph 
 
 ## Building
 
-SequenceTree builds on macOS and Linux with LLVM's clang 23 or later, CMake 3.28 or later, Ninja and Python 3.9 or later. Windows is unverified. Clone the repository with Git so you can fetch the five submodules.
+SequenceTree builds on macOS and Linux with LLVM's clang 23 or later, CMake 3.28 or later, Ninja and Python 3.9 or later. Windows is unverified.
 
 ```bash
 git clone https://github.com/EliBaumgardner/SequenceTree.git
