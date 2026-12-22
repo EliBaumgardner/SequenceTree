@@ -49,7 +49,7 @@ cmake --build build --target SequenceTree_Tests
 build/SequenceTree_Tests
 ```
 
-`SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs them on macOS only, and they are not yet known to pass on Linux: the two virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
+`SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs one processor test there, `[publisher]`, under ThreadSanitizer. It runs both programs in full on macOS only, built with AddressSanitizer and UndefinedBehaviorSanitizer, and they are not yet known to pass on Linux: the two virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
 
 ### Working with JuceKit
 

@@ -31,7 +31,8 @@ jobs:
         with:
           submodules: true
 
-      - name: Install build dependencies and the decimal-comma locale
+      - &linux-dependencies
+        name: Install build dependencies and the decimal-comma locale
         run: |
           curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
           sudo bash "$RUNNER_TEMP/llvm.sh" 23
@@ -47,45 +48,36 @@ jobs:
       - name: Build the standalone app on Linux
         run: cmake --build build --target SequenceTree_Standalone --parallel "$(nproc)"
 
-  sanitizers:
+  thread-sanitizer:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
-    runs-on: macos-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        sanitizer: [ 'address,undefined', 'thread' ]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
 
-      - name: Install LLVM and Ninja
-        run: brew install llvm ninja
+      - *linux-dependencies
 
-      - name: Build with sanitizers
+      - name: Build the processor tests with ThreadSanitizer
+        env:
+          CFLAGS: -fsanitize=thread -fno-omit-frame-pointer
+          CXXFLAGS: -fsanitize=thread -fno-omit-frame-pointer
         run: |
-          flags="-fsanitize=${{ matrix.sanitizer }} -fno-omit-frame-pointer"
-          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
-          cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests SequenceTree_ProcessorTests --parallel 3
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build --target SequenceTree_ProcessorTests --parallel "$(nproc)"
 
       - name: Check concurrent snapshot publication
-        if: matrix.sanitizer == 'thread'
         run: build/SequenceTree_ProcessorTests '[publisher]'
 
-      - name: Check memory access and undefined behavior
-        if: matrix.sanitizer == 'address,undefined'
-        env:
-          UBSAN_OPTIONS: halt_on_error=1
-        run: |
-          build/SequenceTree_Tests
-          build/SequenceTree_GraphTests '~[midiport]~[pty]'
-          build/SequenceTree_ProcessorTests '~[midiport]'
-
+  # The whole test suite runs here and only here, built with AddressSanitizer and
+  # UndefinedBehaviorSanitizer, so the same tests are not built and run a second time without them.
   tests:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      UBSAN_OPTIONS: halt_on_error=1
     steps:
       - uses: actions/checkout@v7
         with:
@@ -98,8 +90,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Configure
-        run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Configure with the address and undefined-behavior sanitizers
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
 
       - name: Build the test targets
         run: cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests SequenceTree_ProcessorTests --parallel "$(sysctl -n hw.ncpu)"
