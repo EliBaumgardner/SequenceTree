@@ -16,7 +16,7 @@ A polyphonic, generative MIDI sequencer. You draw trees of notes, and traversals
 
 <img src="Documentation/media/demo.gif" alt="SequenceTree playing a graph: nodes light up as the sequence walks through them" width="800">
 
-[Getting started](#getting-started) · [How a traversal unfolds](Documentation/UserGuide.md#how-a-traversal-unfolds) · [Drawing](Documentation/UserGuide.md#drawing-a-graph) · [Node types](Documentation/UserGuide.md#node-types) · [Node values](Documentation/UserGuide.md#node-values) · [Polyphony](Documentation/UserGuide.md#polyphony) · [Ornaments](Documentation/UserGuide.md#ornaments) · [Building](#building) · [Scripting guide](Documentation/ScriptingLanguage.md) · [Architecture](Documentation/Architecture.md)
+[Building](#building) · [Getting started](#getting-started) · [How a traversal unfolds](Documentation/UserGuide.md#how-a-traversal-unfolds) · [Drawing](Documentation/UserGuide.md#drawing-a-graph) · [Node types](Documentation/UserGuide.md#node-types) · [Node values](Documentation/UserGuide.md#node-values) · [Polyphony](Documentation/UserGuide.md#polyphony) · [Ornaments](Documentation/UserGuide.md#ornaments) · [Scripting guide](Documentation/ScriptingLanguage.md) · [Architecture](Documentation/Architecture.md)
 
 </div>
 
@@ -25,12 +25,6 @@ A polyphonic, generative MIDI sequencer. You draw trees of notes, and traversals
 ## What it is
 
 A music sequencer is a device which generates and modifies a musical pattern (sequence) over time. SequenceTree displays musical information on an editable graph which allows the user to create complex sequences.
-
-## Getting started
-
-Open the standalone app or load the plugin in your digital audio workstation (DAW). On the instrument you want to hear, select **SequenceTree** as the MIDI input. Enable input monitoring if your DAW requires it.
-
-The user guide walks you through your first sequence.<sub>[1][guide]</sub> The scripting guide shows how to customize playback with Luau.<sub>[2][scripts]</sub>
 
 ## Building
 
@@ -81,6 +75,12 @@ cmake --build build --target SequenceTree_VST3
 ```
 
 The development guide covers Debug builds and tests, and explains the Linux options.<sub>[3][development]</sub>
+
+## Getting started
+
+Open the standalone app or load the plugin in your digital audio workstation (DAW). On the instrument you want to hear, select **SequenceTree** as the MIDI input. Enable input monitoring if your DAW requires it.
+
+The user guide walks you through your first sequence.<sub>[1][guide]</sub> The scripting guide shows how to customize playback with Luau.<sub>[2][scripts]</sub>
 
 ## License
 
