@@ -74,7 +74,7 @@ TEST_CASE("the modulator walk starts on its host, steps under it and stops outsi
     CHECK(logic.mod.walker.target == NodeInfo::Id { 20 });
     CHECK(logic.mod.gate.hostId == NodeInfo::Id { 1 });
 
-    logic.decideNextModulator(nodes);
+    static_cast<void>(logic.decideNextModulator(nodes));
 
     CHECK(logic.mod.followMainWalk(nodes, logic.childSelector, descendant, false) == ModulatorWalk::Change::Advanced);
     CHECK(logic.mod.walker.target == NodeInfo::Id { 21 });

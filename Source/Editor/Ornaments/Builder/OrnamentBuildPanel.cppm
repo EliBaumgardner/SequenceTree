@@ -14,6 +14,10 @@ import :OrnamentToolBar;
     determines which notes play. The symbol identifies the ornament on the graph.
     OrnamentBuildPanel::showActiveOrnament loads both views when the selection changes.
 
+    OrnamentToolBar chooses what a click in the figure does. OrnamentBuildPanel::wireToolSelection
+    links its buttons and OrnamentFigureController in both directions, so a button always shows the
+    tool in use, also when the controller changes the tool itself after a host was chosen.
+
     OrnamentBuildPanel::publishOrnament saves the completed ornament to its library on disk.
 */
 
@@ -56,11 +60,11 @@ private:
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property) override;
     void valueTreeChildAdded     (juce::ValueTree& parent, juce::ValueTree& child) override;
     void valueTreeChildRemoved   (juce::ValueTree& parent, juce::ValueTree& child, int index) override;
+
     void configureNameAndPort();
-    void wireToolBar(OrnamentToolBar& toolBar, juce::UndoManager& undoManager);
-    void wireViewToggle(OrnamentToolBar& toolBar);
-    void wireClickModeMirror();
-    void wireToolSelection(OrnamentToolBar& toolBar);
+    void wireToolBar         (juce::UndoManager& undoManager);
+    void wireToolSelection   ();
+    void showSelectedTool    ();
 
     OrnamentLibraries&  ornamentLibraries;
     PublishedLibraries& publishedLibraries;

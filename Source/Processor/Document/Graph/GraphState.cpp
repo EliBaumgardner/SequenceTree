@@ -376,8 +376,30 @@ void GraphState::setNodePosition(juce::ValueTree node, NodeInfo::Position nodePo
 
     const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
 
-    arrows.clearArrowDurations(nodeId, undoManager);
+    arrows.clearArrowDurations(nodeId, { nodeId }, undoManager);
+
     arrows.syncPitchBindings(nodeId, undoManager);
+}
+
+void GraphState::shiftNodes(const std::unordered_set<int>& nodeIds, juce::Point<int> offset, juce::UndoManager* undoManager)
+{
+    for (const int nodeId : nodeIds) {
+        juce::ValueTree node = getNode(nodeId);
+
+        const NodeInfo::Position position = getNodePosition(nodeId);
+
+        const int shiftedX = position.xPosition + offset.x;
+        const int shiftedY = position.yPosition + offset.y;
+
+        node.setProperty(KitUI::CanvasIdentifiers::XPosition, shiftedX, undoManager);
+        node.setProperty(KitUI::CanvasIdentifiers::YPosition, shiftedY, undoManager);
+    }
+
+    for (const int nodeId : nodeIds) {
+        arrows.clearArrowDurations(nodeId, nodeIds, undoManager);
+
+        arrows.syncPitchBindings(nodeId, undoManager);
+    }
 }
 
 void GraphState::replaceState(const juce::ValueTree& restoredNodeMap,
@@ -475,17 +497,31 @@ std::vector<int> GraphState::nodeIdsBetween(int startNodeId, int endNodeId) cons
 
     std::vector<int> spanNodeIds;
 
+    int stepsTowardsRoot = 0;
+
     if (previousNodeId.count(endNodeId) == 0) {
         return spanNodeIds;
     }
 
     for (int nodeId = endNodeId; nodeId != startNodeId; nodeId = previousNodeId.at(nodeId)) {
+        const auto parents = parentIdsOf.find(previousNodeId.at(nodeId));
+
+        if (parents != parentIdsOf.end() && std::ranges::contains(parents->second, nodeId)) {
+            ++stepsTowardsRoot;
+        }
+
         spanNodeIds.push_back(nodeId);
     }
 
     spanNodeIds.push_back(startNodeId);
 
-    std::ranges::reverse(spanNodeIds);
+    const int stepsAwayFromRoot = static_cast<int>(spanNodeIds.size()) - 1 - stepsTowardsRoot;
+
+    const bool endIsEarlier = stepsTowardsRoot > stepsAwayFromRoot || (stepsTowardsRoot == stepsAwayFromRoot && endNodeId < startNodeId);
+
+    if (! endIsEarlier) {
+        std::ranges::reverse(spanNodeIds);
+    }
 
     collectDescendants(spanNodeIds);
 
@@ -527,35 +563,90 @@ NodeInfo::Kind GraphState::kindOf(const juce::ValueTree& node)
     return NodeInfo::Kind::Node;
 }
 
+static bool containsItself(const std::unordered_map<int, std::vector<int>>& groupMembers, int groupId)
+{
+    std::unordered_set<int> visitedIds;
+
+    std::vector<int> pendingIds = groupMembers.at(groupId);
+
+    while (! pendingIds.empty()) {
+        const int memberId = pendingIds.back();
+
+        pendingIds.pop_back();
+
+        if (memberId == groupId) {
+            return true;
+        }
+
+        const auto members = groupMembers.find(memberId);
+
+        if (members != groupMembers.end() && visitedIds.insert(memberId).second) {
+            pendingIds.insert(pendingIds.end(), members->second.begin(), members->second.end());
+        }
+    }
+
+    return false;
+}
+
+static juce::String findNodeProblem(const juce::ValueTree& node)
+{
+    std::unordered_set<int> targets;
+
+    const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+
+    const bool isUnknownType = GraphState::kindOf(node) == NodeInfo::Kind::Node && node.getType() != ValueTreeIdentifiers::NodeData;
+
+    if (isUnknownType) {
+        return "A node has the unknown type " + node.getType().toString() + ".";
+    }
+
+    if (nodeId < GraphState::lowestNodeId || nodeId > GraphState::highestNodeId) {
+        return "A node has the id " + juce::String(nodeId) + ", but node ids run from " + juce::String(GraphState::lowestNodeId)
+             + " to " + juce::String(GraphState::highestNodeId) + ".";
+    }
+
+    for (const juce::ValueTree& arrow : node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds)) {
+        const int target = arrow.getProperty(KitUI::CanvasIdentifiers::Id);
+
+        if (! targets.insert(target).second) {
+            return "A node has more than one arrow to the same child.";
+        }
+    }
+
+    return {};
+}
+
 juce::String GraphState::findNodeMapProblem(const juce::ValueTree& restoredNodeMap)
 {
+    std::unordered_map<int, std::vector<int>> groupMembers;
+
     std::unordered_set<int> seenIds;
 
     for (const juce::ValueTree& node : restoredNodeMap) {
         const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
 
-        const bool isUnknownType = kindOf(node) == NodeInfo::Kind::Node && node.getType() != ValueTreeIdentifiers::NodeData;
+        const juce::String nodeProblem = findNodeProblem(node);
 
-        if (isUnknownType) {
-            return "A node has the unknown type " + node.getType().toString() + ".";
-        }
-
-        if (nodeId < lowestNodeId || nodeId > highestNodeId) {
-            return "A node has the id " + juce::String(nodeId) + ", but node ids run from " + juce::String(lowestNodeId) + " to " + juce::String(highestNodeId) + ".";
-        }
-
-        std::unordered_set<int> targets;
-
-        for (const auto& arrow : node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds)) {
-            const int target = arrow.getProperty(KitUI::CanvasIdentifiers::Id);
-
-            if (!targets.insert(target).second) {
-                return "A node has more than one arrow to the same child.";
-            }
+        if (nodeProblem.isNotEmpty()) {
+            return nodeProblem;
         }
 
         if (! seenIds.insert(nodeId).second) {
             return "Two nodes share the id " + juce::String(nodeId) + ".";
+        }
+
+        if (node.getType() == ValueTreeIdentifiers::EncapsulatorData) {
+            std::vector<int>& members = groupMembers[nodeId];
+
+            for (const juce::ValueTree& member : node.getChildWithName(ValueTreeIdentifiers::EncapsulatedIds)) {
+                members.push_back(member.getProperty(KitUI::CanvasIdentifiers::Id));
+            }
+        }
+    }
+
+    for (const auto& [groupId, members] : groupMembers) {
+        if (containsItself(groupMembers, groupId)) {
+            return "The group " + juce::String(groupId) + " contains itself.";
         }
     }
 

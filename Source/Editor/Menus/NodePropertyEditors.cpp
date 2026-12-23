@@ -48,14 +48,21 @@ void NodePropertyEditors::showNode(const Node& node)
     const bool hasNodeTree = node.nodeValueTree.isValid();
     const bool hasMidiNote = node.midiNoteData.isValid();
     const bool hasSubLoop  = hasNodeTree && ! node.arrowPointsToParent;
+    const bool isRoot      = node.nodeType == NodeInfo::Kind::Root;
 
     for (auto& row : rows) {
         juce::ValueTree boundTree = node.nodeValueTree;
+
+        juce::Identifier boundProperty = row.property;
 
         bool isShown = hasNodeTree;
 
         if (row.source == RowSource::SubLoop) {
             isShown = hasSubLoop;
+        }
+
+        if (row.source == RowSource::SubLoop && isRoot) {
+            boundProperty = ValueTreeIdentifiers::LoopLimit;
         }
 
         if (row.source == RowSource::MidiNote) {
@@ -64,7 +71,7 @@ void NodePropertyEditors::showNode(const Node& node)
         }
 
         if (isShown) {
-            row.field.editor.bindEditor(boundTree, row.property);
+            row.field.editor.bindEditor(boundTree, boundProperty);
         }
 
         row.field.setVisible(isShown);

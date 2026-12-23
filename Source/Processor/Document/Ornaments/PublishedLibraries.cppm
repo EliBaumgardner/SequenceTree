@@ -6,7 +6,7 @@ import std;
 import :ValueTreeIdentifiers;
 
 /*
-    PublishedLibraries manages the ornament files shared by plugin instances. Each library
+    PublishedLibraries reads and writes the ornament files shared by plugin instances. Each library
     occupies a folder on disk. OrnamentLibraries holds the copies edited within one patch.
 
     PublishedLibraries::publish writes the selected ornament to disk and records which version the

@@ -17,9 +17,14 @@ import :TraversalRule;
     include every table inside them, so the script finds its tables as they were afterwards.
     Tables held in a script's own top-level local variables are not copied.
 
-    A fault's frames name only the rule's own functions: the Luau wrapper that table.sort runs
-    through (loaded as ScriptRun::sortChunkName) is left out, so an error in a comparator points
-    at the comparator's line and then at the line that sorted.
+    A rule can cause a trial from inside its main function by reading a node's duration. The trial
+    has its own memory allowance and shares the step budget of the call that caused it. When a
+    trial runs out of memory, the ScriptRun that caused it raises an error, so the rule never works
+    with a wrong duration.
+
+    TraversalLogic creates a ScriptRun on the audio thread for one step and discards it.
+    ScriptRun::countSafepoint counts the steps of Luau code, and ScriptRun::chargeWork takes steps
+    for library functions that do much work in one call.
 */
 
 export enum class ScriptWrites { Commit, Trial };
@@ -75,7 +80,7 @@ export struct ScriptGlobals
 {
     std::uint64_t generation = 0;
 
-    int slot = -1;
+    std::optional<int> slot {};
 };
 
 export struct ScriptRunContext
@@ -99,7 +104,8 @@ export struct ScriptRunContext
     ScriptHost* host = nullptr;
 
     int traversalSlot = 0;
-    int sharedSlot    = -1;
+
+    std::optional<int> sharedSlot {};
 
     std::int64_t* safepointsTaken = nullptr;
 };
@@ -122,6 +128,7 @@ public:
     static int collectFrames(lua_State* state);
 
     static void countSafepoint(lua_State* state, int gc);
+    static void chargeWork    (lua_State* state, double work);
 
     ScriptRun           (const ScriptRun&) = delete;
     ScriptRun& operator=(const ScriptRun&) = delete;
@@ -137,32 +144,29 @@ public:
         bool overflowed = false;
     };
 
-    static constexpr std::string_view runnerName    = "scriptRunner";
-    static constexpr std::string_view sortChunkName = "=sort";
+    static constexpr std::string_view runnerName = "scriptRunner";
+
+    static constexpr double workPerStep = 128.0;
 
     ScriptRunContext context;
 
     Trial       trial;
     ScriptFault fault;
 
-    std::span<const int> arguments;
-
-    ScriptTable freshTable = ScriptTable::None;
-
-    std::optional<NodeInfo::Id> result {};
-
-    int functionRef    = LUA_NOREF;
-    int safepointsLeft = ScriptProgram::safepointBudget;
-    int printCount     = 0;
+    int printCount = 0;
 
     unsigned int randomState = 1;
+
+    bool lookAheadRanOut = false;
 
 private:
 
     void reportFault (lua_State* state, int status) noexcept [[clang::nonblocking]];
     void recordFrames(lua_State* state);
 
-    static void pushSlotTable        (lua_State* state, int tablesIndex, int slot, bool fresh);
+    [[noreturn]] static void raiseBudgetError(lua_State* state);
+
+    static void pushSlotTable        (lua_State* state, int tablesIndex, std::optional<int> slot, bool fresh);
     static void cloneTrialTables     (lua_State* state, int selfIndex, int sharedIndex);
     static void pushTrialClone       (lua_State* state, int sourceIndex, int seenIndex, int pendingIndex);
     static void copyTrialNestedTables(lua_State* state, int seenIndex, int pendingIndex);
@@ -174,4 +178,13 @@ private:
     static constexpr unsigned char continuationMark = 0x80;
 
     static constexpr int trialCloneStackSlots = 10;
+
+    std::span<const int> arguments;
+
+    ScriptTable freshTable = ScriptTable::None;
+
+    std::optional<NodeInfo::Id> result {};
+
+    int functionRef    = LUA_NOREF;
+    int safepointsLeft = ScriptProgram::safepointBudget;
 };

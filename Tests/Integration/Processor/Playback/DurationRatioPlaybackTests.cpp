@@ -122,8 +122,8 @@ TEST_CASE("a voice that ends on the same sample as a step ends before the step m
     voice.role             = NoteScheduler::NoteRole::Voice;
     voice.remainingSamples = endingSample;
 
-    scheduler.activeNotes.push(step);
-    scheduler.activeNotes.push(voice);
+    scheduler.restoreNote(step);
+    scheduler.restoreNote(voice);
 
     const NoteScheduler::ActiveNote* const firstToEnd = scheduler.nextToExpire();
 

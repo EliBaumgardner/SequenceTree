@@ -1,8 +1,8 @@
 module SequenceTree.Processor;
 
-ChordScheduler::ChordScheduler(NoteScheduler& s, AudioUIBridge& b)
+ChordScheduler::ChordScheduler(NoteScheduler& s, BridgeWriter& writer)
     : scheduler(s),
-      bridge   (b)
+      writer   (writer)
 {
 }
 
@@ -14,26 +14,19 @@ void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchC
                                                   .tempoMultiplier = dispatch.tempoMultiplier };
 
     auto scheduleChordMember = [&](std::optional<NodeInfo::Id> childId, int chainCount) noexcept [[clang::nonblocking]] {
+        const GraphSnapshot::Node* const chordMember = claimChordMember(childId, chainCount, nodes);
+
         NoteScheduler::NoteVoicing chordVoicing;
 
-        if (! childId.has_value() || !markChordVisited(*childId)) {
+        if (chordMember == nullptr) {
             return;
         }
 
-        const GraphSnapshot::Node* childNode = nodes.find(childId);
+        const GraphSnapshot::Node& chordNode = *chordMember;
 
-        if (childNode == nullptr) {
-            return;
-        }
+        const int chordPlayCount = dispatch.traversal.childSelector.nodeState.increment(NodeStateSlot::Chord, chordNode.nodeID);
 
-        const GraphSnapshot::Node& chordNode = *childNode;
-
-        if (!(NoteScheduler::isNodeAudible(chordNode.nodeType)
-        && chordNode.nodeType != NodeInfo::Kind::Root)) {
-            return;
-        }
-
-        if (chordNode.countLimit <= 0 || chainCount % chordNode.countLimit != 0) {
+        if (! chordFrontier.push({ chordNode.nodeID, chordPlayCount })) {
             return;
         }
 
@@ -41,17 +34,15 @@ void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchC
 
         scheduler.scheduleNote(chordNode, NoteScheduler::NoteRole::ChordVoice, NoteScheduler::NoteTrigger::Step, chordTiming, context, chordVoicing);
 
-        bridge.highlightNode(chordNode, BridgeCommands::HighlightKind::Show, dispatch.runId, dispatch.typeId);
-
-        int chordPlayCount = dispatch.traversal.childSelector.nodeState.increment(NodeStateSlot::Chord, chordNode.nodeID);
-
-        chordFrontier.push({ chordNode.nodeID, chordPlayCount });
+        writer.highlightNode(chordNode, BridgeCommands::HighlightKind::Show, dispatch.runId, dispatch.typeId);
     };
 
     chordVisits.clear();
     chordFrontier.clear();
 
-    chordFrontier.push({ dispatch.node.nodeID, parentCount });
+    if (! markChordVisited(dispatch.node.nodeID) || ! chordFrontier.push({ dispatch.node.nodeID, parentCount })) {
+        return;
+    }
 
     while (!chordFrontier.empty())
     {
@@ -78,6 +69,25 @@ void ChordScheduler::scheduleChord(const NoteDispatch& dispatch, const DispatchC
             scheduleChordMember(chainNode.parentId, chainCount);
         }
     }
+}
+
+const GraphSnapshot::Node* ChordScheduler::claimChordMember(std::optional<NodeInfo::Id> childId, int chainCount, const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
+{
+    const GraphSnapshot::Node* const childNode = nodes.find(childId);
+
+    if (! childId.has_value() || ! markChordVisited(*childId) || childNode == nullptr) {
+        return nullptr;
+    }
+
+    if (! NoteScheduler::isNodeAudible(childNode->nodeType) || childNode->nodeType == NodeInfo::Kind::Root) {
+        return nullptr;
+    }
+
+    if (childNode->countLimit <= 0 || chainCount % childNode->countLimit != 0) {
+        return nullptr;
+    }
+
+    return childNode;
 }
 
 bool ChordScheduler::markChordVisited(NodeInfo::Id nodeId) noexcept [[clang::nonblocking]]

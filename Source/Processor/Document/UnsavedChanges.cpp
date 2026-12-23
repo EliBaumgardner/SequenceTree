@@ -9,9 +9,13 @@ void UnsavedChanges::setHasChanges(bool changed)
     }
 }
 
-void UnsavedChanges::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& property)
+void UnsavedChanges::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
     if (property == ValueTreeIdentifiers::ActiveOrnamentUid) {
+        return;
+    }
+
+    if (tree.hasType(ValueTreeIdentifiers::Parameter) && hasChanges.load()) {
         return;
     }
 

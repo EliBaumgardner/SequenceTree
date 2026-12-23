@@ -83,7 +83,7 @@ Right-click the arrow to the modulator root to change **sync**. A synced modulat
 
 ### Traversal flags
 
-A **flag** starts or stops a traversal. Select **Flag** and Shift-drag from a note to create one. Connect a start flag to the node where the new voice should enter. Enter `+2a` to start instance `a` of traversal 2 or `-2a` to stop it. The flag's count limit controls how often it fires. The arrow leading to the flag sets the delay.
+A **flag** starts or stops a traversal. Select **Flag** and Shift-drag from a note to create one. Connect a start flag to the node where the new voice should enter. Enter `+2a` to start instance `a` of traversal 2 or `-2a` to stop it. A stop flag ends every voice of that traversal, wherever it is in the graph, when the voice's current note ends. The flag's count limit controls how often it fires. The arrow leading to the flag sets the delay.
 
 ## Node values
 
@@ -95,7 +95,7 @@ A **flag** starts or stops a traversal. Select **Flag** and Shift-drag from a no
 | Sub-loop count | The traversal repeats the branch from this node. One plays it once and zero repeats indefinitely. A sub-loop inside another plays all its repeats on each pass of the outer one. |
 | Loop limit | Limits the number of passes through a root's tree. Zero allows unlimited passes. Sub-loop repeats inside the tree do not count as passes. |
 | Repeat | Plays the note this many times before the traversal moves on. |
-| Probability | Weights children tied for the highest qualifying count limit. Two weights of 30% leave a 40% chance of taking neither child. |
+| Probability | Weights children tied for the highest qualifying count limit. Two weights of 30% leave a 40% chance of taking neither child. The same weights apply to alternatives, modulators and tree jumps. On a flag or the root of a cross-root connection, probability is the chance that it starts at all. |
 | Pitch, velocity and channel | Set the MIDI note number, how hard the note is played and which channel receives it. A velocity of zero gives a rest. |
 
 ## Polyphony
@@ -123,7 +123,7 @@ The patch saves its own ornaments. You can hear edits to a complete figure as yo
 ## Editing and playback
 
 - **Preview a branch.** Option-click a node to hear the sequence from there. Right-click **Note** in the title bar to set the preview count or repeat the preview. A count of 4 lets you hear the fourth visit. Click **Note** to leave preview mode.
-- **Brush** paints values such as pitch or velocity across several nodes. **Node Span** groups nodes. Right-click a group to expand or collapse it.
+- **Brush** paints values such as pitch or velocity across several nodes. **Node Span** groups nodes: click two nodes of one tree, in either order. The group starts at the earlier node and holds the path to the other one and the branches that leave that path. Right-click a group to expand or collapse it.
 - **Traversal rules** opens the script editor. A rule can change the notes along the built-in path or choose the path itself. The [scripting guide](ScriptingLanguage.md) includes complete Luau examples.
 - **Patches** store a graph, rules and ornaments in a `.sqtree` file. The default folder is `~/Music/SequenceTree/Patches`. The plugin also saves its state with the DAW project. Opening another patch during playback ends the notes still sounding and starts the new patch from its first root. When you quit the standalone app and choose **Don't save**, the next launch opens the patch as it was last saved, or a new patch if it was never saved.
 - **Sync to host playhead** lets SequenceTree reconstruct the traversal counts when you jump within a song. Turn it off to continue from the traversal's current position after a jump.

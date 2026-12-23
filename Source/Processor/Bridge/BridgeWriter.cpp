@@ -24,20 +24,25 @@ static void swapEraseIf(auto& buffer, auto&& matches) noexcept [[clang::nonblock
     }
 }
 
-void AudioUIBridge::pushTrace(BridgeCommands::ConsoleCommand command) noexcept [[clang::nonblocking]]
+BridgeWriter::BridgeWriter(AudioUIBridge& bridge)
+    : bridge(bridge)
 {
-    const bool following = runtimeTraceEnabled.load(std::memory_order_relaxed);
+}
+
+void BridgeWriter::pushTrace(BridgeCommands::ConsoleCommand command) noexcept [[clang::nonblocking]]
+{
+    const bool following = bridge.runtimeTraceEnabled.load(std::memory_order_relaxed);
 
     if (! following || delivery == CommandDelivery::Record) {
         return;
     }
 
-    command.sequence = audioSequence++;
+    command.sequence = bridge.audioSequence++;
 
-    console.push(command);
+    bridge.console.push(command);
 }
 
-void AudioUIBridge::beginRecording() noexcept [[clang::nonblocking]]
+void BridgeWriter::beginRecording() noexcept [[clang::nonblocking]]
 {
     delivery                   = CommandDelivery::Record;
     recording.clockMs          = 0.0;
@@ -46,7 +51,7 @@ void AudioUIBridge::beginRecording() noexcept [[clang::nonblocking]]
     recording.counts.count     = 0;
 }
 
-void AudioUIBridge::deliverRecording() noexcept [[clang::nonblocking]]
+void BridgeWriter::deliverRecording() noexcept [[clang::nonblocking]]
 {
     delivery = CommandDelivery::Deliver;
 
@@ -55,7 +60,7 @@ void AudioUIBridge::deliverRecording() noexcept [[clang::nonblocking]]
     send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
 
     for (std::size_t i = 0; i < recording.highlights.count; ++i) {
-        highlights.push(recording.highlights.entries[i]);
+        bridge.highlights.push(recording.highlights.entries[i]);
     }
 
     for (std::size_t i = 0; i < recording.arrows.count; ++i) {
@@ -74,20 +79,20 @@ void AudioUIBridge::deliverRecording() noexcept [[clang::nonblocking]]
 
         command.elapsedMs = elapsedMs;
 
-        arrows.push(command);
+        bridge.arrows.push(command);
     }
 
     for (std::size_t i = 0; i < recording.counts.count; ++i) {
-        counts.push(recording.counts.entries[i]);
+        bridge.counts.push(recording.counts.entries[i]);
     }
 }
 
-void AudioUIBridge::send(const BridgeCommands::HighlightCommand& command) noexcept [[clang::nonblocking]]
+void BridgeWriter::send(const BridgeCommands::HighlightCommand& command) noexcept [[clang::nonblocking]]
 {
     const bool hidesEveryRun = command.kind == BridgeCommands::HighlightKind::Hide && ! command.runId.has_value();
 
     if (delivery == CommandDelivery::Deliver) {
-        highlights.push(command);
+        bridge.highlights.push(command);
 
         return;
     }
@@ -109,13 +114,13 @@ void AudioUIBridge::send(const BridgeCommands::HighlightCommand& command) noexce
     }
 }
 
-void AudioUIBridge::send(const BridgeCommands::ArrowCommand& command) noexcept [[clang::nonblocking]]
+void BridgeWriter::send(const BridgeCommands::ArrowCommand& command) noexcept [[clang::nonblocking]]
 {
     const bool resetsEveryTrail = command.kind == BridgeCommands::ArrowKind::EveryTrailReset;
     const bool resetsTrail      = command.kind == BridgeCommands::ArrowKind::TrailReset || resetsEveryTrail;
 
     if (delivery == CommandDelivery::Deliver) {
-        arrows.push(command);
+        bridge.arrows.push(command);
 
         return;
     }
@@ -148,10 +153,10 @@ void AudioUIBridge::send(const BridgeCommands::ArrowCommand& command) noexcept [
     }
 }
 
-void AudioUIBridge::send(const BridgeCommands::CountCommand& command) noexcept [[clang::nonblocking]]
+void BridgeWriter::send(const BridgeCommands::CountCommand& command) noexcept [[clang::nonblocking]]
 {
     if (delivery == CommandDelivery::Deliver) {
-        counts.push(command);
+        bridge.counts.push(command);
 
         return;
     }
@@ -167,28 +172,28 @@ void AudioUIBridge::send(const BridgeCommands::CountCommand& command) noexcept [
     tryAppend(recording.counts, command);
 }
 
-void AudioUIBridge::highlightNode(NodeInfo::Id nodeId, BridgeCommands::HighlightKind kind, std::optional<int> runId, std::optional<int> traversalId) noexcept [[clang::nonblocking]]
+void BridgeWriter::highlightNode(NodeInfo::Id nodeId, BridgeCommands::HighlightKind kind, std::optional<int> runId, std::optional<int> traversalId) noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::HighlightCommand { kind, nodeId, runId, traversalId });
 }
 
-void AudioUIBridge::highlightNode(const GraphSnapshot::Node& node, BridgeCommands::HighlightKind kind, std::optional<int> runId,
-                                  std::optional<int> traversalId) noexcept [[clang::nonblocking]]
+void BridgeWriter::highlightNode(const GraphSnapshot::Node& node, BridgeCommands::HighlightKind kind, std::optional<int> runId,
+                                 std::optional<int> traversalId) noexcept [[clang::nonblocking]]
 {
     highlightNode(node.nodeID, kind, runId, traversalId);
 }
 
-void AudioUIBridge::clearAllHighlights() noexcept [[clang::nonblocking]]
+void BridgeWriter::clearAllHighlights() noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::HighlightCommand { BridgeCommands::HighlightKind::ClearEveryNode });
 }
 
-void AudioUIBridge::pushArrowReset(int trailId) noexcept [[clang::nonblocking]]
+void BridgeWriter::pushArrowReset(int trailId) noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::TrailReset, .trailId = trailId });
 }
 
-void AudioUIBridge::pushCount(NodeInfo::Id nodeId, int currentCount, int countLimit) noexcept [[clang::nonblocking]]
+void BridgeWriter::pushCount(NodeInfo::Id nodeId, int currentCount, int countLimit) noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::CountCommand { nodeId, currentCount, countLimit });
 }

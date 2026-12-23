@@ -12,9 +12,11 @@ OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, Pub
       symbolEditor      (ornamentLibraries, undoManager),
       nameEditor        (undoManager)
 {
-    wireToolBar(toolBar, undoManager);
-
     configureNameAndPort();
+
+    wireToolBar(undoManager);
+
+    wireToolSelection();
 
     addChildComponent(port);
     addChildComponent(symbolEditor);
@@ -187,10 +189,9 @@ void OrnamentBuildPanel::valueTreeChildRemoved(juce::ValueTree& parent, juce::Va
 
 void OrnamentBuildPanel::configureNameAndPort()
 {
-    nameEditor.autoFitText        = true;
-    nameEditor.fontStyle          = KitUI::Theme::FontStyle::SemiBold;
-    controller.onArrowModeChanged = controller.onClickModeChanged;
-    port.initialViewCentre        = { OrnamentCanvas::initialViewColumns * OrnamentInfo::pixelsPerRow, 0.0f };
+    nameEditor.autoFitText = true;
+    nameEditor.fontStyle   = KitUI::Theme::FontStyle::SemiBold;
+    port.initialViewCentre = { OrnamentCanvas::initialViewColumns * OrnamentInfo::pixelsPerRow, 0.0f };
 
     nameEditor.setFormat(std::make_unique<KitUI::TextFormat>(KitUI::TextFormat::labelTextLength, KitUI::TextFormat::labelCharacters));
     nameEditor.setJustification(juce::Justification::centredLeft);
@@ -204,22 +205,13 @@ void OrnamentBuildPanel::configureNameAndPort()
     canvas.addMouseListener(&controller, true);
 }
 
-void OrnamentBuildPanel::wireToolBar(OrnamentToolBar& toolBar, juce::UndoManager& undoManager)
+void OrnamentBuildPanel::wireToolBar(juce::UndoManager& undoManager)
 {
-    wireToolSelection(toolBar);
-
-    wireClickModeMirror();
-
     toolBar.undoRedoPane.addButton(KitUI::IconLibrary::get().undo, "Undo", [&undoManager]() { undoManager.undo(); });
     toolBar.undoRedoPane.addButton(KitUI::IconLibrary::get().redo, "Redo", [&undoManager]() { undoManager.redo(); });
 
     toolBar.publishButton->onClick = [this]() { publishOrnament(); };
 
-    wireViewToggle(toolBar);
-}
-
-void OrnamentBuildPanel::wireViewToggle(OrnamentToolBar& toolBar)
-{
     toolBar.symbolButton->onClick = [this]() {
         if (view == BuildView::Figure) {
             view = BuildView::Symbol;
@@ -232,28 +224,13 @@ void OrnamentBuildPanel::wireViewToggle(OrnamentToolBar& toolBar)
     };
 }
 
-void OrnamentBuildPanel::wireClickModeMirror()
-{
-    controller.onClickModeChanged = [this]() {
-        if (controller.clickMode == OrnamentFigureController::ClickMode::PickHost) {
-            this->toolBar.nodePane.setSelectedButton(this->toolBar.hostButton);
-        }
-        else if (controller.arrowGestures.arrowMode) {
-            this->toolBar.nodePane.setSelectedButton(nullptr);
-        }
-        else {
-            this->toolBar.nodePane.setSelectedButton(this->toolBar.nodeButton);
-        }
-    };
-}
-
-void OrnamentBuildPanel::wireToolSelection(OrnamentToolBar& toolBar)
+void OrnamentBuildPanel::wireToolSelection()
 {
     toolBar.nodePane.onSelectionChanged = [this](const KitUI::IconButton* selected) {
-        if (selected == this->toolBar.hostButton) {
+        if (selected == toolBar.hostButton) {
             controller.switchClickMode(OrnamentFigureController::ClickMode::PickHost);
         }
-        else if (selected == this->toolBar.nodeButton) {
+        else if (selected == toolBar.nodeButton) {
             controller.setArrowMode(false);
             controller.switchClickMode(OrnamentFigureController::ClickMode::Build);
         }
@@ -261,4 +238,22 @@ void OrnamentBuildPanel::wireToolSelection(OrnamentToolBar& toolBar)
             controller.setArrowMode(true);
         }
     };
+
+    controller.onClickModeChanged = [this]() { showSelectedTool(); };
+    controller.onArrowModeChanged = [this]() { showSelectedTool(); };
+}
+
+void OrnamentBuildPanel::showSelectedTool()
+{
+    KitUI::IconButton* selectedButton = toolBar.nodeButton;
+
+    if (controller.arrowGestures.arrowMode) {
+        selectedButton = nullptr;
+    }
+
+    if (controller.clickMode == OrnamentFigureController::ClickMode::PickHost) {
+        selectedButton = toolBar.hostButton;
+    }
+
+    toolBar.nodePane.setSelectedButton(selectedButton);
 }

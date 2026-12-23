@@ -19,6 +19,13 @@ OrnamentTile::OrnamentTile(OrnamentLibraries& ornamentLibraries, juce::ValueTree
     nameTag.setBounds(getLocalBounds().removeFromBottom(nameTagHeight).reduced(nameTagInset, 0));
 
     addAndMakeVisible(nameTag);
+
+    this->ornament.addListener(this);
+}
+
+OrnamentTile::~OrnamentTile()
+{
+    ornament.removeListener(this);
 }
 
 void OrnamentTile::paint(juce::Graphics& graphics)
@@ -34,12 +41,13 @@ void OrnamentTile::paint(juce::Graphics& graphics)
     juce::Colour fill   = lookAndFeel.raisedColour;
     juce::Colour border = lookAndFeel.borderColour;
 
-    juce::String status;
-
     const OrnamentProperties properties(ornament);
 
-    const juce::String ornamentUid  = properties.ornamentUid;
-    const juce::String storedSymbol = properties.symbol;
+    const juce::String ornamentUid = properties.ornamentUid;
+
+    if (! appearance.has_value()) {
+        readAppearance();
+    }
 
     if (activeUid == ornamentUid) {
         fill   = lookAndFeel.selectedColour;
@@ -52,21 +60,13 @@ void OrnamentTile::paint(juce::Graphics& graphics)
     graphics.setColour(border);
     graphics.drawRoundedRectangle(bounds, KitUI::Theme::paneCornerRadius, KitUI::Theme::borderThickness);
 
-    switch (OrnamentFigure::statusOf(ornament)) {
-        case OrnamentStatus::Draft:          status = "draft";       break;
-        case OrnamentStatus::ChangesPending: status = "unpublished"; break;
-        case OrnamentStatus::Published:                              break;
-    }
-
     graphics.setColour(lookAndFeel.mutedTextColour);
     graphics.setFont(lookAndFeel.font(KitUI::Theme::FontStyle::Regular, KitUI::Theme::labelFontHeight));
-    graphics.drawText(status, marker, juce::Justification::centredRight, true);
+    graphics.drawText(appearance->status, marker, juce::Justification::centredRight, true);
 
     graphics.setColour(lookAndFeel.textColour);
 
-    const std::vector<KitUI::SymbolStroke> symbolStrokes = OrnamentSymbol::read(storedSymbol);
-
-    lookAndFeel.drawStrokeSymbol(graphics, symbol, symbolStrokes);
+    lookAndFeel.drawStrokeSymbol(graphics, symbol, appearance->symbolStrokes);
 }
 
 void OrnamentTile::mouseDown(const juce::MouseEvent& event)
@@ -80,6 +80,47 @@ void OrnamentTile::mouseDown(const juce::MouseEvent& event)
     const OrnamentProperties properties(ornament);
 
     ornamentLibraries.activeOrnamentUid.setValue(properties.ornamentUid, nullptr);
+}
+
+void OrnamentTile::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&)
+{
+    forgetAppearance();
+}
+
+void OrnamentTile::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&)
+{
+    forgetAppearance();
+}
+
+void OrnamentTile::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, int)
+{
+    forgetAppearance();
+}
+
+void OrnamentTile::readAppearance()
+{
+    const OrnamentProperties properties(ornament);
+
+    const juce::String storedSymbol = properties.symbol;
+
+    Appearance current;
+
+    current.symbolStrokes = OrnamentSymbol::read(storedSymbol);
+
+    switch (OrnamentFigure::statusOf(ornament)) {
+        case OrnamentStatus::Draft:          current.status = "draft";       break;
+        case OrnamentStatus::ChangesPending: current.status = "unpublished"; break;
+        case OrnamentStatus::Published:                                      break;
+    }
+
+    appearance = std::move(current);
+}
+
+void OrnamentTile::forgetAppearance()
+{
+    appearance.reset();
+
+    repaint();
 }
 
 void OrnamentTile::confirmRemove()

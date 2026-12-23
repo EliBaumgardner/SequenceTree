@@ -6,59 +6,46 @@ FlagScheduler::FlagScheduler(TraversalDispatcher& owner, AudioUIBridge& bridgeRe
 {
 }
 
-void FlagScheduler::dispatchFlags(const GraphSnapshot::Node& node, const TraversalInfo::Key& hostKey, int parentCount, const NoteScheduler::NoteTiming& timing,
-                                  const DispatchContext& context) noexcept [[clang::nonblocking]]
+void FlagScheduler::dispatchFlags(const NoteDispatch& dispatch, int parentCount, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    for (const GraphSnapshot::Connection& connection : node.connections) {
-        const NodeInfo::Id childId = connection.childId;
+    const ChildSelector& selector = dispatch.traversal.childSelector;
 
-        const GraphSnapshot::Node* childNode = context.nodes.find(childId);
+    const TraversalInfo::Key hostKey = dispatch.traversal.traversal.key;
 
-        const std::vector<TraversalInfo::Key>& disabled = connection.disabledTraversals;
+    const RuleContext flagContext { context.nodes, dispatch.node, parentCount, hostKey, &ChildSelector::isTraversalFlag, selector.nodeState, 0,
+                                    ArrowUse::Attached };
 
-        if (childNode == nullptr) {
+    for (const GraphSnapshot::Connection& connection : dispatch.node.connections) {
+        const GraphSnapshot::Node* const flagNode = flagContext.eligibleChild(connection);
+
+        if (flagNode == nullptr || parentCount % flagNode->countLimit != 0) {
             continue;
         }
 
-        const GraphSnapshot::Node& flagNode = *childNode;
-
-        if (flagNode.nodeType != NodeInfo::Kind::TraversalFlag) {
+        if (! selector.random.occurs(flagNode->nodeID, StepRandom::Draw::Flag, flagNode->probability)) {
             continue;
         }
 
-        if (flagNode.countLimit <= 0 || parentCount % flagNode.countLimit != 0) {
-            continue;
-        }
+        const double delayMs      = connection.duration.value_or(0.0);
+        const double delaySamples = (delayMs / NodeInfo::millisecondsPerSecond) * context.sampleRate / dispatch.tempoMultiplier;
 
-        if (std::ranges::find(disabled, hostKey) != disabled.end()) {
-            continue;
-        }
-
-        if (flagNode.flag.removesTraversal) {
-            queueRemoval(flagNode, timing.runId, hostKey, context.traversalMap);
-
-            continue;
-        }
-
-        const double delayMs = connection.duration.value_or(0.0);
+        PendingFlag flag { .flagNodeId = flagNode->nodeID, .remainingSamples = dispatch.sample, .hostKey = hostKey, .active = true };
 
         if (delayMs <= 0) {
-            startFlagTraversal(flagNode, hostKey, timing.sample, context);
+            fireFlag(flag, context);
 
             continue;
         }
 
-        const double delaySamples = (delayMs / NodeInfo::millisecondsPerSecond) * context.sampleRate / timing.tempoMultiplier;
+        flag.remainingSamples += delaySamples;
 
-        const PendingStart delayedStart { .flagNodeId = flagNode.nodeID, .remainingSamples = delaySamples + timing.sample, .hostKey = hostKey, .active = true };
-
-        queueStart(flagNode, delayedStart, timing.sample, context);
+        queueFlag(flag, dispatch.sample, context);
     }
 }
 
 void FlagScheduler::advance(int numSamples) noexcept [[clang::nonblocking]]
 {
-    for (PendingStart& pending : pendingStarts) {
+    for (PendingFlag& pending : pendingFlags) {
         if (pending.active) {
             pending.remainingSamples -= numSamples;
         }
@@ -67,16 +54,16 @@ void FlagScheduler::advance(int numSamples) noexcept [[clang::nonblocking]]
 
 void FlagScheduler::clear() noexcept [[clang::nonblocking]]
 {
-    for (PendingStart& pending : pendingStarts) {
+    for (PendingFlag& pending : pendingFlags) {
         pending.active = false;
     }
 }
 
-bool FlagScheduler::startNextDue(double before, const DispatchContext& context) noexcept [[clang::nonblocking]]
+bool FlagScheduler::fireNextDue(double before, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    PendingStart* earliest = nullptr;
+    PendingFlag* earliest = nullptr;
 
-    for (PendingStart& pending : pendingStarts) {
+    for (PendingFlag& pending : pendingFlags) {
         if (!pending.active || pending.remainingSamples >= before) {
             continue;
         }
@@ -90,127 +77,74 @@ bool FlagScheduler::startNextDue(double before, const DispatchContext& context) 
         return false;
     }
 
-    const PendingStart due = *earliest;
+    const PendingFlag due = *earliest;
 
-    earliest->active       = false;
+    earliest->active = false;
 
-    const GraphSnapshot::Node* flagEntry = context.nodes.find(due.flagNodeId);
-
-    if (flagEntry == nullptr) {
-        return true;
-    }
-
-    const GraphSnapshot::Node& flagNode = *flagEntry;
-
-    if (flagNode.nodeType != NodeInfo::Kind::TraversalFlag || flagNode.flag.removesTraversal) {
-        return true;
-    }
-
-    startFlagTraversal(flagNode, due.hostKey, due.remainingSamples, context);
+    fireFlag(due, context);
 
     return true;
 }
 
-void FlagScheduler::queueRemoval(const GraphSnapshot::Node& flagNode, int hostRunId, const TraversalInfo::Key& hostKey,
-                                 TraversalPool& traversalMap)
+void FlagScheduler::queueFlag(const PendingFlag& flag, double hostSample, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    const TraversalInfo::Key targetKey = flagNode.flag.traversal.key;
+    const auto slot = std::ranges::find(pendingFlags, false, &PendingFlag::active);
 
-    TraversalPool::Instance* const hostInstance = traversalMap.find(hostRunId);
+    PendingFlag rushedFlag = flag;
 
-    if (targetKey.typeId <= 0) {
+    if (slot != pendingFlags.end()) {
+        *slot = flag;
+
         return;
     }
 
-    if (!(hostKey == targetKey)) {
-        return;
+    if (context.output == NoteOutput::Heard) {
+        bridge.flagStartsRushed.store(true);
+        bridge.consoleFlagStartsRushed.store(true);
     }
 
-    if (hostInstance == nullptr) {
-        return;
-    }
+    rushedFlag.remainingSamples = hostSample;
 
-    hostInstance->runtime.pendingRemoval = true;
+    fireFlag(rushedFlag, context);
 }
 
-void FlagScheduler::queueStart(const GraphSnapshot::Node& flagNode, const PendingStart& start, double sample, const DispatchContext& context)
+void FlagScheduler::fireFlag(const PendingFlag& flag, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    const bool isHeard = context.output == NoteOutput::Heard;
+    const GraphSnapshot::Node* const flagNode = context.nodes.find(flag.flagNodeId);
 
-    PendingStart* slot = nullptr;
-
-    for (PendingStart& pending : pendingStarts) {
-        if (!pending.active) {
-            slot = &pending;
-
-            break;
-        }
+    if (flagNode == nullptr || flagNode->nodeType != NodeInfo::Kind::TraversalFlag) {
+        return;
     }
 
-    if (slot == nullptr) {
-        if (isHeard) {
-            bridge.flagStartsRushed.store(true);
-            bridge.consoleFlagStartsRushed.store(true);
-        }
+    const TraversalInfo::Settings& named = flagNode->flag.traversal;
 
-        startFlagTraversal(flagNode, start.hostKey, sample, context);
+    const GraphSnapshot::Node* const startNode = context.nodes.find(flagNode->flag.targetId);
+
+    if (named.key.typeId <= 0) {
+        return;
+    }
+
+    if (flagNode->flag.removesTraversal) {
+        stopRuns(named.key, context.traversalMap);
 
         return;
     }
 
-    *slot = start;
+    if (startNode == nullptr || flag.hostKey == named.key) {
+        return;
+    }
+
+    dispatcher.startRun({ .startNode = *startNode, .traversal = named, .runtime = { .asFlag = true, .sourceNodeId = flagNode->nodeID },
+                          .sample = flag.remainingSamples }, context);
 }
 
-void FlagScheduler::startFlagTraversal(const GraphSnapshot::Node& flagNode, const TraversalInfo::Key& hostKey, double sample,
-                                       const DispatchContext& context)
+void FlagScheduler::stopRuns(const TraversalInfo::Key& key, TraversalPool& runs) noexcept [[clang::nonblocking]]
 {
-    const TraversalInfo::Key spawnKey = flagNode.flag.traversal.key;
-
-    const GraphSnapshot::Node* startEntry = context.nodes.find(flagNode.flag.targetId);
-
-    if (spawnKey.typeId <= 0) {
-        return;
-    }
-
-    if (hostKey == spawnKey) {
-        return;
-    }
-
-    if (startEntry == nullptr) {
-        return;
-    }
-
-    const GraphSnapshot::Node& startNode = *startEntry;
-
-    const NodeInfo::Id rootId = startNode.graphID;
-
-    const std::optional<int> existingRunId = context.traversalMap.findRunFor(rootId, spawnKey);
-
-    int runId = 0;
-
-    if (! existingRunId.has_value()) {
-        runId = context.traversalMap.nextRunId();
-    }
-    else {
-        runId = *existingRunId;
-
-        const TraversalPool::Instance* const existingInstance = context.traversalMap.find(runId);
-
-        if (existingInstance != nullptr && existingInstance->logic.shouldTraverse()) {
-            return;
+    for (auto& [runId, instance] : runs.entries()) {
+        if (instance.logic.traversal.key != key || ! instance.logic.shouldTraverse()) {
+            continue;
         }
+
+        instance.runtime.stopRequested = true;
     }
-
-    TraversalPool::Instance* instance = dispatcher.prepareTraversal(runId, rootId, startNode.nodeID, flagNode.flag.traversal, context);
-
-    if (instance == nullptr) {
-        return;
-    }
-
-    instance->runtime.asFlag       = true;
-    instance->runtime.sourceNodeId = flagNode.nodeID;
-
-    bridge.highlightNode(startNode, BridgeCommands::HighlightKind::Show, runId, instance->logic.traversal.key.typeId);
-
-    dispatcher.pushNote(startNode, runId, context, sample);
 }

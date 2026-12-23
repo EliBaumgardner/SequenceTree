@@ -63,7 +63,7 @@ A rule edit can replace the program while retaining the graph. The [threading se
 
 For real-time playback and previews, `processBlock` also calls `VirtualMidiOutput::mirrorBlock`. Each event has a sample position within the block. The method converts that position to a scheduled time and queues the message. Each instance claims a port name no other port in the process holds, since CoreMIDI lists a new port only later. A dedicated sender thread sends due messages through the virtual MIDI port to applications that selected it as an input. Offline rendering skips this port.
 
-`AudioUIBridge` carries playback information to the editor. `AudioCommandDrainer` reads highlights, arrow progress and counts for the canvas. `RulesBottomPanel` reads script output and faults. `DroppedNotesWarning` checks whether playback had to omit notes or traversals.
+`AudioUIBridge` carries playback information to the editor. `AudioCommandDrainer` reads highlights, arrow progress and counts for the canvas. `RulesBottomPanel` reads script output and faults. `PlaybackWarnings` tells the user when playback had to omit something, such as notes, traversals or node counts, and when an opened patch's rule does not compile. On the audio thread, `BridgeWriter` writes the messages of playback or of a preview into the bridge.
 
 ## 3. The editor
 
@@ -103,9 +103,9 @@ The counter `blockEpoch` is odd during a block. If the message thread replaces a
 
 ### Editing a live rule
 
-`TraversalRulesWindow::compileViewedPage` compiles the open rule to show diagnostics. The user can view a different rule from the one controlling playback.
+In the rules window, `RulePageCompiler` compiles the open rule to show diagnostics. The user can view a different rule from the one controlling playback.
 
-`AudioSnapshotPublisher` listens to `TraversalRuleState`. When the active rule's source changes, a timer waits for a 250 ms pause in typing. The publisher compares the active rule ID and source with the last pair it compiled. If either changed, `publishActiveTraversalRule` compiles the rule on the message thread. Only a successful compilation replaces the program. Renaming a folder leaves the playing script's variables intact.
+`ActiveRulePublisher` listens to `TraversalRuleState`. Making another rule active compiles and publishes it at once. When the active rule's source changes, a timer waits for a 250 ms pause in typing, and `RuleCompiler` then compiles the text on a background thread. Only a successful compilation replaces the program. Renaming a folder leaves the playing script's variables intact.
 
 The compiler runs the script's top level before publication. During playback, Luau allocates from a reserved `ScriptMemoryPool`. `ScriptRun` limits work and memory per call. `EventManager::processEvents` also checks a block allowance during real-time processing. See [limits and errors](ScriptingLanguage.md#limits-and-errors) for the consequences a script author can observe.
 
@@ -113,7 +113,7 @@ The compiler runs the script's top level before publication. During playback, Lu
 
 The standalone transport writes `standalonePlayRequested`. The plugin follows the host's play state. `NotePreviewGestures` puts preview requests into `previewRequests`, a queue that `TraversalSession::playPreview` reads in order. Preview traversals use a separate pool so auditioning a branch leaves the main traversal's counts intact. They share the main traversals' `AudioUIBridge`, so `playPreview` delivers their highlights and prints directly even while a replay is recording.
 
-Restoring another patch or project sets `PlaybackEngine::resetAtGeneration` to the generation of the snapshot it publishes. The first block that plays that snapshot or a later one ends the old walk's notes and restarts the traversals, as the reset button does.
+Restoring another patch or project publishes the new graph and script in one snapshot with a higher `Snapshot::restoreCount`. The first block that sees the new count ends the old patch's notes, walks, previews and replay, and playback starts from the new patch's first root. If the new patch's active rule does not compile, the snapshot holds no script, playback uses the built-in walk, and the editor shows the error.
 
 The editor's `audioCommandFrames` callback runs on display refresh. It checks for transport changes and pending canvas commands. Playback can continue with the window closed because the audio thread can write to fixed-size queues without waiting for the editor. A full `CommandFifo` drops an incoming command and records the overflow.
 

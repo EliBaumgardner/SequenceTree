@@ -13,11 +13,15 @@ import :ScriptProgram;
     When the rule's main function calls playNote, ScriptBindings uses the current ScriptRun to
     find the ScriptHost handling the call. During playback, TraversalStepper records which note
     the script chose.
+
+    ScriptBindings::install runs on the thread that compiles the rule. The functions it installs
+    run on the audio thread whenever the playing script calls them, so none of them may wait for
+    another thread.
 */
 
 namespace ScriptBindings
 {
-    bool install(ScriptProgram& program);
+    void install(ScriptProgram& program);
 
     void pushNode(lua_State* state, std::optional<NodeInfo::Id> nodeId) noexcept;
 

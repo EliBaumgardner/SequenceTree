@@ -10,8 +10,8 @@ import std;
     and the shared canvas library use GraphDocument to apply the same rules when creating, moving
     or connecting nodes.
 
-    GraphDocument::canConnect checks whether a proposed arrow is allowed. For example, the graph
-    cannot contain a second arrow between the same two nodes.
+    GraphDocument::canConnect checks whether a proposed arrow is allowed. For example, a node
+    cannot have two arrows to the same child, but the child may have an arrow back.
 */
 
 export class GraphDocument : public KitUI::CanvasDocument
@@ -46,8 +46,7 @@ public:
 
 private:
 
-    void moveDescendants                (juce::ValueTree nodeTree, int deltaX, int deltaY, std::unordered_set<int>& visited, int draggedNodeId);
-    void moveEncapsulatorWithEntryMember(int nodeId, int draggedNodeId, int deltaX, int deltaY);
+    std::unordered_set<int> collectMovedIds(int draggedNodeId) const;
 
     NodeFactory nodeFactory;
 };

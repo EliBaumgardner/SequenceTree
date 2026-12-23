@@ -24,8 +24,8 @@ void AudioCommandDrainer::drainAll()
         bridge.highlights.drain([](const BridgeCommands::HighlightCommand&) {});
         bridge.arrows    .drain([](const BridgeCommands::ArrowCommand&)     {});
 
-        nodeCanvas.clearHighlights();
-        nodeCanvas.resetAllProgress();
+        nodeCanvas.playbackOverlay.clearHighlights();
+        nodeCanvas.playbackOverlay.resetAllProgress();
         nodeCanvas.encapsulationView.syncHighlights();
     }
     else {
@@ -47,7 +47,7 @@ void AudioCommandDrainer::drainHighlights()
         const int canvasNodeId = std::to_underlying(command.nodeId);
 
         if (command.kind == BridgeCommands::HighlightKind::ClearEveryNode) {
-            nodeCanvas.clearHighlights();
+            nodeCanvas.playbackOverlay.clearHighlights();
             return;
         }
 
@@ -81,12 +81,12 @@ void AudioCommandDrainer::drainArrows()
         int canvasArrowKey = 0;
 
         if (command.kind == BridgeCommands::ArrowKind::EveryTrailReset) {
-            nodeCanvas.resetAllProgress();
+            nodeCanvas.playbackOverlay.resetAllProgress();
             return;
         }
 
         if (command.kind == BridgeCommands::ArrowKind::TrailReset) {
-            nodeCanvas.resetTrail(command.trailId);
+            nodeCanvas.playbackOverlay.resetTrail(command.trailId);
             return;
         }
 

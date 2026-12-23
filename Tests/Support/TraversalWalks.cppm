@@ -12,6 +12,8 @@ import std;
 export constexpr int ownRowCapacity  = 1024;
 export constexpr int maxPreviewSteps = 64;
 
+constexpr int seedVisitsPerBlock = 256;
+
 export extern const char* const countingAdvanceSource;
 
 export using VisitedIds = std::vector<std::optional<int>>;

@@ -33,6 +33,69 @@ TEST_CASE("making another rule live publishes its script with no rules window op
     CHECK(published->initSharedRef != LUA_NOREF);
 }
 
+TEST_CASE("undoing and redoing the removal of the live rule publishes the rule that is live after each", "[graph][rules]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    TraversalRuleState& ruleState = processor.document.traversalRuleState;
+    juce::UndoManager&  undo      = processor.document.undoManager;
+
+    const int keptId    = ruleState.activeRuleId;
+    const int removedId = ruleState.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+
+    ruleState.setRuleSource(removedId, markedSource, nullptr);
+    ruleState.activeRuleId.setValue(removedId, nullptr);
+
+    REQUIRE(processor.snapshots.getPublished()->scriptRuleId == removedId);
+
+    undo.beginNewTransaction();
+
+    ruleState.removeRule(removedId, &undo);
+
+    CHECK(processor.snapshots.getPublished()->scriptRuleId == keptId);
+
+    undo.undo();
+
+    CHECK(processor.snapshots.getPublished()->scriptRuleId == removedId);
+
+    undo.redo();
+
+    CHECK(processor.snapshots.getPublished()->scriptRuleId == keptId);
+}
+
+TEST_CASE("loading a patch whose live rule does not compile plays the built-in walk and says why", "[graph][rules]")
+{
+    SequenceTreeAudioProcessor processor;
+    SequenceTreeAudioProcessor other;
+
+    juce::MemoryBlock brokenState;
+    juce::MemoryBlock workingState;
+
+    TraversalRuleState& ruleState = other.document.traversalRuleState;
+
+    processor.getStateInformation(workingState);
+
+    ruleState.setRuleName(ruleState.activeRuleId, "Broken", nullptr);
+    ruleState.setRuleSource(ruleState.activeRuleId, "local Traversal = {", nullptr);
+
+    other.getStateInformation(brokenState);
+
+    REQUIRE(processor.snapshots.getPublished()->traversalScript != nullptr);
+
+    const int brokenStateSize  = static_cast<int>(brokenState.getSize());
+    const int workingStateSize = static_cast<int>(workingState.getSize());
+
+    processor.setStateInformation(brokenState.getData(), brokenStateSize);
+
+    CHECK(processor.snapshots.getPublished()->traversalScript == nullptr);
+    CHECK(processor.activeRule.restoredRuleError.startsWith("'Broken', line 1: "));
+
+    processor.setStateInformation(workingState.getData(), workingStateSize);
+
+    CHECK(processor.snapshots.getPublished()->traversalScript != nullptr);
+    CHECK(processor.activeRule.restoredRuleError.isEmpty());
+}
+
 TEST_CASE("typing in the live rule publishes its script once the typing pauses", "[graph][rules]")
 {
     SequenceTreeAudioProcessor processor;
@@ -82,7 +145,7 @@ TEST_CASE("typing in a rule that is not live publishes nothing", "[graph][rules]
 
     ruleState.setRuleSource(otherRuleId, sourceWithGlobal, nullptr);
 
-    CHECK_FALSE(processor.snapshots.isTimerRunning());
+    CHECK_FALSE(processor.activeRule.isTimerRunning());
 
     CHECK(processor.snapshots.getPublished()->traversalScript->generation == generationBefore);
 }

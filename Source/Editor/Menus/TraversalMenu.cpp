@@ -288,5 +288,6 @@ void TraversalMenu::configureFields()
                                                                                KitUI::ValueFormat::editableDecimalPlaces));
     channelField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
     transposeField.editor.setFormat(std::move(transposeFormat));
-    velocityField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(0.0, 1.0, KitUI::ValueFormat::editableDecimalPlaces));
+    velocityField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumVelocityMultiplier, TraversalInfo::Settings::maximumVelocityMultiplier,
+                                                                             KitUI::ValueFormat::editableDecimalPlaces));
 }

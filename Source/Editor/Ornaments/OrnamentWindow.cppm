@@ -12,6 +12,8 @@ import :OrnamentSelectionPanel;
 
     While this window has focus, undo and redo apply to the ornament editing history. Graph
     editing shortcuts remain inactive.
+
+    SequenceTreeAudioProcessorEditor owns the window and creates it when the user first opens it.
 */
 
 export class OrnamentWindow : public juce::Component, public juce::ApplicationCommandTarget

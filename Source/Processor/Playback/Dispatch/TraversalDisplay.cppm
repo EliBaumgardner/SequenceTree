@@ -4,12 +4,12 @@ import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
-import :AudioUIBridge;
+import :BridgeWriter;
 import :NoteDispatch;
 import :NotePlan;
 
 /*
-    TraversalDisplay translates traversal steps into commands for AudioUIBridge. As playback moves
+    TraversalDisplay translates traversal steps into commands for the editor. As playback moves
     between nodes, TraversalDisplay::showStep updates which nodes should be highlighted. Arrow
     commands describe the progress of the note and its modulator.
 
@@ -20,7 +20,7 @@ class TraversalDisplay
 {
 public:
 
-    explicit TraversalDisplay(AudioUIBridge& bridge);
+    explicit TraversalDisplay(BridgeWriter& writer);
 
     void showStep         (const TraversalLogic::StepResult& step, const GraphSnapshot::NodeMap& nodes, int runId, int typeId)                                                     noexcept [[clang::nonblocking]];
     void showModulatorStep(const Walker& shownWalker, ModulatorWalk::Change change, const ModulatorWalk& mod, const GraphSnapshot::NodeMap& nodes, int runId, int typeId) noexcept [[clang::nonblocking]];
@@ -31,10 +31,13 @@ public:
 
 private:
 
+    void showCounts       (NodeInfo::Id sourceId, int sourceCount, const GraphSnapshot::NodeMap& nodes)            noexcept [[clang::nonblocking]];
+    void showModulatorNode(const ModulatorWalk& mod, const GraphSnapshot::NodeMap& nodes, int runId, int typeId) noexcept [[clang::nonblocking]];
+
     void showPrimaryArrow  (const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative,
                             const GraphSnapshot::Node* nextTarget, std::optional<std::size_t> danglingIndex) noexcept [[clang::nonblocking]];
     void showModulatorArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node* modulatorNode, const GraphSnapshot::Node* nextModulatorTarget,
                             std::optional<std::size_t> danglingIndex);
 
-    AudioUIBridge& bridge;
+    BridgeWriter& writer;
 };

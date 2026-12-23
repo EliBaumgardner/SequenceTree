@@ -65,12 +65,13 @@
     },
     "testOnly": {
       "Processor": [
+        "BridgeWriter",
         "ConsoleTextRing",
         "DispatchContext",
         "EventManager",
         "FlagScheduler",
+        "NoteDispatch",
         "NoteScheduler",
-        "PlaybackEngine",
         "RTGraphBuilder",
         "RecentPatches",
         "ScriptReporter",
@@ -78,7 +79,7 @@
         "UnsavedChanges",
         "VirtualMidiOutput"
       ],
-      "Editor": ["DurationArrowView", "EditorCommandManager", "EditorWorkspace", "ScriptConsolePane"]
+      "Editor": ["DurationArrowView", "EditorCommandManager", "EditorWorkspace", "OrnamentFigureController", "ScriptConsolePane"]
     }
   }
 }

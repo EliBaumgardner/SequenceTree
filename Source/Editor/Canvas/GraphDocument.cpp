@@ -84,20 +84,12 @@ void GraphDocument::moveNode(juce::ValueTree nodeTree, juce::Point<int> position
     const int nodeId = nodeTree.getProperty(KitUI::CanvasIdentifiers::Id);
 
     const NodeInfo::Position oldPosition = graphState.getNodePosition(nodeId);
-    const NodeInfo::Position newPosition { position.x, position.y, KitUI::Theme::nodeRadius };
 
-    const int deltaX = newPosition.xPosition - oldPosition.xPosition;
-    const int deltaY = newPosition.yPosition - oldPosition.yPosition;
+    const juce::Point<int> offset { position.x - oldPosition.xPosition, position.y - oldPosition.yPosition };
 
-    std::unordered_set<int> visited = collectAncestorIds(graphState, nodeId);
+    const std::unordered_set<int> movedIds = collectMovedIds(nodeId);
 
-    graphState.setNodePosition(nodeTree, newPosition, &undoManager);
-
-    visited.insert(nodeId);
-
-    moveEncapsulatorWithEntryMember(nodeId, nodeId, deltaX, deltaY);
-
-    moveDescendants(nodeTree, deltaX, deltaY, visited, nodeId);
+    graphState.shiftNodes(movedIds, offset, &undoManager);
 }
 
 void GraphDocument::removeNode(int nodeId)
@@ -160,55 +152,56 @@ bool GraphDocument::canConnect(const KitUI::CanvasNode& startNode, const KitUI::
     return ! (startsOnModulator && endNode.nodeValueTree.getType() == ValueTreeIdentifiers::RootNodeData);
 }
 
-void GraphDocument::moveDescendants(juce::ValueTree nodeTree, int deltaX, int deltaY, std::unordered_set<int>& visited, int draggedNodeId)
+static std::vector<int> followerIdsOf(const juce::ValueTree& node)
 {
+    std::vector<int> followerIds;
+
     juce::Identifier childIdListType = KitUI::CanvasIdentifiers::NodeChildrenIds;
 
-    if (nodeTree.getType() == ValueTreeIdentifiers::EncapsulatorData) {
+    if (node.getType() == ValueTreeIdentifiers::EncapsulatorData) {
         childIdListType = ValueTreeIdentifiers::EncapsulatedIds;
     }
 
-    const juce::ValueTree childIds = nodeTree.getChildWithName(childIdListType);
-
-    for (int childIndex = 0; childIndex < childIds.getNumChildren(); ++childIndex) {
-        const int childId = childIds.getChild(childIndex).getProperty(KitUI::CanvasIdentifiers::Id);
-
-        if (! visited.insert(childId).second) {
-            continue;
-        }
-
-        const juce::ValueTree childNodeTree = graphState.getNode(childId);
-        NodeInfo::Position    childPosition = graphState.getNodePosition(childId);
-
-        childPosition.xPosition += deltaX;
-        childPosition.yPosition += deltaY;
-
-        graphState.setNodePosition(childNodeTree, childPosition, &undoManager);
-
-        moveEncapsulatorWithEntryMember(childId, draggedNodeId, deltaX, deltaY);
-
-        moveDescendants(childNodeTree, deltaX, deltaY, visited, draggedNodeId);
+    for (const juce::ValueTree& child : node.getChildWithName(childIdListType)) {
+        followerIds.push_back(child.getProperty(KitUI::CanvasIdentifiers::Id));
     }
+
+    return followerIds;
 }
 
-void GraphDocument::moveEncapsulatorWithEntryMember(int nodeId, int draggedNodeId, int deltaX, int deltaY)
+std::unordered_set<int> GraphDocument::collectMovedIds(int draggedNodeId) const
 {
-    const NodeProperties properties(graphState.getNode(nodeId));
+    std::unordered_set<int> movedIds;
+    std::unordered_set<int> visitedIds = collectAncestorIds(graphState, draggedNodeId);
+    std::vector<int>        pendingIds { draggedNodeId };
 
-    const int encapsulatorId = properties.encapsulatorId;
+    visitedIds.insert(draggedNodeId);
 
-    const juce::ValueTree encapsulator = graphState.getNode(encapsulatorId);
+    while (! pendingIds.empty()) {
+        const int nodeId = pendingIds.back();
 
-    const std::vector<int> memberNodeIds = graphState.encapsulation.memberIds(encapsulatorId);
+        const juce::ValueTree node = graphState.getNode(nodeId);
 
-    if (memberNodeIds.empty() || encapsulatorId == draggedNodeId || memberNodeIds.front() != nodeId) {
-        return;
+        const NodeProperties properties(node);
+
+        const int encapsulatorId = properties.encapsulatorId;
+
+        const std::vector<int> groupMemberIds = graphState.encapsulation.memberIds(encapsulatorId);
+
+        pendingIds.pop_back();
+
+        movedIds.insert(nodeId);
+
+        if (! groupMemberIds.empty() && groupMemberIds.front() == nodeId) {
+            movedIds.insert(encapsulatorId);
+        }
+
+        for (const int followerId : followerIdsOf(node)) {
+            if (graphState.getNode(followerId).isValid() && visitedIds.insert(followerId).second) {
+                pendingIds.push_back(followerId);
+            }
+        }
     }
 
-    NodeInfo::Position encapsulatorPosition = graphState.getNodePosition(encapsulatorId);
-
-    encapsulatorPosition.xPosition += deltaX;
-    encapsulatorPosition.yPosition += deltaY;
-
-    graphState.setNodePosition(encapsulator, encapsulatorPosition, &undoManager);
+    return movedIds;
 }

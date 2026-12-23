@@ -26,7 +26,7 @@ export struct GestureCanvas
 
     std::vector<int> selectedIds();
 
-    juce::MouseEvent mouseEventOn(juce::Component& component, juce::Point<float> position, juce::ModifierKeys modifiers);
+    static juce::MouseEvent mouseEventOn(juce::Component& component, juce::Point<float> position, juce::ModifierKeys modifiers);
 
     static constexpr int canvasSide = 1000;
     static constexpr int nodeRowY   = 100;

@@ -4,9 +4,11 @@ import "Libraries/JuceProcessor.h";
 import std;
 
 /*
-    UnsavedChanges watches the parts of PluginDocument that are written to a patch file. The first
-    edit enables saving in PatchControls. Further edits still notify SequenceTreeAudioProcessor so
-    the host knows the state has changed again.
+    UnsavedChanges watches everything written to a patch file: the parts of PluginDocument and the
+    plugin parameters, which SequenceTreeAudioProcessor registers. The first edit enables saving in
+    PatchControls. Further edits of the document still notify SequenceTreeAudioProcessor so the host
+    knows the state has changed again. The host already follows its own parameters, so automating
+    one notifies it only the first time.
 
     Saving or loading clears the flag. Choosing which ornament to edit leaves the saved content
     unchanged.

@@ -31,6 +31,16 @@ MenuBar::MenuBar(NodeCanvas& nodeCanvas)
     addAndMakeVisible(terminalIcon);
 }
 
+int MenuBar::narrowestHeight(int barWidth) const
+{
+    const int iconInset = juce::roundToInt(barWidth * iconInsetRatio);
+    const int iconWidth = barWidth - iconInset * 2;
+
+    const IconColumn column = columnFor(iconWidth);
+
+    return column.height + iconInset * 2;
+}
+
 void MenuBar::paintOverBar(juce::Graphics& graphics)
 {
     KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
@@ -56,27 +66,33 @@ void MenuBar::resized()
 {
     const auto bounds = getContentBounds();
 
-    const int iconWidth      = bounds.getWidth();
-    const int iconHeight     = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
-    const int iconGap        = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
-    const int groupGap       = juce::roundToInt(iconWidth * groupGapRatio);
     const int titlebarInset  = juce::roundToInt(MenuArea::stripHeight * KitUI::Theme::contentInsetRatio);
     const int titlebarButton = MenuArea::stripHeight - titlebarInset * 2;
 
-    int iconY = bounds.getY();
+    const IconColumn column = columnFor(bounds.getWidth());
 
-    treeIcon.setBounds(bounds.getX(), titlebarInset, iconWidth, titlebarButton);
-    settingsIcon.setBounds(bounds.getX(), titlebarInset, iconWidth, titlebarButton);
+    const auto iconSlot = bounds.withHeight(column.iconHeight);
 
-    iconY += iconHeight + groupGap;
+    treeIcon    .setBounds(bounds.getX(), titlebarInset, bounds.getWidth(), titlebarButton);
+    settingsIcon.setBounds(bounds.getX(), titlebarInset, bounds.getWidth(), titlebarButton);
 
-    nodeIcon.setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
+    nodeIcon     .setBounds(iconSlot.translated(0, column.nodeY));
+    traversalIcon.setBounds(iconSlot.translated(0, column.traversalY));
+    terminalIcon .setBounds(iconSlot.translated(0, column.terminalY));
+}
 
-    iconY += iconHeight + iconGap;
+MenuBar::IconColumn MenuBar::columnFor(int iconWidth)
+{
+    const int iconGap  = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
+    const int groupGap = juce::roundToInt(iconWidth * groupGapRatio);
 
-    traversalIcon.setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
+    IconColumn column;
 
-    iconY += iconHeight + iconGap;
+    column.iconHeight = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
+    column.nodeY      = column.iconHeight + groupGap;
+    column.traversalY = column.nodeY + column.iconHeight + iconGap;
+    column.terminalY  = column.traversalY + column.iconHeight + iconGap;
+    column.height     = column.terminalY + column.iconHeight;
 
-    terminalIcon.setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
+    return column;
 }

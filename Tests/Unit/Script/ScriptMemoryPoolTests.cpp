@@ -8,12 +8,13 @@ TEST_CASE("a call past its memory cap is refused, and the same request passes on
 
     ScriptMemoryPool pool;
 
-    pool.callBytes = 0;
-    pool.capsCall  = true;
+    void* refused = nullptr;
 
-    void* const refused = ScriptMemoryPool::reallocate(&pool, nullptr, 0, overCap);
+    {
+        const ScriptCallAllowance allowance(pool, ScriptCallAllowance::Scope::Own);
 
-    pool.capsCall = false;
+        refused = ScriptMemoryPool::reallocate(&pool, nullptr, 0, overCap);
+    }
 
     void* const allowed = ScriptMemoryPool::reallocate(&pool, nullptr, 0, overCap);
 
@@ -30,8 +31,7 @@ TEST_CASE("growing a block counts only the growth toward the call's cap", "[scri
 
     ScriptMemoryPool pool;
 
-    pool.callBytes = 0;
-    pool.capsCall  = true;
+    const ScriptCallAllowance allowance(pool, ScriptCallAllowance::Scope::Own);
 
     void* const first  = ScriptMemoryPool::reallocate(&pool, nullptr, 0, half);
     void* const grown  = ScriptMemoryPool::reallocate(&pool, first, half, grownLength);
@@ -40,9 +40,32 @@ TEST_CASE("growing a block counts only the growth toward the call's cap", "[scri
     CHECK(grown != nullptr);
     CHECK(second == nullptr);
 
-    pool.capsCall = false;
-
     ScriptMemoryPool::reallocate(&pool, grown, grownLength, 0);
+}
+
+TEST_CASE("a look-ahead's memory is not charged to the call it runs in, and a nested call's is", "[script][memory]")
+{
+    constexpr std::size_t half = ScriptMemoryPool::callCapBytes / 2;
+
+    using Scope = ScriptCallAllowance::Scope;
+
+    ScriptMemoryPool pool;
+
+    const ScriptCallAllowance outer(pool, Scope::Own);
+
+    {
+        const ScriptCallAllowance lookAhead(pool, Scope::Own);
+
+        CHECK(ScriptMemoryPool::reallocate(&pool, nullptr, 0, half) != nullptr);
+    }
+
+    {
+        const ScriptCallAllowance nested(pool, Scope::Enclosing);
+
+        CHECK(ScriptMemoryPool::reallocate(&pool, nullptr, 0, half) != nullptr);
+    }
+
+    CHECK(ScriptMemoryPool::reallocate(&pool, nullptr, 0, half + 1) == nullptr);
 }
 
 TEST_CASE("memory given back can be taken again once the pool has filled", "[script][memory]")

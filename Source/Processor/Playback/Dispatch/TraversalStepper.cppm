@@ -15,13 +15,15 @@ import :TraversalDisplay;
     When a script defines main, TraversalStepper handles the script's requests to advance through
     nodes and choose a note. The script can advance several times before choosing a note or leave
     the step silent.
+
+    TraversalDispatcher owns the TraversalStepper, which runs on the audio thread.
 */
 
 class TraversalStepper : public ScriptReporter
 {
 public:
 
-    TraversalStepper(TraversalDisplay& display, AudioUIBridge& bridge);
+    TraversalStepper(TraversalDisplay& display, BridgeWriter& writer);
 
     ScriptNote step(TraversalPool::Instance& instance, int stepRunId, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
@@ -35,7 +37,7 @@ public:
 
 private:
 
-    void applyTreeJump(const TraversalLogic::StepResult& step, TraversalLogic& traversal, TraversalRuntime& runtime, const DispatchContext& context);
+    void noteTreeJump(const TraversalLogic::StepResult& step, const TraversalLogic& traversal, TraversalRuntime& runtime);
 
     struct MainRun
     {

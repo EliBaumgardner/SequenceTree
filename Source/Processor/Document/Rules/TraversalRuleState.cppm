@@ -5,11 +5,13 @@ import std;
 
 /*
     TraversalRuleState stores the patch's Luau rules and their folder hierarchy.
-    TraversalRulesWindow edits the rules. AudioSnapshotPublisher compiles the rule identified by
+    TraversalRulesWindow edits the rules. ActiveRulePublisher compiles the rule identified by
     activeRuleId for playback.
 
     Removing the active rule selects a replacement. Removing a folder preserves the active rule by
     moving it outside the folder.
+
+    PluginDocument owns the TraversalRuleState. It is read and changed on the message thread.
 */
 
 export class TraversalRuleState {

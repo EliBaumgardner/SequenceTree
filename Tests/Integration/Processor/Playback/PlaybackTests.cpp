@@ -74,19 +74,18 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
     REQUIRE(orphanedWalk != nullptr);
     REQUIRE(keptWalk != nullptr);
 
-    orphanedWalk->logic.primary.target = deletedNodeId;
-    orphanedWalk->logic.state          = TraversalLogic::TraversalState::Active;
-    keptWalk->logic.primary.target     = childId;
-    keptWalk->logic.state              = TraversalLogic::TraversalState::Active;
-    orphanedNote.runId                 = orphanedRunId;
-    orphanedNote.nodeId                = deletedNodeId;
-    orphanedNote.remainingSamples      = noteLengthSamples;
-    keptNote.runId                     = keptRunId;
-    keptNote.nodeId                    = childId;
-    keptNote.remainingSamples          = noteLengthSamples;
+    orphanedWalk->logic.begin(nodes, deletedNodeId, rootNode->graphLoopLimit);
+    keptWalk->logic.begin(nodes, childId, rootNode->graphLoopLimit);
 
-    eventManager.scheduler.activeNotes.push(orphanedNote);
-    eventManager.scheduler.activeNotes.push(keptNote);
+    orphanedNote.runId            = orphanedRunId;
+    orphanedNote.nodeId           = deletedNodeId;
+    orphanedNote.remainingSamples = noteLengthSamples;
+    keptNote.runId                = keptRunId;
+    keptNote.nodeId               = childId;
+    keptNote.remainingSamples     = noteLengthSamples;
+
+    eventManager.scheduler.restoreNote(orphanedNote);
+    eventManager.scheduler.restoreNote(keptNote);
 
     eventManager.processEvents(blockSize, context);
 
@@ -142,8 +141,8 @@ TEST_CASE("a connection trigger whose target root was deleted is dropped without
 
     REQUIRE(walk != nullptr);
 
-    walk->logic.primary.target            = childId;
-    walk->logic.state                     = TraversalLogic::TraversalState::Active;
+    walk->logic.begin(nodes, childId, rootNode->graphLoopLimit);
+
     steppingNote.runId                    = runId;
     steppingNote.nodeId                   = childId;
     steppingNote.remainingSamples         = noteLengthSamples;
@@ -153,12 +152,12 @@ TEST_CASE("a connection trigger whose target root was deleted is dropped without
     connectionTrigger.isConnectionTrigger = true;
     connectionTrigger.remainingSamples    = noteLengthSamples;
 
-    eventManager.scheduler.activeNotes.push(steppingNote);
-    eventManager.scheduler.activeNotes.push(connectionTrigger);
+    eventManager.scheduler.restoreNote(steppingNote);
+    eventManager.scheduler.restoreNote(connectionTrigger);
 
     eventManager.processEvents(blockSize, context);
 
-    const auto stepNotes = std::ranges::count_if(eventManager.scheduler.activeNotes, isStepNoteOfWalk);
+    const auto stepNotes = std::ranges::count_if(eventManager.scheduler.notes, isStepNoteOfWalk);
 
     CHECK(walk->logic.primary.target == childId);
     CHECK(stepNotes == expectedStepNotes);
@@ -332,12 +331,168 @@ TEST_CASE("restoring another patch during playback ends the old walk's note and 
     REQUIRE(host.noteOns == 1);
     REQUIRE(host.noteOffs == 0);
 
-    processor.setStateInformation(otherState.getData(), static_cast<int>(otherState.getSize()));
+    const int otherStateSize = static_cast<int>(otherState.getSize());
+
+    processor.setStateInformation(otherState.getData(), otherStateSize);
 
     host.play(1);
 
     CHECK(host.noteOffs == 1);
     CHECK(host.noteOns == 2);
+
+    processor.setPlayHead(nullptr);
+}
+
+TEST_CASE("a patch loaded during playback starts from its own first root, even when the old walk's root exists in it", "[playback]")
+{
+    constexpr int otherPitch = 91;
+    constexpr int sharedY    = 400;
+
+    constexpr double sampleRate = 48000.0;
+
+    SequenceTreeAudioProcessor processor;
+    SequenceTreeAudioProcessor other;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    juce::MemoryBlock otherState;
+
+    GraphState& graph      = processor.document.graphState;
+    GraphState& otherGraph = other.document.graphState;
+
+    const int removedRoot = createRoot(graph, 0, 0);
+    const int playingRoot = createRoot(graph, 0, sharedY);
+    const int firstRoot   = createRoot(otherGraph, 0, 0);
+    const int sharedRoot  = createRoot(otherGraph, 0, sharedY);
+
+    REQUIRE(sharedRoot == playingRoot);
+
+    graph.removeNode(removedRoot, nullptr);
+
+    setNodePitch(otherGraph, firstRoot, otherPitch);
+
+    rebuildAndPublish(processor);
+
+    other.getStateInformation(otherState);
+
+    host.playHead.position.setBpm(120.0);
+    host.playHead.position.setIsPlaying(true);
+
+    processor.setPlayHead(&host.playHead);
+    processor.setNonRealtime(true);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.play(1);
+
+    REQUIRE(host.noteOns == 1);
+
+    const std::uint64_t generationBefore = processor.snapshots.getPublished()->generation;
+
+    const int otherStateSize = static_cast<int>(otherState.getSize());
+
+    processor.setStateInformation(otherState.getData(), otherStateSize);
+
+    CHECK(processor.snapshots.getPublished()->generation == generationBefore + 1);
+
+    host.play(1);
+
+    CHECK(host.noteOns == 2);
+    CHECK(host.noteOffs == 1);
+
+    std::vector<int> pitches;
+
+    for (const auto event : host.midi) {
+        if (event.getMessage().isNoteOn()) {
+            pitches.push_back(event.getMessage().getNoteNumber());
+        }
+    }
+
+    CHECK(pitches == std::vector<int> { otherPitch });
+
+    processor.setPlayHead(nullptr);
+}
+
+TEST_CASE("loading a patch ends a preview and the walk the preview tool paused", "[playback][preview]")
+{
+    constexpr double sampleRate = 48000.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    juce::MemoryBlock state;
+
+    TraversalSession& session = processor.playback.traversalSession;
+
+    addPlayedChain(processor);
+
+    processor.getStateInformation(state);
+
+    const NodeInfo::Id rootId = *processor.snapshots.getPublished()->globalNodes->startRootId;
+
+    host.playHead.position.setBpm(120.0);
+    host.playHead.position.setIsPlaying(true);
+
+    processor.setPlayHead(&host.playHead);
+    processor.setNonRealtime(true);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.play(1);
+
+    session.previewToolActive.store(true);
+    session.previewRequests.push({ .kind = EditorCommands::Preview::Kind::Start, .nodeId = rootId, .traversal = {} });
+
+    host.play(1);
+
+    REQUIRE_FALSE(session.traversals.empty());
+    REQUIRE_FALSE(session.previewTraversals.empty());
+
+    const int stateSize = static_cast<int>(state.getSize());
+
+    processor.setStateInformation(state.getData(), stateSize);
+
+    host.play(1);
+
+    CHECK(session.traversals.empty());
+    CHECK(session.previewTraversals.empty());
+    CHECK(host.noteOffs == host.noteOns);
+
+    processor.setPlayHead(nullptr);
+}
+
+TEST_CASE("a tempo change inside a block does not count as the host moving", "[playback]")
+{
+    constexpr double sampleRate    = 48000.0;
+    constexpr double slowBpm       = 60.0;
+    constexpr double fastBpm       = 300.0;
+    constexpr double blockMinutes  = playedBlockSize / sampleRate / 60.0;
+    constexpr double beatsAtChange = blockMinutes * (slowBpm + fastBpm) / 2.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    addPlayedChain(processor);
+
+    host.playHead.position.setBpm(slowBpm);
+    host.playHead.position.setIsPlaying(true);
+
+    processor.setPlayHead(&host.playHead);
+    processor.setNonRealtime(true);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.play(1);
+
+    REQUIRE(host.noteOns == 1);
+
+    host.ppq = beatsAtChange;
+
+    host.playHead.position.setBpm(fastBpm);
+
+    host.play(1);
+
+    CHECK(host.noteOns == 1);
+    CHECK(host.noteOffs == 0);
 
     processor.setPlayHead(nullptr);
 }
@@ -452,6 +607,11 @@ TEST_CASE("a host count-in starts the first note at beat zero inside the block",
     REQUIRE(host.noteOns == 1);
     CHECK((*host.midi.begin()).samplePosition == leadSamples);
 
+    host.play(1);
+
+    CHECK(host.noteOns == 1);
+    CHECK(host.noteOffs == 0);
+
     processor.setPlayHead(nullptr);
 }
 
@@ -502,11 +662,13 @@ TEST_CASE("overlapping notes of one pitch stay audible until the final holder re
     constexpr int pitch    = 60;
     constexpr int velocity = 80;
 
-    constexpr int retrigger = 100;
-    constexpr int firstEnd  = 200;
-    constexpr int lastEnd   = 300;
+    constexpr int retrigger  = 100;
+    constexpr int noteLength = 200;
+    constexpr int firstEnd   = noteLength;
+    constexpr int lastEnd    = retrigger + noteLength;
 
-    constexpr double sampleRate = 48000.0;
+    constexpr double sampleRate   = 48000.0;
+    constexpr double noteLengthMs = noteLength * NodeInfo::millisecondsPerSecond / sampleRate;
 
     SequenceTreeAudioProcessor processor;
 
@@ -518,23 +680,27 @@ TEST_CASE("overlapping notes of one pitch stay audible until the final holder re
 
     auto& scheduler = processor.playback.eventManager.scheduler;
 
-    NoteScheduler::ActiveNote first;
-    NoteScheduler::ActiveNote second;
+    GraphSnapshot::Node node;
 
-    first.event.pitch     = pitch;
-    first.event.velocity  = velocity;
-    second.event          = first.event;
+    const NoteScheduler::NoteTiming first  { .duration = noteLengthMs, .sample = 0.0 };
+    const NoteScheduler::NoteTiming second { .duration = noteLengthMs, .sample = retrigger };
 
-    scheduler.sendNoteOn(first, context, 0);
-    scheduler.sendNoteOn(second, context, retrigger);
+    node.notes = { GraphSnapshot::Note { .pitch = pitch, .velocity = velocity } };
+
+    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Voice, NoteScheduler::NoteTrigger::Step, first, context, {});
+    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Voice, NoteScheduler::NoteTrigger::Step, second, context, {});
 
     midi.clear();
 
-    scheduler.sendNoteOff(first, midi, firstEnd);
+    REQUIRE(scheduler.nextToExpire() != nullptr);
+
+    scheduler.expireNext(midi, firstEnd);
 
     CHECK(midi.isEmpty());
 
-    scheduler.sendNoteOff(second, midi, lastEnd);
+    REQUIRE(scheduler.nextToExpire() != nullptr);
+
+    scheduler.expireNext(midi, lastEnd);
 
     REQUIRE(midi.getNumEvents() == 1);
     CHECK((*midi.begin()).getMessage().isNoteOff());
@@ -651,13 +817,15 @@ TEST_CASE("a note preview started while a replay is catching up shows its highli
 
     const NodeInfo::Id previewedId = snapshot->globalNodes->startRootId.value();
 
+    const double replayedSamples = replaySeconds * sampleRate;
+
     DispatchContext context        { *snapshot->globalNodes, session.traversals,        midi, sampleRate };
     DispatchContext previewContext { *snapshot->globalNodes, session.previewTraversals, midi, sampleRate };
 
     context.graphGeneration = snapshot->generation;
 
     session.setTraversalScript(snapshot->traversalScript.get());
-    session.beginReplay(context, replaySeconds * sampleRate, false);
+    session.beginReplay(context, replayedSamples, false);
 
     REQUIRE(session.playback == TraversalSession::Playback::Replaying);
 
@@ -673,7 +841,7 @@ TEST_CASE("a note preview started while a replay is catching up shows its highli
     });
 
     CHECK(std::ranges::any_of(shown, [previewedId](const BridgeCommands::HighlightCommand& command) { return command.nodeId == previewedId; }));
-    CHECK(processor.bridge.delivery == CommandDelivery::Record);
+    CHECK(processor.playback.eventManager.writer.delivery == CommandDelivery::Record);
 }
 
 TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes that are", "[playback]")
@@ -861,7 +1029,7 @@ TEST_CASE("resuming after a pause sends nothing for a note whose node was delete
 
     midi.clear();
 
-    session.resumeSuspendedNotes(resumedBlock);
+    eventManager.scheduler.resumeNotes(resumedBlock);
 
     eventManager.processEvents(blockSize, resumedBlock);
 
@@ -911,18 +1079,18 @@ TEST_CASE("a note whose node is deleted after its first block is ended by the fi
 
     REQUIRE(walk != nullptr);
 
-    walk->logic.primary.target   = childNodeId;
-    walk->logic.state            = TraversalLogic::TraversalState::Active;
-    heldNote.runId               = runId;
-    heldNote.nodeId              = childNodeId;
-    heldNote.remainingSamples    = noteLengthSamples;
-    playedBlock.graphGeneration  = processor.snapshots.getPublished()->generation;
+    walk->logic.begin(playedNodes, childNodeId, rootNode->graphLoopLimit);
 
-    eventManager.scheduler.activeNotes.push(heldNote);
+    heldNote.runId              = runId;
+    heldNote.nodeId             = childNodeId;
+    heldNote.remainingSamples   = noteLengthSamples;
+    playedBlock.graphGeneration = processor.snapshots.getPublished()->generation;
+
+    eventManager.scheduler.restoreNote(heldNote);
 
     eventManager.processEvents(blockSize, playedBlock);
 
-    REQUIRE(std::ranges::any_of(eventManager.scheduler.activeNotes, isNoteOfDeletedNode));
+    REQUIRE(std::ranges::any_of(eventManager.scheduler.notes, isNoteOfDeletedNode));
 
     graph.removeNode(childId, nullptr);
 
@@ -934,14 +1102,133 @@ TEST_CASE("a note whose node is deleted after its first block is ended by the fi
 
     eventManager.processEvents(blockSize, editedBlock);
 
-    CHECK(std::ranges::none_of(eventManager.scheduler.activeNotes, isNoteOfDeletedNode));
+    CHECK(std::ranges::none_of(eventManager.scheduler.notes, isNoteOfDeletedNode));
+}
+
+TEST_CASE("two notes joined by chord arrows both ways each sound once", "[graph][playback]")
+{
+    constexpr int firstPitch  = 61;
+    constexpr int secondPitch = 66;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    std::map<std::pair<int, int>, int> strikes;
+
+    const int rootId   = createRoot(graph, 0, 0);
+    const int firstId  = createChild(graph, rootId, 200, 0);
+    const int secondId = createChild(graph, firstId, 200, 100);
+
+    graph.connectNodes(secondId, firstId, nullptr);
+
+    setNodePitch(graph, firstId, firstPitch);
+    setNodePitch(graph, secondId, secondPitch);
+
+    rebuildAndPublish(processor);
+
+    for (const PlayedNote& note : playProcessor(processor)) {
+        ++strikes[{ note.sample, note.pitch }];
+    }
+
+    const auto strikesTwice = [](const auto& strike) { return strike.second > 1; };
+    const auto isChordNote  = [](const auto& strike) { return strike.first.second == secondPitch; };
+
+    CHECK(std::ranges::none_of(strikes, strikesTwice));
+    CHECK(std::ranges::any_of(strikes, isChordNote));
+}
+
+TEST_CASE("a stop flag ends the traversal it names after its arrow's delay, wherever that traversal is playing", "[graph][playback]")
+{
+    constexpr int startedType  = 2;
+    constexpr int startedPitch = 71;
+    constexpr int stopNoteAt   = 48000;
+    constexpr int stopDelay    = 24000;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    NodeFactory factory(graph, nullptr);
+
+    std::vector<int> startedNotes;
+
+    const int rootId      = createRoot(graph, 0, 0);
+    const int startHostId = createChild(graph, rootId, 200, 0);
+    const int stopHostId  = createChild(graph, startHostId, 400, 0);
+    const int otherRootId = createRoot(graph, 0, 1200);
+    const int otherStepId = createChild(graph, otherRootId, 60, 1200);
+
+    juce::ValueTree startFlag = factory.createTraversalFlagNode(startHostId, NodeInfo::Position { 220, 200, 25 });
+    juce::ValueTree stopFlag  = factory.createTraversalFlagNode(stopHostId, NodeInfo::Position { 600, 200, 25 });
+
+    const int startFlagId = startFlag.getProperty(KitUI::CanvasIdentifiers::Id);
+
+    graph.connectNodes(startFlagId, otherRootId, nullptr);
+
+    startFlag.setProperty(ValueTreeIdentifiers::TraversalFlagValue, startedType, nullptr);
+    stopFlag.setProperty(ValueTreeIdentifiers::TraversalFlagValue, -startedType, nullptr);
+    stopFlag.setProperty(ValueTreeIdentifiers::TraversalInstance, startFlag.getProperty(ValueTreeIdentifiers::TraversalInstance), nullptr);
+
+    graph.getNode(rootId).setProperty(ValueTreeIdentifiers::LoopLimit, 1, nullptr);
+
+    setNodePitch(graph, otherRootId, startedPitch);
+    setNodePitch(graph, otherStepId, startedPitch);
+
+    rebuildAndPublish(processor);
+
+    for (const PlayedNote& note : playProcessor(processor)) {
+        if (note.pitch == startedPitch) {
+            startedNotes.push_back(note.sample);
+        }
+    }
+
+    REQUIRE_FALSE(startedNotes.empty());
+
+    CHECK(startedNotes.back() > stopNoteAt);
+    CHECK(startedNotes.back() <= stopNoteAt + stopDelay);
+}
+
+TEST_CASE("a flag with a probability of 0 never fires", "[graph][playback]")
+{
+    constexpr int startedType  = 2;
+    constexpr int startedPitch = 71;
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    NodeFactory factory(graph, nullptr);
+
+    const int rootId      = createRoot(graph, 0, 0);
+    const int hostId      = createChild(graph, rootId, 200, 0);
+    const int otherRootId = createRoot(graph, 0, 1200);
+
+    juce::ValueTree flag = factory.createTraversalFlagNode(hostId, NodeInfo::Position { 220, 200, 25 });
+
+    const int flagId = flag.getProperty(KitUI::CanvasIdentifiers::Id);
+
+    graph.connectNodes(flagId, otherRootId, nullptr);
+
+    flag.setProperty(ValueTreeIdentifiers::TraversalFlagValue, startedType, nullptr);
+    flag.setProperty(ValueTreeIdentifiers::Probability, 0, nullptr);
+
+    setNodePitch(graph, otherRootId, startedPitch);
+
+    rebuildAndPublish(processor);
+
+    const std::vector<PlayedNote> played = playProcessor(processor);
+
+    const auto isStartedNote = [](const PlayedNote& note) { return note.pitch == startedPitch; };
+
+    CHECK_FALSE(played.empty());
+    CHECK(std::ranges::none_of(played, isStartedNote));
 }
 
 TEST_CASE("a delayed flag that finds every waiting place taken starts its traversal at once and raises the warning", "[playback]")
 {
     constexpr int flagTraversalType = 2;
     constexpr int poolCapacity      = 4;
-    constexpr int hostRunId         = 1;
     constexpr int hostCount         = 1;
 
     constexpr double sampleRate = 48000.0;
@@ -957,7 +1244,9 @@ TEST_CASE("a delayed flag that finds every waiting place taken starts its traver
 
     juce::MidiBuffer midi;
 
-    NoteScheduler::NoteTiming timing;
+    NodeRowSlab rows(NodeRowSlab::previewRowCapacity);
+
+    TraversalLogic host;
 
     const int rootId = createRoot(graph, 0, 0);
     const int stepId = createChild(graph, rootId, 200, 0);
@@ -974,13 +1263,15 @@ TEST_CASE("a delayed flag that finds every waiting place taken starts its traver
 
     REQUIRE(stepNode != nullptr);
 
-    for (FlagScheduler::PendingStart& waiting : flagScheduler.pendingStarts) {
+    for (FlagScheduler::PendingFlag& waiting : flagScheduler.pendingFlags) {
         waiting.active = true;
     }
 
-    timing.runId = hostRunId;
+    host.childSelector.nodeState.bind(rows, 0);
 
-    flagScheduler.dispatchFlags(*stepNode, TraversalInfo::Key {}, hostCount, timing, context);
+    host.reset(NodeInfo::Id { rootId }, TraversalInfo::Settings {});
+
+    flagScheduler.dispatchFlags({ .node = *stepNode, .traversal = host }, hostCount, context);
 
     CHECK(processor.bridge.flagStartsRushed.load());
     CHECK_FALSE(pool.empty());

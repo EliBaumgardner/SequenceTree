@@ -39,8 +39,8 @@ void NotePreviewGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwi
     if (selected) {
         canvas.setMouseCursor(previewCursor());
 
-        nodeCanvas.pauseAllProgress();
-        nodeCanvas.hideLiveTrails(true);
+        nodeCanvas.playbackOverlay.pauseAllProgress();
+        nodeCanvas.playbackOverlay.hideLiveTrails(true);
 
         return;
     }
@@ -49,10 +49,10 @@ void NotePreviewGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwi
 
     canvas.setMouseCursor(juce::MouseCursor::NormalCursor);
 
-    nodeCanvas.hideLiveTrails(false);
+    nodeCanvas.playbackOverlay.hideLiveTrails(false);
 
-    if (nodeCanvas.playbackActive) {
-        nodeCanvas.resumeAllProgress();
+    if (nodeCanvas.playbackOverlay.playbackActive) {
+        nodeCanvas.playbackOverlay.resumeAllProgress();
     }
 }
 

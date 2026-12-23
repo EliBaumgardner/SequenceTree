@@ -106,7 +106,7 @@ bool EditorCommandManager::perform(const InvocationInfo& info)
             return true;
         }
         case toggleNotePreviewCommand: {
-            nodeCanvas.toggleTool(NodeCanvas::CanvasTool::NotePreview);
+            nodeCanvas.tools.toggle(CanvasTool::NotePreview);
 
             return true;
         }

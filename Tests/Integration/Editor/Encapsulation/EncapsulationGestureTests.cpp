@@ -22,7 +22,7 @@ TEST_CASE("two span clicks in one tree group the nodes from the first to the sec
     Node& firstNode = fixture.nodeComponent(firstId);
     Node& lastNode  = fixture.nodeComponent(lastId);
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+    fixture.canvas.tools.select(CanvasTool::Span);
 
     fixture.controller.mouseDown(fixture.mouseEventOn(firstNode, {}, leftButton));
 
@@ -47,6 +47,34 @@ TEST_CASE("two span clicks in one tree group the nodes from the first to the sec
     CHECK(static_cast<int>(fixture.graph.getNode(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1)) == -1);
 }
 
+TEST_CASE("a span clicked from the later node to the earlier one still starts its group at the earlier one", "[gestures][encapsulation]")
+{
+    GestureCanvas fixture;
+
+    const int rootId   = fixture.addRoot(100);
+    const int firstId  = fixture.addChild(rootId, 200);
+    const int middleId = fixture.addChild(firstId, 300);
+    const int lastId   = fixture.addChild(middleId, 400);
+
+    const juce::ModifierKeys leftButton(juce::ModifierKeys::leftButtonModifier);
+
+    fixture.canvas.handleAsyncUpdate();
+
+    Node& firstNode = fixture.nodeComponent(firstId);
+    Node& lastNode  = fixture.nodeComponent(lastId);
+
+    fixture.canvas.tools.select(CanvasTool::Span);
+
+    fixture.controller.mouseDown(fixture.mouseEventOn(lastNode, {}, leftButton));
+    fixture.controller.mouseDown(fixture.mouseEventOn(firstNode, {}, leftButton));
+
+    const int groupId = fixture.graph.getNode(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1);
+
+    REQUIRE(groupId != -1);
+
+    CHECK(fixture.graph.encapsulation.memberIds(groupId) == std::vector<int> { firstId, middleId, lastId });
+}
+
 TEST_CASE("a span click in another tree starts the span again there instead of grouping", "[gestures][encapsulation]")
 {
     GestureCanvas fixture;
@@ -64,7 +92,7 @@ TEST_CASE("a span click in another tree starts the span again there instead of g
     Node& firstChild = fixture.nodeComponent(firstChildId);
     Node& otherChild = fixture.nodeComponent(otherChildId);
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+    fixture.canvas.tools.select(CanvasTool::Span);
 
     fixture.controller.mouseDown(fixture.mouseEventOn(firstChild, {}, leftButton));
     fixture.controller.mouseDown(fixture.mouseEventOn(otherChild, {}, leftButton));
@@ -100,7 +128,7 @@ TEST_CASE("a span click on a member of an open group is ignored, so a span never
     Node& middleNode = fixture.nodeComponent(middleId);
     Node& lastNode   = fixture.nodeComponent(lastId);
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+    fixture.canvas.tools.select(CanvasTool::Span);
 
     fixture.controller.mouseDown(fixture.mouseEventOn(middleNode, {}, leftButton));
 
@@ -192,12 +220,12 @@ TEST_CASE("leaving the span tool forgets the span start, so the next span click 
     Node& firstNode  = fixture.nodeComponent(firstId);
     Node& secondNode = fixture.nodeComponent(secondId);
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+    fixture.canvas.tools.select(CanvasTool::Span);
 
     fixture.controller.mouseDown(fixture.mouseEventOn(firstNode, {}, leftButton));
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::None);
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+    fixture.canvas.tools.select(CanvasTool::None);
+    fixture.canvas.tools.select(CanvasTool::Span);
 
     fixture.controller.mouseDown(fixture.mouseEventOn(secondNode, {}, leftButton));
 

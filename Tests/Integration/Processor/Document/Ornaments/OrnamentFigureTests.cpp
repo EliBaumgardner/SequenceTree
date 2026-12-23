@@ -247,6 +247,23 @@ TEST_CASE("moving a node clears a typed duration on the arrow into it", "[orname
     CHECK(OrnamentFigure::steps(figure)[0].durationWeight == 375);
 }
 
+TEST_CASE("moving a node keeps a typed duration on the arrows that move with it", "[ornament]")
+{
+    OrnamentLibraries libraries;
+
+    juce::ValueTree ornament = buildLowerGrace(libraries, {});
+
+    const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
+
+    juce::ValueTree connection = figure.getChild(0).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);
+
+    connection.setProperty(ValueTreeIdentifiers::ArrowDuration, 300, nullptr);
+
+    OrnamentFigure::setNodePosition(ornament, figure.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id), { 50, 0 }, nullptr);
+
+    CHECK(OrnamentFigure::steps(figure)[0].durationWeight == 300);
+}
+
 TEST_CASE("moving a node in a figure whose chain loops back on itself moves each node once and returns", "[ornament]")
 {
     OrnamentLibraries libraries;

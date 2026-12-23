@@ -12,8 +12,10 @@ import :NodeRowSlab;
     has a separate row for each node whose state it changes.
 
     If NodeStateTable cannot reserve another row, the table discards updates that need new rows.
-    Until the table is cleared, NodeStateTable::get treats unrecorded counts as having reached
-    their limits so loops can still end.
+    Until the table is cleared, NodeStateTable::get gives limitReachedCount for a count that has
+    no row, a number above every limit, so that a loop waiting on the count still ends. All
+    traversals of a pool share its rows, so the rows can run out in a patch whose node count is far
+    below NodeRowSlab::playbackRowCapacity; PlaybackWarnings tells the user when they do.
 
     A NodeStateWrite is one count written but not yet stored in the table, such as a count a
     script's look-ahead changed (ScriptRun::Trial).

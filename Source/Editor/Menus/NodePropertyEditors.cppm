@@ -12,8 +12,9 @@ import :Node;
     Each row binds its editor to a property on the node or its MIDI note. The menu supplies
     the document's undo manager so edits can be undone with other graph changes.
 
-    showNode hides the MIDI rows when there is no note and hides the subloop limit when the
-    node points to its parent. Only visible rows take up space below the colour selector.
+    showNode hides the MIDI rows when there is no note and hides the SUB row when the node points
+    to its parent. On a root the SUB row edits the loop limit of the whole tree, and on any other
+    node the sub-loop count. Only visible rows take up space below the colour selector.
 */
 
 class NodePropertyEditors : public juce::Component
@@ -57,7 +58,7 @@ private:
         { KitUI::LabeledEditor(undoManager), "CNT", ValueTreeIdentifiers::CountLimit,            RowSource::NodeTree, NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
         { KitUI::LabeledEditor(undoManager), "RPT", ValueTreeIdentifiers::RepeatValue,           RowSource::NodeTree, NodeInfo::minimumRepeatValue,  NodeInfo::maximumRepeatValue,  "x", ""  },
         { KitUI::LabeledEditor(undoManager), "SW",      ValueTreeIdentifiers::SwitchCountLimit,  RowSource::NodeTree, NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
-        { KitUI::LabeledEditor(undoManager), "SUB", ValueTreeIdentifiers::SubLoopCountLimit, RowSource::SubLoop,      NodeInfo::minimumCountLimit,   NodeInfo::maximumCountLimit,   "",  ""  },
+        { KitUI::LabeledEditor(undoManager), "SUB", ValueTreeIdentifiers::SubLoopCountLimit, RowSource::SubLoop,      NodeInfo::minimumSubLoopLimit, NodeInfo::maximumSubLoopLimit, "",  ""  },
         { KitUI::LabeledEditor(undoManager), "PRB", ValueTreeIdentifiers::Probability,           RowSource::NodeTree, NodeInfo::minimumProbability,  NodeInfo::maximumProbability,  "",  "%" },
         { KitUI::LabeledEditor(undoManager), "VEL", ValueTreeIdentifiers::MidiVelocity,          RowSource::MidiNote, NodeInfo::minimumMidiVelocity, NodeInfo::maximumMidiVelocity, "",  ""  },
         { KitUI::LabeledEditor(undoManager), "PIT", ValueTreeIdentifiers::MidiPitch,             RowSource::MidiNote, NodeInfo::minimumMidiPitch,    NodeInfo::maximumMidiPitch,    "",  ""  },

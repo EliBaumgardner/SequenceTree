@@ -22,7 +22,7 @@ void Modulator::bindValueEditorForMode()
         return;
     }
 
-    auto offsetFormat = std::make_unique<KitUI::NumberFormat>(minimumPitchOffset, maximumPitchOffset);
+    auto offsetFormat = std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumModulatorOffset, NodeInfo::maximumModulatorOffset);
 
     offsetFormat->showsPositiveSign = true;
 

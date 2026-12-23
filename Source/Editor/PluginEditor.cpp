@@ -5,8 +5,7 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
       workspace             (p, lookAndFeel),
       audioProcessor        (p),
       projectTerminal       (projectTerminal),
-      nodeLimitWarning      (p.document.graphState, workspace),
-      droppedNotesWarning   (p.bridge, p.playback.isPlaying, workspace),
+      playbackWarnings      (p.bridge, p.activeRule, p.playback.isPlaying, workspace),
       commandManager        (p, workspace.titleBar, workspace.nodeCanvas, workspace.port, workspace.nodeController.selectionGestures),
       traversalRulesLauncher("Traversal Rules", [this]() { return makeRulesWindow   (); }),
       settingsLauncher      ("Settings",        [this]() { return makeSettingsMenu  (); }),
@@ -39,6 +38,8 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
 
     audioCommandFrames = juce::VBlankAttachment(this, [this](double) {
         lookAndFeel.frostedBackdropStale = true;
+
+        workspace.titleBar.transportControls.showParameters();
 
         if (audioProcessor.playback.playbackStateChanged.exchange(false)) {
             workspace.titleBar.applyPlaybackState(audioProcessor.playback.isPlaying.load());
@@ -229,7 +230,7 @@ void SequenceTreeAudioProcessorEditor::loadInterfaceSettings()
 
 std::unique_ptr<juce::Component> SequenceTreeAudioProcessorEditor::makeRulesWindow()
 {
-    std::unique_ptr<TraversalRulesWindow> content = std::make_unique<TraversalRulesWindow>(lookAndFeel, audioProcessor.document, audioProcessor.snapshots, audioProcessor.bridge, audioProcessor.playback.isPlaying, projectTerminal);
+    std::unique_ptr<TraversalRulesWindow> content = std::make_unique<TraversalRulesWindow>(lookAndFeel, audioProcessor.document, audioProcessor.activeRule, audioProcessor.bridge, audioProcessor.playback.isPlaying, projectTerminal);
 
     content->setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
 

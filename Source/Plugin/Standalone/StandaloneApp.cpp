@@ -92,7 +92,7 @@ void StandaloneApp::systemRequestedQuit()
         return;
     }
 
-    editor->workspace.titleBar.patchControls.leavePatch([this]() {
+    editor->workspace.patchControls.leavePatch([this]() {
         storeLastSavedState();
 
         quit();

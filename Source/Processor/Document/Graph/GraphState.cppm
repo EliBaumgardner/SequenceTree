@@ -24,7 +24,10 @@ public:
     struct ArrowOwnership;
 
     GraphState();
+    GraphState(const GraphState&) = delete;
     ~GraphState() override;
+
+    GraphState& operator=(const GraphState&) = delete;
 
     juce::ValueTree addRootNode         (juce::UndoManager* undoManager);
     juce::ValueTree addChildNode        (int parentNodeId, const juce::Identifier& nodeType, juce::UndoManager* undoManager);
@@ -46,6 +49,7 @@ public:
     void addMidiNote    (int nodeId, NodeInfo::Note note, juce::UndoManager* undoManager);
     void setNodeColour  (int nodeId, const juce::String& colourText, juce::UndoManager* undoManager);
     void setNodePosition(juce::ValueTree node, NodeInfo::Position nodePosition, juce::UndoManager* undoManager);
+    void shiftNodes     (const std::unordered_set<int>& nodeIds, juce::Point<int> offset, juce::UndoManager* undoManager);
 
     void replaceState(const juce::ValueTree& restoredNodeMap, const juce::ValueTree& restoredTraversalMap);
 

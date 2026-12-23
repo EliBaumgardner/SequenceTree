@@ -6,10 +6,41 @@ std::set<juce::String> VirtualMidiOutput::claimedPortNames;
 std::mutex             VirtualMidiOutput::claimedPortNamesLock;
 
 VirtualMidiOutput::VirtualMidiOutput()
-    : juce::Thread(JucePlugin_Name " MIDI port"),
-      portName    (claimPortName())
+    : juce::Thread(JucePlugin_Name " MIDI port")
+{
+}
+
+VirtualMidiOutput::~VirtualMidiOutput()
+{
+    signalThreadShouldExit();
+
+    senderAsleep.store(false);
+    senderAsleep.notify_one();
+
+    stopThread(noStopTimeout);
+
+    if (portName.isNotEmpty()) {
+        releasePortName(portName);
+    }
+
+    if (port == nullptr) {
+        return;
+    }
+
+    silenceAllChannels();
+}
+
+void VirtualMidiOutput::openPort()
 {
     const juce::Thread::RealtimeOptions senderTiming = juce::Thread::RealtimeOptions().withPeriodMs(drainIntervalMs);
+
+    if (port != nullptr) {
+        return;
+    }
+
+    if (portName.isEmpty()) {
+        portName = claimPortName();
+    }
 
     port = juce::MidiOutput::createNewDevice(portName);
 
@@ -22,31 +53,17 @@ VirtualMidiOutput::VirtualMidiOutput()
     }
 }
 
-VirtualMidiOutput::~VirtualMidiOutput()
-{
-    signalThreadShouldExit();
-
-    senderAsleep.store(false);
-    senderAsleep.notify_one();
-
-    stopThread(noStopTimeout);
-
-    releasePortName(portName);
-
-    if (port == nullptr) {
-        return;
-    }
-
-    silenceAllChannels();
-}
-
 void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const int sampleCount, const double sampleRate) noexcept [[clang::nonblocking]]
 {
     const double clockMs         = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
     const double blockDurationMs = sampleCount * NodeInfo::millisecondsPerSecond / sampleRate;
     const double leadMs          = previousBlock.endMs - clockMs;
+    const double catchUpStartMs  = previousBlock.endMs - blockDurationMs * catchUpShare;
 
-    const bool continuesPreviousBlock = clockMs < previousBlock.halfwayMs && leadMs <= maximumLeadMs;
+    const bool noteUnfinished         = heldNotes > 0 || lastQueuedMs > clockMs;
+    const bool arrivedEarly           = clockMs < previousBlock.halfwayMs;
+    const bool endsWithinReach        = leadMs > 0 && leadMs <= maximumLeadMs;
+    const bool continuesPreviousBlock = endsWithinReach && (arrivedEarly || noteUnfinished);
 
     double blockStartMs = clockMs;
 
@@ -56,6 +73,10 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
 
     if (continuesPreviousBlock) {
         blockStartMs = previousBlock.endMs;
+    }
+
+    if (continuesPreviousBlock && ! arrivedEarly) {
+        blockStartMs = std::max(clockMs, catchUpStartMs);
     }
 
     previousBlock.halfwayMs = clockMs + blockDurationMs / 2;
@@ -115,8 +136,22 @@ void VirtualMidiOutput::queueBlock(const juce::MidiBuffer& midiMessages, const d
 
         std::copy_n(metadata.data, metadata.numBytes, message.bytes.begin());
 
+        TRUSTED_NONBLOCKING(const juce::MidiMessage note = metadata.getMessage());
+
+        TRUSTED_NONBLOCKING(const bool startsNote = note.isNoteOn());
+        TRUSTED_NONBLOCKING(const bool endsNote   = note.isNoteOff());
+
         message.size   = metadata.numBytes;
         message.timeMs = blockStartMs + metadata.samplePosition * NodeInfo::millisecondsPerSecond / sampleRate;
+        lastQueuedMs   = message.timeMs;
+
+        if (startsNote) {
+            ++heldNotes;
+        }
+
+        if (endsNote && heldNotes > 0) {
+            --heldNotes;
+        }
 
         messages.push(message);
     }

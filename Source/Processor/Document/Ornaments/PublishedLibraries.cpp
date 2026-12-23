@@ -338,7 +338,7 @@ juce::Time PublishedLibraries::newestChange(const juce::File& directory)
 
 juce::ValueTree PublishedLibraries::readLibraryFolder(const juce::File& directory, LibraryFolder& libraryFolder)
 {
-    const std::unique_ptr<juce::XmlElement> infoXml = StateJson::readXmlFile(directory.getChildFile(libraryInfoFileName));
+    const std::unique_ptr<juce::XmlElement> infoXml = juce::parseXML(directory.getChildFile(libraryInfoFileName).loadFileAsString());
 
     juce::Array<juce::File> fileList = directory.findChildFiles(juce::File::findFiles, false, juce::String("*") + ornamentExtension);
 
@@ -390,7 +390,7 @@ juce::ValueTree PublishedLibraries::readLibraryFolder(const juce::File& director
 
 juce::ValueTree PublishedLibraries::readLibraryFile(const juce::File& file)
 {
-    const std::unique_ptr<juce::XmlElement> xml = StateJson::readXmlFile(file);
+    const std::unique_ptr<juce::XmlElement> xml = juce::parseXML(file.loadFileAsString());
 
     juce::ValueTree library;
 
@@ -432,7 +432,7 @@ std::vector<juce::ValueTree> PublishedLibraries::readOrnamentFiles(const juce::A
     std::vector<juce::ValueTree> ornaments;
 
     for (const juce::File& file : fileList) {
-        const std::unique_ptr<juce::XmlElement> xml = StateJson::readXmlFile(file);
+        const std::unique_ptr<juce::XmlElement> xml = juce::parseXML(file.loadFileAsString());
 
         juce::ValueTree ornament;
 

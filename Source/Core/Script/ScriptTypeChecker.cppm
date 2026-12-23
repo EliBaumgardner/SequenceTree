@@ -12,6 +12,8 @@ import :ScriptCompiler;
 
     checkTraversalScript reports these findings as warnings. A type warning alone does not prevent
     playback.
+
+    The check runs on the thread that compiles the rule, never on the audio thread.
 */
 
 class ScriptTypeChecker : public Luau::FileResolver, private Luau::AstVisitor

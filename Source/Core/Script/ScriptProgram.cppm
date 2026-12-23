@@ -3,6 +3,7 @@ export module SequenceTree.Core:ScriptProgram;
 import "Libraries/Scripting.h";
 import std;
 
+import :ScriptCallAllowance;
 import :ScriptMemoryPool;
 
 /*
@@ -13,6 +14,11 @@ import :ScriptMemoryPool;
     After AudioSnapshotPublisher publishes the program, ScriptRun executes the rule on the audio
     thread. The message thread releases the program after the last snapshot that holds the program
     is retired.
+
+    ScriptProgram::checkpointTables saves a copy of those variables and puts it back later, so
+    TraversalSession can replay from a point it has already passed. compileTraversalScript calls
+    prepareCheckpoints only for a rule that keeps everything in self and shared. For any other rule
+    checkpointTables returns false.
 */
 
 export class ScriptProgram
@@ -25,7 +31,7 @@ public:
 
     bool checkpointTables(CheckpointAction action, int playbackSlots) noexcept [[clang::nonblocking]];
 
-    static int transferTables(lua_State* state);
+    void prepareCheckpoints();
 
     enum class CheckpointAction { Save, Restore };
 
@@ -57,7 +63,14 @@ public:
 
 private:
 
-    static bool copyTable(lua_State* state, int source, int destination, int slot);
+    struct TableSlot;
 
-    static constexpr int sharedTablesIndex = 2;
+    static int  transferTables(lua_State* state);
+    static bool copyTable     (lua_State* state, const TableSlot& source, const TableSlot& destination);
+
+    struct TableSlot
+    {
+        int tables = 0;
+        int slot   = 0;
+    };
 };

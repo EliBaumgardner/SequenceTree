@@ -1,7 +1,7 @@
 module SequenceTree.Processor;
 
-ScriptReporter::ScriptReporter(AudioUIBridge& audioBridge)
-    : bridge(audioBridge)
+ScriptReporter::ScriptReporter(BridgeWriter& writer)
+    : writer(writer)
 {
 }
 
@@ -21,11 +21,13 @@ void ScriptReporter::playNote(const ScriptNote&) noexcept [[clang::nonblocking]]
 
 void ScriptReporter::logConsole(const ScriptConsoleEvent& event) noexcept [[clang::nonblocking]]
 {
+    AudioUIBridge& bridge = writer.bridge;
+
     BridgeCommands::ConsoleCommand command { BridgeCommands::ConsoleKind::Print, event.kind, event.scriptGeneration, runId, traversalId, event.nodeId };
 
     std::optional<std::uint64_t> textStart;
 
-    if (bridge.delivery == CommandDelivery::Record) {
+    if (writer.delivery == CommandDelivery::Record) {
         return;
     }
 
@@ -47,9 +49,9 @@ void ScriptReporter::logConsole(const ScriptConsoleEvent& event) noexcept [[clan
 
 void ScriptReporter::reportFault(const ScriptFault& fault) noexcept [[clang::nonblocking]]
 {
-    const std::uint64_t sequence = bridge.audioSequence++;
+    const std::uint64_t sequence = writer.bridge.audioSequence++;
 
     const BridgeCommands::RuntimeFaultCommand command { fault, runId, traversalId, sequence };
 
-    bridge.faults.push(command);
+    writer.bridge.faults.push(command);
 }

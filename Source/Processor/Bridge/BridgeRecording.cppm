@@ -7,12 +7,12 @@ import :BridgeCommands;
 
 /*
     BridgeRecording holds the display changes that playback collects while reconstructing
-    a sequence at a new host position. AudioUIBridge keeps the latest node highlights,
+    a sequence at a new host position. BridgeWriter keeps the latest node highlights,
     arrow progress and visit counts in fixed storage on the audio thread.
 
     TraversalSession saves the recording with each playback checkpoint. When playback resumes
-    from a checkpoint, the saved clock and arrow start times tell AudioUIBridge::deliverRecording
-    how far each arrow has progressed. AudioUIBridge skips connections that already ended during
+    from a checkpoint, the saved clock and arrow start times tell BridgeWriter::deliverRecording
+    how far each arrow has progressed. BridgeWriter skips connections that already ended during
     replay when it sends the final display changes to the editor.
 */
 

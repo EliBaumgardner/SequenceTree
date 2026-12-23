@@ -2,9 +2,9 @@ module SequenceTree.Processor;
 
 import "Libraries/Scripting.h";
 
-TraversalStepper::TraversalStepper(TraversalDisplay& d, AudioUIBridge& b)
-    : ScriptReporter(b),
-      reports       (b),
+TraversalStepper::TraversalStepper(TraversalDisplay& d, BridgeWriter& writer)
+    : ScriptReporter(writer),
+      reports       (writer),
       display       (d)
 {
 }
@@ -37,7 +37,7 @@ ScriptNote TraversalStepper::step(TraversalPool::Instance& instance, int stepRun
     const ScriptNote steppedNote = mainRun.note;
 
     if (steppedNote.kind == ScriptNote::Kind::Played) {
-        bridge.pushTrace({ BridgeCommands::ConsoleKind::NotePlayed, ScriptPrintKind::Line, 0, runId, traversalId, steppedNote.nodeId, steppedNote.pitch });
+        writer.pushTrace({ BridgeCommands::ConsoleKind::NotePlayed, ScriptPrintKind::Line, 0, runId, traversalId, steppedNote.nodeId, steppedNote.pitch });
     }
 
     mainRun = {};
@@ -69,9 +69,9 @@ AdvanceResult TraversalStepper::advance(int steps) noexcept [[clang::nonblocking
 
     display.showStep(step, context.nodes, *runId, traversal.traversal.key.typeId);
 
-    applyTreeJump(step, traversal, runtime, context);
+    noteTreeJump(step, traversal, runtime);
 
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::StepAdvanced, ScriptPrintKind::Line, 0, runId, traversalId, traversal.primary.target, steps });
+    writer.pushTrace({ BridgeCommands::ConsoleKind::StepAdvanced, ScriptPrintKind::Line, 0, runId, traversalId, traversal.primary.target, steps });
 
     if (!traversal.shouldTraverse() || ! traversal.primary.target.has_value()) {
         return TraversalEnded {};
@@ -90,24 +90,17 @@ double TraversalStepper::noteDuration(NodeInfo::Id nodeId) noexcept [[clang::non
 
     const GraphSnapshot::NodeMap& nodes = mainRun.context->nodes;
 
-    const AlternativeVoice voice = traversal.childSelector.nodeState.getVoice(nodeId);
-
-    const NodeInfo::Id* const alternativeId = std::get_if<NodeInfo::Id>(&voice);
-
     const GraphSnapshot::Node* const node        = nodes.find(nodeId);
-    const GraphSnapshot::Node*       alternative = nullptr;
-    const GraphSnapshot::Node*       voiced      = node;
-    const GraphSnapshot::Node*       nextTarget  = nullptr;
+    const GraphSnapshot::Node* const alternative = TraversalRule::voicedAlternative(nodes, traversal.childSelector.nodeState, nodeId);
 
-    if (alternativeId != nullptr) {
-        alternative = nodes.find(*alternativeId);
-    }
+    const GraphSnapshot::Node* voiced     = node;
+    const GraphSnapshot::Node* nextTarget = nullptr;
 
     if (node == nullptr) {
         return 0;
     }
 
-    if (alternative != nullptr && !node->notes.empty()) {
+    if (alternative != nullptr) {
         voiced = alternative;
     }
 
@@ -131,10 +124,8 @@ void TraversalStepper::playNote(const ScriptNote& note) noexcept [[clang::nonblo
     mainRun.note = note;
 }
 
-void TraversalStepper::applyTreeJump(const TraversalLogic::StepResult& step, TraversalLogic& traversal, TraversalRuntime& runtime, const DispatchContext& context)
+void TraversalStepper::noteTreeJump(const TraversalLogic::StepResult& step, const TraversalLogic& traversal, TraversalRuntime& runtime)
 {
-    const GraphSnapshot::Node* const rootNode = context.nodes.find(traversal.rootId);
-
     int jumpedFromRoot = 0;
 
     if (step.kind != TraversalLogic::StepResult::Kind::JumpedToTree) {
@@ -145,17 +136,9 @@ void TraversalStepper::applyTreeJump(const TraversalLogic::StepResult& step, Tra
         jumpedFromRoot = std::to_underlying(*step.jumpedFromRootId);
     }
 
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::TreeJumped, ScriptPrintKind::Line, 0, runId, traversalId, traversal.rootId, jumpedFromRoot });
+    writer.pushTrace({ BridgeCommands::ConsoleKind::TreeJumped, ScriptPrintKind::Line, 0, runId, traversalId, traversal.rootId, jumpedFromRoot });
 
     if (! runtime.originRootId.has_value()) {
         runtime.originRootId = step.jumpedFromRootId;
-    }
-
-    if (traversal.mode == TraversalMode::Preview) {
-        return;
-    }
-
-    if (rootNode != nullptr) {
-        traversal.loop.limit = rootNode->graphLoopLimit;
     }
 }

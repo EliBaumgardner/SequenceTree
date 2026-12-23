@@ -22,8 +22,7 @@ bool ScriptProgram::checkpointTables(CheckpointAction action, int playbackSlots)
         return false;
     }
 
-    pool.capsCall  = true;
-    pool.callBytes = 0;
+    const ScriptCallAllowance allowance(pool, ScriptCallAllowance::Scope::Own);
 
     TRUSTED_NONBLOCKING(lua_getref(state, transferRef));
     TRUSTED_NONBLOCKING(lua_getref(state, traversalTablesRef));
@@ -33,8 +32,6 @@ bool ScriptProgram::checkpointTables(CheckpointAction action, int playbackSlots)
     TRUSTED_NONBLOCKING(lua_pushboolean(state, saving));
     TRUSTED_NONBLOCKING(status = lua_pcall(state, argumentCount, 1, 0));
 
-    pool.capsCall = false;
-
     const bool completed = status == LUA_OK && TRUSTED_NONBLOCKING(lua_toboolean(state, -1));
 
     TRUSTED_NONBLOCKING(lua_pop(state, 1));
@@ -42,12 +39,28 @@ bool ScriptProgram::checkpointTables(CheckpointAction action, int playbackSlots)
     return completed;
 }
 
+void ScriptProgram::prepareCheckpoints()
+{
+    lua_pushcfunction(state, &ScriptProgram::transferTables, "checkpoint");
+
+    transferRef = lua_ref(state, -1);
+
+    lua_pop(state, 1);
+
+    lua_newtable(state);
+
+    checkpointRef = lua_ref(state, -1);
+
+    lua_pop(state, 1);
+}
+
 int ScriptProgram::transferTables(lua_State* state)
 {
-    constexpr int liveTables   = 1;
-    constexpr int savedTables  = 3;
-    constexpr int countIndex   = 4;
-    constexpr int actionIndex  = 5;
+    constexpr int traversalTables = 1;
+    constexpr int sharedTables    = 2;
+    constexpr int savedTables     = 3;
+    constexpr int countIndex      = 4;
+    constexpr int actionIndex     = 5;
 
     const int count = lua_tointeger(state, countIndex);
 
@@ -60,17 +73,19 @@ int ScriptProgram::transferTables(lua_State* state)
     }
 
     for (int slot = 0; slot <= count && completed; ++slot) {
-        int active = liveTables;
+        const TableSlot saved { savedTables, slot };
+
+        TableSlot live { traversalTables, slot };
 
         if (slot == count) {
-            active = sharedTablesIndex;
+            live = { sharedTables, 0 };
         }
 
         if (saving) {
-            completed = copyTable(state, active, savedTables, slot);
+            completed = copyTable(state, live, saved);
         }
         else {
-            completed = copyTable(state, savedTables, active, slot);
+            completed = copyTable(state, saved, live);
         }
     }
 
@@ -79,20 +94,9 @@ int ScriptProgram::transferTables(lua_State* state)
     return 1;
 }
 
-bool ScriptProgram::copyTable(lua_State* state, int source, int destination, int slot)
+bool ScriptProgram::copyTable(lua_State* state, const TableSlot& source, const TableSlot& destination)
 {
-    int from = slot;
-    int to   = slot;
-
-    if (source == sharedTablesIndex) {
-        from = 0;
-    }
-
-    if (destination == sharedTablesIndex) {
-        to = 0;
-    }
-
-    lua_rawgeti(state, source, from);
+    lua_rawgeti(state, source.tables, source.slot);
 
     if (lua_isnil(state, -1)) {
         lua_pop(state, 1);
@@ -116,7 +120,7 @@ bool ScriptProgram::copyTable(lua_State* state, int source, int destination, int
         lua_pop(state, 1);
     }
 
-    lua_rawseti(state, destination, to);
+    lua_rawseti(state, destination.tables, destination.slot);
     lua_pop(state, 1);
 
     return true;

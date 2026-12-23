@@ -4,6 +4,7 @@ import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 import std;
 
 struct PlainCanvas : public NodeArrowCanvas
@@ -55,6 +56,50 @@ TEST_CASE("moving a graph node carries its descendants and the group its first m
 
     CHECK(storedPosition(grandchild) == juce::Point<int> { 300, 30 });
     CHECK(storedPosition(group)      == groupBefore + juce::Point<int> { 50, 30 });
+}
+
+TEST_CASE("moving a node clears the typed interval of an arrow only when one of its ends stayed", "[canvas][graph]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    GraphDocument document(graph, processor.document.undoManager, processor.document.canvasSettings);
+
+    const int rootId       = createRoot(graph, 0, 0);
+    const int firstId      = createChild(graph, rootId, 100, 0);
+    const int grandchildId = createChild(graph, firstId, 200, 0);
+
+    juce::ValueTree stretched = graph.getConnection(rootId, firstId);
+    juce::ValueTree carried   = graph.getConnection(firstId, grandchildId);
+
+    stretched.setProperty(ValueTreeIdentifiers::ArrowDuration, 333, nullptr);
+    carried  .setProperty(ValueTreeIdentifiers::ArrowDuration, 777, nullptr);
+
+    document.moveNode(graph.getNode(firstId), { 150, 40 });
+
+    CHECK_FALSE(ArrowBindingOps::getArrowInfo(stretched).durationOverride.has_value());
+    CHECK(ArrowBindingOps::getArrowInfo(carried).durationOverride == 777);
+}
+
+TEST_CASE("dragging the tip of a dangling arrow leaves its node's pitch alone", "[canvas][graph]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    GraphDocument document(graph, processor.document.undoManager, processor.document.canvasSettings);
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    const juce::ValueTree note = graph.getMidiNotes(rootId).getChildWithName(ValueTreeIdentifiers::MidiNoteData);
+
+    const int startPitch = note.getProperty(ValueTreeIdentifiers::MidiPitch);
+
+    document.addDanglingArrow(graph.getNode(rootId), { 100, 0 });
+    document.setDanglingArrowTip(graph.getNode(rootId).getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows).getChild(0), { 100, -300 });
+
+    CHECK(static_cast<int>(note.getProperty(ValueTreeIdentifiers::MidiPitch)) == startPitch);
 }
 
 TEST_CASE("an edit canvas builds, places and removes components as its document's tree changes", "[canvas]")

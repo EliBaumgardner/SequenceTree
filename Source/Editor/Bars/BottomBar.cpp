@@ -11,7 +11,7 @@ BottomBar::BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce:
     configureComponents();
 
     ornamentPane.onToolRequested = [this]() {
-        this->nodeCanvas.toggleTool(NodeCanvas::CanvasTool::Ornament);
+        this->nodeCanvas.tools.toggle(CanvasTool::Ornament);
     };
 
     addAndMakeVisible(paintPane);
@@ -24,26 +24,26 @@ BottomBar::BottomBar(NodeCanvas& nodeCanvas, GraphDocument& graphDocument, juce:
 void BottomBar::configureComponents() {
     paintTool = &paintPane.addButton(KitUI::IconLibrary::get().brush, "Brush", [this]()
             {
-                 if (this->nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
-                     this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+                 if (this->nodeCanvas.tools.active == CanvasTool::Paint) {
+                     this->nodeCanvas.tools.select(CanvasTool::None);
 
                      return;
                  }
 
-                 this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+                 this->nodeCanvas.tools.select(CanvasTool::Paint);
 
                  paintPanel.setPaintMode(paintPanel.paintLayer);
             });
 
     spanTool = &toolPane.addButton(KitUI::IconLibrary::get().dashedBox, "Node Span", [this]()
             {
-               if (this->nodeCanvas.activeTool == NodeCanvas::CanvasTool::Span) {
-                   this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+               if (this->nodeCanvas.tools.active == CanvasTool::Span) {
+                   this->nodeCanvas.tools.select(CanvasTool::None);
 
                    return;
                }
 
-               this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+               this->nodeCanvas.tools.select(CanvasTool::Span);
             });
 
     paintTool->state.look = KitUI::ButtonState::Look::Raised;
@@ -91,13 +91,13 @@ void BottomBar::applyDisplayMode(Node::DisplayMode mode)
     }
 }
 
-void BottomBar::applyActiveTool(NodeCanvas::CanvasTool tool)
+void BottomBar::applyActiveTool(CanvasTool tool)
 {
-    paintTool->setSelected(tool == NodeCanvas::CanvasTool::Paint);
-    spanTool->setSelected(tool == NodeCanvas::CanvasTool::Span);
-    ornamentPane.button->setSelected(tool == NodeCanvas::CanvasTool::Ornament);
+    paintTool->setSelected(tool == CanvasTool::Paint);
+    spanTool->setSelected(tool == CanvasTool::Span);
+    ornamentPane.button->setSelected(tool == CanvasTool::Ornament);
 
-    paintSettings.setShown(tool == NodeCanvas::CanvasTool::Paint);
+    paintSettings.setShown(tool == CanvasTool::Paint);
 
     placePaintSettings();
 }
@@ -129,7 +129,7 @@ void BottomBar::showPaintMenu()
 {
     KitUI::ContextMenu menu;
 
-    if (nodeCanvas.activeTool == NodeCanvas::CanvasTool::Paint) {
+    if (nodeCanvas.tools.active == CanvasTool::Paint) {
         return;
     }
 

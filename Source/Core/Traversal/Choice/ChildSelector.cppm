@@ -4,6 +4,7 @@ import std;
 
 import :GraphSnapshot;
 import :NodeStateTable;
+import :StepRandom;
 import :TraversalRule;
 
 /*
@@ -61,24 +62,27 @@ public:
     static std::optional<int> subLoopIndex(const Walker& walker, NodeInfo::Id nodeId) noexcept [[clang::nonblocking]];
 
     static bool isModulatorChild  (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
+    static bool isModulatorRoot   (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
     static bool isAdvanceableChild(NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
     static bool isAudibleChild    (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
+    static bool isRoot            (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
+    static bool isTraversalFlag   (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
 
     NodeStateTable nodeState;
 
     TraversalInfo::Key traversalKey;
 
-    unsigned int selectionRandom = 1;
+    StepRandom random;
 
 private:
 
     void registerTrigger(const GraphSnapshot::NodeMap& nodes, NodeInfo::Id nodeId);
     void finishSubLoops (Walker& walker, int keptDepth) noexcept [[clang::nonblocking]];
 
+    [[nodiscard]] std::optional<NodeInfo::Id> selectAlternative      (const GraphSnapshot::NodeMap& nodes, NodeInfo::Id hostId, Walk walk) noexcept [[clang::nonblocking]];
     [[nodiscard]] std::optional<NodeInfo::Id> selectSwitchNode       (const GraphSnapshot::NodeMap& nodes, NodeInfo::Id targetId);
     [[nodiscard]] std::optional<NodeInfo::Id> encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeInfo::Id leavingNodeId, NodeInfo::Id chosenNodeId);
 
     static bool isAlternativeChild         (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
     static bool isAlternativeModulatorChild(NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
-    static bool isTreeJumpChild            (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
 };

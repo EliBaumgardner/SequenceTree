@@ -1,29 +1,19 @@
 module SequenceTree.Processor;
 
-AudioSnapshotPublisher::AudioSnapshotPublisher(TraversalRuleState& traversalRuleState)
-    : traversalRuleState(traversalRuleState)
-{
-    traversalRuleState.rules  .addListener(this);
-    traversalRuleState.folders.addListener(this);
-}
-
 AudioSnapshotPublisher::~AudioSnapshotPublisher()
 {
     stopTimer();
-
-    traversalRuleState.rules  .removeListener(this);
-    traversalRuleState.folders.removeListener(this);
-
-    pendingPublication.reset();
-
-    if (compiler != nullptr) {
-        compiler->removeAllJobs(true, -1);
-    }
 }
 
 void AudioSnapshotPublisher::publish(std::shared_ptr<Snapshot> snapshot)
 {
     static_assert(std::atomic<Snapshot*>::is_always_lock_free, "the audio thread must be able to read the snapshot without a lock");
+
+    if (restoring) {
+        heldSnapshot = std::move(snapshot);
+
+        return;
+    }
 
     snapshot->generation = ++snapshotGeneration;
 
@@ -43,13 +33,18 @@ void AudioSnapshotPublisher::publish(std::shared_ptr<Snapshot> snapshot)
     }
 
     collectRetiredSnapshots();
+
+    if (! retiredSnapshots.empty() && ! isTimerRunning()) {
+        startTimer(retiredCheckMs);
+    }
 }
 
-void AudioSnapshotPublisher::publishScript(std::shared_ptr<ScriptProgram> script)
+void AudioSnapshotPublisher::publishScript(std::shared_ptr<ScriptProgram> script, int ruleId)
 {
     auto edit = beginEdit();
 
     edit->traversalScript = std::move(script);
+    edit->scriptRuleId    = ruleId;
 
     publish(std::move(edit));
 }
@@ -85,176 +80,45 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
     publish(std::move(edit));
 }
 
-ScriptCompileResult AudioSnapshotPublisher::publishActiveTraversalRule()
+void AudioSnapshotPublisher::beginRestore()
 {
-    stopTimer();
-
-    pendingPublication.reset();
-
-    compiledRuleId     = traversalRuleState.activeRuleId;
-    compiledRuleSource = traversalRuleState.activeRuleSource();
-
-    ScriptCompileResult result = compileTraversalScript(compiledRuleSource.toStdString());
-
-    publishCompiledRule(result);
-
-    return result;
+    restoring = true;
 }
 
-std::shared_ptr<AudioSnapshotPublisher::Compilation> AudioSnapshotPublisher::requestCompilation(int ruleId, const juce::String& source)
+void AudioSnapshotPublisher::finishRestore(std::shared_ptr<ScriptProgram> script, int ruleId)
 {
-    constexpr int compilerThreads = 1;
+    auto edit = beginEdit();
 
-    constexpr std::size_t stackBytes = 8u << 20;
+    heldSnapshot.reset();
 
-    auto request = recentCompilation.lock();
+    ++edit->restoreCount;
 
-    if (request != nullptr && request->ruleId == ruleId && request->source == source) {
-        return request;
-    }
+    restoring             = false;
+    edit->traversalScript = std::move(script);
+    edit->scriptRuleId    = ruleId;
 
-    if (compiler == nullptr) {
-        const auto options = juce::ThreadPoolOptions().withNumberOfThreads(compilerThreads).withThreadStackSizeBytes(stackBytes);
-
-        compiler = std::make_unique<juce::ThreadPool>(options);
-    }
-
-    request = std::make_shared<Compilation>();
-
-    request->ruleId   = ruleId;
-    request->source   = source;
-    recentCompilation = request;
-
-    compiler->addJob([ticket = recentCompilation] {
-        const auto job = ticket.lock();
-
-        if (job == nullptr) {
-            return;
-        }
-
-        try {
-            job->result = compileTraversalScript(job->source.toStdString());
-        }
-        catch (const std::exception& error) {
-            job->result.diagnostics.push_back({ error.what() });
-        }
-
-        job->ready.store(true, std::memory_order_release);
-    });
-
-    return request;
+    publish(std::move(edit));
 }
 
 std::shared_ptr<Snapshot> AudioSnapshotPublisher::beginEdit() const
 {
-    auto edit = std::make_shared<Snapshot>();
+    if (heldSnapshot != nullptr) {
+        return std::make_shared<Snapshot>(*heldSnapshot);
+    }
 
     if (publishedSnapshot != nullptr) {
-        edit->globalNodes       = publishedSnapshot->globalNodes;
-        edit->traversalScript   = publishedSnapshot->traversalScript;
+        return std::make_shared<Snapshot>(*publishedSnapshot);
     }
 
-    return edit;
-}
-
-void AudioSnapshotPublisher::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child)
-{
-    publishChangedTraversalRule();
-}
-
-void AudioSnapshotPublisher::valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int childIndex)
-{
-    publishChangedTraversalRule();
-}
-
-void AudioSnapshotPublisher::valueTreeChildOrderChanged(juce::ValueTree& parent, int oldIndex, int newIndex)
-{
-    publishChangedTraversalRule();
-}
-
-void AudioSnapshotPublisher::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
-{
-    const int changedRuleId = tree.getProperty(KitUI::CanvasIdentifiers::Id);
-    const int liveRuleId    = traversalRuleState.activeRuleId;
-
-    if (property != ValueTreeIdentifiers::RuleSource) {
-        publishChangedTraversalRule();
-
-        return;
-    }
-
-    if (changedRuleId == liveRuleId) {
-        pendingPublication.reset();
-
-        startTimer(sourceDebounceMs);
-    }
+    return std::make_shared<Snapshot>();
 }
 
 void AudioSnapshotPublisher::timerCallback()
 {
-    const int liveRuleId = traversalRuleState.activeRuleId;
+    collectRetiredSnapshots();
 
-    stopTimer();
-
-    if (pendingPublication == nullptr) {
-        const juce::String source = traversalRuleState.activeRuleSource();
-
-        if (compiledRuleId == liveRuleId && compiledRuleSource == source) {
-            return;
-        }
-
-        pendingPublication = requestCompilation(liveRuleId, source);
-
-        startTimer(resultPollMs);
-
-        return;
-    }
-
-    if (!pendingPublication->ready.load(std::memory_order_acquire)) {
-        startTimer(resultPollMs);
-
-        return;
-    }
-
-    auto completed = std::move(pendingPublication);
-
-    if (completed->ruleId != liveRuleId || completed->source != traversalRuleState.activeRuleSource()) {
-        return;
-    }
-
-    compiledRuleId     = liveRuleId;
-    compiledRuleSource = completed->source;
-
-    publishCompiledRule(completed->result);
-}
-
-void AudioSnapshotPublisher::publishCompiledRule(const ScriptCompileResult& result)
-{
-    if (!result.succeeded()) {
-        return;
-    }
-
-    recentCompilation.reset();
-
-    publishScript(result.program);
-
-    if (onScriptPublished != nullptr) {
-        onScriptPublished(compiledRuleId, *result.program);
-    }
-}
-
-void AudioSnapshotPublisher::publishChangedTraversalRule()
-{
-    const int liveRuleId = traversalRuleState.activeRuleId;
-
-    const juce::String liveRuleSource = traversalRuleState.activeRuleSource();
-
-    if (liveRuleId == compiledRuleId && isTimerRunning()) {
-        return;
-    }
-
-    if (liveRuleId != compiledRuleId || liveRuleSource != compiledRuleSource) {
-        publishActiveTraversalRule();
+    if (retiredSnapshots.empty()) {
+        stopTimer();
     }
 }
 

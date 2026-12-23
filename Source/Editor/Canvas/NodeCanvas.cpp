@@ -7,7 +7,7 @@ NodeCanvas::NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, Orna
     : NodeArrowCanvas  (graphDocument),
       graphState       (graphDocument.graphState),
       drainer          (*this, bridge, graphState),
-      encapsulationView(*this, graphState, mouseTargets),
+      encapsulationView(*this, graphState, tools.mouseTargets),
       ornamentMarks    (*this, ornamentLibraries),
       gridMultiplier   (*this, graphDocument.canvasSettings, ValueTreeIdentifiers::GraphGridMultiplier, ArrowInfo::pixelsPerGridSpace)
 {
@@ -27,7 +27,7 @@ void NodeCanvas::paint(juce::Graphics& graphics)
 {
     KitUI::EditCanvas::paint(graphics);
 
-    if (activeTool == CanvasTool::Paint && valueField.renderer.image.isValid()) {
+    if (tools.active == CanvasTool::Paint && valueField.renderer.image.isValid()) {
         graphics.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality);
         graphics.drawImageTransformed(valueField.renderer.image, valueField.renderer.imageToGraph.followedBy(viewTransform));
     }
@@ -74,7 +74,7 @@ void NodeCanvas::handleAsyncUpdate()
 
     KitUI::EditCanvas::handleAsyncUpdate();
 
-    if (activeTool != CanvasTool::Paint) {
+    if (tools.active != CanvasTool::Paint) {
         return;
     }
 
@@ -124,7 +124,7 @@ void NodeCanvas::nodeCreated(KitUI::CanvasNode& canvasNode)
 
     node.bindToTree();
     node.setDisplayMode(displayMode);
-    node.setInterceptsMouseClicks(mouseTargets.nodes, mouseTargets.nodeParts);
+    node.setInterceptsMouseClicks(tools.mouseTargets.nodes, tools.mouseTargets.nodeParts);
 
     ornamentMarks.refresh(node);
 }
@@ -179,7 +179,7 @@ void NodeCanvas::nodeRemoving(KitUI::CanvasNode& node)
 void NodeCanvas::prepareArrow(KitUI::CanvasArrow& arrow)
 {
     static_cast<Arrow&>(arrow).valueEditor->bindEditor(arrow.arrowTree, ValueTreeIdentifiers::CountLimit);
-    static_cast<Arrow&>(arrow).hideLiveTrails(liveTrailsHidden);
+    static_cast<Arrow&>(arrow).hideLiveTrails(playbackOverlay.liveTrailsHidden);
 }
 
 void NodeCanvas::connectionCreated(KitUI::CanvasArrow& arrow)
@@ -228,48 +228,6 @@ void NodeCanvas::updateApplied(const AsyncUpdate& update)
     }
 }
 
-void NodeCanvas::setActiveTool(CanvasTool tool)
-{
-    CanvasToolHandler* const previousToolHandler = activeToolHandler;
-
-    activeTool        = tool;
-    activeToolHandler = toolHandlers[tool];
-    mouseTargets      = {};
-
-    if (activeToolHandler != nullptr) {
-        mouseTargets = activeToolHandler->mouseTargets;
-    }
-
-    setInterceptsClicks(mouseTargets.nodes, mouseTargets.nodeParts);
-
-    encapsulationView.clearOutlines();
-
-    if (previousToolHandler != nullptr) {
-        previousToolHandler->switchTool(*this, CanvasToolHandler::ToolSwitch::Left);
-    }
-
-    if (activeToolHandler != nullptr) {
-        activeToolHandler->switchTool(*this, CanvasToolHandler::ToolSwitch::Selected);
-    }
-
-    if (onActiveToolChanged) {
-        onActiveToolChanged(tool);
-    }
-
-    repaint();
-}
-
-void NodeCanvas::toggleTool(CanvasTool tool)
-{
-    if (activeTool == tool) {
-        setActiveTool(CanvasTool::None);
-
-        return;
-    }
-
-    setActiveTool(tool);
-}
-
 void NodeCanvas::applyViewTransform(const juce::AffineTransform& newViewTransform, float zoom)
 {
     const bool zoomChanged = !juce::exactlyEqual(zoom, valueField.viewZoom);
@@ -285,44 +243,12 @@ void NodeCanvas::applyViewTransform(const juce::AffineTransform& newViewTransfor
     valueField.reseedStroke();
 }
 
-void NodeCanvas::setPlaybackActive(bool shouldPlay)
-{
-    const bool previewing = activeTool == CanvasTool::NotePreview;
-
-    playbackActive = shouldPlay;
-
-    if (shouldPlay && !previewing) {
-        resumeAllProgress();
-    }
-    else {
-        pauseAllProgress();
-    }
-}
-
 void NodeCanvas::setDisplayMode(Node::DisplayMode mode)
 {
     displayMode = mode;
 
     for (auto& [nodeId, node] : nodeManager.all()) {
         static_cast<Node*>(node.get())->setDisplayMode(mode);
-    }
-}
-
-void NodeCanvas::setInterceptsClicks(bool shouldIntercept, bool shouldChildrenIntercept)
-{
-    for (auto& [nodeId, node] : nodeManager.all()) {
-        if (node != nullptr) {
-            node->setInterceptsMouseClicks(shouldIntercept, shouldChildrenIntercept);
-        }
-    }
-}
-
-void NodeCanvas::resetTrail(int trailId)
-{
-    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
-        if (arrow != nullptr) {
-            static_cast<Arrow*>(arrow)->resetProgress(trailId);
-        }
     }
 }
 
@@ -347,60 +273,6 @@ void NodeCanvas::fadeFlagArrows(juce::Point<float> cursor)
             flagArrow->proximityHovered = nearby;
 
             flagArrow->setHoverFade(flagArrow->sourceHovered || flagArrow->proximityHovered);
-        }
-    }
-}
-
-void NodeCanvas::clearHighlights()
-{
-    for (auto& [nodeId, node] : nodeManager.all()) {
-        if (node != nullptr) {
-            static_cast<Node*>(node.get())->setHighlightVisual(std::nullopt, false, juce::Colours::white);
-        }
-    }
-}
-
-void NodeCanvas::resetAllProgress()
-{
-    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
-        if (arrow != nullptr) {
-            static_cast<Arrow*>(arrow)->resetProgress();
-        }
-    }
-}
-
-void NodeCanvas::pauseAllProgress()
-{
-    const double nowMs = juce::Time::getMillisecondCounterHiRes();
-
-    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
-        Arrow* const trailArrow = static_cast<Arrow*>(arrow);
-
-        if (trailArrow == nullptr || trailArrow->trailsPaused) {
-            continue;
-        }
-
-        trailArrow->trailsPaused = true;
-        trailArrow->pausedAtMs   = nowMs;
-    }
-}
-
-void NodeCanvas::resumeAllProgress()
-{
-    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
-        if (arrow != nullptr) {
-            static_cast<Arrow*>(arrow)->resumeProgress();
-        }
-    }
-}
-
-void NodeCanvas::hideLiveTrails(bool hidden)
-{
-    liveTrailsHidden = hidden;
-
-    for (KitUI::CanvasArrow* const arrow : arrowManager.all()) {
-        if (arrow != nullptr) {
-            static_cast<Arrow*>(arrow)->hideLiveTrails(hidden);
         }
     }
 }

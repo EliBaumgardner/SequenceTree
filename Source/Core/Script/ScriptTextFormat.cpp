@@ -1,5 +1,4 @@
 import "Core/Script/ScriptTextFormat.h";
-
 import "Libraries/System.h";
 import std;
 

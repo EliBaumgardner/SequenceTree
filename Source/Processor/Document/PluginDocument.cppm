@@ -23,7 +23,7 @@ import :ValueTreeIdentifiers;
 
     PluginDocument::createState collects the data needed to save a patch. PluginDocument::restore
     rebuilds the document from that saved state and can also load an older patch containing only a
-    graph.
+    graph. It clears both undo histories, because their steps belong to the document it replaced.
 */
 
 export struct LegacyArrowAxis
@@ -44,6 +44,8 @@ public:
     juce::ValueTree createState(const juce::ValueTree& parameters) const;
 
     [[nodiscard]] juce::File claimUntitledPatch() const;
+
+    [[nodiscard]] bool isOpenElsewhere(const juce::File& patchFile) const;
 
     void restore(const juce::ValueTree& restoredTree);
 

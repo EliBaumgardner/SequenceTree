@@ -1,21 +1,42 @@
 module SequenceTree.Editor;
 
 TransportControls::TransportControls(juce::UndoManager& undoManager, juce::AudioProcessorValueTreeState& parameters, bool standalone)
-    : tempoField(undoManager)
+    : tempoParameter(*parameters.getParameter(SequenceTreeAudioProcessor::tempoParameterId)),
+      syncParameter (*parameters.getParameter(SequenceTreeAudioProcessor::hostSyncParameterId)),
+      tempoField    (undoManager)
 {
-    auto& tempo = *parameters.getParameter(SequenceTreeAudioProcessor::tempoParameterId);
-
     look = KitUI::ButtonPane::Look::Flat;
 
     configurePlayback(standalone);
 
-    if (!standalone) {
-        auto& sync = *parameters.getParameter(SequenceTreeAudioProcessor::hostSyncParameterId);
+    if (! standalone) {
+        syncButton = &addButton(KitUI::IconLibrary::get().link, "Sync to host playhead", [this]() {
+            const float syncValue = static_cast<float>(! syncButton->state.isSelected);
 
-        configureHostSync(sync);
+            sendToHost(syncParameter, syncValue);
+        });
     }
 
-    configureTempo(tempo);
+    configureTempo();
+
+    showParameters();
+}
+
+void TransportControls::showParameters()
+{
+    const float tempo = tempoParameter.convertFrom0to1(tempoParameter.getValue());
+
+    const bool synced = syncParameter.getValue() >= 0.5f;
+
+    if (! juce::exactlyEqual(tempo, shownTempo)) {
+        shownTempo = tempo;
+
+        tempoField.editor.boundValue.setValue(tempo);
+    }
+
+    if (syncButton != nullptr && syncButton->state.isSelected != synced) {
+        syncButton->setSelected(synced);
+    }
 }
 
 void TransportControls::configurePlayback(bool standalone)
@@ -51,26 +72,7 @@ void TransportControls::configurePlayback(bool standalone)
     });
 }
 
-void TransportControls::configureHostSync(juce::RangedAudioParameter& parameter)
-{
-    const auto& icons = KitUI::IconLibrary::get();
-
-    syncButton = &addButton(icons.link, "Sync to host playhead", [this]() {
-        const float syncValue = static_cast<float>(!syncButton->state.isSelected);
-
-        syncAttachment->setValueAsCompleteGesture(syncValue);
-    });
-
-    syncAttachment = std::make_unique<juce::ParameterAttachment>(parameter, [this](float synced) {
-        const bool followsHost = synced >= 0.5f;
-
-        syncButton->setSelected(followsHost);
-    });
-
-    syncAttachment->sendInitialUpdate();
-}
-
-void TransportControls::configureTempo(juce::RangedAudioParameter& parameter)
+void TransportControls::configureTempo()
 {
     auto tempoFormat = std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
                                                                  KitUI::ValueFormat::editableDecimalPlaces);
@@ -82,16 +84,30 @@ void TransportControls::configureTempo(juce::RangedAudioParameter& parameter)
     tempoField.editor.setFormat(std::move(tempoFormat));
     tempoField.editor.setTooltip("Tempo multiplier");
 
-    tempoAttachment = std::make_unique<juce::ParameterAttachment>(parameter,
-        [this](float tempoMultiplier) { tempoField.editor.boundValue.setValue(tempoMultiplier); });
-
     tempoField.editor.onValueChange = [this]() {
         const double typedTempo = tempoField.editor.boundValue.getValue();
 
         const float tempoValue = static_cast<float>(typedTempo);
 
-        tempoAttachment->setValueAsCompleteGesture(tempoValue);
-    };
+        if (juce::exactlyEqual(tempoValue, shownTempo)) {
+            return;
+        }
 
-    tempoAttachment->sendInitialUpdate();
+        shownTempo = tempoValue;
+
+        sendToHost(tempoParameter, tempoValue);
+    };
+}
+
+void TransportControls::sendToHost(juce::RangedAudioParameter& parameter, float value)
+{
+    const float normalisedValue = parameter.convertTo0to1(value);
+
+    if (juce::exactlyEqual(parameter.getValue(), normalisedValue)) {
+        return;
+    }
+
+    parameter.beginChangeGesture();
+    parameter.setValueNotifyingHost(normalisedValue);
+    parameter.endChangeGesture();
 }

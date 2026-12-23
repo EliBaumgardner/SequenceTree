@@ -15,14 +15,7 @@ void PlaybackEngine::prepare(double sampleRate)
     const double ratio = sampleRate / tempoInfo.currentSampleRate;
 
     for (EventManager* manager : { &eventManager, &previewEventManager }) {
-        for (auto& note : manager->scheduler.activeNotes) {
-            note.remainingSamples          *= ratio;
-            note.ornament.remainingSamples *= ratio;
-        }
-
-        for (auto& pending : manager->dispatcher.flagScheduler.pendingStarts) {
-            pending.remainingSamples *= ratio;
-        }
+        manager->scaleRemainingTimes(ratio);
     }
 
     traversalSession.replayRemainingSamples *= ratio;
@@ -32,27 +25,10 @@ void PlaybackEngine::prepare(double sampleRate)
 
 void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept [[clang::nonblocking]]
 {
-    bool resetHit = resetRequested.exchange(false);
-
-    std::uint64_t resetGeneration = resetAtGeneration.load();
+    Restart restart = takeRestart(snap);
 
     const bool previewToolActive = traversalSession.previewToolActive.load();
     const bool previewToolLeft   = previewToolWasActive && !previewToolActive;
-
-    if (snap != nullptr && resetGeneration != 0 && snap->generation >= resetGeneration && resetAtGeneration.compare_exchange_strong(resetGeneration, 0)) {
-        resetHit = true;
-    }
-
-    if (resetHit) {
-        traversalSession.checkpoint.position = 0.0;
-        traversalSession.replaySettings      = {};
-    }
-
-    if (resetHit && traversalSession.playback == TraversalSession::Playback::Replaying) {
-        tempoInfo.expectedPpq.reset();
-
-        resetHit = false;
-    }
 
     if (block.followsHost) {
         followHostTransport(block, previewToolLeft);
@@ -61,34 +37,25 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
         isPlaying.store(standalonePlayRequested.load());
     }
 
-    if (resetHit && tempoInfo.pendingRelocationSamples.has_value()) {
-        resetHit = false;
+    beginMidi(midiMessages);
+
+    if (restart == Restart::NewPatch) {
+        traversalSession.leavePatch(midiMessages);
     }
 
-    const bool livePlaying     = isPlaying.load() && !previewToolActive && tempoInfo.countInSamples < block.numSamples;
-    const bool suspended       = wasLivePlaying && !livePlaying;
-    const bool hasGraph        = snap != nullptr && snap->globalNodes != nullptr;
+    const bool livePlaying = isPlaying.load() && !previewToolActive && tempoInfo.countInSamples < block.numSamples;
+    const bool suspended   = wasLivePlaying && !livePlaying;
+    const bool hasGraph    = snap != nullptr && snap->globalNodes != nullptr;
+
     const bool replayWanted    = tempoInfo.pendingRelocationSamples.has_value() || traversalSession.playback == TraversalSession::Playback::Replaying;
-    const bool replayThisBlock = replayWanted && !resetHit && !previewToolActive;
+    const bool replayThisBlock = replayWanted && !previewToolActive;
+    const bool resetHit        = restart == Restart::Reset && !replayWanted;
 
     ScriptProgram* activeScript = nullptr;
 
     if (snap != nullptr) {
         activeScript = snap->traversalScript.get();
     }
-
-    noteBudget.sampleOffset   = 0;
-    noteBudget.blockBytes     = 0;
-    noteBudget.notesDropped   = false;
-    noteBudget.eventsDeferred = false;
-
-    for (const auto& noteOff : pendingNoteOffs) {
-        noteBudget.blockBytes += NoteBudget::bytesPerNoteEvent;
-
-        TRUSTED_NONBLOCKING(midiMessages.addEvent(noteOff, 0));
-    }
-
-    TRUSTED_NONBLOCKING(pendingNoteOffs.clear());
 
     if (resetHit) {
         traversalSession.silenceAllNotes(midiMessages);
@@ -116,26 +83,30 @@ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMe
         cleanScriptPool(*activeScript, block);
     }
 
-    if (noteBudget.notesDropped) {
-        eventManager.bridge.notesDropped.store(true);
-        eventManager.bridge.consoleNotesDropped.store(true);
-    }
+    reportLimits();
+}
 
-    if (noteBudget.eventsDeferred) {
-        eventManager.bridge.eventsDeferred.store(true);
-        eventManager.bridge.consoleEventsDeferred.store(true);
-    }
+void PlaybackEngine::processBypassed(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
+{
+    beginMidi(midiMessages);
+
+    traversalSession.suspendActiveNotes(midiMessages);
+    traversalSession.discardPreviews(midiMessages);
+
+    tempoInfo.expectedPpq.reset();
 }
 
 void PlaybackEngine::releaseNotes()
 {
-    for (EventManager* manager : { &eventManager, &previewEventManager }) {
-        for (const auto& note : manager->scheduler.activeNotes) {
-            if (note.sent && --noteBudget.holders[note.event.midiChannel][note.event.pitch] == 0) {
-                pendingNoteOffs.push_back(juce::MidiMessage::noteOff(note.event.midiChannel, note.event.pitch));
-            }
-        }
+    const std::size_t soundingNotes = eventManager.scheduler.notes.size() + previewEventManager.scheduler.notes.size();
+    const std::size_t noteOffBytes  = static_cast<std::size_t>(pendingNoteOffs.data.size()) + soundingNotes * NoteBudget::bytesPerNoteEvent;
 
+    noteBudget.sampleOffset = 0;
+
+    pendingNoteOffs.ensureSize(noteOffBytes);
+
+    for (EventManager* manager : { &eventManager, &previewEventManager }) {
+        manager->scheduler.sendNoteOffs(pendingNoteOffs);
         manager->scheduler.clear();
         manager->dispatcher.flagScheduler.clear();
     }
@@ -146,7 +117,7 @@ void PlaybackEngine::releaseNotes()
     traversalSession.checkpoint.position = 0.0;
 
     traversalSession.playback = TraversalSession::Playback::Live;
-    eventManager.bridge.delivery = CommandDelivery::Deliver;
+    eventManager.writer.delivery = CommandDelivery::Deliver;
 
     tempoInfo.expectedPpq.reset();
     tempoInfo.pendingRelocationSamples.reset();
@@ -155,6 +126,65 @@ void PlaybackEngine::releaseNotes()
     tempoInfo.hostWasPlaying    = false;
     tempoInfo.countInSamples    = 0;
     wasLivePlaying              = false;
+}
+
+PlaybackEngine::Restart PlaybackEngine::takeRestart(const Snapshot* snapshot) noexcept [[clang::nonblocking]]
+{
+    const bool resetPressed  = resetRequested.exchange(false);
+    const bool patchReplaced = snapshot != nullptr && snapshot->restoreCount != playedRestoreCount;
+
+    if (! resetPressed && ! patchReplaced) {
+        return Restart::None;
+    }
+
+    traversalSession.checkpoint.position = 0.0;
+    traversalSession.replaySettings      = {};
+
+    if (traversalSession.playback == TraversalSession::Playback::Replaying) {
+        tempoInfo.expectedPpq.reset();
+    }
+
+    if (! patchReplaced) {
+        return Restart::Reset;
+    }
+
+    playedRestoreCount = snapshot->restoreCount;
+
+    return Restart::NewPatch;
+}
+
+void PlaybackEngine::beginMidi(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
+{
+    noteBudget.sampleOffset   = 0;
+    noteBudget.blockBytes     = pendingNoteOffs.data.size();
+    noteBudget.notesDropped   = false;
+    noteBudget.eventsDeferred = false;
+
+    TRUSTED_NONBLOCKING(midiMessages.addEvents(pendingNoteOffs, 0, -1, 0));
+    TRUSTED_NONBLOCKING(pendingNoteOffs.clear());
+}
+
+void PlaybackEngine::reportLimits() noexcept [[clang::nonblocking]]
+{
+    AudioUIBridge& bridge = eventManager.writer.bridge;
+
+    if (noteBudget.notesDropped) {
+        bridge.notesDropped.store(true);
+        bridge.consoleNotesDropped.store(true);
+    }
+
+    if (noteBudget.eventsDeferred) {
+        bridge.eventsDeferred.store(true);
+        bridge.consoleEventsDeferred.store(true);
+    }
+
+    if (std::exchange(traversalSession.traversals.nodeStateRows.ranOut, false)) {
+        bridge.visitCountsLost.store(true);
+    }
+
+    if (std::exchange(traversalSession.previewTraversals.nodeStateRows.ranOut, false)) {
+        bridge.previewCountsLost.store(true);
+    }
 }
 
 void PlaybackEngine::cleanScriptPool(ScriptProgram& script, const BlockInfo& block) const noexcept [[clang::nonblocking]]
@@ -185,7 +215,7 @@ void PlaybackEngine::followHostTransport(const BlockInfo& block, bool previewToo
 {
     bool hostPlaying = false;
 
-    const bool countingIn = tempoInfo.countInSamples > 0;
+    const bool countedIn = std::exchange(tempoInfo.wholeBlockCountedIn, false);
 
     tempoInfo.countInSamples = 0;
 
@@ -194,7 +224,7 @@ void PlaybackEngine::followHostTransport(const BlockInfo& block, bool previewToo
             hostPlaying = position->getIsPlaying();
 
             const bool previewEnded = previewToolLeft && hostPlaying;
-            const bool jumpForced   = previewEnded || countingIn;
+            const bool jumpForced   = previewEnded || countedIn;
 
             if (const juce::Optional<double> hostBpm = position->getBpm(); hostBpm && std::isfinite(*hostBpm)) {
                 tempoInfo.hostBpm = *hostBpm;
@@ -222,13 +252,23 @@ void PlaybackEngine::followHostPosition(const BlockInfo& block, double hostPpq, 
 {
     const bool resumed           = hostPlaying && ! tempoInfo.hostWasPlaying;
     const bool resumeNeedsReplay = resumed && traversalSession.playback == TraversalSession::Playback::Live;
-    const bool moved             = tempoInfo.hostPositionKnown && (! tempoInfo.expectedPpq || std::abs(hostPpq - *tempoInfo.expectedPpq) > TempoInfo::relocationToleranceBeats);
-    const bool jumped            = resumeNeedsReplay || moved || jumpForced;
+
+    const double blockMinutes = block.numSamples / tempoInfo.currentSampleRate / TempoInfo::secondsPerMinute;
+
+    const double steadyPpq   = tempoInfo.expectedPpq.value_or(hostPpq);
+    const double newTempoPpq = steadyPpq + tempoInfo.expectedMinutes * (tempoInfo.hostBpm - tempoInfo.expectedBpm);
+    const double earliestPpq = juce::jmin(steadyPpq, newTempoPpq) - TempoInfo::relocationToleranceBeats;
+    const double latestPpq   = juce::jmax(steadyPpq, newTempoPpq) + TempoInfo::relocationToleranceBeats;
+
+    const bool unexpected = ! tempoInfo.expectedPpq || hostPpq < earliestPpq || hostPpq > latestPpq;
+    const bool moved      = tempoInfo.hostPositionKnown && unexpected;
+    const bool jumped     = resumeNeedsReplay || moved || jumpForced;
 
     if (block.syncedToHost && hostPpq < 0.0) {
         const double untilStart = -hostPpq * TempoInfo::secondsPerMinute * tempoInfo.currentSampleRate / tempoInfo.hostBpm;
 
-        tempoInfo.countInSamples = juce::roundToInt(juce::jmin(untilStart, static_cast<double>(block.numSamples)));
+        tempoInfo.countInSamples      = juce::roundToInt(juce::jmin(untilStart, static_cast<double>(block.numSamples)));
+        tempoInfo.wholeBlockCountedIn = tempoInfo.countInSamples == block.numSamples;
     }
 
     if (jumped && block.syncedToHost && tempoInfo.countInSamples < block.numSamples) {
@@ -239,10 +279,13 @@ void PlaybackEngine::followHostPosition(const BlockInfo& block, double hostPpq, 
     }
 
     tempoInfo.expectedPpq       = hostPpq;
+    tempoInfo.expectedMinutes   = 0.0;
+    tempoInfo.expectedBpm       = tempoInfo.hostBpm;
     tempoInfo.hostPositionKnown = true;
 
     if (hostPlaying) {
-        tempoInfo.expectedPpq = hostPpq + block.numSamples / tempoInfo.currentSampleRate * tempoInfo.hostBpm / TempoInfo::secondsPerMinute;
+        tempoInfo.expectedPpq     = hostPpq + blockMinutes * tempoInfo.hostBpm;
+        tempoInfo.expectedMinutes = blockMinutes;
     }
 }
 
@@ -250,10 +293,10 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
 {
     const DispatchContext context = blockContext(snap, midiMessages, block);
 
-    const DispatchContext previewContext { context.nodes, traversalSession.previewTraversals, context.midiMessages,
-                                           context.sampleRate, context.tempoMultiplier,
-                                           context.velocityScale, context.transpose, context.output, context.graphGeneration,
-                                           context.renderedOffline };
+    const DispatchContext previewContext { .nodes = context.nodes, .traversalMap = traversalSession.previewTraversals, .midiMessages = context.midiMessages,
+                                           .sampleRate = context.sampleRate, .tempoMultiplier = context.tempoMultiplier, .velocityScale = context.velocityScale,
+                                           .transpose = context.transpose, .output = context.output, .graphGeneration = context.graphGeneration,
+                                           .renderedOffline = context.renderedOffline };
 
     traversalSession.playPreview(previewContext, block.numSamples);
 
@@ -288,7 +331,9 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
     }
 
     if (catchingUp || traversalSession.playback == TraversalSession::Playback::Suspended || traversalSession.playback == TraversalSession::Playback::Cued) {
-        traversalSession.resumeSuspendedNotes(context);
+        eventManager.scheduler.resumeNotes(context);
+
+        traversalSession.playback = TraversalSession::Playback::Live;
     }
 
     if (request.resetHit) {
@@ -298,7 +343,7 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
     traversalSession.syncWithGraph(context);
 
     if (traversalSession.traversals.empty() && !traversalSession.startTraversalsFromFirstRoot(context)) {
-        if (!eventManager.scheduler.activeNotes.empty()) {
+        if (!eventManager.scheduler.notes.empty()) {
             traversalSession.silenceAllNotes(midiMessages);
         }
 
@@ -319,16 +364,16 @@ DispatchContext PlaybackEngine::blockContext(const Snapshot& snap, juce::MidiBuf
     }
 
     const DispatchContext context {
-        *snap.globalNodes,
-        traversalSession.traversals,
-        midiMessages,
-        tempoInfo.currentSampleRate,
-        block.tempoParameter * hostTempoScale,
-        block.velocityParameter / static_cast<double>(NodeInfo::maximumMidiVelocity),
-        block.transpose,
-        NoteOutput::Heard,
-        snap.generation,
-        block.offline
+        .nodes           = *snap.globalNodes,
+        .traversalMap    = traversalSession.traversals,
+        .midiMessages    = midiMessages,
+        .sampleRate      = tempoInfo.currentSampleRate,
+        .tempoMultiplier = block.tempoParameter * hostTempoScale,
+        .velocityScale   = block.velocityParameter / static_cast<double>(NodeInfo::maximumMidiVelocity),
+        .transpose       = block.transpose,
+        .output          = NoteOutput::Heard,
+        .graphGeneration = snap.generation,
+        .renderedOffline = block.offline
     };
 
     return context;

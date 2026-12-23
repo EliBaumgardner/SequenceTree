@@ -48,7 +48,7 @@ void HostedPlayback::play(int blockCount)
 
 const GraphSnapshot::NodeMap& rebuildAndPublish(SequenceTreeAudioProcessor& processor)
 {
-    processor.rtGraphBuilder.rebuildAllGraphs();
+    processor.rtGraphBuilder.handleUpdateNowIfNeeded();
 
     const Snapshot* snapshot = processor.snapshots.getPublished();
 

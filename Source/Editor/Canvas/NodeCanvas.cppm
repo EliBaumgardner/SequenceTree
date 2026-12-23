@@ -6,21 +6,24 @@ import SequenceTree.Processor;
 import std;
 
 import :AudioCommandDrainer;
-import :CanvasToolHandler;
+import :CanvasTools;
 import :DurationArrowView;
 import :EncapsulationView;
 import :Node;
 import :NodeArrowCanvas;
 import :OrnamentMarks;
+import :PlaybackOverlay;
 import :ValueField;
 
 /*
     NodeCanvas draws the editable graph and displays playback on the same nodes and arrows.
     NodeCanvas::rebuildFromNodeMap creates the components for the current graph. GraphDocument
     applies edits and NodeController routes mouse events to the active tool or gesture handler.
+    CanvasTools holds which tool is active.
 
-    AudioCommandDrainer updates node highlights and arrow progress on the message thread as
-    playback advances.
+    Once per display frame NodeCanvas::handleAsyncUpdate runs on the message thread. It applies
+    the document changes made since the last frame, and AudioCommandDrainer passes what the audio
+    thread reported to PlaybackOverlay, which shows highlights and arrow progress.
 */
 
 export class GraphDocument;
@@ -28,8 +31,6 @@ export class GraphDocument;
 export class NodeCanvas : public NodeArrowCanvas
 {
 public:
-
-    enum class CanvasTool : std::size_t;
 
     NodeCanvas(GraphDocument& graphDocument, AudioUIBridge& bridge, OrnamentLibraries& ornamentLibraries, KitUI::CustomLookAndFeel& lookAndFeel);
 
@@ -47,46 +48,20 @@ public:
     void connectionCreated(KitUI::CanvasArrow& arrow) override;
     void updateApplied    (const AsyncUpdate& update) override;
 
-    void setActiveTool(CanvasTool tool);
-    void toggleTool   (CanvasTool tool);
-
     void applyViewTransform(const juce::AffineTransform& newViewTransform, float zoom);
-    void setPlaybackActive (bool shouldPlay);
-
-    void setDisplayMode     (Node::DisplayMode mode);
-    void setInterceptsClicks(bool shouldIntercept, bool shouldChildrenIntercept);
-    void resetTrail         (int trailId);
-    void fadeFlagArrows     (juce::Point<float> cursor);
-    void clearHighlights    ();
-
-    void resetAllProgress ();
-    void pauseAllProgress ();
-    void resumeAllProgress ();
-    void hideLiveTrails    (bool hidden);
+    void setDisplayMode    (Node::DisplayMode mode);
+    void fadeFlagArrows    (juce::Point<float> cursor);
 
     juce::Point<int> drawnPosition(const juce::ValueTree& nodeTree) const override;
 
     std::unique_ptr<KitUI::CanvasNode> makeNode(const juce::ValueTree& nodeTree) override;
 
-    enum class CanvasTool : std::size_t { None, Paint, Span, NotePreview, Ornament };
-
     GraphState& graphState;
 
-    CanvasTool activeTool = CanvasTool::None;
-
-    static constexpr std::size_t toolCount = std::to_underlying(CanvasTool::Ornament) + 1;
-
-    EnumArray<CanvasTool, CanvasToolHandler*, toolCount> toolHandlers {};
-
-    CanvasToolHandler* activeToolHandler = nullptr;
-    CanvasToolHandler::MouseTargets mouseTargets;
-
-    bool playbackActive   = false;
-    bool liveTrailsHidden = false;
+    CanvasTools     tools           { *this };
+    PlaybackOverlay playbackOverlay { nodeManager, arrowManager, tools };
 
     Node::DisplayMode displayMode = Node::DisplayMode::Pitch;
-
-    std::function<void(CanvasTool)> onActiveToolChanged;
 
     static constexpr float flagProximityRadius = 28.0f;
 

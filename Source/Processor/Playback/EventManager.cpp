@@ -2,25 +2,27 @@ module SequenceTree.Processor;
 
 import "Core/TrustedNonblocking.h";
 
-EventManager::EventManager(AudioUIBridge& bridgeRef, NoteBudget& budget)
-    : bridge   (bridgeRef),
+EventManager::EventManager(AudioUIBridge& bridge, NoteBudget& budget)
+    : writer   (bridge),
       scheduler(budget)
 {
 }
 
+void EventManager::scaleRemainingTimes(double ratio) noexcept [[clang::nonblocking]]
+{
+    scheduler.scaleTimes(ratio);
+
+    for (FlagScheduler::PendingFlag& pending : dispatcher.flagScheduler.pendingFlags) {
+        pending.remainingSamples *= ratio;
+    }
+}
+
 void EventManager::followTempo(double tempoMultiplier) noexcept [[clang::nonblocking]]
 {
+    const double remainingScale = lastTempoMultiplier / tempoMultiplier;
+
     if (lastTempoMultiplier > 0.0 && tempoMultiplier != lastTempoMultiplier) {
-        const double remainingScale = lastTempoMultiplier / tempoMultiplier;
-
-        for (auto& note : scheduler.activeNotes) {
-            note.remainingSamples          *= remainingScale;
-            note.ornament.remainingSamples *= remainingScale;
-        }
-
-        for (auto& pending : dispatcher.flagScheduler.pendingStarts) {
-            pending.remainingSamples *= remainingScale;
-        }
+        scaleRemainingTimes(remainingScale);
     }
 
     lastTempoMultiplier = tempoMultiplier;
@@ -37,6 +39,10 @@ bool EventManager::processEvents(int numSamples, const DispatchContext& context,
 
     const std::int64_t scriptSafepointAllowance = static_cast<std::int64_t>(scriptSafepointsPerSecond * blockSeconds);
 
+    const std::int64_t& scriptSafepoints = context.traversalMap.scriptSafepoints;
+
+    const bool hasDeadline = ! context.renderedOffline;
+
     context.traversalMap.scriptSafepoints = 0;
 
     if (checkedGraphGeneration != context.graphGeneration) {
@@ -44,10 +50,6 @@ bool EventManager::processEvents(int numSamples, const DispatchContext& context,
 
         checkedGraphGeneration = context.graphGeneration;
     }
-
-    const bool hasDeadline = ! context.renderedOffline;
-
-    const std::int64_t& scriptSafepoints = context.traversalMap.scriptSafepoints;
 
     for (int eventsProcessed = 0; eventsProcessed < maxEventsPerBlock; ++eventsProcessed)
     {
@@ -67,7 +69,7 @@ bool EventManager::processEvents(int numSamples, const DispatchContext& context,
             expiringTime = juce::jmin(expiringTime, nextNote->remainingSamples);
         }
 
-        if (dispatcher.flagScheduler.startNextDue(expiringTime, context)) {
+        if (dispatcher.flagScheduler.fireNextDue(expiringTime, context)) {
             continue;
         }
 
@@ -84,49 +86,32 @@ bool EventManager::processEvents(int numSamples, const DispatchContext& context,
         finishExpiredNote(expiredNote, expiringTime, context);
     }
 
-    const auto isDueInBlock = [nextBlock](const FlagScheduler::PendingStart& pending) { return pending.active && pending.remainingSamples < nextBlock; };
-
-    const NoteScheduler::ActiveNote* const deferredNote = scheduler.nextToExpire();
-
-    const bool isHeard       = context.output == NoteOutput::Heard;
-    const bool noteDeferred  = deferredNote != nullptr && deferredNote->remainingSamples < nextBlock;
-    const bool startDeferred = std::ranges::any_of(dispatcher.flagScheduler.pendingStarts, isDueInBlock);
-
-    if (isHeard && (noteDeferred || startDeferred)) {
-        scheduler.budget.eventsDeferred = true;
+    if (context.output == NoteOutput::Heard) {
+        reportDeferredEvents(nextBlock);
     }
 
     dispatcher.flagScheduler.advance(numSamples);
 
-    for (auto& note : scheduler.activeNotes) {
-        note.remainingSamples -= numSamples;
-    }
+    scheduler.advance(numSamples);
 
     return true;
 }
 
 void EventManager::handleOrphanNotes(const DispatchContext& context)
 {
-    auto& activeNotes = scheduler.activeNotes;
-
-    for (int i = static_cast<int>(activeNotes.size()) - 1; i >= 0; --i)
+    for (int i = static_cast<int>(scheduler.notes.size()) - 1; i >= 0; --i)
     {
-        auto& activeNote = activeNotes[i];
+        const NoteScheduler::ActiveNote orphanedNote = scheduler.notes[static_cast<std::size_t>(i)];
 
-        const int orphanedRunId = activeNote.runId;
+        const int orphanedRunId = orphanedNote.runId;
 
-        const NoteScheduler::NoteRole orphanedRole = activeNote.role;
-
-        const bool orphanedConnectionTrigger = activeNote.isConnectionTrigger;
-
-        if (context.nodes.find(activeNote.nodeId) != nullptr) {
+        if (context.nodes.find(orphanedNote.nodeId) != nullptr) {
             continue;
         }
 
-        scheduler.sendNoteOff(activeNote, context.midiMessages, 0);
-        scheduler.removeNote(i);
+        scheduler.stopNote(i, context.midiMessages);
 
-        if (orphanedRole != NoteScheduler::NoteRole::Stepping || orphanedConnectionTrigger) {
+        if (orphanedNote.role != NoteScheduler::NoteRole::Stepping || orphanedNote.isConnectionTrigger) {
             continue;
         }
 
@@ -146,12 +131,9 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
             continue;
         }
 
-        traversal.primary.target = traversal.rootId;
-        traversal.state          = TraversalLogic::TraversalState::Active;
+        traversal.returnToRoot(context.nodes);
 
-        traversal.childSelector.advanceAlternative(context.nodes, traversal.primary, Walk::Primary, traversal.rootId);
-
-        bridge.highlightNode(*rootNode, BridgeCommands::HighlightKind::Show, orphanedRunId, traversal.traversal.key.typeId);
+        writer.highlightNode(*rootNode, BridgeCommands::HighlightKind::Show, orphanedRunId, traversal.traversal.key.typeId);
 
         dispatcher.pushNote(*rootNode, orphanedRunId, context, 0);
     }
@@ -167,7 +149,7 @@ void EventManager::finishExpiredNote(const NoteScheduler::ActiveNote& expiredNot
 
     if (expiredNote.role == NoteScheduler::NoteRole::ChordVoice) {
         if (NoteScheduler::isNodeAudible(expiredNote.nodeType)) {
-            bridge.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, expiredNote.runId);
+            writer.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, expiredNote.runId);
         }
 
         return;
@@ -178,4 +160,18 @@ void EventManager::finishExpiredNote(const NoteScheduler::ActiveNote& expiredNot
     }
 
     dispatcher.handleExpiredNote(expiredNote, expiryTime, context);
+}
+
+void EventManager::reportDeferredEvents(double nextBlock) noexcept [[clang::nonblocking]]
+{
+    const auto isDueInBlock = [nextBlock](const FlagScheduler::PendingFlag& pending) { return pending.active && pending.remainingSamples < nextBlock; };
+
+    const NoteScheduler::ActiveNote* const deferredNote = scheduler.nextToExpire();
+
+    const bool noteDeferred = deferredNote != nullptr && deferredNote->remainingSamples < nextBlock;
+    const bool flagDeferred = std::ranges::any_of(dispatcher.flagScheduler.pendingFlags, isDueInBlock);
+
+    if (noteDeferred || flagDeferred) {
+        scheduler.budget.eventsDeferred = true;
+    }
 }

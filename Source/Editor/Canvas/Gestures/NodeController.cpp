@@ -11,34 +11,34 @@ NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocum
       nodeCanvas             (nodeCanvas)
 {
     ornamentApplier.onDismiss = [this]() {
-        this->nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+        this->nodeCanvas.tools.select(CanvasTool::None);
     };
 
     nodeGestures.onChildCreated = [this](int parentNodeId, const juce::ValueTree& child) {
         encapsulationGestures.adoptCreatedChild(parentNodeId, child);
     };
 
-    nodeCanvas.toolHandlers[NodeCanvas::CanvasTool::Paint]       = &nodeCanvas.valueField;
-    nodeCanvas.toolHandlers[NodeCanvas::CanvasTool::Span]        = &encapsulationGestures;
-    nodeCanvas.toolHandlers[NodeCanvas::CanvasTool::NotePreview] = &notePreviewGestures;
-    nodeCanvas.toolHandlers[NodeCanvas::CanvasTool::Ornament]    = &ornamentApplier;
+    nodeCanvas.tools.handlers[CanvasTool::Paint]       = &nodeCanvas.valueField;
+    nodeCanvas.tools.handlers[CanvasTool::Span]        = &encapsulationGestures;
+    nodeCanvas.tools.handlers[CanvasTool::NotePreview] = &notePreviewGestures;
+    nodeCanvas.tools.handlers[CanvasTool::Ornament]    = &ornamentApplier;
 }
 
 NodeController::~NodeController()
 {
-    if (nodeCanvas.activeToolHandler != nullptr) {
-        nodeCanvas.activeToolHandler->switchTool(nodeCanvas, CanvasToolHandler::ToolSwitch::Left);
+    if (nodeCanvas.tools.activeHandler != nullptr) {
+        nodeCanvas.tools.activeHandler->switchTool(nodeCanvas, CanvasToolHandler::ToolSwitch::Left);
     }
 
-    nodeCanvas.toolHandlers      = {};
-    nodeCanvas.activeToolHandler = nullptr;
+    nodeCanvas.tools.handlers      = {};
+    nodeCanvas.tools.activeHandler = nullptr;
 }
 
 void NodeController::mouseDown(const juce::MouseEvent& e)
 {
     const juce::Point<float> clickPoint = e.getEventRelativeTo(&nodeCanvas).position.transformedBy(nodeCanvas.modelTransform);
 
-    CanvasToolHandler* const toolHandler = nodeCanvas.activeToolHandler;
+    CanvasToolHandler* const toolHandler = nodeCanvas.tools.activeHandler;
 
     gesture           = Gesture::Idle;
     graphGesture      = GraphGesture::None;
@@ -101,7 +101,7 @@ void NodeController::mouseDown(const juce::MouseEvent& e)
 
 void NodeController::mouseUp(const juce::MouseEvent& e)
 {
-    CanvasToolHandler* const toolHandler = nodeCanvas.activeToolHandler;
+    CanvasToolHandler* const toolHandler = nodeCanvas.tools.activeHandler;
 
     if (graphGesture == GraphGesture::BoxSelecting) {
         graphGesture = GraphGesture::None;
@@ -134,7 +134,7 @@ void NodeController::mouseUp(const juce::MouseEvent& e)
 
 void NodeController::mouseEnter(const juce::MouseEvent& e)
 {
-    if (! nodeCanvas.mouseTargets.nodes) {
+    if (! nodeCanvas.tools.mouseTargets.nodes) {
         return;
     }
 
@@ -143,7 +143,7 @@ void NodeController::mouseEnter(const juce::MouseEvent& e)
 
 void NodeController::mouseExit(const juce::MouseEvent& e)
 {
-    if (! nodeCanvas.mouseTargets.nodes) {
+    if (! nodeCanvas.tools.mouseTargets.nodes) {
         return;
     }
 
@@ -154,7 +154,7 @@ void NodeController::mouseMove(const juce::MouseEvent& e)
 {
     const juce::Point<float> cursor = e.getEventRelativeTo(&nodeCanvas).position.transformedBy(nodeCanvas.modelTransform);
 
-    if (! nodeCanvas.mouseTargets.nodes) {
+    if (! nodeCanvas.tools.mouseTargets.nodes) {
         return;
     }
 
@@ -167,7 +167,7 @@ void NodeController::mouseMove(const juce::MouseEvent& e)
 
 void NodeController::mouseDrag(const juce::MouseEvent& e)
 {
-    CanvasToolHandler* const toolHandler = nodeCanvas.activeToolHandler;
+    CanvasToolHandler* const toolHandler = nodeCanvas.tools.activeHandler;
 
     const juce::Point<float> cursor = e.getEventRelativeTo(&nodeCanvas).position.transformedBy(nodeCanvas.modelTransform);
 
@@ -200,13 +200,13 @@ bool NodeController::respondToOptionClick(const juce::MouseEvent& e)
         graphGesture = GraphGesture::ToolToggle;
 
         if (dynamic_cast<Node*>(e.eventComponent) == nullptr) {
-            nodeCanvas.toggleTool(NodeCanvas::CanvasTool::NotePreview);
+            nodeCanvas.tools.toggle(CanvasTool::NotePreview);
 
             return true;
         }
 
-        if (nodeCanvas.activeTool != NodeCanvas::CanvasTool::NotePreview) {
-            nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+        if (nodeCanvas.tools.active != CanvasTool::NotePreview) {
+            nodeCanvas.tools.select(CanvasTool::NotePreview);
         }
 
         notePreviewGestures.respondToToolMouse(e, CanvasToolHandler::MouseAction::Down);

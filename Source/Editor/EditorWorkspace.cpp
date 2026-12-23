@@ -7,14 +7,16 @@ EditorWorkspace::EditorWorkspace(SequenceTreeAudioProcessor& processor, KitUI::C
       nodeController     (nodeCanvas, graphDocument, notePreviewGestures, processor.document.ornamentLibraries, processor.document.clipboard),
       traversalMenu      (notePreviewGestures, graphDocument.graphState, processor.document.colourPresets, graphDocument.undoManager),
       nodeMenu           (nodeCanvas.nodeManager, graphDocument.graphState, processor.document.colourPresets, graphDocument.undoManager),
-      titleBar           (processor, nodeCanvas, nodeController, graphDocument, notePreviewGestures),
+      patchControls      (processor, processor.document.patch, processor.document.patchFolder),
+      standalone         (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone),
+      titleBar           (nodeCanvas, nodeController, graphDocument, notePreviewGestures, patchControls, processor.playback, processor.rtGraphBuilder, processor.valueTreeState, standalone),
       bottomBar          (nodeCanvas, graphDocument, processor.document.colourPresets, processor.document.ornamentLibraries)
 {
     titleBar.onDisplayModeChanged = [this](Node::DisplayMode mode) { bottomBar.applyDisplayMode(mode); };
     port.onTransformChanged       = [this](const juce::AffineTransform& transform, float zoom) { nodeCanvas.applyViewTransform(transform, zoom); };
 
-    nodeCanvas.onActiveToolChanged = [this](NodeCanvas::CanvasTool tool) {
-        const bool previewSelected = tool == NodeCanvas::CanvasTool::NotePreview;
+    nodeCanvas.tools.onToolChanged = [this](CanvasTool tool) {
+        const bool previewSelected = tool == CanvasTool::NotePreview;
 
         titleBar.quaverTool->setSelected(previewSelected);
 

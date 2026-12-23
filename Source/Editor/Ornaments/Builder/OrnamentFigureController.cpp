@@ -15,11 +15,15 @@ void OrnamentFigureController::mouseDown(const juce::MouseEvent& event)
 
     Node* const node = dynamic_cast<Node*>(event.eventComponent);
 
+    pressPickedHost = false;
+
     if (! figureDocument.ornament.isValid()) {
         return;
     }
 
     if (clickMode == ClickMode::PickHost) {
+        pressPickedHost = true;
+
         if (node != nullptr && ! event.mods.isRightButtonDown()) {
             undoManager.beginNewTransaction();
 
@@ -40,6 +44,17 @@ void OrnamentFigureController::mouseDown(const juce::MouseEvent& event)
     }
 
     KitUI::CanvasController::mouseDown(event);
+}
+
+void OrnamentFigureController::mouseUp(const juce::MouseEvent& event)
+{
+    if (pressPickedHost) {
+        pressPickedHost = false;
+
+        return;
+    }
+
+    KitUI::CanvasController::mouseUp(event);
 }
 
 void OrnamentFigureController::switchClickMode(ClickMode mode)

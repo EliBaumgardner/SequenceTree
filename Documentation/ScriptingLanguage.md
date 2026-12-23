@@ -51,9 +51,9 @@ Use `local` for a value you need during one call. Use `self` for a value that on
 
 SequenceTree sometimes calls `Traversal.advance` to find the interval before the next note. It tries the choice before the voice actually moves. During this trial, the function sees its own counter changes, and `children()` leaves out a child whose trigger count the trial raised to its limit. SequenceTree discards the counter changes, console output and fault reports when the trial ends.
 
-The trial makes **shallow copies** of `self` and `shared`. Assigning `self.steps += 1` changes only the copy. If `self.history` holds a table, the copy still points to that same table. Appending to `self.history` during look-ahead can record a visit twice. Update nested tables in `main`.
+The trial works on **copies** of `self` and `shared`, including every table inside them. Assigning `self.steps += 1` or appending to `self.history` changes only the copy, so a visit is recorded once, when the voice actually moves.
 
-Changes to variables defined outside `advance` can also survive a trial. The editor warns about direct assignments to those variables. Store a counter directly on `self` or `shared` when its updates should take effect only on an actual move.
+Local variables at the top level of your script are not copied, so a change that `advance` makes to them survives the trial, also inside a table they hold. The editor warns about direct assignments to those variables. Store a counter directly on `self` or `shared` when its updates should take effect only on an actual move.
 
 ## Language
 
@@ -123,7 +123,7 @@ SequenceTree runs a rule's top-level code when it compiles the rule. That code m
 | Memory pool for the whole program | 4 MiB |
 | Lines printed per call | 16 |
 
-An execution check is a point where Luau can interrupt a script, such as a loop iteration. Comparisons in `table.sort` also count. The limit measures work in the interpreter, so one line of code can use many checks.
+An execution check is a point where Luau can interrupt a script, such as a loop iteration. Comparisons in `table.sort` also count, and library functions that go through text or tables, such as `string.find` and `table.concat`, use more checks the longer their input is. One line of code can therefore use many checks. A look-ahead that a function causes, such as reading a node's `duration` in `main`, uses the checks of that call but has a memory allowance of its own.
 
 - **Compile errors** prevent the new program from going live. Check the indicated line and column. Errors while running the top level, including exceeding a limit, also prevent publication, and name the line that was running.
 - **Warnings** let the program run. The strict type checker can catch a misspelt property. Declare a counter with `function Traversal.main(self: { steps: number })` and an optional node result with `function Traversal.advance(self, numSteps): Node?`. The editor also flags duplicate conditions and unreachable code. A first-line comment such as `--!nolint DuplicateCondition` or `--!nolint UnreachableCode` suppresses that lint check.

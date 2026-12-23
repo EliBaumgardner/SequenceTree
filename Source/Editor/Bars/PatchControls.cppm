@@ -34,7 +34,8 @@ private:
     void chooseFileToOpen    ();
     void createUntitledPatch ();
 
-    bool savePatch(std::function<void()> proceed);
+    bool savePatch       (std::function<void()> proceed);
+    bool refuseSharedFile(const juce::File& chosen) const;
 
     void saveAs   (std::function<void()> proceed);
     void openPatch(const juce::File& chosen);

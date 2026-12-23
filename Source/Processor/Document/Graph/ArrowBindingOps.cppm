@@ -9,6 +9,9 @@ import std;
     in GraphState. After a node moves, ArrowBindingOps::syncPitchBindings changes the target pitch
     by the difference between the new and previous offsets. Applying only the difference prevents
     repeated moves from adding the same pitch change twice.
+
+    An interval typed on an arrow is dropped when the arrow changes length.
+    ArrowBindingOps::clearArrowDurations therefore leaves the arrows between two moved nodes alone.
 */
 
 export class GraphState;
@@ -20,7 +23,7 @@ public:
     explicit ArrowBindingOps(GraphState& graphState) : graphState(graphState) {}
 
     void syncPitchBindings  (int nodeId, juce::UndoManager* undoManager);
-    void clearArrowDurations(int nodeId, juce::UndoManager* undoManager);
+    void clearArrowDurations(int nodeId, const std::unordered_set<int>& movedIds, juce::UndoManager* undoManager);
 
     static void                setArrowInfo(juce::ValueTree arrowTree, const ArrowInfo::Settings& arrowInfo, juce::UndoManager* undoManager);
     static ArrowInfo::Settings getArrowInfo(const juce::ValueTree& arrowTree);

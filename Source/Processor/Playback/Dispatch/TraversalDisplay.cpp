@@ -2,8 +2,8 @@ module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
 
-TraversalDisplay::TraversalDisplay(AudioUIBridge& b)
-    : bridge(b)
+TraversalDisplay::TraversalDisplay(BridgeWriter& writer)
+    : writer(writer)
 {
 }
 
@@ -15,7 +15,7 @@ void TraversalDisplay::showStep(const TraversalLogic::StepResult& step, const Gr
         jassert(highlightedNode != nullptr || kind == BridgeCommands::HighlightKind::Hide);
 
         if (highlightedNode != nullptr) {
-            bridge.highlightNode(*highlightedNode, kind, runId, typeId);
+            writer.highlightNode(*highlightedNode, kind, runId, typeId);
         }
     };
 
@@ -36,39 +36,11 @@ void TraversalDisplay::showStep(const TraversalLogic::StepResult& step, const Gr
     }
 
     if (step.clearTrail) {
-        bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
+        writer.pushArrowReset(BridgeCommands::primaryTrail(runId));
     }
 
     if (step.pushCounts && step.countSourceNodeId.has_value()) {
-        const GraphSnapshot::Node* countSourceNode = nodes.find(step.countSourceNodeId);
-
-        bridge.pushCount(*step.countSourceNodeId, 0, 1);
-
-        if (countSourceNode != nullptr) {
-            for (const GraphSnapshot::Connection& connection : countSourceNode->connections) {
-                const NodeInfo::Id childId = connection.childId;
-
-                const GraphSnapshot::Node* childNode = nodes.find(childId);
-
-                if (childNode == nullptr) {
-                    continue;
-                }
-
-                int limit = childNode->countLimit;
-
-                if (limit <= 0) {
-                    continue;
-                }
-
-                int fill = step.countSourceCount % limit;
-
-                if (fill == 0) {
-                    fill = limit;
-                }
-
-                bridge.pushCount(childId, fill, limit);
-            }
-        }
+        showCounts(*step.countSourceNodeId, step.countSourceCount, nodes);
     }
 }
 
@@ -81,17 +53,17 @@ void TraversalDisplay::showModulatorStep(const Walker& shownWalker, ModulatorWal
                 hideModulator(shownWalker, runId, typeId);
             }
 
-            bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+            writer.pushArrowReset(BridgeCommands::modulatorTrail(runId));
             break;
 
         case ModulatorWalk::Change::Stopped:
             hideModulator(shownWalker, runId, typeId);
 
-            bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+            writer.pushArrowReset(BridgeCommands::modulatorTrail(runId));
             break;
 
         case ModulatorWalk::Change::Restarted:
-            bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+            writer.pushArrowReset(BridgeCommands::modulatorTrail(runId));
             break;
 
         case ModulatorWalk::Change::None:
@@ -99,37 +71,8 @@ void TraversalDisplay::showModulatorStep(const Walker& shownWalker, ModulatorWal
             break;
     }
 
-    if (!mod.isActive() || ! mod.walker.target.has_value()) {
-        return;
-    }
-
-    const GraphSnapshot::Node* const modulatorNode = nodes.find(mod.walker.target);
-
-    std::optional<NodeInfo::Id> displayedId     = mod.walker.target;
-    std::optional<NodeInfo::Id> lastDisplayedId = mod.walker.last;
-
-    if (mod.walker.alternativeTarget.has_value()) {
-        displayedId = mod.walker.alternativeTarget;
-    }
-
-    if (modulatorNode != nullptr) {
-        const GraphSnapshot::Node* displayedNode = nodes.find(displayedId);
-
-        if (displayedNode != nullptr) {
-            bridge.highlightNode(*displayedNode, BridgeCommands::HighlightKind::Show, runId, typeId);
-        }
-    }
-
-    if (mod.walker.alternativeLast.has_value()) {
-        lastDisplayedId = mod.walker.alternativeLast;
-    }
-
-    if (lastDisplayedId.has_value() && lastDisplayedId != displayedId) {
-        const GraphSnapshot::Node* lastNode = nodes.find(lastDisplayedId);
-
-        if (lastNode != nullptr) {
-            bridge.highlightNode(*lastNode, BridgeCommands::HighlightKind::Hide, runId, typeId);
-        }
+    if (mod.isActive() && mod.walker.target.has_value()) {
+        showModulatorNode(mod, nodes, runId, typeId);
     }
 }
 
@@ -145,13 +88,13 @@ void TraversalDisplay::showNoteProgress(const NoteDispatch& dispatch, const Note
 
     showPrimaryArrow(dispatch, dispatch.node, plan.alternativeNode, plan.nextTarget, plan.danglingIndex);
 
-    showModulatorArrow(dispatch, plan.modulatorNode, plan.nextModulatorTarget, plan.modulatorDanglingIndex);
+    showModulatorArrow(dispatch, plan.modulator.current, plan.modulator.next, plan.modulator.danglingIndex);
 
-    if (plan.alternativeModulatorNode != nullptr) {
-        const GraphSnapshot::Node* alternativeModulatorHost = nodes.find(plan.alternativeModulatorNode->parentId);
+    if (plan.modulator.alternative != nullptr) {
+        const GraphSnapshot::Node* alternativeModulatorHost = nodes.find(plan.modulator.alternative->parentId);
 
         if (alternativeModulatorHost != nullptr) {
-            showModulatorArrow(dispatch, plan.alternativeModulatorNode, alternativeModulatorHost, plan.modulatorDanglingIndex);
+            showModulatorArrow(dispatch, plan.modulator.alternative, alternativeModulatorHost, plan.modulator.danglingIndex);
         }
     }
 }
@@ -165,7 +108,7 @@ void TraversalDisplay::hideModulator(const Walker& walker, int runId, int typeId
     }
 
     if (displayedId.has_value()) {
-        bridge.highlightNode(*displayedId, BridgeCommands::HighlightKind::Hide, runId, typeId);
+        writer.highlightNode(*displayedId, BridgeCommands::HighlightKind::Hide, runId, typeId);
     }
 }
 
@@ -173,18 +116,73 @@ void TraversalDisplay::clearWalk(const TraversalLogic& traversal, NodeInfo::Id s
 {
     const int removedTypeId = traversal.traversal.key.typeId;
 
-    bridge.highlightNode(shownNodeId, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
+    writer.highlightNode(shownNodeId, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
 
     if (traversal.primary.alternativeTarget.has_value()) {
-        bridge.highlightNode(*traversal.primary.alternativeTarget, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
+        writer.highlightNode(*traversal.primary.alternativeTarget, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
     }
 
     if (traversal.mod.isActive()) {
         hideModulator(traversal.mod.walker, runId, removedTypeId);
     }
 
-    bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
-    bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+    writer.pushArrowReset(BridgeCommands::primaryTrail(runId));
+    writer.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+}
+
+void TraversalDisplay::showCounts(NodeInfo::Id sourceId, int sourceCount, const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
+{
+    const GraphSnapshot::Node* const sourceNode = nodes.find(sourceId);
+
+    writer.pushCount(sourceId, 0, 1);
+
+    if (sourceNode == nullptr) {
+        return;
+    }
+
+    for (const GraphSnapshot::Connection& connection : sourceNode->connections) {
+        const GraphSnapshot::Node* const childNode = nodes.find(connection.childId);
+
+        if (childNode == nullptr || childNode->countLimit <= 0) {
+            continue;
+        }
+
+        const int limit = childNode->countLimit;
+
+        int fill = sourceCount % limit;
+
+        if (fill == 0) {
+            fill = limit;
+        }
+
+        writer.pushCount(connection.childId, fill, limit);
+    }
+}
+
+void TraversalDisplay::showModulatorNode(const ModulatorWalk& mod, const GraphSnapshot::NodeMap& nodes, int runId, int typeId) noexcept [[clang::nonblocking]]
+{
+    std::optional<NodeInfo::Id> displayedId     = mod.walker.target;
+    std::optional<NodeInfo::Id> lastDisplayedId = mod.walker.last;
+
+    if (mod.walker.alternativeTarget.has_value()) {
+        displayedId = mod.walker.alternativeTarget;
+    }
+
+    if (mod.walker.alternativeLast.has_value()) {
+        lastDisplayedId = mod.walker.alternativeLast;
+    }
+
+    const GraphSnapshot::Node* const modulatorNode = nodes.find(mod.walker.target);
+    const GraphSnapshot::Node* const displayedNode = nodes.find(displayedId);
+    const GraphSnapshot::Node* const lastNode      = nodes.find(lastDisplayedId);
+
+    if (modulatorNode != nullptr && displayedNode != nullptr) {
+        writer.highlightNode(*displayedNode, BridgeCommands::HighlightKind::Show, runId, typeId);
+    }
+
+    if (lastNode != nullptr && lastDisplayedId != displayedId) {
+        writer.highlightNode(*lastNode, BridgeCommands::HighlightKind::Hide, runId, typeId);
+    }
 }
 
 void TraversalDisplay::showPrimaryArrow(const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative,
@@ -213,7 +211,7 @@ void TraversalDisplay::showPrimaryArrow(const NoteDispatch& dispatch, const Grap
         target = BridgeCommands::DanglingArrow { *danglingIndex };
     }
 
-    bridge.send(BridgeCommands::ArrowCommand { .parentNodeId = sourceId, .target = target, .durationMs = dispatch.wallClockMs,
+    writer.send(BridgeCommands::ArrowCommand { .parentNodeId = sourceId, .target = target, .durationMs = dispatch.wallClockMs,
                                                .trailId = BridgeCommands::primaryTrail(dispatch.runId), .traversalId = dispatch.typeId,
                                                .source = dispatch.source });
 }
@@ -228,7 +226,7 @@ void TraversalDisplay::showModulatorArrow(const NoteDispatch& dispatch, const Gr
     }
 
     if (nextModulatorTarget == nullptr && ! danglingIndex.has_value()) {
-        bridge.pushArrowReset(BridgeCommands::modulatorTrail(dispatch.runId));
+        writer.pushArrowReset(BridgeCommands::modulatorTrail(dispatch.runId));
 
         return;
     }
@@ -240,7 +238,7 @@ void TraversalDisplay::showModulatorArrow(const NoteDispatch& dispatch, const Gr
         target = BridgeCommands::DanglingArrow { *danglingIndex };
     }
 
-    bridge.send(BridgeCommands::ArrowCommand { .parentNodeId = modulatorNode->nodeID, .target = target, .durationMs = dispatch.wallClockMs,
+    writer.send(BridgeCommands::ArrowCommand { .parentNodeId = modulatorNode->nodeID, .target = target, .durationMs = dispatch.wallClockMs,
                                                .trailId = BridgeCommands::modulatorTrail(dispatch.runId), .traversalId = dispatch.typeId,
                                                .source = dispatch.source });
 }

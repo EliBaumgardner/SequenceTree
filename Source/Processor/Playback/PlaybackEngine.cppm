@@ -21,11 +21,19 @@ import :TraversalSession;
     When playback follows the host and the host jumps to a new position, the engine can advance
     the walks silently to reconstruct the notes due there.
 
-    Opening another patch or restoring a state stores the restored snapshot's generation in
-    PlaybackEngine::resetAtGeneration. The first block that sees that snapshot or a later one
-    resets playback as the reset button does, so the old walks and their notes stop and never run
-    inside the new graph. When the host has moved in that block, the replay to its new position
-    restarts the walks from the root instead.
+    Opening another patch or restoring a state raises Snapshot::restoreCount. The first block that
+    sees a different count ends every walk, preview, replay and note of the old patch, so playback
+    starts from the new patch's first root and nothing of the old one runs inside the new graph.
+
+    A restart comes either from a new patch or from the reset button, and PlaybackEngine::Restart
+    says which. The reset button restarts the walks that are playing, unless the same block replays
+    the way to a host position, which starts them from the root already.
+
+    PlaybackEngine::processBypassed runs in place of processBlock while the host bypasses the
+    plugin. It ends the sounding notes and leaves the walks where they are.
+
+    SequenceTreeAudioProcessor owns the PlaybackEngine. Its processing runs on the audio thread,
+    and the editor reaches it only through the atomic values and queues it declares public.
 */
 
 export class PlaybackEngine
@@ -38,7 +46,9 @@ public:
 
     void prepare     (double sampleRate);
     void processBlock(const Snapshot* snapshot, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept [[clang::nonblocking]];
-    void releaseNotes ();
+
+    void processBypassed(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
+    void releaseNotes   ();
 
     struct TempoInfo
     {
@@ -51,8 +61,12 @@ public:
 
         int countInSamples = 0;
 
-        bool hostWasPlaying    = false;
-        bool hostPositionKnown = false;
+        bool hostWasPlaying      = false;
+        bool hostPositionKnown   = false;
+        bool wholeBlockCountedIn = false;
+
+        double expectedMinutes = 0.0;
+        double expectedBpm     = 0.0;
 
         std::optional<double> expectedPpq;
         std::optional<double> pendingRelocationSamples;
@@ -81,8 +95,6 @@ public:
     std::atomic<bool> resetRequested       { false };
     std::atomic<bool> playbackStateChanged { false };
 
-    std::atomic<std::uint64_t> resetAtGeneration { 0 };
-
     bool wasLivePlaying       = false;
     bool previewToolWasActive = false;
 
@@ -93,12 +105,18 @@ public:
 
     TraversalSession traversalSession;
 
-    std::vector<juce::MidiMessage> pendingNoteOffs;
+    juce::MidiBuffer pendingNoteOffs;
 
 private:
 
     struct WalkRequest;
 
+    enum class Restart { None, Reset, NewPatch };
+
+    Restart takeRestart(const Snapshot* snapshot) noexcept [[clang::nonblocking]];
+
+    void beginMidi          (juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
+    void reportLimits       () noexcept [[clang::nonblocking]];
     void cleanScriptPool    (ScriptProgram& script, const BlockInfo& block) const noexcept [[clang::nonblocking]];
     void followHostTransport(const BlockInfo& block, bool previewToolLeft) noexcept [[clang::nonblocking]];
     void followHostPosition (const BlockInfo& block, double hostPpq, bool hostPlaying, bool jumpForced) noexcept [[clang::nonblocking]];
@@ -112,4 +130,6 @@ private:
         bool resetHit        = false;
         bool replayThisBlock = false;
     };
+
+    std::uint64_t playedRestoreCount = 0;
 };

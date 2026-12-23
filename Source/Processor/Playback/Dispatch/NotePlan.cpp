@@ -2,71 +2,36 @@ module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
 
-NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& context, TraversalLogic& traversalLogic, const ScriptNote& scriptNote) noexcept [[clang::nonblocking]]
+NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& context, TraversalPool::Instance& instance,
+                   const TraversalLogic::ModulatorStep& modulatorStep) noexcept [[clang::nonblocking]]
+    : modulator(modulatorStep)
 {
-    const GraphSnapshot::NodeMap& nodes = context.nodes;
-    const ModulatorWalk&          mod   = traversalLogic.mod;
+    TraversalLogic& traversalLogic = instance.logic;
 
-    const TraversalInfo::Key activeKey = traversalLogic.traversal.key;
+    const GraphSnapshot::NodeMap& nodes     = context.nodes;
+    const NodeStateTable&         nodeState = traversalLogic.childSelector.nodeState;
 
-    ScriptNote::Kind scriptKind = ScriptNote::Kind::Default;
+    ScriptNote scriptNote;
 
-    ArrowTiming arrowTiming;
-
-    auto danglingArrowFor = [&](const GraphSnapshot::Node& target) {
-        const int count = traversalLogic.childSelector.nodeState.get(NodeStateSlot::Count, target.nodeID) + 1;
-
-        return TraversalRule::selectDanglingArrow(target, count, activeKey);
-    };
-
-    if (scriptNote.nodeId == node.nodeID) {
-        scriptKind = scriptNote.kind;
+    if (instance.runtime.scriptNote.nodeId == node.nodeID) {
+        scriptNote = instance.runtime.scriptNote;
     }
 
-    if (scriptKind == ScriptNote::Kind::Silent) {
+    if (scriptNote.kind == ScriptNote::Kind::Silent) {
         voicing.sound = NoteScheduler::Sound::Silent;
     }
 
-    if (mod.isActive()) {
-        modulatorNode = nodes.find(mod.walker.target);
-    }
-
-    alternativeModulatorNode = nodes.find(mod.walker.alternativeTarget);
-
-    nextTarget      = traversalLogic.peekNextTarget(nodes);
-    tempoMultiplier = traversalTempoMultiplier(traversalLogic, context);
-
     jassert(context.sampleRate > 0.0);
 
-    overrideVoicing(node, traversalLogic, context, scriptNote, scriptKind);
+    alternativeNode = TraversalRule::voicedAlternative(nodes, nodeState, node.nodeID);
+    nextTarget      = traversalLogic.peekNextTarget(nodes);
+    tempoMultiplier = traversalTempoMultiplier(traversalLogic, context);
+    nodeCount       = nodeState.get(NodeStateSlot::Count, node.nodeID) + 1;
+    transpose       = traversalLogic.traversal.transpose;
 
-    nodeCount     = traversalLogic.childSelector.nodeState.get(NodeStateSlot::Count, node.nodeID) + 1;
-    danglingIndex = danglingArrowFor(node);
-    transpose     = traversalLogic.traversal.transpose;
+    overrideVoicing(node, scriptNote);
 
-    if (alternativeNode != nullptr) {
-        alternativeDanglingIndex = danglingArrowFor(*alternativeNode);
-        arrowTiming              = resolveDuration(*alternativeNode, nextTarget, traversalLogic.primary.last, nodes, alternativeDanglingIndex);
-    }
-    else {
-        arrowTiming = resolveDuration(node, nextTarget, traversalLogic.primary.last, nodes, danglingIndex);
-    }
-
-    duration = arrowTiming.duration;
-
-    if (scriptKind == ScriptNote::Kind::Played) {
-        const double scriptDuration = scriptNote.duration;
-
-        duration = juce::jlimit(1.0, NodeInfo::maximumDurationMs, scriptDuration);
-    }
-
-    if (modulatorNode != nullptr) {
-        scaleByModulator(traversalLogic, nodes);
-    }
-
-    const double soundingLength = duration * arrowTiming.durationRatio;
-
-    soundingDuration = juce::jlimit(0.0, NodeInfo::maximumDurationMs, soundingLength);
+    resolveTiming(node, nodes, traversalLogic, scriptNote);
 
     applyBaseVoicing(voicing, traversalLogic.traversal, context, transpose);
 }
@@ -130,27 +95,14 @@ void NotePlan::applyBaseVoicing(NoteScheduler::NoteVoicing& voicing, const Trave
     voicing.velocityMultiplier = scaledVelocity;
 }
 
-void NotePlan::overrideVoicing(const GraphSnapshot::Node& node, const TraversalLogic& traversalLogic, const DispatchContext& context, const ScriptNote& scriptNote,
-                               ScriptNote::Kind scriptKind)
+void NotePlan::overrideVoicing(const GraphSnapshot::Node& node, const ScriptNote& scriptNote)
 {
-    const AlternativeVoice activeVoice = traversalLogic.childSelector.nodeState.getVoice(node.nodeID);
-
-    const NodeInfo::Id* const activeAlternativeId = std::get_if<NodeInfo::Id>(&activeVoice);
-
-    if (activeAlternativeId != nullptr && !node.notes.empty()) {
-        const GraphSnapshot::Node* altNode = context.nodes.find(*activeAlternativeId);
-
-        if (altNode != nullptr) {
-            alternativeNode = altNode;
-
-            if (!altNode->notes.empty()) {
-                voicing.pitchOverride    = altNode->notes[0].pitch;
-                voicing.velocityOverride = altNode->notes[0].velocity;
-            }
-        }
+    if (alternativeNode != nullptr && ! alternativeNode->notes.empty()) {
+        voicing.pitchOverride    = alternativeNode->notes[0].pitch;
+        voicing.velocityOverride = alternativeNode->notes[0].velocity;
     }
 
-    if (scriptKind == ScriptNote::Kind::Played) {
+    if (scriptNote.kind == ScriptNote::Kind::Played) {
         int voicedPitch = GraphSnapshot::Note::fallbackValue;
 
         if (!node.notes.empty()) {
@@ -167,22 +119,59 @@ void NotePlan::overrideVoicing(const GraphSnapshot::Node& node, const TraversalL
     }
 }
 
-void NotePlan::scaleByModulator(TraversalLogic& traversalLogic, const GraphSnapshot::NodeMap& nodes)
+void NotePlan::resolveTiming(const GraphSnapshot::Node& node, const GraphSnapshot::NodeMap& nodes, const TraversalLogic& traversalLogic, const ScriptNote& scriptNote)
 {
+    const NodeStateTable& nodeState = traversalLogic.childSelector.nodeState;
+
     const TraversalInfo::Key activeKey = traversalLogic.traversal.key;
 
-    const GraphSnapshot::Node* modulatorValueNode = modulatorNode;
+    const std::optional<NodeInfo::Id> lastTargetId = traversalLogic.primary.last;
 
-    if (alternativeModulatorNode != nullptr) {
-        modulatorValueNode = alternativeModulatorNode;
+    ArrowTiming arrowTiming;
+
+    const auto danglingArrowFor = [&nodeState, activeKey](const GraphSnapshot::Node& target) {
+        const int count = nodeState.get(NodeStateSlot::Count, target.nodeID) + 1;
+
+        return TraversalRule::selectDanglingArrow(target, count, activeKey);
+    };
+
+    danglingIndex = danglingArrowFor(node);
+
+    if (alternativeNode != nullptr) {
+        alternativeDanglingIndex = danglingArrowFor(*alternativeNode);
+        arrowTiming              = resolveDuration(*alternativeNode, nextTarget, lastTargetId, nodes, alternativeDanglingIndex);
+    }
+    else {
+        arrowTiming = resolveDuration(node, nextTarget, lastTargetId, nodes, danglingIndex);
     }
 
-    const int modulatorCount = traversalLogic.childSelector.nodeState.get(NodeStateSlot::ModulatorCount, modulatorValueNode->nodeID) + 1;
+    duration = arrowTiming.duration;
 
-    modulatorDanglingIndex = TraversalRule::selectDanglingArrow(*modulatorValueNode, modulatorCount, activeKey);
-    nextModulatorTarget    = traversalLogic.decideNextModulator(nodes);
+    if (scriptNote.kind == ScriptNote::Kind::Played) {
+        duration = juce::jlimit(1.0, NodeInfo::maximumDurationMs, scriptNote.duration);
+    }
 
-    const double modulatorDuration = resolveDuration(*modulatorValueNode, nextModulatorTarget, traversalLogic.mod.walker.last, nodes, modulatorDanglingIndex).duration;
+    if (modulator.current != nullptr) {
+        scaleByModulator(traversalLogic, nodes);
+    }
+
+    const double soundingLength    = duration * arrowTiming.durationRatio;
+    const double wallClockDuration = duration / tempoMultiplier;
+    const double boundedWallClock  = juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration);
+
+    soundingDuration = juce::jlimit(0.0, NodeInfo::maximumDurationMs, soundingLength);
+    wallClockMs      = static_cast<int>(boundedWallClock);
+}
+
+void NotePlan::scaleByModulator(const TraversalLogic& traversalLogic, const GraphSnapshot::NodeMap& nodes)
+{
+    const GraphSnapshot::Node* modulatorValueNode = modulator.current;
+
+    if (modulator.alternative != nullptr) {
+        modulatorValueNode = modulator.alternative;
+    }
+
+    const double modulatorDuration = resolveDuration(*modulatorValueNode, modulator.next, traversalLogic.mod.walker.last, nodes, modulator.danglingIndex).duration;
 
     const double modulatorScale = modulatorDuration / NodeInfo::millisecondsPerSecond;
     const double scaledDuration = duration * modulatorScale;

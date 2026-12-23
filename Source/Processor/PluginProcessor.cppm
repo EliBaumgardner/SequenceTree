@@ -4,6 +4,7 @@ import "Libraries/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
+import :ActiveRulePublisher;
 import :AudioSnapshotPublisher;
 import :HostTestPort;
 import :PlaybackEngine;
@@ -19,19 +20,19 @@ import :VirtualMidiOutput;
 
     Each call to SequenceTreeAudioProcessor::processBlock covers one interval of audio. The
     processor reads the graph and traversal rule published by AudioSnapshotPublisher and asks
-    PlaybackEngine to fill the host's MIDI buffer for that interval.
+    PlaybackEngine to fill the host's MIDI buffer for that interval. ActiveRulePublisher keeps the
+    published rule in step with the rule the user made active.
 
     During playback and note previews, VirtualMidiOutput also sends the notes to applications
-    listening to SequenceTree's virtual MIDI port. When a host exports a song to a file, the host
-    can process the song faster than listeners would hear it. When the host signals this mode
-    through isNonRealtime, processBlock skips the virtual port.
+    listening to SequenceTree's virtual MIDI port, which SequenceTreeAudioProcessor::prepareToPlay
+    opens. When a host exports a song to a file, it can process the song faster than listeners
+    would hear it. The host signals this through isNonRealtime, and processBlock then skips the
+    virtual port.
 
     SequenceTreeAudioProcessor::lastSavedState gives the state as the user last saved it: the
     current state when nothing is unsaved, otherwise the open patch's file, or no data for a patch
     never saved. The standalone application stores it when the user quits without saving, so the
-    discarded edits do not come back on the next launch. lastSavedState is static and takes the
-    standalone's juce::AudioProcessor, giving nothing when that is not a SequenceTree processor,
-    because clang 21 crashes laying out this class for a member call from StandaloneApp.
+    discarded edits do not come back on the next launch.
 */
 
 export class SequenceTreeAudioProcessor  : public juce::AudioProcessor, private juce::ChangeListener
@@ -47,7 +48,7 @@ public:
 
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) noexcept [[clang::nonblocking]] override;
 
-    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) noexcept [[clang::nonblocking]] override;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool                        hasEditor   () const override;
@@ -79,23 +80,27 @@ public:
 
     struct BlockScope
     {
-        AudioSnapshotPublisher& publisher;
+        explicit BlockScope(AudioSnapshotPublisher& publisher) noexcept [[clang::nonblocking]]
+            : publisher(publisher)
+        {
+        }
 
-        const Snapshot* snapshot = publisher.beginBlock();
+        BlockScope           (const BlockScope&) = delete;
+        BlockScope& operator=(const BlockScope&) = delete;
 
         ~BlockScope() noexcept [[clang::nonblocking]]
         {
             publisher.endBlock();
         }
+
+        AudioSnapshotPublisher& publisher;
+
+        const Snapshot* const snapshot = publisher.beginBlock();
     };
 
     std::function<void()> onStateRestored;
 
     juce::String loadError;
-
-    juce::MidiBuffer hostMidiReserve;
-
-    bool hostMidiReserveOwed = false;
 
     static constexpr const char* tempoParameterId     = "tempoMultiplier";
     static constexpr const char* velocityParameterId  = "velocity";
@@ -116,15 +121,14 @@ public:
 
     PluginDocument document;
 
-    AudioSnapshotPublisher snapshots { document.traversalRuleState };
+    AudioSnapshotPublisher snapshots;
+    ActiveRulePublisher    activeRule { document.traversalRuleState, snapshots };
 
     RTGraphBuilder rtGraphBuilder { document.graphState, document.ornamentLibraries, snapshots };
 
     AudioUIBridge bridge;
 
     PlaybackEngine playback { bridge };
-
-    VirtualMidiOutput virtualMidiOutput;
 
     HostTestPort::Readings hostReadings;
 
@@ -139,12 +143,22 @@ private:
 
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
 
+    void beginHostMidi(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]];
+
     juce::ValueTree stateForOtherThreads();
 
-    bool acceptsRestoredTree(const juce::ValueTree& restoredTree);
-    bool readSavedState     (const void* data, int sizeInBytes);
+    juce::Result loadState     (const void* data, int sizeInBytes);
+    juce::Result readSavedState(const void* data, int sizeInBytes, juce::ValueTree& restoredTree);
+
+    static juce::Result checkRestoredTree(const juce::ValueTree& restoredTree);
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+    VirtualMidiOutput virtualMidiOutput;
+
+    juce::MidiBuffer hostMidiReserve;
+
+    bool hostMidiReserveOwed = false;
 
     juce::CriticalSection restoreLock;
 

@@ -16,8 +16,13 @@ import :TraversalRuleState;
     endBlock. The message thread retains any replaced snapshot that playback might still be using,
     keeping memory cleanup off the audio thread.
 
-    Edits to a rule can finish compiling after the user changes the rule again. The publisher
-    checks the result against the current rule before making the script available to playback.
+    RTGraphBuilder publishes graphs through AudioSnapshotPublisher::publishGraphs and
+    ActiveRulePublisher publishes the compiled rule through AudioSnapshotPublisher::publishScript.
+
+    While SequenceTreeAudioProcessor::applyRestoredState loads a patch, everything published after
+    AudioSnapshotPublisher::beginRestore is held back. AudioSnapshotPublisher::finishRestore then
+    publishes the new graph and the new script in one Snapshot with a higher restoreCount. A
+    Snapshot without a script makes playback use the built-in TraversalRule.
 */
 
 export struct GraphUpdate {
@@ -32,17 +37,17 @@ export struct Snapshot {
     std::shared_ptr<GraphSnapshot::NodeMap> globalNodes;
     std::shared_ptr<ScriptProgram>          traversalScript;
 
-    std::uint64_t generation = 0;
+    std::uint64_t generation   = 0;
+    std::uint64_t restoreCount = 0;
+
+    int scriptRuleId = TraversalRuleState::noActiveRuleId;
 };
 
-export class AudioSnapshotPublisher : private juce::ValueTree::Listener,
-                               private juce::Timer
+export class AudioSnapshotPublisher : private juce::Timer
 {
 public:
 
-    struct Compilation;
-
-    explicit AudioSnapshotPublisher(TraversalRuleState& traversalRuleState);
+    AudioSnapshotPublisher() = default;
     ~AudioSnapshotPublisher() override;
 
     const Snapshot* beginBlock() noexcept [[clang::nonblocking]]
@@ -57,47 +62,22 @@ public:
     }
 
     void publish      (std::shared_ptr<Snapshot> snapshot);
-    void publishScript(std::shared_ptr<ScriptProgram> script);
+    void publishScript(std::shared_ptr<ScriptProgram> script, int ruleId = TraversalRuleState::noActiveRuleId);
     void publishGraphs(std::vector<GraphUpdate> updates);
 
-    ScriptCompileResult publishActiveTraversalRule();
-
-    std::shared_ptr<Compilation> requestCompilation(int ruleId, const juce::String& source);
+    void beginRestore ();
+    void finishRestore(std::shared_ptr<ScriptProgram> script, int ruleId);
 
     std::shared_ptr<Snapshot> beginEdit() const;
 
     const Snapshot* getPublished() const { return publishedSnapshot.get(); }
 
-    using juce::Timer::isTimerRunning;
-
-    struct Compilation
-    {
-        int ruleId = TraversalRuleState::noActiveRuleId;
-
-        juce::String source;
-
-        ScriptCompileResult result;
-
-        std::atomic<bool> ready { false };
-    };
-
-    static constexpr int resultPollMs = 10;
-
-    std::function<void(int, const ScriptProgram&)> onScriptPublished;
+    bool restoring = false;
 
 private:
 
-    void valueTreeChildAdded       (juce::ValueTree& parent, juce::ValueTree& child)                 override;
-    void valueTreeChildRemoved     (juce::ValueTree& parent, juce::ValueTree& child, int childIndex) override;
-    void valueTreeChildOrderChanged(juce::ValueTree& parent, int oldIndex, int newIndex)             override;
-    void valueTreePropertyChanged  (juce::ValueTree& tree, const juce::Identifier& property)         override;
-
-    void timerCallback () override;
-
-    void publishCompiledRule(const ScriptCompileResult& result);
-
-    void publishChangedTraversalRule();
-    void collectRetiredSnapshots    ();
+    void timerCallback          () override;
+    void collectRetiredSnapshots();
 
     static std::optional<NodeInfo::Id> findStartRootId(const GraphSnapshot::NodeMap& nodes);
 
@@ -111,26 +91,15 @@ private:
         std::uint64_t retiredAtEpoch = 0;
     };
 
-    static constexpr int sourceDebounceMs = 250;
-
-    TraversalRuleState& traversalRuleState;
+    static constexpr int retiredCheckMs = 250;
 
     std::atomic<Snapshot*>     currentSnapshot { nullptr };
     std::atomic<std::uint64_t> blockEpoch { 0 };
 
     std::shared_ptr<Snapshot> publishedSnapshot;
-
-    std::unique_ptr<juce::ThreadPool> compiler;
-
-    std::weak_ptr<Compilation> recentCompilation;
-
-    std::shared_ptr<Compilation> pendingPublication;
+    std::shared_ptr<Snapshot> heldSnapshot;
 
     std::vector<RetiredSnapshot> retiredSnapshots;
 
     std::uint64_t snapshotGeneration = 0;
-
-    int compiledRuleId = TraversalRuleState::noActiveRuleId;
-
-    juce::String compiledRuleSource;
 };

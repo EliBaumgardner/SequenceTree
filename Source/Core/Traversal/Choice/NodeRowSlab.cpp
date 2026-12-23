@@ -84,6 +84,8 @@ int NodeRowSlab::claim(int owner, NodeInfo::Id nodeId, int& firstRow) noexcept [
     }
 
     if (firstFreeRow == noRow) {
+        ranOut = true;
+
         return noRow;
     }
 

@@ -4,8 +4,9 @@ import "Libraries/JuceInterface.h";
 
 /*
     OrnamentMarkView draws the symbol above a node that carries an ornament. OrnamentMarks
-    positions the symbol and supplies a missing ornament indicator when the figure is unavailable.
-    OrnamentApplier handles clicks on the mark.
+    positions the symbol. When the patch no longer has the ornament, or its figure is incomplete,
+    OrnamentMarks has the view draw a sign for a missing ornament instead. A right click on the
+    mark opens a menu through OrnamentApplier.
 */
 
 class OrnamentMarkView : public juce::Component, public juce::SettableTooltipClient

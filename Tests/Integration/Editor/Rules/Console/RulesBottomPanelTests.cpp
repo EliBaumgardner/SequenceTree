@@ -35,7 +35,9 @@ TEST_CASE("a compile fills the rules drawer's Errors pane and counts its errors 
 
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -51,7 +53,7 @@ TEST_CASE("a compile fills the rules drawer's Errors pane and counts its errors 
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     const int ruleId      = 2;
     const int panelWidth  = 600;
@@ -83,7 +85,9 @@ TEST_CASE("clicking the rules drawer's status line opens the Errors pane for a p
 
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -99,7 +103,7 @@ TEST_CASE("clicking the rules drawer's status line opens the Errors pane for a p
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     const int panelWidth  = 600;
     const int panelHeight = KitUI::BottomDrawer::barHeight;
@@ -129,7 +133,9 @@ TEST_CASE("what the playing script prints reaches the Console as one line, its t
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -145,14 +151,14 @@ TEST_CASE("what the playing script prints reaches the Console as one line, its t
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     ruleState.ensureDefaultRule();
     ruleState.setRuleSource(ruleState.activeRuleId, printingRule, nullptr);
 
-    REQUIRE(publisher.publishActiveTraversalRule().succeeded());
+    REQUIRE(activeRule.publishActiveTraversalRule().succeeded());
 
-    const std::uint64_t generation = publisher.getPublished()->traversalScript->generation;
+    const std::uint64_t generation = snapshots.getPublished()->traversalScript->generation;
 
     REQUIRE_FALSE(panel.consolePane.log.entries.empty());
 
@@ -172,7 +178,9 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -188,14 +196,14 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     ruleState.ensureDefaultRule();
     ruleState.setRuleSource(ruleState.activeRuleId, printingRule, nullptr);
 
-    REQUIRE(publisher.publishActiveTraversalRule().succeeded());
+    REQUIRE(activeRule.publishActiveTraversalRule().succeeded());
 
-    const ScriptProgram& script = *publisher.getPublished()->traversalScript;
+    const ScriptProgram& script = *snapshots.getPublished()->traversalScript;
 
     const int printLine = 3;
 
@@ -229,7 +237,7 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
 
     ruleState.setRuleSource(ruleState.activeRuleId, juce::String(printingRule) + "\n", nullptr);
 
-    REQUIRE(publisher.publishActiveTraversalRule().succeeded());
+    REQUIRE(activeRule.publishActiveTraversalRule().succeeded());
 
     CHECK(panel.errorLogPane.faults.empty());
     CHECK(panel.drawer.tabs[RulesBottomPanel::errorsTab].badgeCount == 0);
@@ -241,7 +249,9 @@ TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the s
 
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -257,7 +267,7 @@ TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the s
 
     KitUI::TerminalSession terminalSession;
 
-    std::unique_ptr<RulesBottomPanel> panel = std::make_unique<RulesBottomPanel>(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    std::unique_ptr<RulesBottomPanel> panel = std::make_unique<RulesBottomPanel>(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     const int panelWidth  = 600;
     const int panelHeight = 300;
@@ -291,7 +301,9 @@ TEST_CASE("opening the rules drawer does not report drops that happened before i
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -312,7 +324,7 @@ TEST_CASE("opening the rules drawer does not report drops that happened before i
     bridge.consoleNotesDropped.store(true);
     bridge.consoleEventsDeferred.store(true);
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     panel.drainBridge();
 
@@ -325,7 +337,9 @@ TEST_CASE("the rules drawer reports a full fault queue", "[editor][rules][bottom
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -341,7 +355,7 @@ TEST_CASE("the rules drawer reports a full fault queue", "[editor][rules][bottom
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     bool reported = false;
 
@@ -362,7 +376,9 @@ TEST_CASE("a fault from a script that has since been replaced is not shown", "[e
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -378,7 +394,7 @@ TEST_CASE("a fault from a script that has since been replaced is not shown", "[e
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     const std::uint64_t replacedGeneration = 4;
     const std::uint64_t liveGeneration     = 5;
@@ -403,7 +419,9 @@ TEST_CASE("the drawer writes the current problems and the Console's lines into a
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -419,7 +437,7 @@ TEST_CASE("the drawer writes the current problems and the Console's lines into a
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     const std::vector<ScriptDiagnostic> twoErrorsAndAWarning { { "first", 1, 1, 1 }, { "second", 2, 3, 1 }, { "unused", 3, 1, 1, ScriptDiagnostic::Severity::Warning } };
 
@@ -455,7 +473,9 @@ TEST_CASE("the Console shows prints and faults in the order the audio thread sen
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -471,16 +491,16 @@ TEST_CASE("the Console shows prints and faults in the order the audio thread sen
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     BridgeCommands::RuntimeFaultCommand fault;
 
     ruleState.ensureDefaultRule();
     ruleState.setRuleSource(ruleState.activeRuleId, printingRule, nullptr);
 
-    REQUIRE(publisher.publishActiveTraversalRule().succeeded());
+    REQUIRE(activeRule.publishActiveTraversalRule().succeeded());
 
-    const ScriptProgram& script = *publisher.getPublished()->traversalScript;
+    const ScriptProgram& script = *snapshots.getPublished()->traversalScript;
 
     fault.fault.kind             = ScriptFaultKind::StepBudgetExceeded;
     fault.fault.scriptGeneration = script.generation;
@@ -505,7 +525,9 @@ TEST_CASE("the Console notes playback starting and stopping, and notes playback 
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -521,7 +543,7 @@ TEST_CASE("the Console notes playback starting and stopping, and notes playback 
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     playing.store(true);
 
@@ -554,7 +576,9 @@ TEST_CASE("a rule that stops compiling is noted in the Console once for each cha
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -570,7 +594,7 @@ TEST_CASE("a rule that stops compiling is noted in the Console once for each cha
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     const std::vector<ScriptDiagnostic> twoErrors { { "first", 1, 1, 1 }, { "second", 2, 3, 1 } };
     const std::vector<ScriptDiagnostic> noErrors;
@@ -608,7 +632,9 @@ TEST_CASE("a line the full text ring refuses is reported as dropped, not as left
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -624,9 +650,11 @@ TEST_CASE("a line the full text ring refuses is reported as dropped, not as left
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
-    ScriptReporter reporter { bridge };
+    BridgeWriter writer { bridge };
+
+    ScriptReporter reporter { writer };
 
     const std::size_t lineBytes = 256;
     const std::size_t lineCount = ConsoleTextRing::capacity / lineBytes;
@@ -656,7 +684,9 @@ TEST_CASE("the console shows lines again after its queue and its text ring were 
 {
     TraversalRuleState ruleState;
 
-    AudioSnapshotPublisher publisher { ruleState };
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
 
     AudioUIBridge bridge;
 
@@ -672,9 +702,11 @@ TEST_CASE("the console shows lines again after its queue and its text ring were 
 
     KitUI::TerminalSession terminalSession;
 
-    RulesBottomPanel panel(ruleState, publisher, bridge, playing, workspace, terminalSession);
+    RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
-    ScriptReporter reporter { bridge };
+    BridgeWriter writer { bridge };
+
+    ScriptReporter reporter { writer };
 
     const std::size_t lineBytes = 256;
     const std::size_t lineCount = ConsoleTextRing::capacity / lineBytes;

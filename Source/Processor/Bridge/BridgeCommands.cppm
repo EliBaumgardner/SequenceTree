@@ -10,6 +10,9 @@ import std;
 
     RulesBottomPanel receives script output and faults. A ConsoleCommand identifies where to read
     the text of a printed line in ConsoleTextRing.
+
+    The audio thread writes these messages into fixed-size queues and the message thread reads
+    them, so each one is a plain value that holds no memory of its own.
 */
 
 export namespace BridgeCommands

@@ -178,7 +178,7 @@ No two directories may depend on each other, directly or through other directori
 - **Changing timing.** `ArrowInfo::Settings` defines how distance becomes time. `RTGraphConverter` applies that calculation to a connection. `NotePlan` separates step time from sounding time. `NoteScheduler` writes the resulting MIDI events. See [one playback step](Architecture.md#23-playback).
 - **Changing a rule.** `ScriptDeclarations.h` defines the names and types the checker sees. `ScriptBindings.cpp` implements them at runtime. Update both, [the language reference](ScriptingLanguage.md) and `ScriptTypeCheckTests.cpp` together when adding a property. `SequenceTreeDocs` embeds the reference in the binary. `ProjectWorkspaceSync::writeGuide` copies it into the workspace, so keep its links usable outside the repository.
 - **Changing the Luau runtime.** [CMakeLists.txt](../CMakeLists.txt) configures number parsing and formatting for Luau. `ScriptTextFormat` avoids locale locks during playback. Check `ScriptTextFormatTests.cpp` and the sanitizer target when changing those calls.
-- **Saving a patch.** `PluginDocument::createState` collects the saved trees. `StateJson` handles the file representation. `SequenceTreeAudioProcessor::acceptsRestoredTree` checks the schema before restore. Test older files as well as a round trip through the current writer.
+- **Saving a patch.** `PluginDocument::createState` collects the saved trees. `StateJson` handles the file representation. `SequenceTreeAudioProcessor::checkRestoredTree` checks the schema before restore. Test older files as well as a round trip through the current writer.
 
 ### Editor components
 

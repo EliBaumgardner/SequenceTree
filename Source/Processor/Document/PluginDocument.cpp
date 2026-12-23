@@ -67,11 +67,7 @@ juce::File PluginDocument::claimUntitledPatch() const
 
     const juce::ScopedLock lock(claimLock);
 
-    const auto taken = [this, &untitledPatch](const auto& destination) {
-        return destination.first != this && destination.second == untitledPatch;
-    };
-
-    while (untitledPatch.exists() || std::ranges::any_of(destinations, taken)) {
+    while (untitledPatch.exists() || isOpenElsewhere(untitledPatch)) {
         ++untitledNumber;
 
         const juce::String numberedName = untitledName + " (" + juce::String(untitledNumber) + ")";
@@ -81,6 +77,13 @@ juce::File PluginDocument::claimUntitledPatch() const
     destinations[this] = untitledPatch;
 
     return untitledPatch;
+}
+
+bool PluginDocument::isOpenElsewhere(const juce::File& patchFile) const
+{
+    const juce::ScopedLock lock(claimLock);
+
+    return std::ranges::any_of(destinations, [this, &patchFile](const auto& claim) { return claim.first != this && claim.second == patchFile; });
 }
 
 static void applySettingDefaults(const juce::ValueTree& canvasSettings)
@@ -262,6 +265,9 @@ void PluginDocument::restore(const juce::ValueTree& savedTree)
 
     workspaceSync.endDocumentReplace();
 
+    undoManager        .clearUndoHistory();
+    ornamentUndoManager.clearUndoHistory();
+
     if (restoredLibraries.isValid()) {
         return;
     }
@@ -306,12 +312,8 @@ void PluginDocument::restorePatchFile(const juce::ValueTree& restoredPatch)
 
     const juce::ScopedLock lock(claimLock);
 
-    const auto taken = [this, &destination](const auto& entry) {
-        return entry.first != this && entry.second == destination;
-    };
-
     if (destination.getParentDirectory() != patchFolder || !destination.hasFileExtension(StateJson::patchExtension)
-        || destination.isSymbolicLink() || patchFolder.isSymbolicLink() || std::ranges::any_of(destinations, taken)) {
+        || destination.isSymbolicLink() || patchFolder.isSymbolicLink() || isOpenElsewhere(destination)) {
         destination = claimUntitledPatch();
     }
 

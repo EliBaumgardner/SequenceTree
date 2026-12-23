@@ -7,9 +7,7 @@ import std;
 
 TEST_CASE("a snapshot retired during an audio block survives until the next collection", "[graph][publisher]")
 {
-    TraversalRuleState rules;
-
-    AudioSnapshotPublisher publisher(rules);
+    AudioSnapshotPublisher publisher;
 
     auto original = std::make_shared<Snapshot>();
 
@@ -48,6 +46,70 @@ TEST_CASE("a snapshot retired during an audio block survives until the next coll
     publisher.publish(std::make_shared<Snapshot>());
 
     CHECK(lifetime.expired());
+}
+
+TEST_CASE("no snapshot is released while a block that reads it is still running, however publishing and blocks overlap", "[graph][publisher]")
+{
+    constexpr int publishedTotal = 5000;
+
+    AudioSnapshotPublisher publisher;
+
+    std::vector<Snapshot>          stored(publishedTotal);
+    std::vector<std::atomic<bool>> released(publishedTotal);
+
+    std::atomic<bool> publishing { true };
+
+    std::latch firstBlock(1);
+
+    int blocksRead       = 0;
+    int releasedWhenRead = 0;
+
+    const auto publishStored = [&](int index) {
+        const auto markReleased = [&released, index](Snapshot*) { released[index].store(true); };
+
+        publisher.publish(std::shared_ptr<Snapshot>(&stored[index], markReleased));
+    };
+
+    publishStored(0);
+
+    std::thread audio([&]() {
+        while (publishing.load()) {
+            const Snapshot* const held = publisher.beginBlock();
+
+            std::this_thread::yield();
+
+            const auto heldIndex = std::distance(static_cast<const Snapshot*>(stored.data()), held);
+
+            if (released[heldIndex].load()) {
+                ++releasedWhenRead;
+            }
+
+            publisher.endBlock();
+
+            if (blocksRead == 0) {
+                firstBlock.count_down();
+            }
+
+            ++blocksRead;
+        }
+    });
+
+    firstBlock.wait();
+
+    for (int index = 1; index < publishedTotal; ++index) {
+        publishStored(index);
+    }
+
+    publishing.store(false);
+
+    audio.join();
+
+    CHECK(blocksRead > 0);
+    CHECK(releasedWhenRead == 0);
+
+    publisher.publish(std::make_shared<Snapshot>());
+
+    CHECK(std::ranges::all_of(released, [](const std::atomic<bool>& flag) { return flag.load(); }));
 }
 
 TEST_CASE("a chain built through the graph walks in order and loops", "[graph][traversal]")
@@ -132,7 +194,7 @@ TEST_CASE("a modulator chain built through the graph walks like a node chain", "
     std::vector<std::optional<NodeInfo::Id>> visited { logic.mod.walker.target };
 
     for (int step = 0; step < 6; ++step) {
-        logic.decideNextModulator(nodes);
+        static_cast<void>(logic.decideNextModulator(nodes));
 
         logic.mod.step();
 
@@ -178,6 +240,41 @@ TEST_CASE("the published graph starts from its first unlinked root, or its first
     graph.disconnectNodes(firstChildId, secondRootId, nullptr);
 
     CHECK(rebuildAndPublish(processor).startRootId == secondRoot);
+}
+
+TEST_CASE("loading a patch leaves no node of the old one published when a root's id now belongs to another kind of node", "[graph]")
+{
+    SequenceTreeAudioProcessor processor;
+    SequenceTreeAudioProcessor other;
+
+    juce::MemoryBlock otherState;
+
+    GraphState& graph      = processor.document.graphState;
+    GraphState& otherGraph = other.document.graphState;
+
+    createRoot(graph, 0, 0);
+
+    const int oldRoot      = createRoot(graph, 0, 400);
+    const int oldChild     = createChild(graph, oldRoot, 100, 400);
+    const int otherRoot    = createRoot(otherGraph, 0, 0);
+    const int reusedId     = createChild(otherGraph, otherRoot, 100, 0);
+    const int nodesInOther = otherGraph.nodeMap.getNumChildren();
+
+    REQUIRE(reusedId == oldRoot);
+
+    rebuildAndPublish(processor);
+
+    other.getStateInformation(otherState);
+
+    const int otherStateSize = static_cast<int>(otherState.getSize());
+
+    processor.setStateInformation(otherState.getData(), otherStateSize);
+
+    const GraphSnapshot::NodeMap& nodes = *processor.snapshots.getPublished()->globalNodes;
+
+    CHECK(nodes.find(NodeInfo::Id { oldChild }) == nullptr);
+    CHECK(static_cast<int>(nodes.sortedById.size()) == nodesInOther);
+    CHECK_FALSE(processor.rtGraphBuilder.isUpdatePending());
 }
 
 TEST_CASE("a child still reachable from a different tree keeps receiving pitch edits", "[graph]")

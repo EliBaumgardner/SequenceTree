@@ -14,13 +14,26 @@ import :CommandFifo;
     previews, processBlock passes the MIDI messages for the current
     audio block to VirtualMidiOutput::mirrorBlock.
 
+    SequenceTreeAudioProcessor::prepareToPlay opens the port through
+    VirtualMidiOutput::openPort, so a plugin that a host only scans or loads
+    without playing adds no port to the system.
+
     MIDI messages within the same audio block can occur at different
     times. VirtualMidiOutput calculates when to send each MIDI message
-    from its position within the audio block. A block that arrives late
-    is scheduled from the moment it arrives, so its first messages can
-    fall due before the last messages of the block before it; the sender
-    therefore sends messages only in the order they were produced, and a
-    message waits until every message before it has been sent.
+    from its position within the audio block. Some hosts deliver several
+    blocks at once and then pause, so while notes are sounding each block
+    is scheduled to start where the block before it ends, and note lengths
+    stay as they were written. That leaves the port behind the host after
+    such a burst, so while notes are sounding, each block that does not
+    arrive early starts up to catchUpShare of its length sooner until the
+    port has caught up. With nothing sounding, only a block that arrives
+    early is scheduled after the block before it, and any other block is
+    scheduled from the moment it arrives. So is a block whose predecessor
+    ends in the past or more than maximumLeadMs ahead. The first messages
+    of a block can then fall due before the last messages of the block
+    before it, so the sender sends messages only in the order they were
+    produced, and a message waits until every message before it has been
+    sent.
 
     VirtualMidiOutput runs a dedicated sender thread that sends each
     MIDI message at its scheduled time through SequenceTree's virtual
@@ -40,6 +53,7 @@ public:
     VirtualMidiOutput();
     ~VirtualMidiOutput() override;
 
+    void openPort   ();
     void mirrorBlock(const juce::MidiBuffer& midiMessages, const int sampleCount, const double sampleRate) noexcept [[clang::nonblocking]];
 
     juce::String portName;
@@ -76,8 +90,10 @@ private:
     static constexpr int drainIntervalMs = 1;
     static constexpr int noStopTimeout   = -1;
 
-    static constexpr double maximumLeadMs     = 100.0;
+    static constexpr double maximumLeadMs     = 1000.0;
     static constexpr double idleBeforeSleepMs = 1000.0;
+
+    static constexpr double catchUpShare = 0.1;
 
     std::unique_ptr<juce::MidiOutput> port;
 
@@ -86,6 +102,10 @@ private:
     std::array<TimedMessage, capacity> waitingMessages {};
 
     PreviousBlock previousBlock;
+
+    int heldNotes = 0;
+
+    double lastQueuedMs = 0.0;
 
     std::size_t waitingCount = 0;
 

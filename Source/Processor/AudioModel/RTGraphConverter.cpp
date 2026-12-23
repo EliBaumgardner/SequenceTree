@@ -263,7 +263,7 @@ void RTGraphConverter::fillPlaybackSettings(const NodeProperties& properties, Gr
     rtNode.switchCountLimit  = properties.switchCountLimit;
     rtNode.subLoopCountLimit = properties.subLoopCountLimit;
     rtNode.repeatValue       = properties.repeatValue;
-    rtNode.probability       = properties.probability;
+    rtNode.probability       = std::clamp<int>(properties.probability, NodeInfo::minimumProbability, NodeInfo::maximumProbability);
 
     if (rtNode.nodeType == NodeInfo::Kind::Root) {
         rtNode.subLoopCountLimit = loopLimit;
@@ -275,7 +275,7 @@ void RTGraphConverter::fillPlaybackSettings(const NodeProperties& properties, Gr
     }
 
     if (NodeInfo::kindTraits[rtNode.nodeType].isModulator) {
-        rtNode.modulatorPitchOffset = properties.modAmount;
+        rtNode.modulatorPitchOffset = std::clamp<int>(properties.modAmount, NodeInfo::minimumModulatorOffset, NodeInfo::maximumModulatorOffset);
     }
 }
 

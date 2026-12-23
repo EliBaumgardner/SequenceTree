@@ -33,6 +33,21 @@ void StateCopy::handleAsyncUpdate()
     refreshed.signal();
 }
 
+juce::ValueTree StateCopy::copyForOtherThread()
+{
+    if (changes.load() != copiedChanges.load()) {
+        refreshed.reset();
+
+        triggerAsyncUpdate();
+
+        refreshed.wait(refreshWaitMs);
+    }
+
+    const juce::ScopedLock scopedLock(lock);
+
+    return latest.createCopy();
+}
+
 void StateCopy::timerCallback()
 {
     const std::uint64_t changesNow = changes.load();

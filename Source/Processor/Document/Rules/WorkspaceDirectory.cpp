@@ -13,8 +13,6 @@ WorkspaceDirectory::~WorkspaceDirectory()
         return;
     }
 
-    removeTemporary(directory);
-
     updateClaim({});
 
     if (workspaceLock != nullptr) {
@@ -49,11 +47,9 @@ void WorkspaceDirectory::acquire(const juce::ValueTree& patch)
     updateClaim(chosen);
 }
 
-void WorkspaceDirectory::removeTemporary(const juce::File& previous) const
+bool WorkspaceDirectory::isTemporary(const juce::File& folder) const
 {
-    if (previous.isAChildOf(workspaces) && !previous.isSymbolicLink()) {
-        previous.deleteRecursively();
-    }
+    return folder.isAChildOf(workspaces) && ! folder.isSymbolicLink();
 }
 
 juce::File WorkspaceDirectory::preferredPath(const juce::ValueTree& patch) const
@@ -88,6 +84,35 @@ juce::File WorkspaceDirectory::preferredPath(const juce::ValueTree& patch) const
     }
 
     return besidePatch;
+}
+
+void WorkspaceDirectory::moveRemaining(const juce::File& from, const juce::File& to)
+{
+    for (const juce::File& child : from.findChildFiles(juce::File::findFilesAndDirectories, false, "*", juce::File::FollowSymlinks::no)) {
+        const juce::File target = to.getChildFile(child.getFileName());
+
+        const bool bothFolders = child.isDirectory() && target.isDirectory() && ! child.isSymbolicLink() && ! target.isSymbolicLink();
+
+        if (bothFolders) {
+            moveRemaining(child, target);
+        }
+        else if (! target.exists() && ! target.isSymbolicLink()) {
+            child.moveFileTo(target);
+        }
+    }
+}
+
+void WorkspaceDirectory::removeEmptyFolders(const juce::File& folder)
+{
+    folder.getChildFile(finderFileName).deleteFile();
+
+    for (const juce::File& child : folder.findChildFiles(juce::File::findDirectories, false, "*", juce::File::FollowSymlinks::no)) {
+        if (! child.isSymbolicLink()) {
+            removeEmptyFolders(child);
+        }
+    }
+
+    folder.deleteFile();
 }
 
 void WorkspaceDirectory::updateClaim(const juce::File& chosen)

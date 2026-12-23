@@ -5,27 +5,38 @@ import std;
 
 import :TraversalRuleState;
 import :WorkspaceDirectory;
+import :WorkspaceFiles;
+import :WorkspaceManifest;
+import :WorkspacePaths;
 
 /*
     ProjectWorkspaceSync lets the user edit a patch's traversal rules as .luau files. When the
     rules window first opens a terminal, ProjectWorkspaceSync::open creates a working folder for
-    the patch. WorkspaceDirectory selects and claims that folder for this instance.
+    the patch. WorkspaceDirectory selects and claims that folder for this instance, WorkspaceFiles
+    reads and writes the files in it, WorkspaceManifest keeps the record of what was written, and
+    WorkspacePaths matches file and folder names with the patch's rules. ProjectWorkspaceSync
+    decides when each of them runs and turns what they find into document edits.
 
     ProjectWorkspaceSync::writeRules copies changes from TraversalRuleState to disk.
     ProjectWorkspaceSync::readRules applies external edits to the document as undoable changes. If
     the entire rules folder disappears, the synchronizer recreates the files from the patch so the
     rules survive.
 
-    On a disk that ignores letter case, a rule renamed by case alone keeps its file under the old
-    spelling: ProjectWorkspaceSync::isSameFile matches the two paths by file identity, so the file
-    is neither deleted nor read back as a new rule.
-
     ProjectWorkspaceSync::relocate reads the folder before moving it, so an edit saved just
-    before the patch is saved elsewhere moves with it. Opening another patch or restoring a state
-    replaces the rules instead: PluginDocument::restore brackets that with
-    ProjectWorkspaceSync::beginDocumentReplace and ProjectWorkspaceSync::endDocumentReplace, and
-    the workspace then moves to the new patch's folder without reading the old one, so the old
-    workspace's files never reach the new patch.
+    before the patch is saved elsewhere moves with it, and so do files SequenceTree did not write.
+    Opening another patch or restoring a state replaces the rules instead: PluginDocument::restore
+    brackets that with ProjectWorkspaceSync::beginDocumentReplace, which reads the last edits into
+    the patch being replaced, and ProjectWorkspaceSync::endDocumentReplace, which writes the new
+    patch's rules. The old workspace's files therefore never reach the new patch.
+
+    A temporary folder that is no longer needed loses only what the synchronizer wrote. It stays
+    when it still holds a file of the user's own or an edit that was never read.
+
+    The timer and SequenceTreeAudioProcessor::getStateInformation call readRules with
+    ReadTiming::WhenSettled. It then leaves the folder alone while a mouse button is down, because
+    reading an edit starts an undo step and would split the drag in two. It also applies nothing
+    until every rule file has been unchanged for writeDelayMs, because another program may still
+    be writing one. The timer reads the edit later, and a state saved before that does not hold it.
 
     A rule file that cannot be written is tried again every failedWriteRetryMs, and the folder is
     still read in the meantime, so one unwritable file never stops external edits coming in.
@@ -34,12 +45,17 @@ import :WorkspaceDirectory;
     manifest records a hash of each text it wrote, so a file edited or added while the patch was
     closed is read in when the workspace opens, and an edit saved while the same rule changes in
     SequenceTree is kept on disk and read in as a step the user can undo.
+
+    PluginDocument owns the ProjectWorkspaceSync, whose timer and file work run on the message
+    thread.
 */
 
 export class ProjectWorkspaceSync : private juce::ValueTree::Listener,
                              private juce::Timer
 {
 public:
+
+    enum class ReadTiming;
 
     ProjectWorkspaceSync(TraversalRuleState& ruleState, juce::UndoManager& undo, juce::ValueTree patchTree, juce::File userFolder);
     ~ProjectWorkspaceSync() override;
@@ -49,35 +65,23 @@ public:
     void beginDocumentReplace();
     void endDocumentReplace  ();
     void writeRules          ();
-    void readRules           ();
+    void readRules           (ReadTiming timing = ReadTiming::AtOnce);
     void writeReports        (const juce::var& diagnostics, const juce::StringArray& consoleLines);
 
     juce::String relativePathOf(int ruleId) const;
 
     std::vector<std::pair<std::string, std::string>> environment() const;
 
-    struct WrittenRule
+    enum class OtherFiles
     {
-        int ruleId = -1;
-
-        juce::String source;
+        Stay,
+        Follow
     };
 
-    enum class FileWrite
+    enum class ReadTiming
     {
-        written,
-        keptEdit,
-        failed
-    };
-
-    struct FoundRule
-    {
-        juce::String path;
-        juce::String source;
-
-        juce::Time modified;
-
-        juce::int64 size = 0;
+        AtOnce,
+        WhenSettled
     };
 
     static constexpr juce::uint32 writeDelayMs       = 300;
@@ -85,15 +89,7 @@ public:
     static constexpr juce::uint32 failedWriteRetryMs = 5000;
 
     static constexpr int tickMs       = 100;
-    static constexpr int rootFolderId = 0;
-
-    static constexpr const char* rulesFolderName   = "rules";
-    static constexpr const char* reportsFolderName = ".sequencetree";
-    static constexpr const char* ruleExtension     = ".luau";
-    static constexpr const char* manifestName      = "manifest.json";
-    static constexpr const char* guideName         = "CLAUDE.md";
-    static constexpr const char* diagnosticsName   = "diagnostics.json";
-    static constexpr const char* consoleName       = "console.log";
+    static constexpr int rootFolderId = WorkspacePaths::rootFolderId;
 
     std::function<void(const juce::String&)> onExternalChange;
     std::function<void()>                    onDirectoryChanged;
@@ -111,41 +107,19 @@ private:
 
     void timerCallback() override;
 
-    void moveToPreferredFolder(const juce::File& previousDirectory);
+    void moveToPreferredFolder(OtherFiles otherFiles);
 
-    bool project      ();
-    bool writeManifest() const;
-    bool writeGuide   () const;
+    void compareFoundRules(const std::vector<WorkspaceFiles::FoundRule>& foundRules, WrittenRules& lostRules, std::vector<WorkspaceFiles::FoundRule>& newRules);
+    void matchNewRules    (const std::vector<WorkspaceFiles::FoundRule>& newRules, WrittenRules& lostRules);
 
-    bool isRuleFile(const juce::File& file) const;
+    void applyEdit      (const WorkspaceFiles::FoundRule& found, const WrittenRule& written);
+    void addFoundRule   (const WorkspaceFiles::FoundRule& found);
+    void renameFoundRule(const WorkspaceFiles::FoundRule& found, const juce::String& lostPath, int ruleId);
+    void removeLostRule (const juce::String& path, int ruleId);
 
-    void applyEdit        (const FoundRule& found, const WrittenRule& written);
-    void compareFoundRules(const std::vector<FoundRule>& foundRules, std::map<juce::String, WrittenRule>& lostRules, std::vector<FoundRule>& newRules);
-    void addFoundRule     (const FoundRule& found);
-    void renameFoundRule  (const FoundRule& found, const juce::String& lostPath, int ruleId);
-
-    void matchNewRules    (const std::vector<FoundRule>& newRules, std::map<juce::String, WrittenRule>& lostRules);
-    void removeLostRule   (const juce::String& path, int ruleId);
-
-    bool writeRuleFiles        (const std::map<juce::String, WrittenRule>& projected, std::map<juce::String, WrittenRule>& recorded) const;
-    bool removeUnprojectedFiles(const std::map<juce::String, WrittenRule>& projected, std::map<juce::String, WrittenRule>& recorded) const;
-
-    FileWrite writeRuleFile(const juce::String& path, const juce::String& source, const juce::String& baseline) const;
-
-    std::map<juce::String, WrittenRule> projectRules  () const;
-    std::map<juce::String, WrittenRule> recordedWrites() const;
-
-    std::vector<FoundRule> findRules();
-
-    bool isSameFile(const juce::String& path, const juce::File& file) const;
-
-    juce::String writtenPathOf(const juce::File& file) const;
-
-    int folderForPath(const juce::String& path);
+    bool project();
 
     juce::String ruleName(int ruleId) const;
-
-    static juce::String diskNameOf(const juce::String& name);
 
     TraversalRuleState& traversalRuleState;
     juce::UndoManager&  undoManager;
@@ -153,9 +127,11 @@ private:
     juce::ValueTree patch;
 
     WorkspaceDirectory workspace;
+    WorkspacePaths     paths;
+    WorkspaceFiles     files;
+    WorkspaceManifest  manifest;
 
-    std::map<juce::String, WrittenRule> writtenRules;
-    std::map<juce::String, FoundRule>   readCache;
+    WrittenRules writtenRules;
 
     juce::uint32 lastChangeMs = 0;
     juce::uint32 lastReadMs   = 0;

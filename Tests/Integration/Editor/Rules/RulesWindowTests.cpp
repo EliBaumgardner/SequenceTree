@@ -15,7 +15,7 @@ TEST_CASE("the rules window shows a rule's source when it is changed from outsid
 
     TraversalRuleState& ruleState = processor->document.traversalRuleState;
 
-    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, terminalSession);
+    TraversalRulesWindow window(lookAndFeel, processor->document, processor->activeRule, processor->bridge, processor->playback.isPlaying, terminalSession);
 
     const juce::String changedSource = "class Walk { main() { advance(); } }";
 
@@ -48,7 +48,7 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
 
     TraversalRuleState& ruleState = processor->document.traversalRuleState;
 
-    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, terminalSession);
+    TraversalRulesWindow window(lookAndFeel, processor->document, processor->activeRule, processor->bridge, processor->playback.isPlaying, terminalSession);
 
     const juce::String brokenSource = "local Walk = {}\nfunction Walk.main(self)\n    local pitch = = 3\nend\nreturn Walk\n";
 
@@ -118,7 +118,7 @@ TEST_CASE("the rules window reports a rule that fails when it first runs instead
 
     TraversalRuleState& ruleState = processor->document.traversalRuleState;
 
-    TraversalRulesWindow window(lookAndFeel, processor->document, processor->snapshots, processor->bridge, processor->playback.isPlaying, terminalSession);
+    TraversalRulesWindow window(lookAndFeel, processor->document, processor->activeRule, processor->bridge, processor->playback.isPlaying, terminalSession);
 
     const juce::String tablelessSource = "local Walk = {}\nfunction Walk.main(self)\nend\n";
 

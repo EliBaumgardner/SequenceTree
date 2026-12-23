@@ -36,7 +36,7 @@ TEST_CASE("leaving a patch with unsaved changes asks first, and closing the dial
 
     processor->document.unsavedChanges.setHasChanges(true);
 
-    treeEditor->workspace.titleBar.patchControls.leavePatch([&leaveCount]() { ++leaveCount; });
+    treeEditor->workspace.patchControls.leavePatch([&leaveCount]() { ++leaveCount; });
 
     CHECK(leaveCount == 0);
 

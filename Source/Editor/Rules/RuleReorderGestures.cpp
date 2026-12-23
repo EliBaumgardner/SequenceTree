@@ -6,33 +6,41 @@ RuleReorderGestures::RuleReorderGestures(TraversalRuleState& traversalRuleState,
 {
 }
 
+void RuleReorderGestures::press(int itemIndex)
+{
+    current = {};
+
+    current.pressedItem = itemIndex;
+}
+
 void RuleReorderGestures::updateDrop(std::span<const RuleTreeItem> items, int targetIndex, float fraction)
 {
-    const RuleTreeItem& dragged = items[static_cast<std::size_t>(pressedItem)];
+    const RuleTreeItem& dragged = items[static_cast<std::size_t>(current.pressedItem)];
 
     int targetParent = 0;
 
-    dropItem      = targetIndex;
-    dropPlacement = DropPlacement::End;
+    current.active    = true;
+    current.dropItem  = targetIndex;
+    current.placement = DropPlacement::End;
 
     if (targetIndex >= 0) {
         const RuleTreeItem& target = items[static_cast<std::size_t>(targetIndex)];
 
-        targetParent  = target.parentId;
-        dropPlacement = DropPlacement::After;
+        targetParent      = target.parentId;
+        current.placement = DropPlacement::After;
 
         if (fraction < halfway) {
-            dropPlacement = DropPlacement::Before;
+            current.placement = DropPlacement::Before;
         }
 
         if (target.kind == RuleItemKind::Folder && fraction >= insideEdge && (target.expanded || fraction <= 1.0f - insideEdge)) {
-            targetParent  = target.id;
-            dropPlacement = DropPlacement::Inside;
+            targetParent      = target.id;
+            current.placement = DropPlacement::Inside;
         }
     }
 
-    if (targetIndex == pressedItem || (dragged.kind == RuleItemKind::Folder && traversalRuleState.isInsideFolder(targetParent, dragged.id))) {
-        dropPlacement = DropPlacement::None;
+    if (targetIndex == current.pressedItem || (dragged.kind == RuleItemKind::Folder && traversalRuleState.isInsideFolder(targetParent, dragged.id))) {
+        current.placement = DropPlacement::None;
     }
 }
 
@@ -40,40 +48,30 @@ void RuleReorderGestures::moveDraggedItem(std::span<const RuleTreeItem> items)
 {
     RuleTreeItem dragged;
 
+    const Drag finished = std::exchange(current, {});
+
+    const DropPlacement dropPlacement = finished.placement;
+
     const int itemCount = static_cast<int>(items.size());
-    int       parentId  = 0;
+    const int dropItem  = finished.dropItem;
+
+    int parentId = 0;
 
     std::optional<int> beforeId;
 
-    if (dropPlacement == DropPlacement::None || pressedItem < 0 || pressedItem >= itemCount) {
+    if (dropPlacement == DropPlacement::None || finished.pressedItem < 0 || finished.pressedItem >= itemCount) {
         return;
     }
 
-    dragged = items[static_cast<std::size_t>(pressedItem)];
+    dragged = items[static_cast<std::size_t>(finished.pressedItem)];
 
     if (dropPlacement == DropPlacement::Inside) {
         parentId = items[static_cast<std::size_t>(dropItem)].id;
     }
 
     if (dropPlacement == DropPlacement::Before || dropPlacement == DropPlacement::After) {
-        const RuleTreeItem& target = items[static_cast<std::size_t>(dropItem)];
-
-        parentId = target.parentId;
-
-        if (target.kind == dragged.kind && dropPlacement == DropPlacement::Before) {
-            beforeId = target.id;
-        }
-        else if (target.kind == dragged.kind) {
-            beforeId = nextSiblingId(items, dropItem);
-        }
-
-        for (int i = 0; target.kind != dragged.kind && dragged.kind == RuleItemKind::Rule && i < itemCount && ! beforeId.has_value(); ++i) {
-            const RuleTreeItem& candidate = items[static_cast<std::size_t>(i)];
-
-            if (candidate.kind == RuleItemKind::Rule && candidate.parentId == parentId && candidate.id != dragged.id) {
-                beforeId = candidate.id;
-            }
-        }
+        parentId = items[static_cast<std::size_t>(dropItem)].parentId;
+        beforeId = followingItemId(items, dragged, finished);
     }
 
     undoManager.beginNewTransaction();
@@ -86,12 +84,29 @@ void RuleReorderGestures::moveDraggedItem(std::span<const RuleTreeItem> items)
     }
 }
 
-void RuleReorderGestures::reset()
+std::optional<int> RuleReorderGestures::followingItemId(std::span<const RuleTreeItem> items, const RuleTreeItem& dragged, const Drag& finished) const
 {
-    dropPlacement = DropPlacement::None;
-    pressedItem   = -1;
-    dropItem      = -1;
-    dragging      = false;
+    const RuleTreeItem& target = items[static_cast<std::size_t>(finished.dropItem)];
+
+    if (target.kind == dragged.kind && finished.placement == DropPlacement::Before) {
+        return target.id;
+    }
+
+    if (target.kind == dragged.kind) {
+        return nextSiblingId(items, finished.dropItem);
+    }
+
+    if (dragged.kind != RuleItemKind::Rule) {
+        return std::nullopt;
+    }
+
+    for (const RuleTreeItem& candidate : items) {
+        if (candidate.kind == RuleItemKind::Rule && candidate.parentId == target.parentId && candidate.id != dragged.id) {
+            return candidate.id;
+        }
+    }
+
+    return std::nullopt;
 }
 
 std::optional<int> RuleReorderGestures::nextSiblingId(std::span<const RuleTreeItem> items, int itemIndex) const

@@ -5,16 +5,23 @@ import SequenceTree.Core;
 import std;
 
 import :DispatchContext;
-import :NoteScheduler;
+import :NoteDispatch;
 
 /*
-    FlagScheduler acts on traversal flags, graph nodes that start or remove another traversal.
-    When the visit count triggers a start, the connecting arrow determines the delay. EventManager
-    calls FlagScheduler::startNextDue when the delay expires, even if playback has moved into a
-    later audio block.
+    FlagScheduler acts on traversal flags, graph nodes that start or stop the traversal they name.
+    A flag fires on every visit to its host that is a multiple of its count limit, as often as its
+    probability says. The arrow that leads to the flag sets the delay. EventManager calls
+    FlagScheduler::fireNextDue when the delay expires, even if playback has moved into a later
+    audio block.
 
-    If the queue of delayed starts is full, FlagScheduler starts the traversal immediately and
-    reports the timing change through AudioUIBridge.
+    A start flag begins its traversal at the node it is connected to, unless that traversal is
+    already walking there. A stop flag marks every walk of the traversal it names, wherever that
+    walk is, and TraversalDispatcher ends a marked walk when its current note ends.
+
+    If every place for a delayed flag is taken, FlagScheduler fires the flag at once and reports
+    the timing change through AudioUIBridge.
+
+    TraversalDispatcher owns the FlagScheduler, which runs on the audio thread.
 */
 
 export class AudioUIBridge;
@@ -24,7 +31,7 @@ export class FlagScheduler
 {
 public:
 
-    struct PendingStart
+    struct PendingFlag
     {
         NodeInfo::Id flagNodeId {};
 
@@ -37,24 +44,23 @@ public:
 
     FlagScheduler(TraversalDispatcher& owner, AudioUIBridge& bridgeRef);
 
-    void dispatchFlags(const GraphSnapshot::Node& node, const TraversalInfo::Key& hostKey, int parentCount, const NoteScheduler::NoteTiming& timing,
-                       const DispatchContext& context) noexcept [[clang::nonblocking]];
+    void dispatchFlags(const NoteDispatch& dispatch, int parentCount, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
     void advance(int numSamples) noexcept [[clang::nonblocking]];
     void clear () noexcept [[clang::nonblocking]];
 
-    bool startNextDue(double before, const DispatchContext& context) noexcept [[clang::nonblocking]];
+    bool fireNextDue(double before, const DispatchContext& context) noexcept [[clang::nonblocking]];
 
-    static constexpr int maxPendingStarts = 64;
+    static constexpr int maxPendingFlags = 64;
 
-    std::array<PendingStart, maxPendingStarts> pendingStarts {};
+    std::array<PendingFlag, maxPendingFlags> pendingFlags {};
 
 private:
 
-    void queueRemoval(const GraphSnapshot::Node& flagNode, int hostRunId, const TraversalInfo::Key& hostKey, TraversalPool& traversalMap);
-    void queueStart  (const GraphSnapshot::Node& flagNode, const PendingStart& start, double sample, const DispatchContext& context);
+    void queueFlag(const PendingFlag& flag, double hostSample, const DispatchContext& context) noexcept [[clang::nonblocking]];
+    void fireFlag (const PendingFlag& flag, const DispatchContext& context)                    noexcept [[clang::nonblocking]];
 
-    void startFlagTraversal(const GraphSnapshot::Node& flagNode, const TraversalInfo::Key& hostKey, double sample, const DispatchContext& context);
+    static void stopRuns(const TraversalInfo::Key& key, TraversalPool& runs) noexcept [[clang::nonblocking]];
 
     TraversalDispatcher& dispatcher;
     AudioUIBridge&       bridge;

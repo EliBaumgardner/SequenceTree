@@ -1,54 +1,35 @@
 module SequenceTree.Core;
 
-const GraphSnapshot::Node* RuleContext::eligibleChild(NodeInfo::Id childId) const noexcept [[clang::nonblocking]]
+const GraphSnapshot::Node* RuleContext::eligibleChild(const GraphSnapshot::Connection& connection) const noexcept [[clang::nonblocking]]
 {
-    const GraphSnapshot::Connection* const connection = parent.findConnection(childId);
+    const std::vector<TraversalInfo::Key>& disabled = connection.disabledTraversals;
 
-    const bool isTreeJumpChild = connection != nullptr && connection->isTreeJump;
+    const bool isChordArrow = connection.duration == 0;
 
-    if (isTreeJumpChild && !allowTreeJumpChildren) {
+    bool isRightArrow = true;
+
+    switch (arrowUse) {
+        case ArrowUse::Step:      isRightArrow = ! connection.isTreeJump && ! connection.isCrossRoot && ! isChordArrow; break;
+        case ArrowUse::TreeJump:  isRightArrow = connection.isTreeJump && ! connection.isCrossRoot;                     break;
+        case ArrowUse::CrossRoot: isRightArrow = connection.isCrossRoot;                                                break;
+        case ArrowUse::Attached:                                                                                        break;
+    }
+
+    if (! isRightArrow || std::ranges::find(disabled, traversalKey) != disabled.end()) {
         return nullptr;
     }
 
-    if (connection != nullptr && connection->isCrossRoot) {
+    const GraphSnapshot::Node* const child = nodes.find(connection.childId);
+
+    if (child == nullptr || ! isEligible(child->nodeType) || child->countLimit <= 0) {
         return nullptr;
     }
 
-    const GraphSnapshot::Node* const childNode = nodes.find(childId);
-
-    if (childNode == nullptr) {
+    if (child->triggerLimit > 0 && stateOf(NodeStateSlot::Trigger, child->nodeID) >= child->triggerLimit) {
         return nullptr;
     }
 
-    const GraphSnapshot::Node& child = *childNode;
-
-    if (!isEligible(child.nodeType)) {
-        return nullptr;
-    }
-
-    if (child.countLimit <= 0) {
-        return nullptr;
-    }
-
-    if (child.triggerLimit > 0) {
-        if (stateOf(NodeStateSlot::Trigger, childId) >= child.triggerLimit) {
-            return nullptr;
-        }
-    }
-
-    if (!isTreeJumpChild && connection != nullptr && connection->duration == 0) {
-        return nullptr;
-    }
-
-    if (connection != nullptr) {
-        const std::vector<TraversalInfo::Key>& disabled = connection->disabledTraversals;
-
-        if (std::ranges::find(disabled, traversalKey) != disabled.end()) {
-            return nullptr;
-        }
-    }
-
-    return &child;
+    return child;
 }
 
 int RuleContext::stateOf(NodeStateSlot slot, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]]
@@ -95,7 +76,7 @@ std::optional<NodeInfo::Id> TraversalRule::selectChild(const RuleContext& contex
     WeightedPick weightedPick;
 
     for (const GraphSnapshot::Connection& connection : context.parent.connections) {
-        const GraphSnapshot::Node* child = context.eligibleChild(connection.childId);
+        const GraphSnapshot::Node* child = context.eligibleChild(connection);
 
         if (child == nullptr) {
             continue;
@@ -113,7 +94,7 @@ std::optional<NodeInfo::Id> TraversalRule::selectChild(const RuleContext& contex
     }
 
     for (const GraphSnapshot::Connection& connection : context.parent.connections) {
-        const GraphSnapshot::Node* child = context.eligibleChild(connection.childId);
+        const GraphSnapshot::Node* child = context.eligibleChild(connection);
 
         if (child == nullptr) {
             continue;
@@ -129,4 +110,17 @@ std::optional<NodeInfo::Id> TraversalRule::selectChild(const RuleContext& contex
     }
 
     return std::nullopt;
+}
+
+const GraphSnapshot::Node* TraversalRule::voicedAlternative(const GraphSnapshot::NodeMap& nodes, const NodeStateTable& nodeState, NodeInfo::Id hostId) noexcept [[clang::nonblocking]]
+{
+    const AlternativeVoice voice = nodeState.getVoice(hostId);
+
+    const NodeInfo::Id* const alternativeId = std::get_if<NodeInfo::Id>(&voice);
+
+    if (alternativeId == nullptr) {
+        return nullptr;
+    }
+
+    return nodes.find(*alternativeId);
 }

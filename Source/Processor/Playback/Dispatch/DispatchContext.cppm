@@ -12,6 +12,9 @@ import std;
     PlaybackEngine::blockContext supplies references to the data for that interval. NoteOutput
     distinguishes notes sent to the host from notes processed silently to reconstruct playback
     after a change in position.
+
+    PlaybackEngine builds the DispatchContext on the audio thread, and it is gone when the block
+    ends.
 */
 
 enum class NoteOutput { Heard, Discarded };

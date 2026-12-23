@@ -9,9 +9,10 @@ import :CanvasToolHandler;
 import :Node;
 
 /*
-    EncapsulationGestures handles grouping on NodeCanvas. With the span tool active, the user
-    selects two nodes in one tree to group the path between them. Clicking the group with the span
-    tool dissolves it.
+    EncapsulationGestures groups nodes on NodeCanvas. With the span tool active, the user clicks
+    two nodes in one tree, in either order. GraphState::nodeIdsBetween gives the nodes of the
+    group: the path between the two and the branches that leave it. Clicking the group with the
+    span tool dissolves it.
 
     NodeController also routes requests to expand or collapse a group here. EncapsulationView
     changes which members are visible while preserving the group.

@@ -4,7 +4,7 @@ import "Libraries/JuceInterface.h";
 import std;
 
 /*
-    MenuArea manages the side panel of EditorWorkspace. MenuArea::togglePanel shows the node or
+    MenuArea is the side panel of EditorWorkspace. MenuArea::togglePanel shows the node or
     traversal settings selected on MenuBar. Selecting the open panel again hides it. The terminal
     button opens the separate TraversalRulesWindow.
 */
@@ -29,8 +29,7 @@ public:
 
     int narrowestHeight() const;
 
-    static constexpr int menuIconCount = 4;
-    static constexpr int stripHeight   = 20;
+    static constexpr int stripHeight = 20;
 
     static constexpr float resizerWidthRatio = 0.167f;
     static constexpr float menuBarWidthRatio = 1.0f;

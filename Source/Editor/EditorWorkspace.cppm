@@ -13,13 +13,15 @@ import :NodeCanvas;
 import :NodeController;
 import :NodeMenu;
 import :NotePreviewGestures;
+import :PatchControls;
 import :Titlebar;
 import :TraversalMenu;
 
 /*
     EditorWorkspace assembles the graph editor inside SequenceTreeAudioProcessorEditor.
     EditorWorkspace::layout positions the canvas, bars and menus and applies the current pan and
-    zoom.
+    zoom. EditorWorkspace also owns PatchControls, which Titlebar places in its row and the
+    standalone application asks before it quits.
 
     EditorWorkspace owns NodeCanvas and NotePreviewGestures for as long as NodeController can use
     them, including when the controller leaves the active tool as the window closes.
@@ -41,6 +43,10 @@ public:
 
     TraversalMenu traversalMenu;
     NodeMenu      nodeMenu;
+
+    PatchControls patchControls;
+
+    const bool standalone;
 
     MenuArea    menuArea { nodeCanvas, traversalMenu, nodeMenu };
     Titlebar    titleBar;

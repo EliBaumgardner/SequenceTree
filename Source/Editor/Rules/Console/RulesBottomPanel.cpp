@@ -1,15 +1,15 @@
 module SequenceTree.Editor;
 
-RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotPublisher& publisher, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession)
+RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, ActiveRulePublisher& activeRule, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession)
     : terminalPane      (workspace, terminalSession),
       drawer            ({ { "Console", &consolePane }, { "Errors", &errorLogPane }, { "Terminal", &terminalPane } }),
       traversalRuleState(ruleState),
-      snapshots         (publisher),
+      activeRule        (activeRule),
       bridge            (audioBridge),
       workspaceSync     (workspace),
       playing           (isPlaying)
 {
-    const Snapshot* const published = snapshots.getPublished();
+    const Snapshot* const published = activeRule.snapshots.getPublished();
 
     wasPlaying = playing.load();
 
@@ -29,7 +29,7 @@ RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotP
     bridge.faults.drain([](const BridgeCommands::RuntimeFaultCommand&) {});
 
     if (published != nullptr && published->traversalScript != nullptr) {
-        scriptPublished(traversalRuleState.activeRuleId, *published->traversalScript);
+        scriptPublished(published->scriptRuleId, *published->traversalScript);
     }
 
     addAndMakeVisible(drawer);
@@ -41,7 +41,7 @@ RulesBottomPanel::~RulesBottomPanel()
 {
     stopTimer();
 
-    snapshots.onScriptPublished = nullptr;
+    activeRule.onScriptPublished = nullptr;
 
     workspaceSync.onExternalChange   = nullptr;
     workspaceSync.onDirectoryChanged = nullptr;
@@ -67,6 +67,7 @@ void RulesBottomPanel::showCompileResult(int ruleId, const juce::String& ruleNam
     }
 
     compileErrorCount = errorCount;
+    exportPending     = true;
 
     errorLogPane.showDiagnostics(ruleId, ruleName, diagnostics);
 
@@ -113,7 +114,7 @@ void RulesBottomPanel::drainBridge()
         refreshStatus();
     }
 
-    if (consoleCount > 0) {
+    if (consoleCount > 0 || faultCount > 0) {
         exportPending = true;
     }
 
@@ -167,7 +168,7 @@ void RulesBottomPanel::timerCallback()
 
 void RulesBottomPanel::configureCallbacks()
 {
-    snapshots.onScriptPublished = [this](int ruleId, const ScriptProgram& script) { scriptPublished(ruleId, script); };
+    activeRule.onScriptPublished = [this](int ruleId, const ScriptProgram& script) { scriptPublished(ruleId, script); };
 
     consolePane.onOpenErrorLogRequested = [this](int) { drawer.showTab(errorsTab); };
 
@@ -227,9 +228,7 @@ void RulesBottomPanel::wireWorkspace()
 
 void RulesBottomPanel::showFault(const BridgeCommands::RuntimeFaultCommand& command)
 {
-    if (command.fault.scriptGeneration < debugSession.liveGeneration) {
-        return;
-    }
+    const bool fromReplacedScript = command.fault.scriptGeneration < debugSession.liveGeneration;
 
     const RulesDebugSession::Entry* const entry  = debugSession.find(command.fault.scriptGeneration);
     const std::vector<RulesDebugSession::Frame> frames = debugSession.framesOf(command.fault);
@@ -238,12 +237,20 @@ void RulesBottomPanel::showFault(const BridgeCommands::RuntimeFaultCommand& comm
 
     juce::String text = ErrorLogPane::faultReason(command.fault);
 
+    if (fromReplacedScript && entry == nullptr) {
+        return;
+    }
+
     if (entry != nullptr) {
         ruleId = entry->ruleId;
     }
 
     if (! frames.empty()) {
         text << " at Ln " << juce::String(frames.front().line);
+    }
+
+    if (fromReplacedScript) {
+        text << " in the script that played before";
     }
 
     text << " - click to see the trace";
@@ -323,7 +330,13 @@ void RulesBottomPanel::scriptPublished(int ruleId, const ScriptProgram& script)
 
     consolePane.addReport({ KitUI::LogConsoleView::Severity::Success, "build", text });
 
+    exportPending = true;
+
     refreshStatus();
+
+    if (onScriptPublished != nullptr) {
+        onScriptPublished();
+    }
 }
 
 void RulesBottomPanel::refreshStatus()
@@ -347,7 +360,6 @@ void RulesBottomPanel::refreshStatus()
     drawer.tabs[errorsTab].badgeCount = compileErrorCount + faultCount;
     drawer.statusText                 = text;
     drawer.statusTone                 = tone;
-    exportPending                     = true;
 
     drawer.repaint();
 }

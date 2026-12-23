@@ -7,7 +7,8 @@ import std;
 /*
     AudioCommandDrainer applies playback updates to NodeCanvas on the message thread. Each display
     frame, AudioCommandDrainer::drainAll reads the node highlights, arrow progress and visit
-    counts that the audio thread placed in AudioUIBridge.
+    counts that the audio thread placed in AudioUIBridge. PlaybackOverlay makes the changes that
+    concern every node or arrow.
 
     After a queue overflows, the remaining commands can describe an incomplete picture. The
     drainer clears stale playback indicators so the canvas can display subsequent updates.

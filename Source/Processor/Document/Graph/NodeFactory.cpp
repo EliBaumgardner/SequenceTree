@@ -43,8 +43,6 @@ void NodeFactory::createDanglingArrow(juce::ValueTree nodeTree, const juce::Poin
     ArrowBindingOps::setArrowInfo(arrowTree, arrowInfo, undoManager);
 
     arrowList.addChild(arrowTree, -1, undoManager);
-
-    state.arrows.syncPitchBindings(nodeTree.getProperty(KitUI::CanvasIdentifiers::Id), undoManager);
 }
 
 void NodeFactory::setDanglingArrowTip(juce::ValueTree arrowTree, const juce::Point<int>& tipOffset)
@@ -59,8 +57,6 @@ void NodeFactory::setDanglingArrowTip(juce::ValueTree arrowTree, const juce::Poi
     arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
 
     arrowProperties.durationOverride.setValue(ArrowInfo::noDurationOverride, undoManager);
-
-    state.arrows.syncPitchBindings(arrowTree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id), undoManager);
 }
 
 void NodeFactory::destroyDanglingArrow(juce::ValueTree arrowTree)

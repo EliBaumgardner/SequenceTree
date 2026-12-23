@@ -33,6 +33,9 @@ inline constexpr int defaultMidiPitch = 60;
 inline constexpr int minimumMidiPitch = 0;
 inline constexpr int maximumMidiPitch = 127;
 
+inline constexpr int minimumModulatorOffset = -48;
+inline constexpr int maximumModulatorOffset =  48;
+
 inline constexpr int silentMidiVelocity  = 0;
 inline constexpr int minimumMidiVelocity = 1;
 inline constexpr int defaultMidiVelocity = 60;

@@ -43,21 +43,22 @@ TraversalInfo::Settings TraversalState::settingsFor(TraversalInfo::Key key) cons
 
     if (traversalData.isValid()) {
         const double storedTempoMultiplier = traversal.tempoMultiplier;
+        const double storedVelocity        = traversal.velocity;
 
         if (storedTempoMultiplier > 0.0) {
             settings.tempoMultiplier = juce::jlimit(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier, storedTempoMultiplier);
         }
 
         if (! traversal.channel.isUsingDefault()) {
-            settings.channel = traversal.channel;
+            settings.channel = std::clamp<int>(traversal.channel, NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel);
         }
 
         if (! traversal.transpose.isUsingDefault()) {
-            settings.transpose = traversal.transpose;
+            settings.transpose = std::clamp<int>(traversal.transpose, TraversalInfo::Settings::minimumTranspose, TraversalInfo::Settings::maximumTranspose);
         }
 
-        if (! traversal.velocity.isUsingDefault()) {
-            settings.velocityMultiplier = traversal.velocity;
+        if (! traversal.velocity.isUsingDefault() && std::isfinite(storedVelocity)) {
+            settings.velocityMultiplier = std::clamp(storedVelocity, TraversalInfo::Settings::minimumVelocityMultiplier, TraversalInfo::Settings::maximumVelocityMultiplier);
         }
     }
 

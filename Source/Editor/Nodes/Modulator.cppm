@@ -28,8 +28,5 @@ public:
 
     juce::Rectangle<float> getSquareBounds() const;
 
-    static constexpr int minimumPitchOffset = -48;
-    static constexpr int maximumPitchOffset =  48;
-
     static constexpr float equalAreaSideFactor = 0.8862f;
 };

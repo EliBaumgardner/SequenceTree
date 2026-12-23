@@ -14,11 +14,13 @@ import :SelectionGestures;
 
 /*
     NodeController decides which graph editing action receives a mouse event on NodeCanvas.
-    NodeController::mouseDown checks the modifier keys, active tool and object under the pointer
-    before passing the event to the matching gesture handler.
 
-    For example, an Option-click on a node starts a note preview through NotePreviewGestures.
-    Ordinary canvas gestures use KitUI::CanvasController.
+    NodeController::mouseDown offers a press to one candidate after another, and the first that
+    accepts it keeps the drag and the release too. An Option-click comes first: on a node it starts
+    a note preview through NotePreviewGestures. A Control-press on a duration arrow comes second,
+    the active tool third, an ornament mark fourth. Then come the menus, the selection box and
+    expanding a group. A press nobody took is an ordinary canvas gesture and goes to
+    KitUI::CanvasController. A new gesture is placed in this order by which presses it must win.
 */
 
 export class GraphDocument;

@@ -1,7 +1,30 @@
 module SequenceTree.Plugin;
 
+import "Core/TrustedNonblocking.h";
 import "Libraries/JuceProcessor.h";
 import SequenceTree.Editor;
+
+void SequenceTreePlugin::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
+{
+    TRUSTED_NONBLOCKING(const bool declaresMidiOutput = producesMidi());
+
+    SequenceTreeAudioProcessor::processBlock(buffer, midiMessages);
+
+    if (! declaresMidiOutput) {
+        TRUSTED_NONBLOCKING(midiMessages.clear());
+    }
+}
+
+void SequenceTreePlugin::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
+{
+    TRUSTED_NONBLOCKING(const bool declaresMidiOutput = producesMidi());
+
+    SequenceTreeAudioProcessor::processBlockBypassed(buffer, midiMessages);
+
+    if (! declaresMidiOutput) {
+        TRUSTED_NONBLOCKING(midiMessages.clear());
+    }
+}
 
 juce::AudioProcessorEditor* SequenceTreePlugin::createEditor()
 {

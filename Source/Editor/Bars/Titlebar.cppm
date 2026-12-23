@@ -6,12 +6,12 @@ import SequenceTree.Processor;
 import std;
 
 import :Node;
-import :PatchControls;
 import :TransportControls;
 
 /*
-    Titlebar connects the controls above the graph to playback and editing. The user can start or
-    reset playback, choose what a drag creates and select the value shown on each node.
+    Titlebar is the row of controls above the graph. The user can start or reset playback, undo an
+    edit, choose what a drag creates and select the value shown on each node. EditorWorkspace owns
+    the PatchControls that Titlebar places among them.
 
     Titlebar::applyPlaybackState updates TransportControls and the canvas together. The note
     preview controls configure NotePreviewGestures so the user can listen from a chosen node.
@@ -21,12 +21,14 @@ export class GraphDocument;
 export class NodeCanvas;
 export class NodeController;
 export class NotePreviewGestures;
+class PatchControls;
 
 export class Titlebar : public KitUI::Bar, private juce::ChangeListener
 {
 public:
 
-    Titlebar(SequenceTreeAudioProcessor& processor, NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures);
+    Titlebar(NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, PatchControls& patchControls,
+             PlaybackEngine& playback, juce::AsyncUpdater& graphPublishing, juce::AudioProcessorValueTreeState& parameters, bool standalone);
     ~Titlebar() override;
 
     void resized() override;
@@ -37,7 +39,7 @@ public:
 
     std::function<void(Node::DisplayMode)> onDisplayModeChanged;
 
-    PatchControls patchControls;
+    TransportControls transportControls;
 
     KitUI::IconButton* quaverTool = nullptr;
 
@@ -57,14 +59,14 @@ private:
 
     static constexpr int displaySelectorWidth = 70;
 
-    SequenceTreeAudioProcessor& processor;
-    NodeCanvas&                 nodeCanvas;
-    NodeController&             nodeController;
-    GraphDocument&              graphDocument;
-    NotePreviewGestures&        notePreviewGestures;
-    juce::UndoManager&          undoManager;
-
-    TransportControls transportControls;
+    NodeCanvas&          nodeCanvas;
+    NodeController&      nodeController;
+    GraphDocument&       graphDocument;
+    NotePreviewGestures& notePreviewGestures;
+    PatchControls&       patchControls;
+    PlaybackEngine&      playback;
+    juce::AsyncUpdater&  graphPublishing;
+    juce::UndoManager&   undoManager;
 
     KitUI::ButtonPane buttonPane;
     KitUI::ButtonPane undoRedoPane;

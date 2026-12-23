@@ -64,17 +64,9 @@ void MenuArea::setRulesSelected(bool isSelected)
 
 int MenuArea::narrowestHeight() const
 {
-    const int barHeight    = KitUI::Theme::barHeight;
-    const int menuBarWidth = juce::roundToInt(barHeight * menuBarWidthRatio);
-    const int iconInset    = juce::roundToInt(menuBarWidth * MenuBar::iconInsetRatio);
-    const int iconWidth    = menuBarWidth - iconInset * 2;
-    const int iconHeight   = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
-    const int iconGap      = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
-    const int groupGap     = juce::roundToInt(iconWidth * MenuBar::groupGapRatio);
-    const int iconGapCount = menuIconCount - 2;
-    const int columnHeight = iconInset * 2 + iconHeight * menuIconCount + iconGap * iconGapCount + groupGap;
+    const int menuBarWidth = juce::roundToInt(KitUI::Theme::barHeight * menuBarWidthRatio);
 
-    return juce::jmax(columnHeight, traversalMenu.narrowestHeight(), nodeMenu.narrowestHeight());
+    return juce::jmax(menuBar->narrowestHeight(menuBarWidth), traversalMenu.narrowestHeight(), nodeMenu.narrowestHeight());
 }
 
 void MenuArea::togglePanel(ActivePanel panel)

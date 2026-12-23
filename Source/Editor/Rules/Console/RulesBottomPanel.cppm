@@ -11,9 +11,12 @@ import :RulesDebugSession;
 import :ScriptConsolePane;
 
 /*
-    RulesBottomPanel connects the Console, Errors and Terminal panes in TraversalRulesWindow.
-    RulesBottomPanel::drainBridge reads script output and faults from AudioUIBridge in playback
-    order. Selecting a fault in the console opens its details in ErrorLogPane.
+    RulesBottomPanel fills the Console, Errors and Terminal panes at the bottom of
+    TraversalRulesWindow. RulesBottomPanel::drainBridge reads script output and faults from
+    AudioUIBridge in playback order. Selecting a fault in the console opens its details in
+    ErrorLogPane. A fault can arrive after another script has replaced the one that failed;
+    RulesDebugSession still names its rule, and only a fault of a script it no longer remembers is
+    dropped.
 
     Once the user opens the terminal workspace, RulesBottomPanel::exportReports writes recent
     output and diagnostics there for tools that read the rule files.
@@ -24,7 +27,7 @@ export class RulesBottomPanel : public juce::Component,
 {
 public:
 
-    RulesBottomPanel(TraversalRuleState& ruleState, AudioSnapshotPublisher& publisher, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession);
+    RulesBottomPanel(TraversalRuleState& ruleState, ActiveRulePublisher& activeRule, AudioUIBridge& audioBridge, const std::atomic<bool>& isPlaying, ProjectWorkspaceSync& workspace, KitUI::TerminalSession& terminalSession);
     ~RulesBottomPanel() override;
 
     void resized() override;
@@ -40,6 +43,8 @@ public:
     static constexpr int drainIntervalMs  = 33;
     static constexpr int exportIntervalMs = 500;
     static constexpr int consoleTailLines = 200;
+
+    std::function<void()> onScriptPublished;
 
     RulesDebugSession debugSession;
 
@@ -64,10 +69,10 @@ private:
     juce::String ruleName       (int ruleId) const;
     juce::String readConsoleText(const BridgeCommands::ConsoleCommand& command);
 
-    TraversalRuleState&     traversalRuleState;
-    AudioSnapshotPublisher& snapshots;
-    AudioUIBridge&          bridge;
-    ProjectWorkspaceSync&   workspaceSync;
+    TraversalRuleState&   traversalRuleState;
+    ActiveRulePublisher&  activeRule;
+    AudioUIBridge&        bridge;
+    ProjectWorkspaceSync& workspaceSync;
 
     const std::atomic<bool>& playing;
 

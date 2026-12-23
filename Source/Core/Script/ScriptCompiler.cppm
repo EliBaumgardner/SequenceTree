@@ -13,7 +13,9 @@ import :ScriptProgram;
     holds the top level to the allowance of one call (ScriptProgram::safepointBudget steps and
     ScriptMemoryPool::callCapBytes of memory), so what the top level keeps cannot crowd out the
     calls made during playback; a top level that goes over fails to compile with a diagnostic. If
-    the run succeeds, AudioSnapshotPublisher can publish the resulting ScriptProgram for playback.
+    the run succeeds, ActiveRulePublisher can publish the resulting ScriptProgram for playback.
+
+    Both functions run on the message thread.
 */
 
 export struct ScriptDiagnostic

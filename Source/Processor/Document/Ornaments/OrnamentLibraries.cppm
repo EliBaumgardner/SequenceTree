@@ -12,6 +12,8 @@ import :ValueTreeIdentifiers;
 
     OrnamentLibraries::addPublished can refresh a library from disk while keeping changes made in
     the patch. Removing an ornament from the patch leaves the published file in place.
+
+    PluginDocument owns the OrnamentLibraries. They are read and changed on the message thread.
 */
 
 export class OrnamentLibraries : public juce::ValueTree::Listener

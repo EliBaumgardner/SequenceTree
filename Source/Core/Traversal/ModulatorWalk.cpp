@@ -150,56 +150,27 @@ std::optional<NodeInfo::Id> ModulatorWalk::findActiveModulatorRoot(const GraphSn
         return std::nullopt;
     }
 
-    const GraphSnapshot::Node& host = *hostNode;
+    const int hostCount     = selector.nodeState.get(NodeStateSlot::Count, regularNodeId) + 1;
+    const int modulatorDraw = selector.random.drawFor(regularNodeId, StepRandom::Draw::Modulator);
 
-    const int hostCount   = selector.nodeState.get(NodeStateSlot::Count, regularNodeId) + 1;
-    const int randomValue = static_cast<int>(selector.selectionRandom >> 1);
+    const RuleContext context { nodes, *hostNode, hostCount, selector.traversalKey, &ChildSelector::isModulatorRoot, selector.nodeState, modulatorDraw,
+                                ArrowUse::Attached };
 
-    const GraphSnapshot::Node* chosenRoot = nullptr;
+    const std::optional<NodeInfo::Id> chosenRootId = TraversalRule::selectChild(context);
 
-    WeightedPick weightedPick;
-
-    for (const GraphSnapshot::Connection& connection : host.connections) {
-        const GraphSnapshot::Node* const modRoot = eligibleModulatorRoot(nodes, selector.traversalKey, connection, hostCount);
-
-        if (modRoot == nullptr) {
-            continue;
-        }
-
-        weightedPick.tally(modRoot->countLimit, modRoot->probability);
-    }
-
-    if (! weightedPick.draw(randomValue)) {
+    if (! chosenRootId.has_value()) {
         return std::nullopt;
     }
 
-    for (const GraphSnapshot::Connection& connection : host.connections) {
-        const GraphSnapshot::Node* const modRoot = eligibleModulatorRoot(nodes, selector.traversalKey, connection, hostCount);
+    const GraphSnapshot::Connection* const modRootConnection = hostNode->findConnection(*chosenRootId);
 
-        if (modRoot == nullptr) {
-            continue;
-        }
-
-        if (weightedPick.accepts(modRoot->countLimit, modRoot->probability)) {
-            chosenRoot = modRoot;
-
-            break;
-        }
-    }
-
-    if (chosenRoot == nullptr) {
-        return std::nullopt;
-    }
-
-    const GraphSnapshot::Connection* const modRootConnection = host.findConnection(chosenRoot->nodeID);
-
-    const bool alreadyWalking = gate.activeRootId == chosenRoot->nodeID && gate.hostId == regularNodeId;
+    const bool alreadyWalking = gate.activeRootId == chosenRootId && gate.hostId == regularNodeId;
 
     if (modRootConnection != nullptr && ! modRootConnection->isSynced && alreadyWalking) {
         return std::nullopt;
     }
 
-    return chosenRoot->nodeID;
+    return chosenRootId;
 }
 
 bool ModulatorWalk::isActive() const noexcept [[clang::nonblocking]]
@@ -237,36 +208,6 @@ bool ModulatorWalk::tickRepeat(int repeatLimit)
     }
 
     return false;
-}
-
-const GraphSnapshot::Node* ModulatorWalk::eligibleModulatorRoot(const GraphSnapshot::NodeMap& nodes, const TraversalInfo::Key& traversalKey, const GraphSnapshot::Connection& connection,
-                                                   int hostCount) const
-{
-    const GraphSnapshot::Node* const childNode = nodes.find(connection.childId);
-
-    const std::vector<TraversalInfo::Key>& disabled = connection.disabledTraversals;
-
-    if (childNode == nullptr) {
-        return nullptr;
-    }
-
-    if (childNode->nodeType != NodeInfo::Kind::ModulatorRoot) {
-        return nullptr;
-    }
-
-    if (std::ranges::find(disabled, traversalKey) != disabled.end()) {
-        return nullptr;
-    }
-
-    if (childNode->countLimit <= 0) {
-        return nullptr;
-    }
-
-    if (hostCount % childNode->countLimit != 0) {
-        return nullptr;
-    }
-
-    return childNode;
 }
 
 bool ModulatorWalk::isDescendantOf(const GraphSnapshot::NodeMap& nodes, NodeInfo::Id nodeId, std::optional<NodeInfo::Id> ancestorId)

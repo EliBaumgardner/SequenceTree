@@ -4,7 +4,7 @@ import "Libraries/JuceProcessor.h";
 
 /*
     ValueTreeIdentifiers defines the names used to store tree types and properties in patches and
-    ornament files. The property types in TypedProperties.h use these names to find saved values.
+    ornament files. The property types in TypedProperties.cppm use these names to find saved values.
     Changing a stored name requires a way to read the old name or older patches will lose that
     value on load.
 */
@@ -15,6 +15,7 @@ public:
 
     static const juce::Identifier PluginState;
     static const juce::Identifier SchemaVersion;
+    static const juce::Identifier Parameter;
     static const juce::Identifier NodeMap;
     static const juce::Identifier Patch;
     static const juce::Identifier PatchName;

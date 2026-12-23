@@ -14,19 +14,25 @@ SequenceTreeAudioProcessor::SequenceTreeAudioProcessor()
 
     document.stateCopy.handleAsyncUpdate();
 
+    valueTreeState.state.addListener(&document.unsavedChanges);
+
     document.unsavedChanges.addChangeListener(this);
 
-    snapshots.publishActiveTraversalRule();
+    activeRule.publishActiveTraversalRule();
 }
 
 SequenceTreeAudioProcessor::~SequenceTreeAudioProcessor()
 {
     document.unsavedChanges.removeChangeListener(this);
+
+    valueTreeState.state.removeListener(&document.unsavedChanges);
 }
 
 void SequenceTreeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     playback.prepare(sampleRate);
+
+    virtualMidiOutput.openPort();
 
     hostMidiReserve.ensureSize(NoteBudget::hostReserveBytes);
 
@@ -75,13 +81,8 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
                                            .transpose = transpose,  .followsHost = followsHost, .syncedToHost = syncedToHost, .offline = offline };
 
     TRUSTED_NONBLOCKING(buffer.clear());
-    TRUSTED_NONBLOCKING(midiMessages.clear());
 
-    if (hostMidiReserveOwed) {
-        TRUSTED_NONBLOCKING(midiMessages.swapWith(hostMidiReserve));
-
-        hostMidiReserveOwed = false;
-    }
+    beginHostMidi(midiMessages);
 
     if (numSamples == 0) {
         return;
@@ -96,44 +97,13 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     }
 }
 
-void SequenceTreeAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+void SequenceTreeAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
-    TraversalSession& session = playback.traversalSession;
+    TRUSTED_NONBLOCKING(buffer.clear());
 
-    const auto discardRequest = [](const EditorCommands::Preview&) {};
+    beginHostMidi(midiMessages);
 
-    buffer.clear();
-    midiMessages.clear();
-
-    if (hostMidiReserveOwed) {
-        midiMessages.swapWith(hostMidiReserve);
-
-        hostMidiReserveOwed = false;
-    }
-
-    playback.noteBudget.sampleOffset = 0;
-    playback.noteBudget.blockBytes   = 0;
-
-    for (const auto& noteOff : playback.pendingNoteOffs) {
-        midiMessages.addEvent(noteOff, 0);
-    }
-
-    playback.pendingNoteOffs.clear();
-
-    session.suspendActiveNotes(midiMessages);
-
-    for (auto& note : playback.previewEventManager.scheduler.activeNotes) {
-        playback.previewEventManager.scheduler.sendNoteOff(note, midiMessages, 0);
-    }
-
-    session.previewRequests.drain(discardRequest);
-
-    playback.previewEventManager.scheduler.clear();
-    playback.previewEventManager.dispatcher.flagScheduler.clear();
-
-    session.previewTraversals.clear();
-
-    playback.tempoInfo.expectedPpq.reset();
+    playback.processBypassed(midiMessages);
 
     if (!isNonRealtime()) {
         virtualMidiOutput.mirrorBlock(midiMessages, buffer.getNumSamples(), playback.tempoInfo.currentSampleRate);
@@ -212,12 +182,14 @@ void SequenceTreeAudioProcessor::changeProgramName (int index, const juce::Strin
 
 void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    const bool onMessageThread = juce::MessageManager::getInstance()->isThisTheMessageThread();
+    const bool onMessageThread = juce::MessageManager::existsAndIsCurrentThread();
 
     juce::ValueTree state;
 
     if (onMessageThread) {
         applyRestoredState();
+
+        document.workspaceSync.readRules(ProjectWorkspaceSync::ReadTiming::WhenSettled);
     }
 
     {
@@ -249,35 +221,7 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
 
 void SequenceTreeAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    const juce::ScopedLock lock(restoreLock);
-
-    loadError.clear();
-
-    if (sizeInBytes < 0) {
-        loadError = "Invalid saved state size.";
-
-        return;
-    }
-
-    if (data == nullptr || sizeInBytes == 0) {
-        pendingRestoreState = juce::ValueTree(ValueTreeIdentifiers::NodeMap);
-    }
-    else if (! readSavedState(data, sizeInBytes)) {
-        return;
-    }
-
-    if (juce::MessageManager::getInstance()->isThisTheMessageThread()) {
-        applyRestoredState();
-        return;
-    }
-
-    juce::WeakReference<SequenceTreeAudioProcessor> safeThis (this);
-
-    juce::MessageManager::callAsync([safeThis]() mutable {
-        if (safeThis != nullptr) {
-            safeThis->applyRestoredState();
-        }
-    });
+    juce::ignoreUnused(loadState(data, sizeInBytes));
 }
 
 void SequenceTreeAudioProcessor::applyRestoredState()
@@ -294,22 +238,16 @@ void SequenceTreeAudioProcessor::applyRestoredState()
         return;
     }
 
+    snapshots.beginRestore();
+
     document.restore(restoredTree);
 
     rtGraphBuilder.rebuildAllGraphs();
 
-    document.undoManager        .clearUndoHistory();
-    document.ornamentUndoManager.clearUndoHistory();
-
-    snapshots.publishActiveTraversalRule();
-
-    if (snapshots.getPublished() != nullptr) {
-        playback.resetAtGeneration.store(snapshots.getPublished()->generation);
-    }
+    activeRule.finishRestore();
 
     document.stateCopy.handleAsyncUpdate();
 
-    // hold restoreLock only while clearing the pending state
     {
         const juce::ScopedLock lock(restoreLock);
 
@@ -327,17 +265,13 @@ void SequenceTreeAudioProcessor::applyRestoredState()
 
 juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
 {
-    const juce::ScopedLock lock(restoreLock);
-
     if (data.isEmpty() || data.getSize() > std::numeric_limits<int>::max()) {
         return "The patch size is invalid.";
     }
 
     const int size = static_cast<int>(data.getSize());
 
-    setStateInformation(data.getData(), size);
-
-    return loadError;
+    return loadState(data.getData(), size).getErrorMessage();
 }
 
 bool SequenceTreeAudioProcessor::savePatchFile()
@@ -404,46 +338,110 @@ void SequenceTreeAudioProcessor::changeListenerCallback(juce::ChangeBroadcaster*
     }
 }
 
+void SequenceTreeAudioProcessor::beginHostMidi(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
+{
+    TRUSTED_NONBLOCKING(midiMessages.clear());
+
+    if (hostMidiReserveOwed) {
+        TRUSTED_NONBLOCKING(midiMessages.swapWith(hostMidiReserve));
+
+        hostMidiReserveOwed = false;
+    }
+}
+
 juce::ValueTree SequenceTreeAudioProcessor::stateForOtherThreads()
 {
-    StateCopy& stateCopy = document.stateCopy;
-
     const juce::ValueTree parameters = valueTreeState.copyState();
 
-    const juce::Identifier parametersType = parameters.getType();
-
-    juce::ValueTree latestCopy;
-
-    if (stateCopy.changes.load() != stateCopy.copiedChanges.load()) {
-        stateCopy.refreshed.reset();
-
-        stateCopy.triggerAsyncUpdate();
-
-        stateCopy.refreshed.wait(StateCopy::refreshWaitMs);
-    }
-
-    {
-        const juce::ScopedLock copyLock(stateCopy.lock);
-
-        latestCopy = stateCopy.latest;
-    }
-
-    juce::ValueTree state           = latestCopy.createCopy();
-    juce::ValueTree staleParameters = state.getChildWithName(parametersType);
+    juce::ValueTree state           = document.stateCopy.copyForOtherThread();
+    juce::ValueTree staleParameters = state.getChildWithName(parameters.getType());
 
     staleParameters.copyPropertiesAndChildrenFrom(parameters, nullptr);
 
     return state;
 }
 
-bool SequenceTreeAudioProcessor::acceptsRestoredTree(const juce::ValueTree& restoredTree)
+juce::Result SequenceTreeAudioProcessor::loadState(const void* data, int sizeInBytes)
+{
+    juce::ValueTree restoredTree(ValueTreeIdentifiers::NodeMap);
+
+    juce::Result result = juce::Result::ok();
+
+    if (sizeInBytes < 0) {
+        result = juce::Result::fail("Invalid saved state size.");
+    }
+    else if (data != nullptr && sizeInBytes > 0) {
+        result = readSavedState(data, sizeInBytes, restoredTree);
+    }
+
+    {
+        const juce::ScopedLock lock(restoreLock);
+
+        loadError = result.getErrorMessage();
+
+        if (result.wasOk()) {
+            pendingRestoreState = restoredTree;
+        }
+    }
+
+    if (result.failed()) {
+        return result;
+    }
+
+    if (juce::MessageManager::existsAndIsCurrentThread()) {
+        applyRestoredState();
+
+        return result;
+    }
+
+    juce::WeakReference<SequenceTreeAudioProcessor> safeThis (this);
+
+    juce::MessageManager::callAsync([safeThis]() mutable {
+        if (safeThis != nullptr) {
+            safeThis->applyRestoredState();
+        }
+    });
+
+    return result;
+}
+
+juce::Result SequenceTreeAudioProcessor::readSavedState(const void* data, int sizeInBytes, juce::ValueTree& restoredTree)
+{
+    const juce::String unreadable = "The saved state could not be read. It is not a SequenceTree patch, or it is damaged.";
+
+    std::unique_ptr<juce::XmlElement> xmlState = StateJson::read(data, sizeInBytes);
+
+    if (xmlState == nullptr) {
+        xmlState = getXmlFromBinary(data, sizeInBytes);
+    }
+
+    if (xmlState == nullptr) {
+        return juce::Result::fail(unreadable);
+    }
+
+    restoredTree = juce::ValueTree::fromXml(*xmlState);
+
+    if (! restoredTree.isValid()) {
+        return juce::Result::fail(unreadable);
+    }
+
+    const juce::Result accepted = checkRestoredTree(restoredTree);
+
+    const juce::ValueTree restoredParameters = restoredTree.getChildWithName(valueTreeState.state.getType());
+
+    if (accepted.wasOk() && restoredTree.getType() == ValueTreeIdentifiers::PluginState && restoredParameters.isValid()) {
+        valueTreeState.replaceState(restoredParameters.createCopy());
+    }
+
+    return accepted;
+}
+
+juce::Result SequenceTreeAudioProcessor::checkRestoredTree(const juce::ValueTree& restoredTree)
 {
     const int savedSchemaVersion = restoredTree.getProperty(ValueTreeIdentifiers::SchemaVersion, 0);
 
     if (savedSchemaVersion > PluginDocument::schemaVersion) {
-        loadError = "The saved state was made by a newer version of SequenceTree.";
-
-        return false;
+        return juce::Result::fail("The saved state was made by a newer version of SequenceTree.");
     }
 
     juce::ValueTree restoredNodeMap = restoredTree;
@@ -453,57 +451,16 @@ bool SequenceTreeAudioProcessor::acceptsRestoredTree(const juce::ValueTree& rest
     }
 
     if (restoredNodeMap.getType() != ValueTreeIdentifiers::NodeMap) {
-        loadError = "This file is not a SequenceTree patch.";
-
-        return false;
+        return juce::Result::fail("This file is not a SequenceTree patch.");
     }
 
     const juce::String nodeMapProblem = GraphState::findNodeMapProblem(restoredNodeMap);
 
     if (nodeMapProblem.isNotEmpty()) {
-        loadError = "The saved state is inconsistent. " + nodeMapProblem;
-
-        return false;
+        return juce::Result::fail("The saved state is inconsistent. " + nodeMapProblem);
     }
 
-    return true;
-}
-
-bool SequenceTreeAudioProcessor::readSavedState(const void* data, int sizeInBytes)
-{
-    std::unique_ptr<juce::XmlElement> xmlState = StateJson::read(data, sizeInBytes);
-
-    if (xmlState == nullptr && StateJson::legacyXmlWithinLimits(data, sizeInBytes)) {
-        xmlState = getXmlFromBinary(data, sizeInBytes);
-    }
-
-    if (xmlState == nullptr) {
-        loadError = "The saved state could not be read. It is not a SequenceTree patch, or it is damaged.";
-
-        return false;
-    }
-
-    juce::ValueTree restoredTree = juce::ValueTree::fromXml(*xmlState);
-
-    if (! restoredTree.isValid()) {
-        loadError = "The saved state could not be read. It is not a SequenceTree patch, or it is damaged.";
-
-        return false;
-    }
-
-    if (! acceptsRestoredTree(restoredTree)) {
-        return false;
-    }
-
-    const juce::ValueTree restoredParameters = restoredTree.getChildWithName(valueTreeState.state.getType());
-
-    if (restoredTree.getType() == ValueTreeIdentifiers::PluginState && restoredParameters.isValid()) {
-        valueTreeState.replaceState(restoredParameters.createCopy());
-    }
-
-    pendingRestoreState = restoredTree;
-
-    return true;
+    return juce::Result::ok();
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::createParameterLayout()

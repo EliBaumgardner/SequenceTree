@@ -7,7 +7,8 @@ import :ChildSelector;
 /*
     ModulatorWalk follows a sequence of changes to the notes played by TraversalLogic. When the
     main traversal reaches a node with eligible modulators, ModulatorWalk chooses a starting
-    modulator and tracks its position separately from the note being played.
+    modulator with the same TraversalRule that chooses children, and tracks its position separately
+    from the note being played.
 
     The modulator sequence can continue while the traversal visits descendants of the starting
     note. Leaving that part of the graph ends the sequence.
@@ -57,8 +58,6 @@ public:
     bool decidedRestart = false;
 
 private:
-
-    [[nodiscard]] const GraphSnapshot::Node* eligibleModulatorRoot(const GraphSnapshot::NodeMap& nodes, const TraversalInfo::Key& traversalKey, const GraphSnapshot::Connection& connection, int hostCount) const;
 
     static bool isDescendantOf(const GraphSnapshot::NodeMap& nodes, NodeInfo::Id nodeId, std::optional<NodeInfo::Id> ancestorId);
 

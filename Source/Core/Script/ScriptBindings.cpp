@@ -3,6 +3,7 @@ module SequenceTree.Core;
 import "Libraries/Scripting.h";
 
 import :ScriptBindings;
+import :ScriptLibraryCosts;
 
 static constexpr std::size_t printLineCapacity = 256;
 
@@ -55,9 +56,17 @@ static int advanceWalk(lua_State* state)
 
     const NodeInfo::Id* reachedId = nullptr;
 
-    if (run != nullptr && run->context.host != nullptr) {
-        destination = run->context.host->advance(steps);
+    if (run == nullptr || run->context.host == nullptr) {
+        lua_pushnil(state);
+
+        return 1;
     }
+
+    lua_getref(state, run->context.program.environmentRef);
+    lua_rawgetfield(state, -1, "shared");
+
+    destination = run->context.host->advance(steps);
+    reachedId   = std::get_if<NodeInfo::Id>(&destination);
 
     if (std::holds_alternative<AdvanceRefused>(destination)) {
         lua_pushnil(state);
@@ -65,16 +74,11 @@ static int advanceWalk(lua_State* state)
         return 1;
     }
 
-    reachedId = std::get_if<NodeInfo::Id>(&destination);
-
     run->context.currentNodeId.reset();
 
     if (reachedId != nullptr) {
         run->context.currentNodeId = *reachedId;
     }
-
-    lua_getref(state, run->context.program.sharedTablesRef);
-    lua_rawgeti(state, -1, run->context.sharedSlot);
 
     run->enterEnvironment(state, -1);
 
@@ -155,16 +159,16 @@ static int nextChild(lua_State* state)
     const std::span<const NodeStateWrite> trialWrites = std::span(run->trial.writes).first(static_cast<std::size_t>(run->trial.writeCount));
 
     const RuleContext ruleContext { run->context.nodes, *parent, 0, run->context.traversalKey, run->context.isEligible,
-                                    run->context.nodeState, run->context.randomValue, false, trialWrites };
+                                    run->context.nodeState, run->context.randomValue, ArrowUse::Step, trialWrites };
 
-    const NodeInfo::Id childId = parent->connections[static_cast<std::size_t>(childIndex)].childId;
+    const GraphSnapshot::Node* const child = ruleContext.eligibleChild(parent->connections[static_cast<std::size_t>(childIndex)]);
 
     const int nextIndex = childIndex + 1;
 
     std::optional<NodeInfo::Id> eligibleId;
 
-    if (ruleContext.eligibleChild(childId) != nullptr) {
-        eligibleId = childId;
+    if (child != nullptr) {
+        eligibleId = child->nodeID;
     }
 
     lua_pushinteger(state, nextIndex);
@@ -273,22 +277,16 @@ static int spreadRandomly(lua_State* state)
 
 static int noteValue(const ScriptRun& run, ScriptName name, const GraphSnapshot::Node& node)
 {
-    const AlternativeVoice voice = run.context.nodeState.getVoice(node.nodeID);
-
-    const NodeInfo::Id* const alternativeId = std::get_if<NodeInfo::Id>(&voice);
+    const GraphSnapshot::Node* const alternative = TraversalRule::voicedAlternative(run.context.nodes, run.context.nodeState, node.nodeID);
 
     const GraphSnapshot::Node* voiced = &node;
 
-    if (node.notes.empty()) {
-        return GraphSnapshot::Note::fallbackValue;
+    if (alternative != nullptr && ! alternative->notes.empty()) {
+        voiced = alternative;
     }
 
-    if (alternativeId != nullptr) {
-        const GraphSnapshot::Node* const alternative = run.context.nodes.find(*alternativeId);
-
-        if (alternative != nullptr && !alternative->notes.empty()) {
-            voiced = alternative;
-        }
+    if (voiced->notes.empty()) {
+        return GraphSnapshot::Note::fallbackValue;
     }
 
     if (name == ScriptName::Pitch) {
@@ -306,14 +304,18 @@ static double noteDuration(lua_State* state, ScriptRun& run, NodeInfo::Id nodeId
         return 0;
     }
 
-    duration = run.context.host->noteDuration(nodeId);
+    lua_getref(state, run.context.program.environmentRef);
+    lua_rawgetfield(state, -1, "shared");
 
-    lua_getref(state, run.context.program.sharedTablesRef);
-    lua_rawgeti(state, -1, run.context.sharedSlot);
+    duration = run.context.host->noteDuration(nodeId);
 
     run.enterEnvironment(state, -1);
 
     lua_pop(state, 2);
+
+    if (run.lookAheadRanOut) {
+        luaL_error(state, "looking ahead for a note's duration ran out of script memory");
+    }
 
     return duration;
 }
@@ -483,15 +485,8 @@ static int readTraversalField(lua_State* state)
     }
 }
 
-static bool closeLibraries(lua_State* state)
+static void closeLibraries(lua_State* state)
 {
-    static constexpr std::string_view countedSort =
-        "local sort = table.sort\n"
-        "local function ascending(first, second) return first < second end\n"
-        "table.sort = function(list, comesBefore) sort(list, comesBefore or ascending) end\n";
-
-    std::size_t bytecodeSize = 0;
-
     for (const char* const library : ScriptDeclarations::closedLibraries) {
         lua_pushnil(state);
 
@@ -512,14 +507,6 @@ static bool closeLibraries(lua_State* state)
     }
 
     lua_pop(state, 1);
-
-    const std::unique_ptr<char, decltype(&std::free)> bytecode(luau_compile(countedSort.data(), countedSort.size(), nullptr, &bytecodeSize), &std::free);
-
-    if (bytecode == nullptr || luau_load(state, ScriptRun::sortChunkName.data(), bytecode.get(), bytecodeSize, 0) != LUA_OK) {
-        return false;
-    }
-
-    return lua_pcall(state, 0, 0, 0) == LUA_OK;
 }
 
 static void registerFunctions(lua_State* state)
@@ -615,7 +602,7 @@ static void makeEnvironment(ScriptProgram& program)
     lua_pop(state, 1);
 }
 
-bool ScriptBindings::install(ScriptProgram& program)
+void ScriptBindings::install(ScriptProgram& program)
 {
     lua_State* const state = program.state;
 
@@ -624,9 +611,9 @@ bool ScriptBindings::install(ScriptProgram& program)
 
     luaL_openlibs(state);
 
-    if (!closeLibraries(state)) {
-        return false;
-    }
+    closeLibraries(state);
+
+    ScriptLibraryCosts::install(state);
 
     registerFunctions(state);
     registerNode(state);
@@ -634,8 +621,6 @@ bool ScriptBindings::install(ScriptProgram& program)
     luaL_sandbox(state);
 
     makeEnvironment(program);
-
-    return true;
 }
 
 void ScriptBindings::pushNode(lua_State* state, std::optional<NodeInfo::Id> nodeId) noexcept

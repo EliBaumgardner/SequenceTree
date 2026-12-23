@@ -22,8 +22,12 @@ void RTGraphBuilder::rebuildAllGraphs()
 {
     std::vector<int> rootlessGraphIds;
 
+    cancelPendingUpdate();
+
+    pending = {};
+
     for (const int graphId : builtGraphIds) {
-        if (!graphState.getNode(graphId).isValid()) {
+        if (graphState.getNode(graphId).getType() != ValueTreeIdentifiers::RootNodeData) {
             rootlessGraphIds.push_back(graphId);
         }
     }

@@ -9,22 +9,26 @@ import :TraversalLogic;
     allocating memory. A run identifier distinguishes each walk, including walks started by a
     traversal flag or a jump from another tree.
 
+    A walk that ended stays in the pool until a flag or an arrow starts it again or the pool is
+    cleared. TraversalRuntime::stopRequested marks a walk that a stop flag has ended or will end
+    with its current note, so a later change of the loop limit does not wake it.
+
     TraversalSession keeps separate pools for playback and note previews. Restoring a saved
     playback position copies the walks into the destination pool's own storage.
 */
 
 export struct TraversalRuntime
 {
-    bool asFlag         = false;
-    bool asCrossTree    = false;
-    bool pendingRemoval = false;
+    bool asFlag        = false;
+    bool asCrossTree   = false;
+    bool stopRequested = false;
 
     std::optional<NodeInfo::Id> sourceNodeId {};
     std::optional<NodeInfo::Id> originRootId {};
 
     int repeatCount = 0;
 
-    ScriptNote scriptNote;
+    ScriptNote scriptNote {};
 
     [[nodiscard]] bool isSpawned() const noexcept [[clang::nonblocking]];
 };

@@ -45,6 +45,28 @@ TEST_CASE("a new patch keeps the name Untitled when the document's own unsaved U
     CHECK(second == first);
 }
 
+TEST_CASE("a patch file one instance holds is open elsewhere for every other instance until that instance closes", "[graph][patch]")
+{
+    TemporaryFolder temporary;
+
+    SequenceTreeAudioProcessor processor;
+
+    auto other = std::make_unique<SequenceTreeAudioProcessor>();
+
+    processor.document.patchFolder = temporary.folder;
+    other->document.patchFolder    = temporary.folder;
+
+    const juce::File held = other->document.claimUntitledPatch();
+
+    CHECK(processor.document.isOpenElsewhere(held));
+    CHECK_FALSE(other->document.isOpenElsewhere(held));
+    CHECK(processor.document.claimUntitledPatch() != held);
+
+    other.reset();
+
+    CHECK_FALSE(processor.document.isOpenElsewhere(held));
+}
+
 TEST_CASE("the plugin state never writes the patch file, only saving the open patch does", "[graph][patch]")
 {
     SequenceTreeAudioProcessor processor;
@@ -95,7 +117,9 @@ TEST_CASE("the last saved state leaves out unsaved edits, and is empty for a pat
     REQUIRE(state.has_value());
     REQUIRE_FALSE(state->isEmpty());
 
-    relaunched.setStateInformation(state->getData(), static_cast<int>(state->getSize()));
+    const int stateSize = static_cast<int>(state->getSize());
+
+    relaunched.setStateInformation(state->getData(), stateSize);
 
     CHECK(relaunched.document.graphState.nodeMap.getNumChildren() == 1);
 }
@@ -134,6 +158,33 @@ TEST_CASE("the open patch has unsaved changes after an edit until it is saved or
     processor.setStateInformation(savedState.getData(), savedSize);
 
     CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+}
+
+TEST_CASE("changing the tempo or the host sync marks the patch unsaved, and loading a patch with its own tempo does not", "[graph][patch]")
+{
+    SequenceTreeAudioProcessor processor;
+    SequenceTreeAudioProcessor reopened;
+
+    juce::MemoryBlock savedState;
+
+    const char* const changedId = GENERATE(SequenceTreeAudioProcessor::tempoParameterId, SequenceTreeAudioProcessor::hostSyncParameterId);
+
+    juce::AudioProcessorParameter& parameter = *processor.valueTreeState.getParameter(changedId);
+
+    CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+
+    parameter.setValueNotifyingHost(0.37f);
+
+    processor.getStateInformation(savedState);
+
+    CHECK(processor.document.unsavedChanges.hasChanges.load());
+
+    const int savedSize = static_cast<int>(savedState.getSize());
+
+    reopened.setStateInformation(savedState.getData(), savedSize);
+    reopened.valueTreeState.copyState();
+
+    CHECK_FALSE(reopened.document.unsavedChanges.hasChanges.load());
 }
 
 TEST_CASE("recent patches list the recorded patch files newest first, without missing files, up to the limit", "[graph][patch]")

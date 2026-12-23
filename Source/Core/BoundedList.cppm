@@ -5,8 +5,8 @@ import std;
 
 /*
     BoundedList reserves storage before playback so the audio thread can add items without
-    allocating memory. Playback uses these lists to keep track of sounding notes and temporary
-    results.
+    allocating memory. Playback uses these lists for the notes that are sounding and for the ids it
+    gathers while handling one block, such as the trees that a node's arrows start.
 
     When the list is full, BoundedList::push returns false. The caller decides how to handle the
     missing item. Clearing the list keeps the storage available for reuse.
@@ -25,7 +25,7 @@ public:
     BoundedList           (const BoundedList&) = delete;
     BoundedList& operator=(const BoundedList&) = delete;
 
-    bool push(const Item& item) noexcept [[clang::nonblocking]]
+    [[nodiscard]] bool push(const Item& item) noexcept [[clang::nonblocking]]
     {
         if (this->size() >= this->capacity()) {
             return false;

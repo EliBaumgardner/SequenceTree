@@ -68,6 +68,61 @@ TEST_CASE("a call that takes more memory than its cap faults and the next call r
     CHECK(ScriptRun(context).call(program->advanceRef, arguments) == NodeInfo::Id { 1 });
 }
 
+TEST_CASE("a library call pays for the size of its input, so one line cannot hold up the audio thread", "[script]")
+{
+    const std::vector<std::string> costlyLines {
+        "local s = string.rep('a', 100000) string.find(s, string.rep('a', 50000) .. 'b', 1, true)",
+        "local s = string.rep('a', 100000) for i = 1, 2000 do string.find(s, 'b', 1, true) end",
+        "local s = string.rep('(', 20000) string.match(s, '%b()')",
+        "local s = string.rep('1', 100000) for i = 1, 2000 do tonumber(s) end",
+        "local s = string.rep('a', 100000) for i = 1, 2000 do local same = string.sub(s, 1, 100000) end",
+        "local t = table.create(10000, 0) for i = 1, 2000 do table.find(t, 1) end",
+        "local t = table.create(10000, 0) for i = 1, 2000 do table.insert(t, 1, table.remove(t, 1)) end",
+        "table.move({}, 1, 1000000000, 2)"
+    };
+
+    for (const std::string& line : costlyLines) {
+        const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith("function Traversal.main(self) " + line + " end\n"));
+
+        ScriptFixture fixture;
+
+        ScriptRun run(fixture.context(*program, ScriptWrites::Commit, nullptr));
+
+        run.call(program->mainRef, {});
+
+        INFO(line);
+
+        CHECK(run.fault.kind == ScriptFaultKind::StepBudgetExceeded);
+    }
+}
+
+TEST_CASE("ordinary text and table work stays far inside a call's budget", "[script]")
+{
+    constexpr int smallShare = ScriptProgram::safepointBudget / 8;
+
+    const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(
+        "function Traversal.main(self)\n"
+        "    local words = string.split('60 62 64 65 67 69 71 72', ' ')\n"
+        "    local pitches = {}\n"
+        "    for _, word in words do table.insert(pitches, 1, tonumber(word)) end\n"
+        "    table.sort(pitches)\n"
+        "    assert(table.concat(pitches, ','):find('64,65') == 7)\n"
+        "    assert(select('#', table.unpack(pitches)) == 8)\n"
+        "    assert(('step 12'):match('%d+') == '12')\n"
+        "end\n"));
+
+    ScriptFixture fixture;
+
+    ScriptRun run(fixture.context(*program, ScriptWrites::Commit, nullptr));
+
+    run.call(program->mainRef, {});
+
+    INFO(run.fault.message.data());
+
+    CHECK(run.fault.kind == ScriptFaultKind::None);
+    CHECK(fixture.safepointsTaken < smallShare);
+}
+
 TEST_CASE("sorting in table.sort's own order counts against the budget", "[script]")
 {
     const std::shared_ptr<ScriptProgram> program = compileProgram(scriptWith(

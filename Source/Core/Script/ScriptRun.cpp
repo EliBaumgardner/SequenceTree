@@ -18,6 +18,8 @@ std::optional<NodeInfo::Id> ScriptRun::call(int ref, std::span<const int> callAr
     lua_State* const  state = context.program.state;
     ScriptMemoryPool& pool  = context.program.pool;
 
+    ScriptCallAllowance::Scope scope = ScriptCallAllowance::Scope::Enclosing;
+
     void* previous = nullptr;
 
     int status   = LUA_OK;
@@ -34,13 +36,16 @@ std::optional<NodeInfo::Id> ScriptRun::call(int ref, std::span<const int> callAr
 
     const bool startsCall = !pool.capsCall;
 
+    if (context.writes == ScriptWrites::Trial) {
+        scope = ScriptCallAllowance::Scope::Own;
+    }
+
+    const ScriptCallAllowance allowance(pool, scope);
+
     if (startsCall) {
         safepointsLeft = ScriptProgram::safepointBudget;
 
         TRUSTED_NONBLOCKING(lua_callbacks(state)->userdata = &safepointsLeft);
-
-        pool.callBytes = 0;
-        pool.capsCall  = true;
     }
 
     TRUSTED_NONBLOCKING(previous = lua_getthreaddata(state));
@@ -55,8 +60,6 @@ std::optional<NodeInfo::Id> ScriptRun::call(int ref, std::span<const int> callAr
 
     if (startsCall) {
         TRUSTED_NONBLOCKING(lua_callbacks(state)->userdata = nullptr);
-
-        pool.capsCall = false;
     }
 
     if (startsCall && context.safepointsTaken != nullptr) {
@@ -65,6 +68,12 @@ std::optional<NodeInfo::Id> ScriptRun::call(int ref, std::span<const int> callAr
 
     if (status != LUA_OK) {
         reportFault(state, status);
+    }
+
+    lookAheadRanOut = lookAheadRanOut || status == LUA_ERRMEM;
+
+    if (lookAheadRanOut && context.writes == ScriptWrites::Trial && previous != nullptr) {
+        static_cast<ScriptRun*>(previous)->lookAheadRanOut = true;
     }
 
     TRUSTED_NONBLOCKING(lua_settop(state, stackTop));
@@ -222,18 +231,40 @@ void ScriptRun::countSafepoint(lua_State* state, int gc)
 {
     int* const remaining = static_cast<int*>(lua_callbacks(state)->userdata);
 
-    lua_Debug runningCode {};
-
-    if (gc >= 0 || remaining == nullptr || --*remaining >= 0) {
+    if (gc >= 0 || remaining == nullptr) {
         return;
     }
 
-    if (lua_getinfo(state, 0, "sl", &runningCode) != 0 && runningCode.currentline > 0) {
-        lua_pushfstring(state, "%s:%d: ran more than %d steps in one call - an endless loop?", runningCode.short_src, runningCode.currentline, ScriptProgram::safepointBudget);
-        lua_error(state);
+    if (*remaining > 0) {
+        --*remaining;
+
+        return;
     }
 
-    luaL_error(state, "ran more than %d steps in one call - an endless loop?", ScriptProgram::safepointBudget);
+    *remaining = -1;
+
+    raiseBudgetError(state);
+}
+
+void ScriptRun::chargeWork(lua_State* state, double work)
+{
+    int* const remaining = static_cast<int*>(lua_callbacks(state)->userdata);
+
+    const double steps = std::floor(work / workPerStep);
+
+    if (remaining == nullptr) {
+        return;
+    }
+
+    if (steps <= *remaining) {
+        *remaining -= static_cast<int>(steps);
+
+        return;
+    }
+
+    *remaining = -1;
+
+    raiseBudgetError(state);
 }
 
 void ScriptRun::reportFault(lua_State* state, int status) noexcept [[clang::nonblocking]]
@@ -300,10 +331,6 @@ void ScriptRun::recordFrames(lua_State* state)
             break;
         }
 
-        if (frame.source != nullptr && sortChunkName == frame.source) {
-            continue;
-        }
-
         if (frame.currentline >= 0) {
             ScriptFaultFrame& recorded = fault.frames[static_cast<std::size_t>(fault.frameCount++)];
 
@@ -317,9 +344,33 @@ void ScriptRun::recordFrames(lua_State* state)
     }
 }
 
-void ScriptRun::pushSlotTable(lua_State* state, int tablesIndex, int slot, bool fresh)
+void ScriptRun::raiseBudgetError(lua_State* state)
 {
-    lua_rawgeti(state, tablesIndex, slot);
+    constexpr const char* message = "ran more than %d steps in one call - an endless loop, or a very long text or table?";
+
+    lua_Debug runningCode {};
+
+    for (int level = 0; level <= 1; ++level) {
+        if (lua_getinfo(state, level, "sl", &runningCode) != 0 && runningCode.currentline > 0) {
+            lua_pushfstring(state, "%s:%d: ", runningCode.short_src, runningCode.currentline);
+            lua_pushfstring(state, message, ScriptProgram::safepointBudget);
+            lua_concat(state, 2);
+            lua_error(state);
+        }
+    }
+
+    luaL_error(state, message, ScriptProgram::safepointBudget);
+}
+
+void ScriptRun::pushSlotTable(lua_State* state, int tablesIndex, std::optional<int> slot, bool fresh)
+{
+    if (! slot.has_value()) {
+        lua_newtable(state);
+
+        return;
+    }
+
+    lua_rawgeti(state, tablesIndex, *slot);
 
     if (! fresh && ! lua_isnil(state, -1)) {
         return;
@@ -329,7 +380,7 @@ void ScriptRun::pushSlotTable(lua_State* state, int tablesIndex, int slot, bool 
     lua_newtable(state);
 
     lua_pushvalue(state, -1);
-    lua_rawseti(state, tablesIndex, slot);
+    lua_rawseti(state, tablesIndex, *slot);
 }
 
 void ScriptRun::cloneTrialTables(lua_State* state, int selfIndex, int sharedIndex)
@@ -404,6 +455,8 @@ void ScriptRun::copyTrialNestedTables(lua_State* state, int seenIndex, int pendi
 
     const int sourceReadonly = lua_getreadonly(state, sourceIndex);
 
+    double entriesCopied = 0.0;
+
     lua_pushvalue(state, sourceIndex);
 
     lua_rawget(state, seenIndex);
@@ -422,9 +475,13 @@ void ScriptRun::copyTrialNestedTables(lua_State* state, int seenIndex, int pendi
         }
 
         lua_pop(state, 1);
+
+        ++entriesCopied;
     }
 
     lua_setreadonly(state, cloneIndex, sourceReadonly);
 
     lua_pop(state, 2);
+
+    chargeWork(state, entriesCopied);
 }

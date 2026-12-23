@@ -90,88 +90,58 @@ void NoteScheduler::continueOrnament(ActiveNote note, const GraphSnapshot::Node*
     sendNoteOn(activeNotes.back(), context, noteOnSample);
 }
 
-void NoteScheduler::sendNoteOn(ActiveNote& note, const DispatchContext& context, int sample) noexcept [[clang::nonblocking]]
+void NoteScheduler::restoreNote(const ActiveNote& note) noexcept [[clang::nonblocking]]
 {
-    if (!isNoteSounding(note)) {
+    if (! activeNotes.push(note)) {
         return;
     }
 
-    const juce::uint8 noteOnVelocity = static_cast<juce::uint8>(note.event.velocity);
-
-    int& holders = budget.holders[note.event.midiChannel][note.event.pitch];
-
-    const int retriggerBytes = static_cast<int>(holders > 0) * NoteBudget::bytesPerNoteEvent;
-    const int bytesNeeded    = budget.blockBytes + retriggerBytes + NoteBudget::bytesPerNoteEvent * (budget.soundingNotes + 1);
-    const int outputSample   = sample + budget.sampleOffset;
-
-    const bool fitsInBlock = bytesNeeded <= NoteBudget::hostReserveBytes;
-    const bool isHeard     = context.output == NoteOutput::Heard;
-    const bool isMuted     = note.event.velocity <= NodeInfo::silentMidiVelocity;
-
-    if (isMuted) {
-        note.sound = Sound::SilentStep;
-        --budget.soundingNotes;
-
-        return;
-    }
-
-    if (!isHeard || note.sent) {
-        return;
-    }
-
-    if (!fitsInBlock) {
-        note.sound = Sound::Silent;
-        --budget.soundingNotes;
-
-        budget.notesDropped = true;
-
-        return;
-    }
-
-    if (holders > 0) {
-        TRUSTED_NONBLOCKING(const auto previous = juce::MidiMessage::noteOff(note.event.midiChannel, note.event.pitch));
-        TRUSTED_NONBLOCKING(context.midiMessages.addEvent(previous, outputSample));
-    }
-
-    ++holders;
-
-    note.sent = true;
-
-    budget.blockBytes += retriggerBytes + NoteBudget::bytesPerNoteEvent;
-
-    TRUSTED_NONBLOCKING(const juce::MidiMessage noteOn = juce::MidiMessage::noteOn(note.event.midiChannel, note.event.pitch, noteOnVelocity));
-    TRUSTED_NONBLOCKING(context.midiMessages.addEvent(noteOn, outputSample));
-}
-
-void NoteScheduler::sendNoteOff(ActiveNote& note, juce::MidiBuffer& midiMessages, int sample) noexcept [[clang::nonblocking]]
-{
-    if (!note.sent) {
-        return;
-    }
-
-    note.sent = false;
-
-    if (--budget.holders[note.event.midiChannel][note.event.pitch] == 0) {
-        const int outputSample = sample + budget.sampleOffset;
-
-        budget.blockBytes += NoteBudget::bytesPerNoteEvent;
-
-        TRUSTED_NONBLOCKING(const juce::MidiMessage noteOff = juce::MidiMessage::noteOff(note.event.midiChannel, note.event.pitch));
-        TRUSTED_NONBLOCKING(midiMessages.addEvent(noteOff, outputSample));
+    if (isNoteSounding(note)) {
+        ++budget.soundingNotes;
     }
 }
 
-void NoteScheduler::removeNote(int index) noexcept [[clang::nonblocking]]
+void NoteScheduler::stopNote(int index, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
-    if (isNoteSounding(activeNotes[index])) {
+    ActiveNote& stoppedNote = activeNotes[static_cast<std::size_t>(index)];
+
+    sendNoteOff(stoppedNote, midiMessages, 0);
+
+    if (isNoteSounding(stoppedNote)) {
         --budget.soundingNotes;
     }
 
-    activeNotes[index] = std::move(activeNotes.back());
+    stoppedNote = activeNotes.back();
 
     activeNotes.pop_back();
 
     orderedNotes = 0;
+}
+
+void NoteScheduler::sendNoteOffs(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
+{
+    for (ActiveNote& note : activeNotes) {
+        sendNoteOff(note, midiMessages, 0);
+    }
+}
+
+void NoteScheduler::resumeNotes(const DispatchContext& context) noexcept [[clang::nonblocking]]
+{
+    for (ActiveNote& note : activeNotes) {
+        if (context.nodes.find(note.nodeId) != nullptr) {
+            if (std::round(note.remainingSamples) > 0.0) {
+                sendNoteOn(note, context, 0);
+            }
+
+            continue;
+        }
+
+        if (isNoteSounding(note)) {
+            --budget.soundingNotes;
+        }
+
+        note.sound = Sound::Silent;
+    }
 }
 
 void NoteScheduler::clear() noexcept [[clang::nonblocking]]
@@ -185,6 +155,21 @@ void NoteScheduler::clear() noexcept [[clang::nonblocking]]
     activeNotes.clear();
 
     orderedNotes = 0;
+}
+
+void NoteScheduler::scaleTimes(double ratio) noexcept [[clang::nonblocking]]
+{
+    for (ActiveNote& note : activeNotes) {
+        note.remainingSamples          *= ratio;
+        note.ornament.remainingSamples *= ratio;
+    }
+}
+
+void NoteScheduler::advance(int numSamples) noexcept [[clang::nonblocking]]
+{
+    for (ActiveNote& note : activeNotes) {
+        note.remainingSamples -= numSamples;
+    }
 }
 
 const NoteScheduler::ActiveNote* NoteScheduler::nextToExpire() noexcept [[clang::nonblocking]]
@@ -231,6 +216,78 @@ bool NoteScheduler::isNoteSounding(const ActiveNote& note) noexcept [[clang::non
 bool NoteScheduler::isNodeAudible(NodeInfo::Kind nodeType) noexcept [[clang::nonblocking]]
 {
     return NodeInfo::kindTraits[nodeType].isAudible;
+}
+
+void NoteScheduler::sendNoteOn(ActiveNote& note, const DispatchContext& context, int sample) noexcept [[clang::nonblocking]]
+{
+    if (!isNoteSounding(note)) {
+        return;
+    }
+
+    const juce::uint8 noteOnVelocity = static_cast<juce::uint8>(note.event.velocity);
+
+    int& holders = budget.holders[note.event.midiChannel][note.event.pitch];
+
+    const int retriggerBytes = static_cast<int>(holders > 0) * NoteBudget::bytesPerNoteEvent;
+    const int bytesNeeded    = budget.blockBytes + retriggerBytes + NoteBudget::bytesPerNoteEvent * (budget.soundingNotes + 1);
+    const int outputSample   = sample + budget.sampleOffset;
+
+    const bool fitsInBlock = bytesNeeded <= NoteBudget::hostReserveBytes;
+    const bool isHeard     = context.output == NoteOutput::Heard;
+    const bool isMuted     = note.event.velocity <= NodeInfo::silentMidiVelocity;
+
+    if (isMuted) {
+        note.sound = Sound::SilentStep;
+
+        --budget.soundingNotes;
+
+        return;
+    }
+
+    if (!isHeard || note.sent) {
+        return;
+    }
+
+    if (!fitsInBlock) {
+        note.sound          = Sound::Silent;
+        budget.notesDropped = true;
+
+        --budget.soundingNotes;
+
+        return;
+    }
+
+    if (holders > 0) {
+        TRUSTED_NONBLOCKING(const auto previous = juce::MidiMessage::noteOff(note.event.midiChannel, note.event.pitch));
+        TRUSTED_NONBLOCKING(context.midiMessages.addEvent(previous, outputSample));
+    }
+
+    ++holders;
+
+    note.sent = true;
+
+    budget.blockBytes += retriggerBytes + NoteBudget::bytesPerNoteEvent;
+
+    TRUSTED_NONBLOCKING(const juce::MidiMessage noteOn = juce::MidiMessage::noteOn(note.event.midiChannel, note.event.pitch, noteOnVelocity));
+    TRUSTED_NONBLOCKING(context.midiMessages.addEvent(noteOn, outputSample));
+}
+
+void NoteScheduler::sendNoteOff(ActiveNote& note, juce::MidiBuffer& midiMessages, int sample) noexcept [[clang::nonblocking]]
+{
+    if (!note.sent) {
+        return;
+    }
+
+    note.sent = false;
+
+    if (--budget.holders[note.event.midiChannel][note.event.pitch] == 0) {
+        const int outputSample = sample + budget.sampleOffset;
+
+        budget.blockBytes += NoteBudget::bytesPerNoteEvent;
+
+        TRUSTED_NONBLOCKING(const juce::MidiMessage noteOff = juce::MidiMessage::noteOff(note.event.midiChannel, note.event.pitch));
+        TRUSTED_NONBLOCKING(midiMessages.addEvent(noteOff, outputSample));
+    }
 }
 
 void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing)

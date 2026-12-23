@@ -2,15 +2,106 @@ module SequenceTree.Processor;
 
 import "Libraries/JuceProcessor.h";
 
-TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)
-    : flagScheduler     (*this, b),
-      display           (b),
-      stepper           (display, b),
+TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, BridgeWriter& writer)
+    : flagScheduler     (*this, writer.bridge),
+      display           (writer),
+      stepper           (display, writer),
       scheduler         (s),
-      bridge            (b),
-      chordScheduler    (s, b),
-      crossRootScheduler(*this, s, b)
+      writer            (writer),
+      chordScheduler    (s, writer),
+      crossRootScheduler(*this, s, writer)
 {
+}
+
+void TraversalDispatcher::startRun(const RunStart& start, const DispatchContext& context) noexcept [[clang::nonblocking]]
+{
+    const GraphSnapshot::Node& startNode = start.startNode;
+
+    const NodeInfo::Id rootId = startNode.graphID;
+
+    const TraversalInfo::Key key = start.traversal.key;
+
+    const GraphSnapshot::Node* const rootNode = context.nodes.find(rootId);
+
+    TraversalPool& runs = context.traversalMap;
+
+    std::optional<int> runId;
+
+    TraversalPool::Instance* instance = nullptr;
+
+    if (start.runtime.isSpawned()) {
+        runId = runs.findRunFor(rootId, key);
+    }
+
+    if (runId.has_value()) {
+        instance = runs.find(*runId);
+    }
+
+    if (rootNode == nullptr || (instance != nullptr && instance->logic.shouldTraverse())) {
+        return;
+    }
+
+    if (instance == nullptr) {
+        runId    = runs.nextRunId();
+        instance = runs.acquire(*runId, rootId, start.traversal);
+    }
+
+    if (instance == nullptr) {
+        writer.bridge.traversalsDropped.store(true);
+
+        return;
+    }
+
+    instance->runtime = start.runtime;
+
+    instance->logic.begin(context.nodes, startNode.nodeID, rootNode->graphLoopLimit);
+
+    writer.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::Line, 0, runId, key.typeId, startNode.nodeID, 0 });
+
+    writer.highlightNode(startNode, BridgeCommands::HighlightKind::Show, *runId, key.typeId);
+
+    if (instance->logic.continueSeeding(context.nodes, seedVisitsLeft)) {
+        pushNote(startNode, *runId, context, start.sample);
+    }
+}
+
+void TraversalDispatcher::startSeededRuns(const DispatchContext& context) noexcept [[clang::nonblocking]]
+{
+    const auto isWaiting = [](const TraversalPool::Entry& entry) noexcept [[clang::nonblocking]] { return entry.second.logic.seeding.has_value(); };
+
+    while (seedVisitsLeft > 0) {
+        auto runs = context.traversalMap.entries();
+
+        const auto waiting = std::ranges::find_if(runs, isWaiting);
+
+        if (waiting == runs.end()) {
+            return;
+        }
+
+        auto& [waitingRunId, instance] = *waiting;
+
+        const int runId = waitingRunId;
+
+        if (! instance.logic.continueSeeding(context.nodes, seedVisitsLeft)) {
+            return;
+        }
+
+        const GraphSnapshot::Node* const startNode = context.nodes.find(instance.logic.primary.target);
+
+        if (startNode == nullptr) {
+            context.traversalMap.erase(runId);
+
+            continue;
+        }
+
+        if (instance.runtime.stopRequested) {
+            stopTraversal(instance, startNode->nodeID, runId);
+
+            continue;
+        }
+
+        pushNote(*startNode, runId, context, 0.0);
+    }
 }
 
 void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, const DispatchContext& context, double sample,
@@ -20,6 +111,8 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, c
 
     TraversalPool::Instance* const traversalInstance = context.traversalMap.find(runId);
 
+    BridgeCommands::TrailSource trailSource = BridgeCommands::TrailSource::Live;
+
     if (traversalInstance == nullptr) {
         jassertfalse;
 
@@ -27,36 +120,30 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, c
     }
 
     if (dispatchDepth >= maxDispatchDepth) {
-        bridge.traversalsDropped.store(true);
+        writer.bridge.traversalsDropped.store(true);
 
         context.traversalMap.erase(runId);
 
         return;
     }
 
-    ++dispatchDepth;
-
     TraversalLogic& traversalLogic = traversalInstance->logic;
-
-    const TraversalInfo::Key activeKey = traversalLogic.traversal.key;
 
     const Walker shownModulator = traversalLogic.mod.walker;
 
-    const ModulatorWalk::Change modulatorChange = traversalLogic.mod.followMainWalk(nodes, traversalLogic.childSelector, node, isPrimaryRepeat);
-
-    display.showModulatorStep(shownModulator, modulatorChange, traversalLogic.mod, nodes, runId, activeKey.typeId);
-
-    const NotePlan plan(node, context, traversalLogic, traversalInstance->runtime.scriptNote);
-
-    BridgeCommands::TrailSource trailSource = BridgeCommands::TrailSource::Live;
+    const int typeId = traversalLogic.traversal.key.typeId;
 
     if (traversalLogic.mode == TraversalMode::Preview) {
         trailSource = BridgeCommands::TrailSource::Preview;
     }
 
-    const double wallClockDuration = plan.duration / plan.tempoMultiplier;
+    const ModulatorWalk::Change modulatorChange = traversalLogic.mod.followMainWalk(nodes, traversalLogic.childSelector, node, isPrimaryRepeat);
 
-    const int wallClockMs = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration));
+    display.showModulatorStep(shownModulator, modulatorChange, traversalLogic.mod, nodes, runId, typeId);
+
+    const TraversalLogic::ModulatorStep modulatorStep = traversalLogic.decideNextModulator(nodes);
+
+    const NotePlan plan(node, context, *traversalInstance, modulatorStep);
 
     const NoteDispatch dispatch {
         .node             = node,
@@ -64,32 +151,16 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, c
         .runId            = runId,
         .duration         = plan.duration,
         .soundingDuration = plan.soundingDuration,
-        .wallClockMs      = wallClockMs,
-        .typeId           = activeKey.typeId,
+        .wallClockMs      = plan.wallClockMs,
+        .typeId           = typeId,
         .sample           = sample,
         .tempoMultiplier  = plan.tempoMultiplier,
         .source           = trailSource
     };
 
-    const NoteScheduler::NoteTiming stepTiming { .runId = runId, .duration = plan.duration, .sample = sample, .tempoMultiplier = plan.tempoMultiplier };
+    ++dispatchDepth;
 
-    const bool scheduled = scheduleNoteSound(dispatch, plan, stepTiming, context);
-
-    if (! scheduled) {
-        display.clearWalk(traversalLogic, node.nodeID, runId);
-
-        context.traversalMap.erase(runId);
-
-        --dispatchDepth;
-
-        return;
-    }
-
-    display.showNoteProgress(dispatch, plan, nodes);
-
-    crossRootScheduler.scheduleConnections(dispatch, context);
-
-    flagScheduler.dispatchFlags(node, activeKey, plan.nodeCount, stepTiming, context);
+    startNote(dispatch, plan, context);
 
     --dispatchDepth;
 }
@@ -98,16 +169,16 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
                                             double expiryTime,
                                             const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    const GraphSnapshot::NodeMap& nodes = context.nodes;
+    const int runId = expiredNote.runId;
 
-    int runId = expiredNote.runId;
+    const NodeInfo::Kind kind = expiredNote.nodeType;
 
     TraversalPool::Instance* const traversalInstance = context.traversalMap.find(runId);
 
-    auto type = expiredNote.nodeType;
+    int repeatValue = 1;
 
     if (traversalInstance == nullptr) {
-        bridge.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, runId);
+        writer.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, runId);
 
         return;
     }
@@ -115,90 +186,78 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
     TraversalLogic&   traversal = traversalInstance->logic;
     TraversalRuntime& runtime   = traversalInstance->runtime;
 
-    if (runtime.pendingRemoval) {
-        display.clearWalk(traversal, expiredNote.nodeId, runId);
-
-        context.traversalMap.erase(runId);
+    if (expiredNote.isConnectionTrigger) {
+        crossRootScheduler.finishConnection(expiredNote.nodeId, traversal, runId, context, expiryTime);
 
         return;
     }
 
-    jassert(nodes.find(traversal.primary.target) != nullptr);
+    if (runtime.stopRequested) {
+        stopTraversal(*traversalInstance, expiredNote.nodeId, runId);
 
-    if (type == NodeInfo::Kind::Root && expiredNote.isConnectionTrigger) {
-        crossRootScheduler.finishConnection(expiredNote.nodeId, traversal, runId, context, expiryTime);
+        return;
     }
-    else if (type == NodeInfo::Kind::Root|| type == NodeInfo::Kind::Node) {
-        const GraphSnapshot::Node* currentEntry = nodes.find(expiredNote.nodeId);
 
-        int repeatValue = 1;
-
-        if (currentEntry != nullptr) {
-            const GraphSnapshot::Node& currentNode = *currentEntry;
-
-            const AlternativeVoice activeVoice = traversal.childSelector.nodeState.getVoice(currentNode.nodeID);
-
-            const NodeInfo::Id* const activeAltId = std::get_if<NodeInfo::Id>(&activeVoice);
-
-            if (activeAltId != nullptr) {
-                const GraphSnapshot::Node* altNode = nodes.find(*activeAltId);
-
-                repeatValue = 1;
-
-                if (altNode != nullptr) {
-                    repeatValue = altNode->repeatValue;
-                }
-            } else {
-                repeatValue = currentNode.repeatValue;
-            }
-        }
-
-        runtime.repeatCount++;
-
-        if (currentEntry != nullptr && runtime.repeatCount < repeatValue) {
-            pushNote(*currentEntry, runId, context, expiryTime, true);
-        } else {
-            runtime.repeatCount = 0;
-
-            stepTraversal(*traversalInstance, runId, context, expiryTime);
-        }
+    if (kind != NodeInfo::Kind::Root && kind != NodeInfo::Kind::Node) {
+        return;
     }
+
+    const GraphSnapshot::Node* const currentNode = context.nodes.find(expiredNote.nodeId);
+    const GraphSnapshot::Node* const alternative = TraversalRule::voicedAlternative(context.nodes, traversal.childSelector.nodeState, expiredNote.nodeId);
+
+    if (alternative != nullptr) {
+        repeatValue = alternative->repeatValue;
+    }
+    else if (currentNode != nullptr) {
+        repeatValue = currentNode->repeatValue;
+    }
+
+    runtime.repeatCount++;
+
+    if (currentNode != nullptr && runtime.repeatCount < repeatValue) {
+        pushNote(*currentNode, runId, context, expiryTime, true);
+
+        return;
+    }
+
+    runtime.repeatCount = 0;
+
+    stepTraversal(*traversalInstance, runId, context, expiryTime);
 }
 
-TraversalPool::Instance* TraversalDispatcher::prepareTraversal(int runId, NodeInfo::Id rootId, NodeInfo::Id startNodeId,
-                                                             const TraversalInfo::Settings& traversal, const DispatchContext& context) noexcept [[clang::nonblocking]]
+void TraversalDispatcher::startNote(const NoteDispatch& dispatch, const NotePlan& plan, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    TraversalPool::Instance* instance = context.traversalMap.find(runId);
+    if (! scheduleNoteSound(dispatch, plan, context)) {
+        display.clearWalk(dispatch.traversal, dispatch.node.nodeID, dispatch.runId);
 
-    if (instance == nullptr) {
-        instance = context.traversalMap.acquire(runId, rootId, traversal);
+        context.traversalMap.erase(dispatch.runId);
+
+        return;
     }
 
-    if (instance == nullptr) {
-        bridge.traversalsDropped.store(true);
+    display.showNoteProgress(dispatch, plan, context.nodes);
 
-        return nullptr;
-    }
+    crossRootScheduler.scheduleConnections(dispatch, context);
 
-    int graphLoopLimit = instance->logic.loop.limit;
-
-    const GraphSnapshot::Node* const rootNode = context.nodes.find(rootId);
-
-    if (rootNode != nullptr) {
-        graphLoopLimit = rootNode->graphLoopLimit;
-    }
-
-    instance->runtime = {};
-
-    instance->logic.begin(context.nodes, startNodeId, graphLoopLimit);
-
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::Line, 0, runId, traversal.key.typeId, startNodeId, 0 });
-
-    return instance;
+    flagScheduler.dispatchFlags(dispatch, plan.nodeCount, context);
 }
 
-void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int runId,
-                                        const DispatchContext& context, double expiryTime)
+void TraversalDispatcher::stopTraversal(TraversalPool::Instance& instance, NodeInfo::Id shownNodeId, int runId) noexcept [[clang::nonblocking]]
+{
+    TraversalLogic& traversal = instance.logic;
+
+    const int typeId = traversal.traversal.key.typeId;
+
+    display.clearWalk(traversal, shownNodeId, runId);
+
+    traversal.stop();
+
+    instance.runtime.repeatCount = 0;
+
+    writer.pushTrace({ BridgeCommands::ConsoleKind::RunEnded, ScriptPrintKind::Line, 0, runId, typeId, shownNodeId, 0 });
+}
+
+void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int runId, const DispatchContext& context, double expiryTime) noexcept [[clang::nonblocking]]
 {
     TraversalLogic&   traversal = instance.logic;
     TraversalRuntime& runtime   = instance.runtime;
@@ -219,17 +278,16 @@ void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int r
         return;
     }
 
-    bridge.pushTrace({ BridgeCommands::ConsoleKind::RunEnded, ScriptPrintKind::Line, 0, runId, traversal.traversal.key.typeId, traversal.primary.target, 0 });
+    writer.pushTrace({ BridgeCommands::ConsoleKind::RunEnded, ScriptPrintKind::Line, 0, runId, traversal.traversal.key.typeId, traversal.primary.target, 0 });
 
     if (traversal.mod.isActive()) {
         display.hideModulator(traversal.mod.walker, runId, traversal.traversal.key.typeId);
 
-        bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+        writer.pushArrowReset(BridgeCommands::modulatorTrail(runId));
     }
 }
 
-bool TraversalDispatcher::scheduleNoteSound(const NoteDispatch& dispatch, const NotePlan& plan, const NoteScheduler::NoteTiming& stepTiming,
-                                            const DispatchContext& context) noexcept [[clang::nonblocking]]
+bool TraversalDispatcher::scheduleNoteSound(const NoteDispatch& dispatch, const NotePlan& plan, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
     const int chordTranspose = plan.transpose + plan.scriptTranspose;
 
@@ -239,6 +297,8 @@ bool TraversalDispatcher::scheduleNoteSound(const NoteDispatch& dispatch, const 
     const bool chordSounds = isAudible && (voiceSounds || ! splitsSound);
 
     NoteScheduler::NoteVoicing stepVoicing = plan.voicing;
+
+    const NoteScheduler::NoteTiming stepTiming { .runId = dispatch.runId, .duration = plan.duration, .sample = dispatch.sample, .tempoMultiplier = plan.tempoMultiplier };
 
     NoteScheduler::NoteTiming voiceTiming = stepTiming;
 

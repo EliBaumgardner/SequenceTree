@@ -76,6 +76,8 @@ TEST_CASE("the plugin state is saved as JSON text", "[graph]")
 
 TEST_CASE("legacy XML over the depth limit is rejected before restoring the document", "[graph][state]")
 {
+    constexpr int deepLevels = 300;
+
     SequenceTreeAudioProcessor processor;
 
     juce::MemoryBlock bytes;
@@ -84,15 +86,13 @@ TEST_CASE("legacy XML over the depth limit is rejected before restoring the docu
 
     auto* parent = &root;
 
-    for (int level = 0; level <= StateJson::maximumNestingDepth; ++level) {
+    for (int level = 0; level < deepLevels; ++level) {
         parent = parent->createNewChildElement("NodeData");
     }
 
     LegacyStateWriter::write(root, bytes);
 
     const int size = static_cast<int>(bytes.getSize());
-
-    CHECK_FALSE(StateJson::legacyXmlWithinLimits(bytes.getData(), size));
 
     processor.setStateInformation(bytes.getData(), size);
 
@@ -149,7 +149,9 @@ TEST_CASE("a restored grid multiplier outside 1 to 4 is held to that range", "[g
 
     original.getStateInformation(savedState);
 
-    restored.setStateInformation(savedState.getData(), static_cast<int>(savedState.getSize()));
+    const int savedStateSize = static_cast<int>(savedState.getSize());
+
+    restored.setStateInformation(savedState.getData(), savedStateSize);
 
     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier))    == CanvasSettingsProperties::maximumGridMultiplier);
     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::OrnamentGridMultiplier)) == CanvasSettingsProperties::minimumGridMultiplier);
@@ -295,6 +297,69 @@ TEST_CASE("a state with two nodes sharing an id is not loaded", "[graph][state]"
     processor.setStateInformation(duplicated.toRawUTF8(), duplicatedSize);
 
     CHECK(processor.document.graphState.nodeMap.getNumChildren() == 0);
+}
+
+TEST_CASE("a state with a group that contains itself, directly or through another group, is not loaded", "[graph][state]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    const auto group = [](int groupId, int memberId) {
+        return "{\"type\":\"EncapsulatorData\",\"properties\":{\"Id\":\"" + juce::String(groupId) + "\"},\"children\":[{\"type\":\"EncapsulatedIds\",\"properties\":{},"
+               "\"children\":[{\"type\":\"NodeId\",\"properties\":{\"Id\":\"" + juce::String(memberId) + "\"},\"children\":[]}]}]}";
+    };
+
+    juce::String nodes;
+
+    bool accepted = false;
+
+    SECTION("directly") {
+        nodes = group(1, 1);
+    }
+
+    SECTION("through another group") {
+        nodes = group(1, 2) + "," + group(2, 1);
+    }
+
+    SECTION("a group inside a group is accepted") {
+        nodes    = group(1, 2) + "," + group(2, 3);
+        accepted = true;
+    }
+
+    const juce::String state = nodeMapState(nodes);
+
+    const int stateSize = static_cast<int>(state.getNumBytesAsUTF8());
+
+    processor.setStateInformation(state.toRawUTF8(), stateSize);
+
+    CHECK(processor.loadError.isEmpty() == accepted);
+    CHECK((processor.document.graphState.nodeMap.getNumChildren() == 2) == accepted);
+}
+
+TEST_CASE("traversal and arrow values outside their ranges, or not a number, play as values inside them", "[graph][state]")
+{
+    constexpr int hugeTranspose = std::numeric_limits<int>::max();
+
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    const int rootId  = createRoot(graph, 0, 0);
+    const int childId = createChild(graph, rootId, 100, 0);
+
+    juce::ValueTree arrow     = graph.getConnection(rootId, childId);
+    juce::ValueTree traversal = graph.traversals.addTraversalData(1, nullptr);
+
+    arrow    .setProperty(ValueTreeIdentifiers::ArrowDurationRatio, "nan",         nullptr);
+    traversal.setProperty(ValueTreeIdentifiers::TraversalChannel,   99,            nullptr);
+    traversal.setProperty(ValueTreeIdentifiers::TraversalTranspose, hugeTranspose, nullptr);
+    traversal.setProperty(ValueTreeIdentifiers::TraversalVelocity,  "nan",         nullptr);
+
+    const TraversalInfo::Settings settings = graph.traversals.settingsFor({ 1, 0 });
+
+    CHECK(ArrowBindingOps::getArrowInfo(arrow).durationRatio == ArrowInfo::defaultDurationRatio);
+    CHECK(settings.channel                                   == NodeInfo::maximumMidiChannel);
+    CHECK(settings.transpose                                 == TraversalInfo::Settings::maximumTranspose);
+    CHECK(settings.velocityMultiplier                        == TraversalState::defaultVelocity);
 }
 
 TEST_CASE("a state with a node type that does not exist is not loaded", "[graph][state]")

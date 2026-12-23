@@ -52,20 +52,9 @@ void ArrowBindingOps::syncPitchBindings(int nodeId, juce::UndoManager* undoManag
 
         applyArrowPitchOffset(arrowTree, childId, offsetX, offsetY, undoManager);
     }
-
-    const juce::ValueTree danglingArrows = node.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
-
-    for (int i = 0; i < danglingArrows.getNumChildren(); ++i) {
-        juce::ValueTree arrowTree = danglingArrows.getChild(i);
-
-        const int tipX = arrowTree.getProperty(KitUI::CanvasIdentifiers::ArrowTipX);
-        const int tipY = arrowTree.getProperty(KitUI::CanvasIdentifiers::ArrowTipY);
-
-        applyArrowPitchOffset(arrowTree, nodeId, tipX, tipY, undoManager);
-    }
 }
 
-void ArrowBindingOps::clearArrowDurations(int nodeId, juce::UndoManager* undoManager)
+void ArrowBindingOps::clearArrowDurations(int nodeId, const std::unordered_set<int>& movedIds, juce::UndoManager* undoManager)
 {
     const juce::ValueTree node = graphState.getNode(nodeId);
 
@@ -91,14 +80,20 @@ void ArrowBindingOps::clearArrowDurations(int nodeId, juce::UndoManager* undoMan
 
     if (parents != graphState.parentIdsOf.end()) {
         for (const int parentId : parents->second) {
-            clearOverride(graphState.getConnection(parentId, nodeId));
+            if (! movedIds.contains(parentId)) {
+                clearOverride(graphState.getConnection(parentId, nodeId));
+            }
         }
     }
 
     const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
 
     for (int i = 0; i < childIds.getNumChildren(); ++i) {
-        clearOverride(childIds.getChild(i));
+        const int childId = childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
+
+        if (! movedIds.contains(childId)) {
+            clearOverride(childIds.getChild(i));
+        }
     }
 }
 
@@ -145,6 +140,8 @@ ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTr
 
     const int storedDurationOverride = properties.durationOverride;
 
+    const double storedDurationRatio = properties.durationRatio;
+
     const int nodeType       = static_cast<int>(ArrowInfo::Type::Node);
     const int traversalType  = static_cast<int>(ArrowInfo::Type::Traversal);
     const int crossRootType  = static_cast<int>(ArrowInfo::Type::CrossRootTree);
@@ -172,8 +169,11 @@ ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTr
     arrowInfo.yMillisecondsPerSpace = std::clamp<int>(properties.yMillisecondsPerSpace, ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace);
     arrowInfo.xSemitonesPerSpace    = std::clamp<int>(properties.xSemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
     arrowInfo.ySemitonesPerSpace    = std::clamp<int>(properties.ySemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
-    arrowInfo.isSynced      = properties.isSynced;
-    arrowInfo.durationRatio = std::max<double>(properties.durationRatio, ArrowInfo::minimumDurationRatio);
+    arrowInfo.isSynced              = properties.isSynced;
+
+    if (std::isfinite(storedDurationRatio)) {
+        arrowInfo.durationRatio = std::max(storedDurationRatio, ArrowInfo::minimumDurationRatio);
+    }
 
     if (storedDurationOverride != ArrowInfo::noDurationOverride) {
         arrowInfo.durationOverride = storedDurationOverride;

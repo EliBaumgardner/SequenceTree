@@ -267,9 +267,12 @@ TEST_CASE("once every shared row is taken further writes are dropped, a count wi
         filling.set(NodeStateSlot::Count, nodeId, heldValue);
     }
 
+    CHECK_FALSE(rows.ranOut);
+
     starved.set(NodeStateSlot::Count, starvedNode, droppedValue);
     starved.ref(NodeStateSlot::CrossTree, starvedNode) = sinkValue;
 
+    CHECK(rows.ranOut);
     CHECK(starved.get(NodeStateSlot::Count, starvedNode) == NodeStateTable::limitReachedCount);
     CHECK(starved.ref(NodeStateSlot::CrossTree, starvedNode) == NodeStateTable::limitReachedCount);
     CHECK(filling.get(NodeStateSlot::Count, lastFilledNode) == heldValue);
@@ -301,7 +304,7 @@ TEST_CASE("a pool gives a traversal's rows back when it is erased or cleared, an
 
     REQUIRE(erased != nullptr);
     REQUIRE(ended != nullptr);
-    REQUIRE(ended->logic.state == TraversalLogic::TraversalState::End);
+    REQUIRE_FALSE(ended->logic.shouldTraverse());
 
     erased->logic.childSelector.nodeState.set(NodeStateSlot::Count, nodeId, erasedCount);
     ended ->logic.childSelector.nodeState.set(NodeStateSlot::Count, nodeId, endedCount);

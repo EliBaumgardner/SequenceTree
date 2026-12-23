@@ -32,14 +32,14 @@ TEST_CASE("a note that finds every note slot taken raises the dropped-notes warn
 
     const DispatchContext context { nodes, pool, midi, sampleRate };
 
-    const std::size_t noteSlots = scheduler.activeNotes.capacity();
+    const std::size_t noteSlots = scheduler.notes.capacity();
 
     node.nodeID         = playedNodeId;
     heldNote.sound      = NoteScheduler::Sound::Silent;
     budget.notesDropped = false;
 
     for (std::size_t slot = 0; slot < noteSlots; ++slot) {
-        scheduler.activeNotes.push(heldNote);
+        scheduler.restoreNote(heldNote);
     }
 
     scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, context, voicing);
@@ -85,12 +85,12 @@ TEST_CASE("a walk whose next note finds every note slot taken ends instead of wa
 
     walk->logic.begin(nodes, rootNode->nodeID, rootNode->graphLoopLimit);
 
-    const std::size_t noteSlots = eventManager.scheduler.activeNotes.capacity();
+    const std::size_t noteSlots = eventManager.scheduler.notes.capacity();
 
     heldNote.sound = NoteScheduler::Sound::Silent;
 
     for (std::size_t slot = 0; slot < noteSlots; ++slot) {
-        eventManager.scheduler.activeNotes.push(heldNote);
+        eventManager.scheduler.restoreNote(heldNote);
     }
 
     eventManager.dispatcher.pushNote(*rootNode, runId, context, 0.0);

@@ -12,16 +12,16 @@ TEST_CASE("the note preview tool marks the session as previewing from entering i
 
     const std::atomic<bool>& previewToolActive = fixture.processor.playback.traversalSession.previewToolActive;
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+    fixture.canvas.tools.select(CanvasTool::NotePreview);
 
     CHECK(previewToolActive.load());
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Span);
+    fixture.canvas.tools.select(CanvasTool::Span);
 
     CHECK_FALSE(previewToolActive.load());
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::None);
+    fixture.canvas.tools.select(CanvasTool::NotePreview);
+    fixture.canvas.tools.select(CanvasTool::None);
 
     CHECK_FALSE(previewToolActive.load());
 }
@@ -39,7 +39,7 @@ TEST_CASE("closing the editor while the note preview tool is selected leaves the
     {
         NodeController closingController { fixture.canvas, fixture.document, fixture.notePreview, fixture.processor.document.ornamentLibraries, fixture.processor.document.clipboard };
 
-        fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+        fixture.canvas.tools.select(CanvasTool::NotePreview);
 
         REQUIRE(traversalSession.previewToolActive.load());
     }
@@ -77,12 +77,12 @@ TEST_CASE("an option-click on the empty canvas turns the note preview tool on an
     fixture.controller.mouseDown(onCanvas);
     fixture.controller.mouseUp(onCanvas);
 
-    CHECK(fixture.canvas.activeTool == NodeCanvas::CanvasTool::NotePreview);
+    CHECK(fixture.canvas.tools.active == CanvasTool::NotePreview);
 
     fixture.controller.mouseDown(onCanvas);
     fixture.controller.mouseUp(onCanvas);
 
-    CHECK(fixture.canvas.activeTool == NodeCanvas::CanvasTool::None);
+    CHECK(fixture.canvas.tools.active == CanvasTool::None);
 
     traversalSession.previewRequests.drain(recordKind);
 
@@ -118,12 +118,12 @@ TEST_CASE("an option-click on a node turns the note preview tool on and starts a
     fixture.controller.mouseDown(onRoot);
     fixture.controller.mouseUp(onRoot);
 
-    CHECK(fixture.canvas.activeTool == NodeCanvas::CanvasTool::NotePreview);
+    CHECK(fixture.canvas.tools.active == CanvasTool::NotePreview);
 
     fixture.controller.mouseDown(onChild);
     fixture.controller.mouseUp(onChild);
 
-    CHECK(fixture.canvas.activeTool == NodeCanvas::CanvasTool::NotePreview);
+    CHECK(fixture.canvas.tools.active == CanvasTool::NotePreview);
 
     traversalSession.previewRequests.drain(recordStart);
 
@@ -148,7 +148,7 @@ TEST_CASE("while the note preview tool is on, nodes are added and selected as wi
 
     fixture.canvas.handleAsyncUpdate();
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+    fixture.canvas.tools.select(CanvasTool::NotePreview);
 
     const int childId = fixture.dragOutChild(rootId);
 
@@ -167,7 +167,7 @@ TEST_CASE("while the note preview tool is on, nodes are added and selected as wi
 
     CHECK(childId != rootId);
     CHECK(fixture.selectedIds() == std::vector<int> { rootId });
-    CHECK(fixture.canvas.activeTool == NodeCanvas::CanvasTool::NotePreview);
+    CHECK(fixture.canvas.tools.active == CanvasTool::NotePreview);
     CHECK(std::find(requestKinds.begin(), requestKinds.end(), EditorCommands::Preview::Kind::Start) == requestKinds.end());
 }
 
@@ -194,13 +194,13 @@ TEST_CASE("while the note preview tool is in use, playback's trails are hidden a
 
     CHECK(arrow.getArrowVisual().trails.size() == 2);
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
+    fixture.canvas.tools.select(CanvasTool::NotePreview);
 
     REQUIRE(arrow.getArrowVisual().trails.size() == 1);
     CHECK(arrow.getArrowVisual().trails.front().stroke == KitUI::ArrowTrail::Stroke::Dashed);
     CHECK(arrow.trails.count(liveTrailId) == 1);
 
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::None);
+    fixture.canvas.tools.select(CanvasTool::None);
 
     CHECK(arrow.getArrowVisual().trails.size() == 2);
 }

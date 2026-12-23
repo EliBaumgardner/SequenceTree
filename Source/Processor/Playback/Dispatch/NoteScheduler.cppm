@@ -17,6 +17,11 @@ import :DispatchContext;
 
     NoteScheduler reserves room for outstanding note-off messages before allowing another note to
     sound. If a note cannot fit, playback can report the omission through AudioUIBridge.
+
+    Only the audio thread uses a NoteScheduler while audio runs. Playback and note previews each
+    have one, owned by their EventManager, and both count their sounding notes in one NoteBudget.
+    Other classes read the scheduled notes through NoteScheduler::notes and change them only
+    through NoteScheduler's functions, which keep the count and the order of expiry right.
 */
 
 export struct NoteBudget;
@@ -36,12 +41,16 @@ public:
     bool scheduleNote (const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
                        const NoteVoicing& voicing)  noexcept [[clang::nonblocking]];
 
-    void continueOrnament (ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]];
-    void sendNoteOn       (ActiveNote& note, const DispatchContext& context, int sample)                       noexcept [[clang::nonblocking]];
-    void sendNoteOff      (ActiveNote& note, juce::MidiBuffer& midiMessages, int sample)                 noexcept [[clang::nonblocking]];
+    void continueOrnament(ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]];
 
-    void removeNote(int index)       noexcept [[clang::nonblocking]];
-    void clear ()                    noexcept [[clang::nonblocking]];
+    void restoreNote (const ActiveNote& note)                     noexcept [[clang::nonblocking]];
+    void stopNote    (int index, juce::MidiBuffer& midiMessages)  noexcept [[clang::nonblocking]];
+    void sendNoteOffs(juce::MidiBuffer& midiMessages)             noexcept [[clang::nonblocking]];
+    void resumeNotes (const DispatchContext& context)             noexcept [[clang::nonblocking]];
+    void clear       ()                                           noexcept [[clang::nonblocking]];
+
+    void scaleTimes(double ratio)   noexcept [[clang::nonblocking]];
+    void advance   (int numSamples) noexcept [[clang::nonblocking]];
 
     const ActiveNote* nextToExpire() noexcept [[clang::nonblocking]];
 
@@ -117,11 +126,14 @@ public:
 
     static constexpr int maxExpectedActiveNotes = 1024;
 
-    BoundedList<ActiveNote> activeNotes { maxExpectedActiveNotes };
+    const BoundedList<ActiveNote>& notes { activeNotes };
 
     NoteBudget& budget;
 
 private:
+
+    void sendNoteOn (ActiveNote& note, const DispatchContext& context, int sample)       noexcept [[clang::nonblocking]];
+    void sendNoteOff(ActiveNote& note, juce::MidiBuffer& midiMessages, int sample)       noexcept [[clang::nonblocking]];
 
     static void applyVoicing     (ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing);
     static void startOrnamentStep(ActiveNote& note, std::span<const OrnamentInfo::Step> figure, double sample);
@@ -131,6 +143,8 @@ private:
     static constexpr auto expiryOrder = [](const ActiveNote& note) noexcept [[clang::nonblocking]] {
         return std::pair { note.remainingSamples, note.role == NoteRole::Stepping };
     };
+
+    BoundedList<ActiveNote> activeNotes { maxExpectedActiveNotes };
 
     std::size_t orderedNotes = 0;
 };

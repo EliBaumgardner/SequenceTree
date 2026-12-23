@@ -9,6 +9,8 @@ import std;
 
     Both use the same lists of disabled libraries and math functions so the checker can
     flag calls that would be unavailable during playback.
+
+    Its contents never change while the program runs, so any thread may read them.
 */
 
 export enum class ScriptName : std::int16_t

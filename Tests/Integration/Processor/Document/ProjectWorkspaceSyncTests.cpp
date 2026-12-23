@@ -423,6 +423,244 @@ TEST_CASE("opening another patch never applies the old workspace's unread edits 
     CHECK(document.workspaceSync.directory != songWorkspace);
 }
 
+TEST_CASE("the user's own files in an untitled workspace move with a renamed patch and stay when the patch closes", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    std::unique_ptr<ProjectWorkspaceSync> workspace = std::make_unique<ProjectWorkspaceSync>(ruleState, undoManager, patch, temporary.folder);
+
+    ruleState.ensureDefaultRule();
+
+    workspace->open();
+
+    const juce::File untitledDirectory = workspace->directory;
+
+    REQUIRE(untitledDirectory.getChildFile("notes.txt").replaceWithText("mine"));
+    REQUIRE(untitledDirectory.getChildFile("rules/drafts/idea.txt").create().wasOk());
+
+    PatchProperties(patch).patchName.setValue("Song", nullptr);
+
+    const juce::File renamedDirectory = workspace->directory;
+
+    CHECK(renamedDirectory != untitledDirectory);
+    CHECK(renamedDirectory.getChildFile("notes.txt").loadFileAsString() == "mine");
+    CHECK(renamedDirectory.getChildFile("rules/drafts/idea.txt").existsAsFile());
+    CHECK_FALSE(untitledDirectory.exists());
+
+    workspace.reset();
+
+    CHECK(renamedDirectory.getChildFile("notes.txt").loadFileAsString() == "mine");
+    CHECK_FALSE(renamedDirectory.getChildFile("manifest.json").exists());
+}
+
+TEST_CASE("an edit the workspace has not read yet is part of a saved state, and its file outlives the patch", "[workspace]")
+{
+    TemporaryFolder temporary;
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+
+    const int settleMs = static_cast<int>(ProjectWorkspaceSync::writeDelayMs) + ProjectWorkspaceSync::tickMs;
+
+    juce::MemoryBlock savedState;
+
+    juce::File ruleFile;
+
+    {
+        SequenceTreeAudioProcessor processor;
+
+        ProjectWorkspaceSync& workspace = processor.document.workspaceSync;
+
+        workspace.open();
+
+        ruleFile = workspace.directory.getChildFile(workspace.relativePathOf(processor.document.traversalRuleState.activeRuleId));
+
+        REQUIRE(ruleFile.replaceWithText(editedSource));
+
+        juce::Thread::sleep(settleMs);
+
+        processor.getStateInformation(savedState);
+
+        CHECK(processor.document.traversalRuleState.activeRuleSource() == editedSource);
+        CHECK(savedState.toString().contains("advance(3)"));
+
+        REQUIRE(ruleFile.replaceWithText(editedSource + " "));
+    }
+
+    CHECK(ruleFile.loadFileAsString() == editedSource + " ");
+
+    ruleFile.getParentDirectory().getParentDirectory().deleteRecursively();
+}
+
+TEST_CASE("saving during a mouse drag or while a rule file is being written leaves the edit for a later read", "[workspace]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    ProjectWorkspaceSync& workspace = processor.document.workspaceSync;
+    TraversalRuleState&   ruleState = processor.document.traversalRuleState;
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+
+    const juce::ModifierKeys modifiersBefore = juce::ModifierKeys::currentModifiers;
+
+    const int settleMs = static_cast<int>(ProjectWorkspaceSync::writeDelayMs) + ProjectWorkspaceSync::tickMs;
+
+    juce::MemoryBlock savedState;
+
+    workspace.open();
+
+    const juce::File ruleFile = workspace.directory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId));
+
+    REQUIRE(ruleFile.replaceWithText(editedSource));
+
+    processor.getStateInformation(savedState);
+
+    CHECK(ruleState.activeRuleSource() != editedSource);
+
+    juce::Thread::sleep(settleMs);
+
+    juce::ModifierKeys::currentModifiers = juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier);
+
+    processor.getStateInformation(savedState);
+
+    juce::ModifierKeys::currentModifiers = modifiersBefore;
+
+    CHECK(ruleState.activeRuleSource() != editedSource);
+
+    processor.getStateInformation(savedState);
+
+    CHECK(ruleState.activeRuleSource() == editedSource);
+}
+
+TEST_CASE("restoring a state into the same workspace never applies the old patch's unread edit to the new rules", "[workspace]")
+{
+    TemporaryFolder temporary;
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.sqtree");
+
+    const juce::String savedSource  = "local Walk = {} function Walk.main(self) advance(1) end return Walk";
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+
+    PluginDocument document;
+
+    songFile.create();
+
+    document.patchFolder = temporary.folder;
+
+    const int ruleId = document.traversalRuleState.activeRuleId;
+
+    document.traversalRuleState.setRuleSource(ruleId, savedSource, nullptr);
+
+    PatchProperties(document.patch).patchName.setValue("Song", nullptr);
+    PatchProperties(document.patch).patchFile.setValue(songFile.getFullPathName(), nullptr);
+
+    const juce::ValueTree savedState = document.createState(juce::ValueTree { "Parameters" });
+
+    document.workspaceSync.open();
+
+    const juce::File directory = document.workspaceSync.directory;
+    const juce::File ruleFile  = directory.getChildFile(document.workspaceSync.relativePathOf(ruleId));
+
+    REQUIRE(ruleFile.replaceWithText(editedSource));
+
+    document.restore(savedState);
+
+    document.workspaceSync.readRules();
+
+    CHECK(document.workspaceSync.directory == directory);
+    CHECK(document.traversalRuleState.activeRuleSource() == savedSource);
+    CHECK(ruleFile.loadFileAsString() == savedSource);
+}
+
+TEST_CASE("a new rule file in a folder whose name differs only in case joins the folder the disk says it is", "[workspace]")
+{
+    TraversalRuleState rules;
+
+    juce::UndoManager undo;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { rules, undo, patch, temporary.folder };
+
+    rules.ensureDefaultRule();
+
+    const int folderId = rules.addFolder(ProjectWorkspaceSync::rootFolderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
+    const int ruleId   = rules.addRule(folderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+
+    rules.setFolderName(folderId, "Bass", nullptr);
+    rules.setRuleName(ruleId, "Walk", nullptr);
+
+    workspace.open();
+
+    rules.setFolderName(folderId, "bass", nullptr);
+
+    workspace.writeRules();
+
+    const juce::File writtenFolder = workspace.directory.getChildFile("rules/Bass");
+    const juce::File renamedFolder = workspace.directory.getChildFile("rules/bass");
+
+    const bool sameFolderOnDisk = writtenFolder.getFileIdentifier() == renamedFolder.getFileIdentifier();
+
+    REQUIRE(writtenFolder.getChildFile("Fill.luau").replaceWithText("local Fill = {} function Fill.main(self) advance(1) end return Fill"));
+
+    workspace.readRules();
+
+    const int fillId = ruleNamed(rules, "Fill").getProperty(KitUI::CanvasIdentifiers::Id);
+
+    CHECK((rules.folderOfRule(fillId) == folderId) == sameFolderOnDisk);
+    CHECK((rules.folders.getNumChildren() == 1) == sameFolderOnDisk);
+}
+
+TEST_CASE("a rule file saved during a mouse drag is read after the drag, so the drag stays one undo step", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
+
+    TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+
+    const juce::ModifierKeys modifiersBefore = juce::ModifierKeys::currentModifiers;
+
+    const int waitMs = static_cast<int>(ProjectWorkspaceSync::writeDelayMs + ProjectWorkspaceSync::readIntervalMs) + 3 * ProjectWorkspaceSync::tickMs;
+
+    ruleState.ensureDefaultRule();
+
+    workspace.open();
+
+    const juce::File ruleFile = workspace.directory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId));
+
+    juce::ModifierKeys::currentModifiers = juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier);
+
+    REQUIRE(ruleFile.replaceWithText(editedSource));
+
+    juce::Thread::sleep(waitMs);
+
+    juce::Timer::callPendingTimersSynchronously();
+
+    CHECK(ruleState.activeRuleSource() != editedSource);
+
+    juce::ModifierKeys::currentModifiers = modifiersBefore;
+
+    juce::Thread::sleep(waitMs);
+
+    juce::Timer::callPendingTimersSynchronously();
+
+    CHECK(ruleState.activeRuleSource() == editedSource);
+}
+
 TEST_CASE("a new document's untitled workspace stays under the configured music folder", "[workspace]")
 {
     const juce::File musicFolder = PluginDocument::musicFolder;

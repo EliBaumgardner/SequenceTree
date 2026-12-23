@@ -15,9 +15,9 @@ void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
 {
     const KitUI::Theme& theme = KitUI::CustomLookAndFeel::get(*this);
 
-    const RuleReorderGestures::DropPlacement placement = reorderGestures.dropPlacement;
+    const RuleReorderGestures::DropPlacement placement = reorderGestures.drag.placement;
 
-    const int dropItem = reorderGestures.dropItem;
+    const int dropItem = reorderGestures.drag.dropItem;
 
     std::optional<int> lineY;
 
@@ -78,8 +78,7 @@ void RuleTreeView::mouseDown(const juce::MouseEvent& event)
 
     const int index = rowIndexAt(event.y);
 
-    reorderGestures.pressedItem = index;
-    reorderGestures.dragging    = false;
+    reorderGestures.press(index);
 
     if (event.mods.isPopupMenu()) {
         showRowMenu(index);
@@ -107,11 +106,11 @@ void RuleTreeView::mouseDrag(const juce::MouseEvent& event)
 
     float fraction = 0.0f;
 
-    if (reorderGestures.pressedItem < 0 || filterText.isNotEmpty() || event.mods.isPopupMenu()) {
+    if (reorderGestures.drag.pressedItem < 0 || filterText.isNotEmpty() || event.mods.isPopupMenu()) {
         return;
     }
 
-    if (! reorderGestures.dragging && event.getDistanceFromDragStart() < RuleReorderGestures::dragThreshold) {
+    if (! reorderGestures.drag.active && event.getDistanceFromDragStart() < RuleReorderGestures::dragThreshold) {
         return;
     }
 
@@ -121,8 +120,7 @@ void RuleTreeView::mouseDrag(const juce::MouseEvent& event)
         fraction = static_cast<float>(rowOffset) / static_cast<float>(rowHeight);
     }
 
-    reorderGestures.dragging = true;
-    hoveredRow               = -1;
+    hoveredRow = -1;
 
     reorderGestures.updateDrop(items, index, fraction);
 
@@ -140,17 +138,16 @@ void RuleTreeView::mouseDrag(const juce::MouseEvent& event)
 void RuleTreeView::mouseUp(const juce::MouseEvent& event)
 {
     const int index   = rowIndexAt(event.y);
-    const int pressed = reorderGestures.pressedItem;
+    const int pressed = reorderGestures.drag.pressedItem;
 
     RuleTreeItem item;
 
-    if (reorderGestures.dragging) {
-        if (reorderGestures.dropPlacement == RuleReorderGestures::DropPlacement::Inside) {
-            collapsedFolders.erase(items[static_cast<std::size_t>(reorderGestures.dropItem)].id);
+    if (reorderGestures.drag.active) {
+        if (reorderGestures.drag.placement == RuleReorderGestures::DropPlacement::Inside) {
+            collapsedFolders.erase(items[static_cast<std::size_t>(reorderGestures.drag.dropItem)].id);
         }
 
         reorderGestures.moveDraggedItem(items);
-        reorderGestures.reset();
 
         styleRows();
 
@@ -159,7 +156,7 @@ void RuleTreeView::mouseUp(const juce::MouseEvent& event)
         return;
     }
 
-    reorderGestures.reset();
+    reorderGestures.press(RuleReorderGestures::noItem);
 
     if (pressed < 0 || index != pressed || event.mods.isPopupMenu() || event.getNumberOfClicks() > 1) {
         return;
@@ -210,7 +207,7 @@ void RuleTreeView::rebuild()
 
     addItems(0, 0);
 
-    reorderGestures.reset();
+    reorderGestures.press(RuleReorderGestures::noItem);
 
     styleRows();
 
@@ -378,7 +375,7 @@ void RuleTreeView::styleRows()
         Row& row = rows[static_cast<std::size_t>(index)];
 
         const bool isSelected   = item.kind == selected.kind && item.id == selected.id;
-        const bool isDropTarget = reorderGestures.dropPlacement == RuleReorderGestures::DropPlacement::Inside && index == reorderGestures.dropItem;
+        const bool isDropTarget = reorderGestures.drag.placement == RuleReorderGestures::DropPlacement::Inside && index == reorderGestures.drag.dropItem;
         const bool isRenaming   = renaming == ItemRef { item.kind, item.id };
         const bool isViewed     = item.kind == RuleItemKind::Rule && item.id == viewedRuleId;
 
@@ -444,7 +441,7 @@ void RuleTreeView::confirmRemoval(const RuleTreeItem& item)
 
     int ruleCount = 0;
 
-    const bool holdsLiveRule = kind == RuleItemKind::Folder && traversalRuleState.isInsideFolder(traversalRuleState.folderOfRule(liveRuleId), id);
+    const bool holdsLiveRule = kind == RuleItemKind::Folder && traversalRuleState.isInsideFolder(traversalRuleState.folderOfRule(traversalRuleState.activeRuleId), id);
 
     const RuleProperties   rule  (traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, id));
     const FolderProperties folder(traversalRuleState.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, id));

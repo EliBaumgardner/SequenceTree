@@ -17,7 +17,7 @@ void ValueFieldRenderer::rebuild(const juce::Identifier& valueId, juce::Colour b
     juce::Rectangle<float> graphArea;
 
     for (auto& [nodeId, node] : nodes.all()) {
-        if (node == nullptr) {
+        if (node == nullptr || ! node->isVisible()) {
             continue;
         }
 
@@ -165,7 +165,7 @@ void ValueFieldRenderer::blendNodes(juce::Rectangle<int> area, const juce::Ident
     const juce::Point<float> cellCentre(0.5f, 0.5f);
 
     for (const auto& [nodeId, node] : nodes.all()) {
-        if (node == nullptr) {
+        if (node == nullptr || ! node->isVisible()) {
             continue;
         }
 

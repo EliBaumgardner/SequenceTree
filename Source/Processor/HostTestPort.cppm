@@ -9,9 +9,9 @@ import std;
     include it, compiles the port and gives the processor one; listensInThisBuild says which.
     HostTestPort::writePortFile tells the test program which local port to connect to.
 
-    HostTestPort::answer handles requests for playback status and requests to read or replace the
-    saved state on the message thread. The processor supplies audio measurements through the
-    atomic values in Readings.
+    HostTestPort::answer runs on the message thread. It reports the playback status, sends the
+    saved state to the test program or replaces the state with one the program sent. The processor
+    supplies audio measurements through the atomic values in Readings.
 */
 
 class HostTestPort : private juce::InterprocessConnectionServer

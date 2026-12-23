@@ -54,6 +54,57 @@ TEST_CASE("a preview at count N voices the alternative the live walk voices on i
     }
 }
 
+TEST_CASE("a preview that works out its counts over several blocks starts as one that does it at once, and visits no more nodes than a block allows", "[traversal][preview]")
+{
+    constexpr int visitCount     = 40;
+    constexpr int visitsPerBlock = 7;
+    constexpr int plentyOfVisits = 100000;
+    constexpr int comparedSteps  = 6;
+
+    const GraphSnapshot::NodeMap nodes = alternativeShape(1);
+
+    NodeRowSlab rows      (ownRowCapacity);
+    NodeRowSlab pacedRows (ownRowCapacity);
+
+    TraversalLogic atOnce;
+    TraversalLogic paced;
+
+    int visitsLeft   = plentyOfVisits;
+    int blocksWaited = 0;
+
+    atOnce.childSelector.nodeState.bind(rows, 0);
+    paced .childSelector.nodeState.bind(pacedRows, 0);
+
+    for (TraversalLogic* const logic : { &atOnce, &paced }) {
+        logic->reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
+        logic->mode              = TraversalMode::Preview;
+        logic->previewVisitCount = visitCount;
+        logic->beginPreview(nodes, NodeInfo::Id { 1 }, std::nullopt);
+    }
+
+    REQUIRE(atOnce.continueSeeding(nodes, visitsLeft));
+
+    visitsLeft = visitsPerBlock;
+
+    while (! paced.continueSeeding(nodes, visitsLeft)) {
+        REQUIRE(visitsLeft == 0);
+
+        visitsLeft = visitsPerBlock;
+
+        ++blocksWaited;
+    }
+
+    CHECK(blocksWaited > 1);
+
+    for (int step = 0; step < comparedSteps; ++step) {
+        const TraversalLogic::StepResult expected = atOnce.handleNodeEvent(nodes);
+        const TraversalLogic::StepResult entered  = paced.handleNodeEvent(nodes);
+
+        CHECK(entered.enteredId            == expected.enteredId);
+        CHECK(entered.enteredAlternativeId == expected.enteredAlternativeId);
+    }
+}
+
 TEST_CASE("a preview started on an alternative voices it on its host", "[traversal][preview]")
 {
     const VisitedIds expected { 2, 11 };
@@ -134,7 +185,7 @@ TEST_CASE("a repeating preview returns to the node it started on within one tree
     logic.mode = TraversalMode::Preview;
     logic.beginPreview(nodes, NodeInfo::Id { 2 }, std::nullopt);
 
-    logic.loop.limit = 0;
+    logic.repeatPreview(true);
 
     visited.push_back(visitedId(logic.primary.target));
 
@@ -174,7 +225,7 @@ TEST_CASE("a repeating preview returns to the node it started on after a travers
     logic.mode = TraversalMode::Preview;
     logic.beginPreview(nodes, NodeInfo::Id { 2 }, std::nullopt);
 
-    logic.loop.limit = 0;
+    logic.repeatPreview(true);
 
     visited.push_back(visitedId(logic.primary.target));
 
@@ -204,7 +255,7 @@ TEST_CASE("a repeating preview given a loop limit of 1 mid walk ends at the end 
     logic.mode = TraversalMode::Preview;
     logic.beginPreview(nodes, NodeInfo::Id { 2 }, std::nullopt);
 
-    logic.loop.limit = 0;
+    logic.repeatPreview(true);
 
     visited.push_back(visitedId(logic.primary.target));
 
@@ -212,7 +263,7 @@ TEST_CASE("a repeating preview given a loop limit of 1 mid walk ends at the end 
         visited.push_back(visitedId(logic.handleNodeEvent(nodes).enteredId));
     }
 
-    logic.loop.limit = 1;
+    logic.repeatPreview(false);
 
     CHECK(logic.handleNodeEvent(nodes).kind == TraversalLogic::StepResult::Kind::Ended);
     CHECK(visited == expected);

@@ -9,6 +9,8 @@ import std;
     GraphSnapshot::NodeMap for playback. The converter reads the saved graph and ornament
     libraries and calculates arrow durations before RTGraphBuilder submits the tree for
     publication.
+
+    The conversion runs on the message thread, where the document may be read.
 */
 
 export class GraphState;

@@ -65,7 +65,7 @@ TEST_CASE("undoing traversals typed on a root puts the root's traversals back, a
 
     REQUIRE(traversalChildrenIds.getNumChildren() == 1);
 
-    fixture.canvas.setPlaybackActive(true);
+    fixture.canvas.playbackOverlay.setPlaybackActive(true);
 
     REQUIRE(traversalChildrenIds.getNumChildren() == 1);
 

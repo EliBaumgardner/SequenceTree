@@ -231,10 +231,10 @@ TEST_CASE("a script's pitch and velocity reach a node that holds no notes of its
 
     scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, context, voicing);
 
-    REQUIRE_FALSE(scheduler.activeNotes.empty());
+    REQUIRE_FALSE(scheduler.notes.empty());
 
-    CHECK(scheduler.activeNotes.back().event.pitch == scriptPitch);
-    CHECK(scheduler.activeNotes.back().event.velocity == scriptVelocity);
+    CHECK(scheduler.notes.back().event.pitch == scriptPitch);
+    CHECK(scheduler.notes.back().event.velocity == scriptVelocity);
 }
 
 TEST_CASE("positive velocity remains audible at the lowest positive master level", "[playback]")
@@ -353,14 +353,14 @@ TEST_CASE("a note a script played on another node repeats that node, not the nod
 
     REQUIRE(walk != nullptr);
 
-    walk->logic.primary.target = standingId;
-    walk->logic.state          = TraversalLogic::TraversalState::Active;
-    playedNote.runId           = runId;
-    playedNote.nodeId          = playedId;
+    walk->logic.begin(nodes, standingId, rootNode->graphLoopLimit);
+
+    playedNote.runId  = runId;
+    playedNote.nodeId = playedId;
 
     eventManager.dispatcher.handleExpiredNote(playedNote, 0.0, context);
 
-    CHECK(std::ranges::any_of(eventManager.scheduler.activeNotes, isNoteOfPlayedNode));
+    CHECK(std::ranges::any_of(eventManager.scheduler.notes, isNoteOfPlayedNode));
 }
 
 TEST_CASE("what a playing script prints reaches the bridge as one line of text, tagged with the script that printed it", "[graph][script][console]")
@@ -399,6 +399,42 @@ TEST_CASE("what a playing script prints reaches the bridge as one line of text, 
     CHECK(received[0].scriptGeneration == generation);
     CHECK(firstLine.startsWith("step "));
     CHECK(firstLine.length() > 5);
+    CHECK_FALSE(processor.bridge.faults.hasPending());
+}
+
+TEST_CASE("a rule that keeps a long list reads the same duration however often it asks in one step", "[graph][script]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    const std::string rereading = "local Traversal = {}\n"
+                                  "function Traversal.main(self)\n"
+                                  "    self.history = self.history or table.create(4000, 0)\n"
+                                  "    local node = advance(1)\n"
+                                  "    if node == nil then return end\n"
+                                  "    local first = node.duration\n"
+                                  "    for read = 1, 8 do\n"
+                                  "        if node.duration ~= first then print('changed') end\n"
+                                  "    end\n"
+                                  "    playNote(node, node.pitch, first, node.velocity)\n"
+                                  "end\n"
+                                  "function Traversal.advance(self, numSteps)\n"
+                                  "    for _, child in children(current) do\n"
+                                  "        if child ~= nil then return child end\n"
+                                  "    end\n"
+                                  "    return nil\n"
+                                  "end\n"
+                                  "return Traversal\n";
+
+    const ScriptCompileResult compiled = compileTraversalScript(rereading);
+
+    REQUIRE(compiled.succeeded());
+
+    addPlayedChain(processor);
+
+    processor.snapshots.publishScript(compiled.program);
+
+    CHECK(playProcessor(processor).size() > 1);
+    CHECK_FALSE(processor.bridge.console.hasPending());
     CHECK_FALSE(processor.bridge.faults.hasPending());
 }
 
@@ -611,11 +647,11 @@ TEST_CASE("a block stops working through notes once their scripts have used its 
 
         REQUIRE(walk != nullptr);
 
-        walk->logic.primary.target = rootNode->nodeID;
-        walk->logic.state          = TraversalLogic::TraversalState::Active;
-        dueNote.runId              = runId;
+        walk->logic.begin(nodes, rootNode->nodeID, rootNode->graphLoopLimit);
 
-        eventManager.scheduler.activeNotes.push(dueNote);
+        dueNote.runId = runId;
+
+        eventManager.scheduler.restoreNote(dueNote);
     }
 
     eventManager.processEvents(blockSize, context);
@@ -679,11 +715,11 @@ TEST_CASE("a block rendered offline works through every due note, however many s
 
         REQUIRE(walk != nullptr);
 
-        walk->logic.primary.target = rootNode->nodeID;
-        walk->logic.state          = TraversalLogic::TraversalState::Active;
-        dueNote.runId              = runId;
+        walk->logic.begin(nodes, rootNode->nodeID, rootNode->graphLoopLimit);
 
-        eventManager.scheduler.activeNotes.push(dueNote);
+        dueNote.runId = runId;
+
+        eventManager.scheduler.restoreNote(dueNote);
     }
 
     eventManager.processEvents(blockSize, context);

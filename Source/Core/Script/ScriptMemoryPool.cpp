@@ -61,6 +61,7 @@ void* ScriptMemoryPool::reallocate(void* poolAddress, void* block, std::size_t o
     }
 
     pool.bytesInUse = pool.bytesInUse - previousBytes + tlsf_block_size(moved);
+
     pool.callBytes    += growth;
     pool.cleanupBytes += growth;
 

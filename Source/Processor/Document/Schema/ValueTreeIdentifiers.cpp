@@ -2,6 +2,7 @@ module SequenceTree.Processor;
 
 const juce::Identifier ValueTreeIdentifiers::PluginState            {"PluginState"};
 const juce::Identifier ValueTreeIdentifiers::SchemaVersion          {"SchemaVersion"};
+const juce::Identifier ValueTreeIdentifiers::Parameter              {"PARAM"};
 const juce::Identifier ValueTreeIdentifiers::NodeMap                {"NodeMap"};
 const juce::Identifier ValueTreeIdentifiers::Patch                  {"Patch"};
 const juce::Identifier ValueTreeIdentifiers::PatchName              {"PatchName"};

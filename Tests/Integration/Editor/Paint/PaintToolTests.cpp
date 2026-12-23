@@ -18,17 +18,17 @@ TEST_CASE("leaving Paint or closing its controller stops a held brush", "[editor
     {
         NodeController controller(canvas, fixture.document, fixture.notePreview, fixture.processor.document.ornamentLibraries, fixture.processor.document.clipboard);
 
-        canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+        canvas.tools.select(CanvasTool::Paint);
 
         canvas.valueField.paintStroke(point, true);
 
         REQUIRE(canvas.valueField.isTimerRunning());
 
-        canvas.setActiveTool(NodeCanvas::CanvasTool::None);
+        canvas.tools.select(CanvasTool::None);
 
         CHECK_FALSE(canvas.valueField.isTimerRunning());
 
-        canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+        canvas.tools.select(CanvasTool::Paint);
 
         canvas.valueField.paintStroke(point, true);
 
@@ -73,14 +73,14 @@ TEST_CASE("the brush settings stay open over the canvas only while the paint too
 
     CHECK_FALSE(pane->isVisible());
 
-    sequenceTreeEditor.workspace.nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+    sequenceTreeEditor.workspace.nodeCanvas.tools.select(CanvasTool::Paint);
 
     CHECK(pane->isVisible());
     CHECK(pane->settings.getParentComponent() == pane);
 
     CHECK_FALSE(pane->getBounds().isEmpty());
 
-    sequenceTreeEditor.workspace.nodeCanvas.setActiveTool(NodeCanvas::CanvasTool::None);
+    sequenceTreeEditor.workspace.nodeCanvas.tools.select(CanvasTool::None);
 
     CHECK_FALSE(pane->isVisible());
 }
@@ -106,7 +106,7 @@ TEST_CASE("a brush stroke on the value field is one undo step", "[editor][paint]
     setNodePitch(graph, nodeId, lowPitch);
 
     canvas.handleAsyncUpdate();
-    canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+    canvas.tools.select(CanvasTool::Paint);
 
     const KitUI::CanvasNode* const node = canvas.nodeManager.find(nodeId);
 
@@ -146,7 +146,7 @@ TEST_CASE("a brush stroke over a collapsed group leaves the pitches of its hidde
     NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
 
     fixture.canvas.handleAsyncUpdate();
-    fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+    fixture.canvas.tools.select(CanvasTool::Paint);
 
     const juce::Point<float> groupOnScreen = fixture.canvas.drawnPosition(fixture.graph.getNode(firstId)).toFloat().transformedBy(fixture.canvas.viewTransform);
 
@@ -191,7 +191,7 @@ TEST_CASE("panning the canvas during a brush stroke paints each node from its ow
     setNodePitch(graph, lowId, lowPitch);
 
     canvas.handleAsyncUpdate();
-    canvas.setActiveTool(NodeCanvas::CanvasTool::Paint);
+    canvas.tools.select(CanvasTool::Paint);
 
     const KitUI::CanvasNode* const highNode = canvas.nodeManager.find(highId);
     const KitUI::CanvasNode* const lowNode      = canvas.nodeManager.find(lowId);

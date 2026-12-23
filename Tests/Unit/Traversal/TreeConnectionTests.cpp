@@ -82,6 +82,45 @@ TEST_CASE("a traversal arrow relocates the walker onto the other tree for good",
     CHECK(logic.rootId == NodeInfo::Id { 5 });
 }
 
+TEST_CASE("a walk that moves to another tree repeats it as often as that tree's loop limit says", "[traversal]")
+{
+    constexpr int foreignLoopLimit = 2;
+    constexpr int stepsToTheEnd    = 6;
+
+    GraphSnapshot::Node leaving     = makeNode(2, 1, NodeInfo::Kind::Node, 1, { 5 });
+    GraphSnapshot::Node foreignRoot = makeNode(5, std::nullopt, NodeInfo::Kind::Root, 1, { 6 });
+
+    leaving.connections[0].isTreeJump = true;
+    foreignRoot.graphLoopLimit        = foreignLoopLimit;
+
+    const GraphSnapshot::NodeMap nodes = makeMap({
+        makeNode(1, std::nullopt, NodeInfo::Kind::Root, 1, { 2 }),
+        leaving,
+        foreignRoot,
+        makeNode(6, 5, NodeInfo::Kind::Node, 1, {})
+    });
+
+    NodeRowSlab rows(ownRowCapacity);
+
+    TraversalLogic logic;
+
+    VisitedIds entered;
+
+    logic.childSelector.nodeState.bind(rows, 0);
+
+    logic.reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
+    logic.begin(nodes, NodeInfo::Id { 1 }, 0);
+
+    for (int step = 0; step < stepsToTheEnd; ++step) {
+        entered.push_back(visitedId(logic.handleNodeEvent(nodes).enteredId));
+    }
+
+    const VisitedIds expected { 2, 5, 6, 5, 6, std::nullopt };
+
+    CHECK(entered == expected);
+    CHECK_FALSE(logic.shouldTraverse());
+}
+
 TEST_CASE("a traversal arrow on the voiced alternative relocates the walker", "[traversal]")
 {
     const VisitedIds expected { 1, 2, 1, 2, 10, 5, 6, 5, 6, 5, 6, 5 };

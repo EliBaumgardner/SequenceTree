@@ -8,7 +8,7 @@ import std;
 /*
     ScriptConsolePane displays messages in the rules window. RulesBottomPanel supplies printed
     script text, playback events and reports about the editor or the running rule. The user can
-    choose which streams to keep or pause incoming messages.
+    choose which of these kinds of message to show, or pause the pane so no new ones appear.
 
     Selecting a fault asks RulesBottomPanel to open the Errors pane for that fault.
 */

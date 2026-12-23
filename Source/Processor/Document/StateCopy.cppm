@@ -8,8 +8,9 @@ import std;
     PluginDocument. The message thread builds a complete copy after edits pause. Other threads can
     read that copy without accessing the live document.
 
-    When the copy is behind, the requesting thread can wait briefly for a refresh. If the message
-    thread cannot finish in time, the host receives the last complete copy.
+    When the copy is behind, StateCopy::copyForOtherThread waits briefly for the message thread to
+    refresh it. If the message thread cannot finish in time, the host receives the last complete
+    copy.
 */
 
 export class PluginDocument;
@@ -23,16 +24,12 @@ public:
 
     void handleAsyncUpdate() override;
 
+    juce::ValueTree copyForOtherThread();
+
     static constexpr int settleMs      = 250;
     static constexpr int refreshWaitMs = 250;
 
     std::function<juce::ValueTree()> buildState;
-
-    juce::CriticalSection lock;
-
-    juce::ValueTree latest;
-
-    juce::WaitableEvent refreshed;
 
     std::atomic<std::uint64_t> changes       { 0 };
     std::atomic<std::uint64_t> copiedChanges { 0 };
@@ -47,6 +44,12 @@ private:
     void valueTreeChildAdded       (juce::ValueTree& parent, juce::ValueTree& child)            override;
     void valueTreeChildRemoved     (juce::ValueTree& parent, juce::ValueTree& child, int index) override;
     void valueTreeChildOrderChanged(juce::ValueTree& parent, int oldIndex, int newIndex)        override;
+
+    juce::CriticalSection lock;
+
+    juce::ValueTree latest;
+
+    juce::WaitableEvent refreshed;
 
     std::uint64_t changesAtLastTick = 0;
 };

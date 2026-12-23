@@ -50,8 +50,6 @@ void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce:
         moved.setProperty(KitUI::CanvasIdentifiers::XPosition, movedTo.x, undoManager);
         moved.setProperty(KitUI::CanvasIdentifiers::YPosition, movedTo.y, undoManager);
 
-        clearDurationOverride(outgoing);
-
         moved = figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, outgoing.getProperty(KitUI::CanvasIdentifiers::Id, -1));
     }
 }

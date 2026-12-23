@@ -2,6 +2,7 @@ import "Libraries/JuceInterface.h";
 import "Support/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
+import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import std;
 
@@ -72,6 +73,65 @@ TEST_CASE("the figure canvas shows one chain, grows only from its last node and 
 
     CHECK_FALSE(static_cast<Node*>(canvas.nodeManager.find(firstId))->hasInnerRim);
     CHECK_FALSE(static_cast<Node*>(canvas.nodeManager.find(lastId))->hasInnerRim);
+
+    document.nodes.removeListener(&canvas.treeListener);
+
+    canvas.clearCanvas();
+    canvas.setLookAndFeel(nullptr);
+}
+
+TEST_CASE("choosing the host on a note's + button leaves the note's offset as it was", "[canvas][ornament]")
+{
+    OrnamentLibraries libraries;
+
+    juce::UndoManager undoManager;
+
+    FigureDocument document(libraries, undoManager);
+
+    KitUI::CustomLookAndFeel lookAndFeel;
+
+    juce::ValueTree canvasSettings { ValueTreeIdentifiers::CanvasSettings };
+
+    document.ornament = libraries.addOrnament({}, nullptr);
+    document.nodes    = document.ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
+
+    OrnamentCanvas canvas(document, canvasSettings);
+
+    canvas.setLookAndFeel(&lookAndFeel);
+
+    document.nodes.addListener(&canvas.treeListener);
+
+    canvas.rebuildFromNodeMap(document.nodes);
+
+    document.addRootNode({ 200, 200 });
+
+    canvas.handleAsyncUpdate();
+
+    const juce::ValueTree note = document.nodes.getChild(0);
+
+    const int noteId = note.getProperty(KitUI::CanvasIdentifiers::Id);
+
+    OrnamentFigureController controller(canvas, document, libraries);
+
+    Node& node = *static_cast<Node*>(canvas.nodeManager.find(noteId));
+
+    node.showIncrementButtons = true;
+
+    node.resized();
+
+    const juce::Point<float> plusButton = node.incrementUpBounds.getCentre().toFloat();
+
+    const juce::MouseEvent press = GestureCanvas::mouseEventOn(node, plusButton, juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier));
+
+    controller.switchClickMode(OrnamentFigureController::ClickMode::PickHost);
+    controller.mouseDown(press);
+    controller.mouseUp(press);
+
+    const int offset = note.getProperty(ValueTreeIdentifiers::OrnamentOffset);
+    const int hostId = document.nodes.getProperty(ValueTreeIdentifiers::OrnamentHostId);
+
+    CHECK(offset == 0);
+    CHECK(hostId == noteId);
 
     document.nodes.removeListener(&canvas.treeListener);
 

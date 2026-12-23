@@ -220,6 +220,18 @@ bool PatchControls::savePatch(std::function<void()> proceed)
     return true;
 }
 
+bool PatchControls::refuseSharedFile(const juce::File& chosen) const
+{
+    if (! processor.document.isOpenElsewhere(chosen)) {
+        return false;
+    }
+
+    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Patch is open elsewhere",
+                                           "\"" + chosen.getFileNameWithoutExtension() + "\" is open in another SequenceTree window. Close it there or choose another file.");
+
+    return true;
+}
+
 void PatchControls::saveAs(std::function<void()> proceed)
 {
     const PatchProperties patchProperties(patch);
@@ -240,6 +252,10 @@ void PatchControls::saveAs(std::function<void()> proceed)
         }
 
         const juce::File savedFile = chosen.withFileExtension(StateJson::patchExtension);
+
+        if (refuseSharedFile(savedFile)) {
+            return;
+        }
 
         PatchProperties savedProperties(patch);
 
@@ -271,7 +287,7 @@ void PatchControls::loadPatch(const juce::File& chosen)
 {
     juce::MemoryBlock incomingState;
 
-    if (! chosen.loadFileAsData(incomingState)) {
+    if (refuseSharedFile(chosen) || ! chosen.loadFileAsData(incomingState)) {
         return;
     }
 
@@ -312,6 +328,10 @@ void PatchControls::renamePatch()
         renamed = current.getParentDirectory().getNonexistentChildFile(requested, StateJson::patchExtension, true);
     }
 
+    if (processor.document.isOpenElsewhere(renamed)) {
+        renamed = current;
+    }
+
     if (current.existsAsFile() && ! current.moveFileTo(renamed)) {
         renamed = current;
     }
@@ -331,11 +351,11 @@ void PatchControls::resetPatch()
 
     const juce::File patchFile(patchPath);
 
-    processor.setStateInformation(nullptr, 0);
-
     for (juce::AudioProcessorParameter* parameter : processor.getParameters()) {
         parameter->setValueNotifyingHost(parameter->getDefaultValue());
     }
+
+    processor.setStateInformation(nullptr, 0);
 
     processor.document.unsavedChanges.setHasChanges(patchFile.existsAsFile());
 }

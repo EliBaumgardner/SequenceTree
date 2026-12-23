@@ -11,6 +11,9 @@ import :NodeInfo;
 
     Removing a traversal returns its rows for reuse. The pool can start another traversal without
     allocating memory on the audio thread.
+
+    When every row is taken, NodeRowSlab::claim refuses the row and sets ranOut. PlaybackEngine
+    reads and clears ranOut after each block and tells the editor that counts are being lost.
 */
 
 export enum class NodeStateSlot
@@ -68,6 +71,8 @@ public:
     std::vector<int> values;
 
     int rowsInUse = 0;
+
+    bool ranOut = false;
 
 private:
 

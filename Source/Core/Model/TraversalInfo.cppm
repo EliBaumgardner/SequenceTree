@@ -30,6 +30,9 @@ struct Settings {
 
     static constexpr double minimumEditableTempoMultiplier = 0.1;
 
+    static constexpr double minimumVelocityMultiplier = 0.0;
+    static constexpr double maximumVelocityMultiplier = 1.0;
+
     static constexpr int minimumTranspose = -24;
     static constexpr int maximumTranspose =  24;
 

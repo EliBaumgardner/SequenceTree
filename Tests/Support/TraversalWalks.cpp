@@ -77,7 +77,7 @@ VisitedIds walkModulator(const GraphSnapshot::NodeMap& nodes, int modulatorRootI
     }
 
     for (int step = 0; step < steps; ++step) {
-        logic.decideNextModulator(nodes);
+        static_cast<void>(logic.decideNextModulator(nodes));
 
         logic.mod.step();
 
@@ -113,6 +113,12 @@ VisitedIds walkPreview(const GraphSnapshot::NodeMap& nodes, int startId, std::op
     logic.mode              = TraversalMode::Preview;
     logic.previewVisitCount = visitCount;
     logic.beginPreview(nodes, start, alternative);
+
+    while (logic.seeding.has_value()) {
+        int visitsLeft = seedVisitsPerBlock;
+
+        static_cast<void>(logic.continueSeeding(nodes, visitsLeft));
+    }
 
     VisitedIds visited { visitedId(logic.primary.target) };
 

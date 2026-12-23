@@ -20,7 +20,7 @@ void TraversalSession::clearTraversals() noexcept [[clang::nonblocking]]
 {
     eventManager.dispatcher.flagScheduler.clear();
 
-    eventManager.bridge.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
+    eventManager.writer.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
 
     traversals.clear();
 }
@@ -41,12 +41,10 @@ void TraversalSession::setTraversalScript(ScriptProgram* script) noexcept [[clan
 
 void TraversalSession::silenceAllNotes(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
-    for (auto& note : eventManager.scheduler.activeNotes) {
-        eventManager.scheduler.sendNoteOff(note, midiMessages, 0);
-    }
+    eventManager.scheduler.sendNoteOffs(midiMessages);
 
-    eventManager.bridge.clearAllHighlights();
-    eventManager.bridge.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
+    eventManager.writer.clearAllHighlights();
+    eventManager.writer.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
 
     eventManager.scheduler.clear();
 
@@ -55,40 +53,37 @@ void TraversalSession::silenceAllNotes(juce::MidiBuffer& midiMessages) noexcept 
     }
 }
 
+void TraversalSession::discardPreviews(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
+{
+    const auto discardRequest = [](const EditorCommands::Preview&) noexcept [[clang::nonblocking]] {};
+
+    stopPreview(midiMessages);
+
+    TRUSTED_NONBLOCKING(previewRequests.drain(discardRequest));
+}
+
+void TraversalSession::leavePatch(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
+{
+    eventManager.writer.delivery = CommandDelivery::Deliver;
+
+    discardPreviews(midiMessages);
+    silenceAllNotes(midiMessages);
+
+    clearTraversals();
+
+    playback               = Playback::Live;
+    replayRemainingSamples = 0.0;
+}
+
 void TraversalSession::suspendActiveNotes(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
     if (playback != Playback::Live) {
         return;
     }
 
-    for (auto& note : eventManager.scheduler.activeNotes) {
-        eventManager.scheduler.sendNoteOff(note, midiMessages, 0);
-    }
+    eventManager.scheduler.sendNoteOffs(midiMessages);
 
     playback = Playback::Suspended;
-}
-
-void TraversalSession::resumeSuspendedNotes(const DispatchContext& context) noexcept [[clang::nonblocking]]
-{
-    NoteScheduler& scheduler = eventManager.scheduler;
-
-    for (auto& note : scheduler.activeNotes) {
-        if (context.nodes.find(note.nodeId) != nullptr) {
-            if (std::round(note.remainingSamples) > 0.0) {
-                scheduler.sendNoteOn(note, context, 0);
-            }
-
-            continue;
-        }
-
-        if (NoteScheduler::isNoteSounding(note)) {
-            --scheduler.budget.soundingNotes;
-        }
-
-        note.sound = NoteScheduler::Sound::Silent;
-    }
-
-    playback = Playback::Live;
 }
 
 void TraversalSession::restartActiveTraversals(const DispatchContext& context) noexcept [[clang::nonblocking]]
@@ -103,12 +98,14 @@ void TraversalSession::restartActiveTraversals(const DispatchContext& context) n
 
         const NodeInfo::Id rootId = homeRootId(instance);
 
-        if (std::ranges::find(restartRootScratch, rootId) == restartRootScratch.end()) {
-            restartRootScratch.push(rootId);
+        const bool isListed = std::ranges::find(restartRootScratch, rootId) != restartRootScratch.end();
+
+        if (! isListed && ! restartRootScratch.push(rootId)) {
+            break;
         }
     }
 
-    eventManager.bridge.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
+    eventManager.writer.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
 
     traversals.clear();
 
@@ -120,7 +117,7 @@ void TraversalSession::restartActiveTraversals(const DispatchContext& context) n
         }
 
         for (const TraversalInfo::Settings& assigned : rootNode->traversals) {
-            startTraversal(*rootNode, assigned, context);
+            eventManager.dispatcher.startRun({ .startNode = *rootNode, .traversal = assigned }, context);
         }
     }
 }
@@ -147,50 +144,25 @@ void TraversalSession::syncWithGraph(const DispatchContext& context) noexcept [[
 
 void TraversalSession::playPreview(const DispatchContext& context, int numSamples) noexcept [[clang::nonblocking]]
 {
-    AudioUIBridge& bridge = previewEventManager.bridge;
+    const auto takeRequest = [this](const EditorCommands::Preview& request) noexcept [[clang::nonblocking]] { return takenPreviewRequests.push(request); };
 
-    const CommandDelivery replayDelivery = bridge.delivery;
+    previewEventManager.dispatcher.seedVisitsLeft = numSamples * seedVisitsPerSample;
 
-    const auto applyRequest = [this, &context](const EditorCommands::Preview& request) noexcept [[clang::nonblocking]] {
-        int loopLimit = 1;
+    takenPreviewRequests.clear();
 
-        switch (request.kind) {
-            case EditorCommands::Preview::Kind::Start: {
-                stopPreview(context.midiMessages);
-                startPreview(request, context);
-                break;
-            }
-            case EditorCommands::Preview::Kind::Stop: {
-                stopPreview(context.midiMessages);
-                break;
-            }
-            case EditorCommands::Preview::Kind::SetRepeat: {
-                break;
-            }
-        }
+    TRUSTED_NONBLOCKING(previewRequests.drain(takeRequest));
 
-        if (request.repeat) {
-            loopLimit = 0;
-        }
+    for (const EditorCommands::Preview& request : takenPreviewRequests) {
+        applyPreviewRequest(request, context);
+    }
 
-        for (auto& [runId, instance] : previewTraversals.entries()) {
-            if (instance.logic.loop.returnId.has_value()) {
-                instance.logic.loop.limit = loopLimit;
-            }
-        }
-    };
-
-    bridge.delivery = CommandDelivery::Deliver;
-
-    TRUSTED_NONBLOCKING(previewRequests.drain(applyRequest));
+    previewEventManager.dispatcher.startSeededRuns(context);
 
     previewEventManager.followTempo(context.tempoMultiplier);
 
     if (! previewTraversals.empty()) {
         previewEventManager.processEvents(numSamples, context);
     }
-
-    bridge.delivery = replayDelivery;
 }
 
 void TraversalSession::beginReplay(const DispatchContext& context, double targetSamples, bool playing) noexcept [[clang::nonblocking]]
@@ -208,10 +180,10 @@ void TraversalSession::beginReplay(const DispatchContext& context, double target
 
     clearTraversals();
 
-    eventManager.bridge.beginRecording();
+    eventManager.writer.beginRecording();
 
     if (startsWhenPlayed) {
-        eventManager.bridge.deliverRecording();
+        eventManager.writer.deliverRecording();
 
         playback = Playback::Live;
 
@@ -242,8 +214,8 @@ bool TraversalSession::startTraversalsFromFirstRoot(const DispatchContext& conte
         return false;
     }
 
-    for (const TraversalInfo::Settings& traversal : rootNode->traversals) {
-        startTraversal(*rootNode, traversal, context);
+    for (const TraversalInfo::Settings& assigned : rootNode->traversals) {
+        eventManager.dispatcher.startRun({ .startNode = *rootNode, .traversal = assigned }, context);
     }
 
     return true;
@@ -265,10 +237,10 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
         return playback;
     }
 
-    const DispatchContext replayContext { context.nodes, context.traversalMap, replayMidi,
-                                          context.sampleRate, context.tempoMultiplier,
-                                          context.velocityScale, context.transpose, replayOutput, context.graphGeneration,
-                                          context.renderedOffline };
+    const DispatchContext replayContext { .nodes = context.nodes, .traversalMap = context.traversalMap, .midiMessages = replayMidi,
+                                          .sampleRate = context.sampleRate, .tempoMultiplier = context.tempoMultiplier, .velocityScale = context.velocityScale,
+                                          .transpose = context.transpose, .output = replayOutput, .graphGeneration = context.graphGeneration,
+                                          .renderedOffline = context.renderedOffline };
 
     syncWithGraph(replayContext);
 
@@ -344,8 +316,8 @@ void TraversalSession::removeDeletedTraversals(const GraphSnapshot::NodeMap& nod
             }
         }
 
-        if (!stillAssigned) {
-            removedRunIdScratch.push(runId);
+        if (! stillAssigned && ! removedRunIdScratch.push(runId)) {
+            break;
         }
     }
 
@@ -367,8 +339,10 @@ void TraversalSession::startMissingTraversals(const DispatchContext& context) no
 
         const NodeInfo::Id rootId = homeRootId(instance);
 
-        if (std::ranges::find(activeRootIdScratch, rootId) == activeRootIdScratch.end()) {
-            activeRootIdScratch.push(rootId);
+        const bool isListed = std::ranges::find(activeRootIdScratch, rootId) != activeRootIdScratch.end();
+
+        if (! isListed && ! activeRootIdScratch.push(rootId)) {
+            break;
         }
     }
 
@@ -394,7 +368,7 @@ void TraversalSession::startMissingTraversals(const DispatchContext& context) no
                 continue;
             }
 
-            startTraversal(*rootNode, assigned, context);
+            eventManager.dispatcher.startRun({ .startNode = *rootNode, .traversal = assigned }, context);
         }
     }
 }
@@ -405,67 +379,26 @@ void TraversalSession::syncTraversalLoopLimits(const DispatchContext& context) n
     {
         TraversalLogic& traversal = instance.logic;
 
-        const GraphSnapshot::Node* rootEntry = context.nodes.find(traversal.rootId);
+        const GraphSnapshot::Node* const rootNode = context.nodes.find(traversal.rootId);
 
-        if (rootEntry == nullptr) {
+        if (rootNode == nullptr || instance.runtime.stopRequested) {
             continue;
         }
 
-        const GraphSnapshot::Node& rootNode = *rootEntry;
+        if (traversal.followLoopLimit(context.nodes, rootNode->graphLoopLimit)) {
+            eventManager.writer.highlightNode(*rootNode, BridgeCommands::HighlightKind::Show, runId, traversal.traversal.key.typeId);
 
-        int newLoopLimit = rootNode.graphLoopLimit;
-
-        if (newLoopLimit == traversal.loop.limit) {
-            continue;
-        }
-
-        traversal.loop.limit = newLoopLimit;
-
-        if (traversal.state == TraversalLogic::TraversalState::End) {
-            if (newLoopLimit == 0 || traversal.loop.count < newLoopLimit) {
-                traversal.primary.target = traversal.rootId;
-                traversal.state          = TraversalLogic::TraversalState::Active;
-
-                traversal.childSelector.advanceAlternative(context.nodes, traversal.primary, Walk::Primary, traversal.rootId);
-
-                eventManager.bridge.highlightNode(rootNode, BridgeCommands::HighlightKind::Show, runId, traversal.traversal.key.typeId);
-
-                eventManager.dispatcher.pushNote(rootNode, runId, context, 0);
-            }
+            eventManager.dispatcher.pushNote(*rootNode, runId, context, 0);
         }
     }
 }
 
-void TraversalSession::startTraversal(const GraphSnapshot::Node& rootNode, const TraversalInfo::Settings& traversal,
-                                      const DispatchContext& context)
+void TraversalSession::stopTraversalNotes(int runId, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
-    const NodeInfo::Id rootId = rootNode.nodeID;
+    NoteScheduler& scheduler = eventManager.scheduler;
 
-    const int runId = traversals.nextRunId();
-
-    TraversalPool::Instance* acquired = traversals.acquire(runId, rootId, traversal);
-
-    if (acquired == nullptr) {
-        eventManager.bridge.traversalsDropped.store(true);
-
-        return;
-    }
-
-    acquired->logic.begin(context.nodes, rootId, rootNode.graphLoopLimit);
-
-    eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::Line, 0, runId, traversal.key.typeId, rootId, 0 });
-
-    eventManager.bridge.highlightNode(rootNode, BridgeCommands::HighlightKind::Show, runId, traversal.key.typeId);
-
-    eventManager.dispatcher.pushNote(rootNode, runId, context, 0);
-}
-
-void TraversalSession::stopTraversalNotes(int runId, juce::MidiBuffer& midiMessages)
-{
-    auto& activeNotes = eventManager.scheduler.activeNotes;
-
-    for (int i = static_cast<int>(activeNotes.size()) - 1; i >= 0; --i) {
-        auto& note = activeNotes[i];
+    for (int i = static_cast<int>(scheduler.notes.size()) - 1; i >= 0; --i) {
+        const NoteScheduler::ActiveNote& note = scheduler.notes[static_cast<std::size_t>(i)];
 
         const NodeInfo::Id stoppedNodeId = note.nodeId;
 
@@ -473,24 +406,45 @@ void TraversalSession::stopTraversalNotes(int runId, juce::MidiBuffer& midiMessa
             continue;
         }
 
-        eventManager.scheduler.sendNoteOff(note, midiMessages, 0);
+        scheduler.stopNote(i, midiMessages);
 
-        eventManager.scheduler.removeNote(i);
-
-        eventManager.bridge.highlightNode(stoppedNodeId, BridgeCommands::HighlightKind::Hide, runId);
+        eventManager.writer.highlightNode(stoppedNodeId, BridgeCommands::HighlightKind::Hide, runId);
     }
 
-    eventManager.bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
-    eventManager.bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+    eventManager.writer.pushArrowReset(BridgeCommands::primaryTrail(runId));
+    eventManager.writer.pushArrowReset(BridgeCommands::modulatorTrail(runId));
 }
 
-void TraversalSession::startPreview(const EditorCommands::Preview& request, const DispatchContext& context)
+void TraversalSession::applyPreviewRequest(const EditorCommands::Preview& request, const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    const GraphSnapshot::Node* const clickedNode   = context.nodes.find(request.nodeId);
-    const GraphSnapshot::Node*       hostNode      = clickedNode;
-    const GraphSnapshot::Node*       rootNode      = nullptr;
+    switch (request.kind) {
+        case EditorCommands::Preview::Kind::Start: {
+            stopPreview(context.midiMessages);
+            startPreview(request, context);
+            break;
+        }
+        case EditorCommands::Preview::Kind::Stop: {
+            stopPreview(context.midiMessages);
+            break;
+        }
+        case EditorCommands::Preview::Kind::SetRepeat: {
+            break;
+        }
+    }
 
-    TraversalInfo::Settings         traversal     = request.traversal;
+    for (auto& [runId, instance] : previewTraversals.entries()) {
+        instance.logic.repeatPreview(request.repeat);
+    }
+}
+
+void TraversalSession::startPreview(const EditorCommands::Preview& request, const DispatchContext& context) noexcept [[clang::nonblocking]]
+{
+    const GraphSnapshot::Node* const clickedNode = context.nodes.find(request.nodeId);
+
+    const GraphSnapshot::Node* hostNode = clickedNode;
+    const GraphSnapshot::Node* rootNode = nullptr;
+
+    TraversalInfo::Settings traversal = request.traversal;
 
     std::optional<NodeInfo::Id> alternativeId;
 
@@ -529,34 +483,36 @@ void TraversalSession::startPreview(const EditorCommands::Preview& request, cons
     TraversalPool::Instance* const instance = previewTraversals.acquire(runId, hostNode->graphID, traversal);
 
     if (instance == nullptr) {
-        previewEventManager.bridge.traversalsDropped.store(true);
+        previewEventManager.writer.bridge.traversalsDropped.store(true);
 
         return;
     }
 
-    instance->logic.childSelector.selectionRandom = (instance->logic.childSelector.selectionRandom ^ static_cast<unsigned int>(runId) * TraversalLogic::seedInstanceMultiplier) | 1u;
+    instance->logic.childSelector.random.separateRun(runId);
 
     instance->logic.beginPreview(context.nodes, hostNode->nodeID, alternativeId);
 
-    previewEventManager.bridge.highlightNode(*clickedNode, BridgeCommands::HighlightKind::Show, runId, traversal.key.typeId);
+    previewEventManager.writer.highlightNode(*clickedNode, BridgeCommands::HighlightKind::Show, runId, traversal.key.typeId);
 
-    previewEventManager.dispatcher.pushNote(*hostNode, runId, context, 0);
+    if (! instance->logic.seeding.has_value()) {
+        previewEventManager.dispatcher.pushNote(*hostNode, runId, context, 0);
+    }
 }
 
 void TraversalSession::stopPreview(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
-    AudioUIBridge& bridge = previewEventManager.bridge;
+    BridgeWriter& writer = previewEventManager.writer;
 
-    auto hideTarget = [&bridge](std::optional<NodeInfo::Id> target, int runId) noexcept [[clang::nonblocking]] {
+    auto hideTarget = [&writer](std::optional<NodeInfo::Id> target, int runId) noexcept [[clang::nonblocking]] {
         if (target.has_value()) {
-            bridge.highlightNode(*target, BridgeCommands::HighlightKind::Hide, runId);
+            writer.highlightNode(*target, BridgeCommands::HighlightKind::Hide, runId);
         }
     };
 
-    for (auto& note : previewEventManager.scheduler.activeNotes) {
-        previewEventManager.scheduler.sendNoteOff(note, midiMessages, 0);
+    previewEventManager.scheduler.sendNoteOffs(midiMessages);
 
-        bridge.highlightNode(note.nodeId, BridgeCommands::HighlightKind::Hide, note.runId);
+    for (const NoteScheduler::ActiveNote& note : previewEventManager.scheduler.notes) {
+        writer.highlightNode(note.nodeId, BridgeCommands::HighlightKind::Hide, note.runId);
     }
 
     for (const auto& [runId, instance] : previewTraversals.entries()) {
@@ -564,8 +520,9 @@ void TraversalSession::stopPreview(juce::MidiBuffer& midiMessages) noexcept [[cl
         hideTarget(instance.logic.primary.alternativeTarget,    runId);
         hideTarget(instance.logic.mod.walker.target,            runId);
         hideTarget(instance.logic.mod.walker.alternativeTarget, runId);
-        bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
-        bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+
+        writer.pushArrowReset(BridgeCommands::primaryTrail(runId));
+        writer.pushArrowReset(BridgeCommands::modulatorTrail(runId));
     }
 
     previewEventManager.scheduler.clear();
@@ -575,10 +532,10 @@ void TraversalSession::stopPreview(juce::MidiBuffer& midiMessages) noexcept [[cl
 
 void TraversalSession::startReplayFromRoot(const DispatchContext& context, NoteOutput replayOutput) noexcept [[clang::nonblocking]]
 {
-    const DispatchContext replayContext { context.nodes, context.traversalMap, replayMidi,
-                                          context.sampleRate, context.tempoMultiplier,
-                                          context.velocityScale, context.transpose, replayOutput, context.graphGeneration,
-                                          context.renderedOffline };
+    const DispatchContext replayContext { .nodes = context.nodes, .traversalMap = context.traversalMap, .midiMessages = replayMidi,
+                                          .sampleRate = context.sampleRate, .tempoMultiplier = context.tempoMultiplier, .velocityScale = context.velocityScale,
+                                          .transpose = context.transpose, .output = replayOutput, .graphGeneration = context.graphGeneration,
+                                          .renderedOffline = context.renderedOffline };
 
     const int heardBlockBytes = eventManager.scheduler.budget.blockBytes;
 
@@ -625,7 +582,7 @@ void TraversalSession::processReplayChunks(const DispatchContext& replayContext,
 
         replayRemainingSamples               -= chunkSamples;
         replayPosition                       += chunkSamples;
-        eventManager.bridge.recording.clockMs += NodeInfo::millisecondsPerSecond * chunkSamples / sampleRate;
+        eventManager.writer.recording.clockMs += NodeInfo::millisecondsPerSecond * chunkSamples / sampleRate;
 
         if (replayPosition == requestedPosition) {
             saveCheckpoint(replayContext);
@@ -639,10 +596,10 @@ void TraversalSession::processReplayChunks(const DispatchContext& replayContext,
 
 void TraversalSession::finishReplay(const DispatchContext& context, bool playing) noexcept [[clang::nonblocking]]
 {
-    eventManager.bridge.deliverRecording();
+    eventManager.writer.deliverRecording();
 
     for (const auto& [runId, instance] : traversals.entries()) {
-        eventManager.bridge.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::Line, 0, runId, instance.logic.traversal.key.typeId, instance.logic.primary.target, 0 });
+        eventManager.writer.pushTrace({ BridgeCommands::ConsoleKind::RunStarted, ScriptPrintKind::Line, 0, runId, instance.logic.traversal.key.typeId, instance.logic.primary.target, 0 });
     }
 
     if (playing) {
@@ -660,8 +617,6 @@ void TraversalSession::finishReplay(const DispatchContext& context, bool playing
 
 void TraversalSession::saveCheckpoint(const DispatchContext& context) noexcept [[clang::nonblocking]]
 {
-    const AudioUIBridge& bridge = eventManager.bridge;
-
     const bool sameTiming = replaySettings.tempoMultiplier == context.tempoMultiplier && replaySettings.sampleRate == context.sampleRate;
     const bool sameSound  = replaySettings.velocityScale == context.velocityScale && replaySettings.transpose == context.transpose;
     const bool sameGraph  = context.graphGeneration == replaySettings.graphGeneration;
@@ -678,21 +633,20 @@ void TraversalSession::saveCheckpoint(const DispatchContext& context) noexcept [
 
     checkpoint.notes.clear();
 
-    for (const auto& note : eventManager.scheduler.activeNotes) {
-        checkpoint.notes.push(note);
+    for (const NoteScheduler::ActiveNote& note : eventManager.scheduler.notes) {
+        if (! checkpoint.notes.push(note)) {
+            break;
+        }
     }
 
-    checkpoint.starts    = eventManager.dispatcher.flagScheduler.pendingStarts;
-    checkpoint.recording = bridge.recording;
+    checkpoint.flags     = eventManager.dispatcher.flagScheduler.pendingFlags;
+    checkpoint.recording = eventManager.writer.recording;
     checkpoint.settings  = replaySettings;
     checkpoint.position  = replayPosition;
 }
 
 bool TraversalSession::restoreCheckpoint(const DispatchContext& context, double targetSamples) noexcept [[clang::nonblocking]]
 {
-    AudioUIBridge& bridge    = eventManager.bridge;
-    NoteScheduler& scheduler = eventManager.scheduler;
-
     replaySettings = { context.sampleRate, context.tempoMultiplier, context.velocityScale, context.transpose, context.graphGeneration };
 
     if (traversals.script != nullptr) {
@@ -709,18 +663,14 @@ bool TraversalSession::restoreCheckpoint(const DispatchContext& context, double 
 
     traversals.restoreFrom(checkpoint.walks);
 
-    for (const auto& note : checkpoint.notes) {
-        scheduler.activeNotes.push(note);
-
-        if (NoteScheduler::isNoteSounding(note)) {
-            ++scheduler.budget.soundingNotes;
-        }
+    for (const NoteScheduler::ActiveNote& note : checkpoint.notes) {
+        eventManager.scheduler.restoreNote(note);
     }
 
-    eventManager.dispatcher.flagScheduler.pendingStarts = checkpoint.starts;
-    bridge.recording                                    = checkpoint.recording;
-    replayPosition                                      = checkpoint.position;
-    replayRemainingSamples                             -= checkpoint.position;
+    eventManager.dispatcher.flagScheduler.pendingFlags = checkpoint.flags;
+    eventManager.writer.recording                      = checkpoint.recording;
+    replayPosition                                     = checkpoint.position;
+    replayRemainingSamples                            -= checkpoint.position;
 
     return true;
 }

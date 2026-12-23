@@ -346,6 +346,67 @@ TEST_CASE("processBlock stays realtime-safe while the note preview tool pauses t
     REQUIRE(host.noteOns > 0);
 }
 
+TEST_CASE("processBlock and processBlockBypassed stay realtime-safe while the host bypasses the plugin and a preview works through many earlier visits", "[realtime][preview]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double hostBpm    = 120.0;
+
+    constexpr int blockSize     = 512;
+    constexpr int playedBlocks  = 100;
+    constexpr int previewBlocks = playedBlocks * 4;
+    constexpr int bypassedTotal = 20;
+    constexpr int previewVisits = 100000;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, blockSize);
+
+    TraversalSession& session = processor.playback.traversalSession;
+
+    const juce::ValueTree first = buildOrnamentedGraph(processor);
+
+    const NodeInfo::Id previewedId { static_cast<int>(first.getProperty(KitUI::CanvasIdentifiers::Id)) };
+
+    host.playHead.position.setIsPlaying(true);
+    host.playHead.position.setBpm(hostBpm);
+
+    processor.setPlayHead(&host.playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
+
+    host.midi.ensureSize(NoteBudget::hostReserveBytes);
+
+    host.play(playedBlocks);
+
+    const int notesBeforeBypass = host.noteOns;
+
+    for (int block = 0; block < bypassedTotal; ++block) {
+        processor.processBlockBypassed(host.buffer, host.midi);
+    }
+
+    host.play(playedBlocks);
+
+    CHECK(host.noteOns > notesBeforeBypass);
+
+    session.previewToolActive.store(true);
+
+    session.previewRequests.push({ EditorCommands::Preview::Kind::Start, previewedId, previewVisits, TraversalInfo::Settings {}, false });
+
+    const int notesBeforePreview = host.noteOns;
+
+    host.play(previewBlocks);
+
+    CHECK(host.noteOns > notesBeforePreview);
+
+    for (int block = 0; block < bypassedTotal; ++block) {
+        processor.processBlockBypassed(host.buffer, host.midi);
+    }
+
+    session.previewToolActive.store(false);
+
+    processor.releaseResources();
+    processor.setPlayHead(nullptr);
+}
+
 TEST_CASE("a chord wider than a block's MIDI room stays realtime-safe", "[realtime]")
 {
     constexpr double sampleRate = 48000.0;

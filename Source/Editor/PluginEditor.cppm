@@ -5,13 +5,13 @@ import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-import :DroppedNotesWarning;
 import :EditorCommandManager;
 import :EditorWorkspace;
-import :NodeLimitWarning;
+import :PlaybackWarnings;
 
 /*
-    SequenceTreeAudioProcessorEditor manages the graph editor and its auxiliary windows.
+    SequenceTreeAudioProcessorEditor is the plugin window. It shows the graph editor and opens the
+    traversal rules, settings and ornament windows.
     EditorWorkspace contains the canvas and editing controls. SequenceTreeAudioProcessor calls
     onStateRestored after loading a document so the editor can rebuild the graph.
     SequenceTreePlugin creates the editor and lends it the project terminal it owns, which the
@@ -56,8 +56,7 @@ private:
 
     std::unique_ptr<KitUI::ScaledView> scaledView;
 
-    NodeLimitWarning    nodeLimitWarning;
-    DroppedNotesWarning droppedNotesWarning;
+    PlaybackWarnings playbackWarnings;
 
     EditorCommandManager commandManager;
 

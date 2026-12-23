@@ -11,11 +11,11 @@ import :BridgeCommands;
     sample to time connections to other trees. TraversalDisplay uses the duration in milliseconds
     to animate the arrow on the canvas.
 
-    NoteDispatch holds references to the current node and traversal for the duration of the
-    dispatcher's call.
+    A NoteDispatch lives on the audio thread for one call of the dispatcher, because it refers to
+    the current node and traversal without keeping them.
 */
 
-struct NoteDispatch
+export struct NoteDispatch
 {
     const GraphSnapshot::Node& node;
 

@@ -1,9 +1,9 @@
 module SequenceTree.Processor;
 
-CrossRootScheduler::CrossRootScheduler(TraversalDispatcher& owner, NoteScheduler& s, AudioUIBridge& b)
+CrossRootScheduler::CrossRootScheduler(TraversalDispatcher& owner, NoteScheduler& s, BridgeWriter& writer)
     : dispatcher(owner),
       scheduler (s),
-      bridge    (b)
+      writer    (writer)
 {
 }
 
@@ -20,9 +20,7 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
 
     traversal.advanceCrossTreeCounts(nodes, crossTreeScratch);
 
-    const AlternativeVoice activeVoice = traversal.childSelector.nodeState.getVoice(node.nodeID);
-
-    const NodeInfo::Id* const activeAlternativeId = std::get_if<NodeInfo::Id>(&activeVoice);
+    const GraphSnapshot::Node* const alternative = TraversalRule::voicedAlternative(nodes, traversal.childSelector.nodeState, node.nodeID);
 
     for (NodeInfo::Id crossTreeRootId : crossTreeScratch)
     {
@@ -42,23 +40,19 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
             continue;
         }
 
-        bridge.highlightNode(crossTreeRoot, BridgeCommands::HighlightKind::Show, dispatch.runId, dispatch.typeId);
+        writer.highlightNode(crossTreeRoot, BridgeCommands::HighlightKind::Show, dispatch.runId, dispatch.typeId);
 
         const GraphSnapshot::Connection* const crossTreeConnection = node.findConnection(crossTreeRootId);
 
         if (crossTreeConnection != nullptr && crossTreeConnection->duration.has_value()) {
             connectionDuration = *crossTreeConnection->duration;
         }
-        else if (activeAlternativeId != nullptr) {
-            const GraphSnapshot::Node* altNode = nodes.find(*activeAlternativeId);
+        else if (alternative != nullptr) {
+            const GraphSnapshot::Connection* const alternativeConnection = alternative->findConnection(crossTreeRootId);
 
-            if (altNode != nullptr) {
-                const GraphSnapshot::Connection* const alternativeConnection = altNode->findConnection(crossTreeRootId);
-
-                if (alternativeConnection != nullptr && alternativeConnection->duration.has_value()) {
-                    connectionDuration = *alternativeConnection->duration;
-                    progressSourceId   = *activeAlternativeId;
-                }
+            if (alternativeConnection != nullptr && alternativeConnection->duration.has_value()) {
+                connectionDuration = *alternativeConnection->duration;
+                progressSourceId   = alternative->nodeID;
             }
         }
 
@@ -76,7 +70,7 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
 
         const int wallClockMs = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration));
 
-        bridge.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::Connection, .parentNodeId = progressSourceId,
+        writer.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::Connection, .parentNodeId = progressSourceId,
                                                    .target = crossTreeRootId, .durationMs = wallClockMs,
                                                    .trailId = BridgeCommands::primaryTrail(dispatch.runId), .traversalId = dispatch.typeId,
                                                    .source = dispatch.source });
@@ -87,7 +81,7 @@ void CrossRootScheduler::finishConnection(NodeInfo::Id rootNodeId, const Travers
 {
     const GraphSnapshot::Node* rootNode = context.nodes.find(rootNodeId);
 
-    bridge.highlightNode(rootNodeId, BridgeCommands::HighlightKind::Hide, runId, hostTraversal.traversal.key.typeId);
+    writer.highlightNode(rootNodeId, BridgeCommands::HighlightKind::Hide, runId, hostTraversal.traversal.key.typeId);
 
     if (!hostTraversal.shouldTraverse()) {
         return;
@@ -104,40 +98,6 @@ void CrossRootScheduler::finishConnection(NodeInfo::Id rootNodeId, const Travers
     }
 
     for (const TraversalInfo::Settings& registeredTraversal : targetRootNode.traversals) {
-        startTraversal(targetRootNode, registeredTraversal, sample, context);
+        dispatcher.startRun({ .startNode = targetRootNode, .traversal = registeredTraversal, .runtime = { .asCrossTree = true }, .sample = sample }, context);
     }
-}
-
-void CrossRootScheduler::startTraversal(const GraphSnapshot::Node& targetRootNode, const TraversalInfo::Settings& traversal, double sample, const DispatchContext& context)
-{
-    const NodeInfo::Id rootId = targetRootNode.nodeID;
-
-    const std::optional<int> existingRunId = context.traversalMap.findRunFor(rootId, traversal.key);
-
-    int runId = 0;
-
-    if (! existingRunId.has_value()) {
-        runId = context.traversalMap.nextRunId();
-    }
-    else {
-        runId = *existingRunId;
-
-        const TraversalPool::Instance* const existingInstance = context.traversalMap.find(runId);
-
-        if (existingInstance != nullptr && existingInstance->logic.shouldTraverse()) {
-            return;
-        }
-    }
-
-    TraversalPool::Instance* instance = dispatcher.prepareTraversal(runId, rootId, rootId, traversal, context);
-
-    if (instance == nullptr) {
-        return;
-    }
-
-    instance->runtime.asCrossTree = true;
-
-    bridge.highlightNode(targetRootNode, BridgeCommands::HighlightKind::Show, runId, traversal.key.typeId);
-
-    dispatcher.pushNote(targetRootNode, runId, context, sample);
 }

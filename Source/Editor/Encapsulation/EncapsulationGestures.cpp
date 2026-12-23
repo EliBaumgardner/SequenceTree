@@ -79,6 +79,8 @@ bool EncapsulationGestures::toggleEncapsulationExpansion(Node& node)
 void EncapsulationGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwitch)
 {
     if (toolSwitch == ToolSwitch::Left) {
+        view.clearOutlines();
+
         spanAnchorNodeId.reset();
 
         canvas.setMouseCursor(juce::MouseCursor::NormalCursor);

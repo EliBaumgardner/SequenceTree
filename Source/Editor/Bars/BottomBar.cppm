@@ -6,6 +6,7 @@ import SequenceTree.Processor;
 import std;
 
 import :BindPane;
+import :CanvasTools;
 import :Node;
 import :NodeCanvas;
 import :OrnamentPane;
@@ -18,7 +19,7 @@ import :PaintToolSettings;
     bar.
 
     BottomBar::applyActiveTool keeps the paint settings visible while the user paints. BindPane
-    manages the horizontal and vertical arrow settings independently of the active tool.
+    shows and changes the horizontal and vertical arrow settings, whichever tool is active.
 */
 
 export class GraphDocument;
@@ -35,7 +36,7 @@ public:
     void parentHierarchyChanged() override;
 
     void applyDisplayMode(Node::DisplayMode mode);
-    void applyActiveTool (NodeCanvas::CanvasTool tool);
+    void applyActiveTool (CanvasTool tool);
 
     int narrowestWidth();
 
