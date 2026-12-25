@@ -13,7 +13,7 @@ Arrow::Arrow(KitUI::CanvasNode* startNode, juce::Point<int> tipOffset, juce::Und
 
     valueEditor->setInterceptsMouseClicks(true, false);
     valueEditor->setTooltip("Count Limit");
-    valueEditor->setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit));
+    valueEditor->setFormat(std::make_unique<KitUI::NumberFormat>(FieldRanges::countLimit));
 
     addAndMakeVisible(*valueEditor);
 
@@ -71,17 +71,15 @@ void Arrow::beginLabelEdit()
 
     const bool percentDuration = NodeInfo::kindTraits[startKind].isModulator;
 
-    auto durationFormat = std::make_unique<KitUI::NumberFormat>(0.0, NodeInfo::maximumDurationMs);
+    KitUI::NumberRange durationRange { .maximum = NodeInfo::maximumDurationMs };
 
     if (percentDuration) {
-        const double maximumPercentDuration = maximumDurationPercent * millisecondsPerDurationPercent;
-
-        durationFormat = std::make_unique<KitUI::NumberFormat>(0.0, maximumPercentDuration);
-        durationFormat->displayDivisor = millisecondsPerDurationPercent;
-        durationFormat->suffix         = "%";
+        durationRange.maximum        = maximumDurationPercent * millisecondsPerDurationPercent;
+        durationRange.displayDivisor = millisecondsPerDurationPercent;
+        durationRange.suffix         = "%";
     }
 
-    labelEditor->setFormat(std::move(durationFormat));
+    labelEditor->setFormat(std::make_unique<KitUI::NumberFormat>(durationRange));
 
     ArrowProperties arrow(arrowTree);
 
@@ -90,14 +88,14 @@ void Arrow::beginLabelEdit()
     if (durationOverride == ArrowInfo::noDurationOverride) {
         const int drawnDuration = juce::roundToInt(getDuration());
 
-        arrow.durationOverride.setValue(drawnDuration, nullptr);
+        arrow.durationOverride.setValue(drawnDuration, JuceKit::Edit::untracked);
 
         seededDuration = drawnDuration;
     }
 
     labelEditor->bindEditor(arrowTree, ValueTreeIdentifiers::ArrowDuration);
 
-    editingDuration = true;
+    editingLabel = true;
 
     labelEditor->setVisible(true);
     labelEditor->beginEditing();
@@ -108,6 +106,8 @@ void Arrow::beginLabelEdit()
 void Arrow::watchDurationEdit()
 {
     const std::function<void()> finishEdit = labelEditor->onEditFinished;
+
+    labelEditor->setTooltip("Arrow Duration");
 
     labelEditor->onEditFinished = [this, finishEdit] {
         const std::optional<int> seed = seededDuration;
@@ -120,7 +120,7 @@ void Arrow::watchDurationEdit()
             const int durationOverride = arrow.durationOverride;
 
             if (durationOverride == seed) {
-                arrow.durationOverride.setValue(ArrowInfo::noDurationOverride, nullptr);
+                arrow.durationOverride.setValue(ArrowInfo::noDurationOverride, JuceKit::Edit::untracked);
             }
         }
 
@@ -390,7 +390,7 @@ KitUI::ArrowVisual Arrow::getArrowVisual() const
     visual.rulerSpacing = ArrowInfo::pixelsPerGridSpace;
     visual.emphasised   = hovered || selected;
     visual.ghost        = isGhost;
-    visual.showsLabel   = visual.labelText.isNotEmpty() && ! editingDuration && animation.snapProgress > labelVisibleThreshold;
+    visual.showsLabel   = visual.labelText.isNotEmpty() && ! editingLabel && animation.snapProgress > labelVisibleThreshold;
 
     if (visual.emphasised) {
         visual.headLength = arrowHeadLengthHover;

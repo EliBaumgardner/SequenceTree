@@ -1,10 +1,8 @@
 module SequenceTree.ProcessorTestSupport;
 
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 
 juce::Optional<juce::AudioPlayHead::PositionInfo> HostPlayHead::getPosition() const
 {
@@ -17,6 +15,20 @@ HostedPlayback::HostedPlayback(SequenceTreeAudioProcessor& processor, double sam
       sampleRate(sampleRate),
       blockSize (blockSize)
 {
+}
+
+HostedPlayback::~HostedPlayback()
+{
+    processor.setPlayHead(nullptr);
+}
+
+void HostedPlayback::start(double bpm)
+{
+    playHead.position.setBpm(bpm);
+    playHead.position.setIsPlaying(true);
+
+    processor.setPlayHead(&playHead);
+    processor.prepareToPlay(sampleRate, blockSize);
 }
 
 void HostedPlayback::play(int blockCount)
@@ -50,7 +62,7 @@ const GraphSnapshot::NodeMap& rebuildAndPublish(SequenceTreeAudioProcessor& proc
 {
     processor.rtGraphBuilder.handleUpdateNowIfNeeded();
 
-    const Snapshot* snapshot = processor.snapshots.getPublished();
+    const Snapshot* snapshot = processor.snapshots.handOff.published.get();
 
     REQUIRE(snapshot != nullptr);
     REQUIRE(snapshot->globalNodes != nullptr);
@@ -126,7 +138,7 @@ PlaybackMechanicIds addEveryPlaybackMechanic(SequenceTreeAudioProcessor& process
 
     GraphState& graph = processor.document.graphState;
 
-    NodeFactory factory(graph, nullptr);
+    NodeFactory factory(graph, JuceKit::Edit::untracked);
 
     const int rootId      = createRoot(graph, 0, 0);
     const int hostId      = createChild(graph, rootId, 200, 0);
@@ -139,13 +151,13 @@ PlaybackMechanicIds addEveryPlaybackMechanic(SequenceTreeAudioProcessor& process
     const juce::ValueTree flag          = factory.createTraversalFlagNode(stepId, NodeInfo::Position { 600, 0, 25 });
     const juce::ValueTree modulatorRoot = factory.createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 400, 25 });
 
-    const int alternativeId   = alternative.getProperty(KitUI::CanvasIdentifiers::Id);
-    const int modulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int alternativeId   = alternative.getProperty(JuceKit::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     factory.createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 200, 400, 25 });
-    factory.createDanglingArrow(graph.getNode(stepId), { 200, 0 }, ArrowInfo::Settings {});
+    factory.createDanglingArrow(graph.nodeIndex.find(stepId), { 200, 0 }, ArrowInfo::Settings {});
 
-    graph.connectNodes(stepId, otherRootId, nullptr);
+    graph.connectNodes(stepId, otherRootId, JuceKit::Edit::untracked);
 
     juce::ValueTree(flag).setProperty(ValueTreeIdentifiers::TraversalFlagValue, flagTraversalType, nullptr);
 

@@ -36,9 +36,9 @@ bool OrnamentApplier::respondToToolMouse(const juce::MouseEvent& event, MouseAct
 
     NodeProperties properties(clickedNode->nodeValueTree);
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    properties.ornamentUid.setValue(activeUid, &undoManager);
+    properties.ornamentUid.setValue(activeUid, edit);
 
     return true;
 }
@@ -66,9 +66,9 @@ void OrnamentApplier::respondToMarkClick(const juce::MouseEvent& event, Ornament
     if (event.mods.isShiftDown()) {
         NodeProperties properties(ornamentedNode);
 
-        undoManager.beginNewTransaction();
+        const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-        properties.ornamentUid.resetToDefault(&undoManager);
+        properties.ornamentUid.resetToDefault(edit);
 
         return;
     }
@@ -76,9 +76,9 @@ void OrnamentApplier::respondToMarkClick(const juce::MouseEvent& event, Ornament
     menu.addItem("delete ornament", KitUI::ContextMenu::ItemKind::Action, [this, ornamentedNode]() mutable {
         NodeProperties properties(ornamentedNode);
 
-        undoManager.beginNewTransaction();
+        const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-        properties.ornamentUid.resetToDefault(&undoManager);
+        properties.ornamentUid.resetToDefault(edit);
     });
 
     menu.show(markView);

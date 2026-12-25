@@ -4,10 +4,9 @@ import "Libraries/JuceStandalone.h";
 import std;
 
 /*
-    StandaloneWindow hosts the SequenceTree plugin in the standalone application.
-    StandaloneWindow::closeButtonPressed sends the close request to
-    StandaloneApp::systemRequestedQuit so closing the window and quitting the application use the
-    same prompt for unsaved edits.
+    StandaloneWindow hosts the plugin editor when SequenceTree runs as an application. Closing the
+    window follows the application's quit procedure so the user can save the patch or cancel
+    before the window disappears.
 */
 
 class StandaloneWindow : public juce::StandaloneFilterWindow

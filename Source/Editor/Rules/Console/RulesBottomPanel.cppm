@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:RulesBottomPanel;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -11,15 +12,9 @@ import :RulesDebugSession;
 import :ScriptConsolePane;
 
 /*
-    RulesBottomPanel fills the Console, Errors and Terminal panes at the bottom of
-    TraversalRulesWindow. RulesBottomPanel::drainBridge reads script output and faults from
-    AudioUIBridge in playback order. Selecting a fault in the console opens its details in
-    ErrorLogPane. A fault can arrive after another script has replaced the one that failed;
-    RulesDebugSession still names its rule, and only a fault of a script it no longer remembers is
-    dropped.
-
-    Once the user opens the terminal workspace, RulesBottomPanel::exportReports writes recent
-    output and diagnostics there for tools that read the rule files.
+    RulesBottomPanel brings the script console, error log and project terminal into the rule
+    editor. Playback sends printed lines and errors through separate queues. The panel uses their
+    common sequence numbers to show what a rule printed immediately before it failed.
 */
 
 export class RulesBottomPanel : public juce::Component,

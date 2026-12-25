@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -21,18 +22,12 @@ TEST_CASE("the rules window shows a rule's source when it is changed from outsid
 
     const int ruleId = ruleState.activeRuleId;
 
-    KitUI::FilePage* shownPage = nullptr;
-
     window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
     window.openRule(ruleId);
 
-    ruleState.setRuleSource(ruleId, changedSource, nullptr);
+    ruleState.setRuleSource(ruleId, changedSource, JuceKit::Edit::untracked);
 
-    for (juce::Component* child : window.getChildren()) {
-        if (auto* page = dynamic_cast<KitUI::FilePage*>(child)) {
-            shownPage = page;
-        }
-    }
+    KitUI::FilePage* const shownPage = KitUI::findComponent<KitUI::FilePage>(window);
 
     REQUIRE(shownPage != nullptr);
 
@@ -54,42 +49,21 @@ TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an 
 
     const int ruleId = ruleState.activeRuleId;
 
-    RulesBottomPanel* bottomPanel = nullptr;
-    KitUI::FilePage*  shownPage       = nullptr;
-
     window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
 
-    ruleState.setRuleSource(ruleId, brokenSource, nullptr);
+    ruleState.setRuleSource(ruleId, brokenSource, JuceKit::Edit::untracked);
 
     window.openRule(ruleId);
 
-    for (juce::Component* child : window.getChildren()) {
-        if (auto* panel = dynamic_cast<RulesBottomPanel*>(child)) {
-            bottomPanel = panel;
-        }
-
-        if (auto* page = dynamic_cast<KitUI::FilePage*>(child)) {
-            shownPage = page;
-        }
-    }
+    RulesBottomPanel* const bottomPanel = KitUI::findComponent<RulesBottomPanel>(window);
+    KitUI::FilePage* const  shownPage   = KitUI::findComponent<KitUI::FilePage>(window);
 
     REQUIRE(bottomPanel != nullptr);
     REQUIRE(shownPage != nullptr);
 
     CHECK(bottomPanel->errorLogPane.locations.empty());
 
-    constexpr int pollMs    = 10;
-    constexpr int timeoutMs = 5000;
-
-    const juce::uint32 deadline = juce::Time::getMillisecondCounter() + timeoutMs;
-
-    while (bottomPanel->errorLogPane.locations.empty() && juce::Time::getMillisecondCounter() < deadline) {
-        juce::Thread::sleep(pollMs);
-
-        juce::Timer::callPendingTimersSynchronously();
-    }
-
-    REQUIRE_FALSE(bottomPanel->errorLogPane.locations.empty());
+    REQUIRE(JuceKit::MessageLoop::pumpUntil([bottomPanel] { return ! bottomPanel->errorLogPane.locations.empty(); }));
 
     const ErrorLogPane::Location firstError = bottomPanel->errorLogPane.locations.front();
 
@@ -124,36 +98,19 @@ TEST_CASE("the rules window reports a rule that fails when it first runs instead
 
     const int ruleId = ruleState.activeRuleId;
 
-    RulesBottomPanel* bottomPanel = nullptr;
-
     window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
 
-    const int otherRule = ruleState.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int otherRule = ruleState.addRule(0, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
 
     window.openRule(otherRule);
 
-    ruleState.setRuleSource(ruleId, tablelessSource, nullptr);
+    ruleState.setRuleSource(ruleId, tablelessSource, JuceKit::Edit::untracked);
 
     window.openRule(ruleId);
 
-    for (juce::Component* child : window.getChildren()) {
-        if (auto* panel = dynamic_cast<RulesBottomPanel*>(child)) {
-            bottomPanel = panel;
-        }
-    }
+    RulesBottomPanel* const bottomPanel = KitUI::findComponent<RulesBottomPanel>(window);
 
     REQUIRE(bottomPanel != nullptr);
 
-    constexpr int pollMs    = 10;
-    constexpr int timeoutMs = 5000;
-
-    const juce::uint32 deadline = juce::Time::getMillisecondCounter() + timeoutMs;
-
-    while (bottomPanel->drawer.statusText != "1 error" && juce::Time::getMillisecondCounter() < deadline) {
-        juce::Thread::sleep(pollMs);
-
-        juce::Timer::callPendingTimersSynchronously();
-    }
-
-    CHECK(bottomPanel->drawer.statusText == "1 error");
+    CHECK(JuceKit::MessageLoop::pumpUntil([bottomPanel] { return bottomPanel->drawer.statusText == "1 error"; }));
 }

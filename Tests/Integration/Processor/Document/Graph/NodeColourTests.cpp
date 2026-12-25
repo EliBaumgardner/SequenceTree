@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -20,22 +21,22 @@ TEST_CASE("recolouring a node colours its descendants, is inherited by new child
 
     undoManager.beginNewTransaction();
 
-    graph.setNodeColour(recolouredId, "ff336699", &undoManager);
+    graph.setNodeColour(recolouredId, "ff336699", JuceKit::Edit::join(undoManager));
 
-    CHECK(graph.getNode(recolouredId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff336699");
-    CHECK(graph.getNode(descendantId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff336699");
+    CHECK(graph.nodeIndex.find(recolouredId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff336699");
+    CHECK(graph.nodeIndex.find(descendantId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff336699");
 
-    CHECK_FALSE(graph.getNode(rootId).hasProperty(ValueTreeIdentifiers::NodeColour));
-    CHECK_FALSE(graph.getNode(siblingId).hasProperty(ValueTreeIdentifiers::NodeColour));
+    CHECK_FALSE(graph.nodeIndex.find(rootId).hasProperty(ValueTreeIdentifiers::NodeColour));
+    CHECK_FALSE(graph.nodeIndex.find(siblingId).hasProperty(ValueTreeIdentifiers::NodeColour));
 
     const int newChildId = createChild(graph, descendantId, 300, 0);
 
-    CHECK(graph.getNode(newChildId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff336699");
+    CHECK(graph.nodeIndex.find(newChildId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff336699");
 
     undoManager.undo();
 
-    CHECK_FALSE(graph.getNode(recolouredId).hasProperty(ValueTreeIdentifiers::NodeColour));
-    CHECK_FALSE(graph.getNode(descendantId).hasProperty(ValueTreeIdentifiers::NodeColour));
+    CHECK_FALSE(graph.nodeIndex.find(recolouredId).hasProperty(ValueTreeIdentifiers::NodeColour));
+    CHECK_FALSE(graph.nodeIndex.find(descendantId).hasProperty(ValueTreeIdentifiers::NodeColour));
 }
 
 TEST_CASE("node colours and colour presets survive saving and restoring the plugin state", "[graph][colour]")
@@ -45,16 +46,16 @@ TEST_CASE("node colours and colour presets survive saving and restoring the plug
 
     juce::MemoryBlock savedState;
 
-    juce::ValueTree preset { KitUI::InterfaceIdentifiers::ColourPreset };
+    juce::ValueTree preset { JuceKit::InterfaceIdentifiers::ColourPreset };
 
     juce::TemporaryFile patchFile { StateJson::patchExtension };
 
     const int rootId = createRoot(original.document.graphState, 0, 0);
 
-    original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
-    preset.setProperty(KitUI::InterfaceIdentifiers::PresetColour, "ff00ff00", nullptr);
+    original.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    preset.setProperty(JuceKit::InterfaceIdentifiers::PresetColour, "ff00ff00", nullptr);
 
-    original.document.graphState.setNodeColour(rootId, "ff993300", nullptr);
+    original.document.graphState.setNodeColour(rootId, "ff993300", JuceKit::Edit::untracked);
 
     original.document.colourPresets.appendChild(preset, nullptr);
 
@@ -66,6 +67,6 @@ TEST_CASE("node colours and colour presets survive saving and restoring the plug
 
     REQUIRE(restored.document.colourPresets.getNumChildren() == 1);
 
-    CHECK(restored.document.graphState.getNode(rootId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff993300");
-    CHECK(restored.document.colourPresets.getChild(0).getProperty(KitUI::InterfaceIdentifiers::PresetColour).toString() == "ff00ff00");
+    CHECK(restored.document.graphState.nodeIndex.find(rootId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff993300");
+    CHECK(restored.document.colourPresets.getChild(0).getProperty(JuceKit::InterfaceIdentifiers::PresetColour).toString() == "ff00ff00");
 }

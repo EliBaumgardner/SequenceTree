@@ -1,8 +1,11 @@
 module SequenceTree.Editor;
 
-OrnamentToolBar::OrnamentToolBar()
-    : KitUI::Bar(Orientation::Vertical, insetRatio)
+OrnamentToolBar::OrnamentToolBar(juce::UndoManager& undoManager)
+    : KitUI::Bar  (Orientation::Vertical, insetRatio),
+      undoRedoPane(undoManager)
 {
+    setSize(barWidth, barWidth);
+
     configurePanes();
 
     addAndMakeVisible(libraryPane);
@@ -15,56 +18,28 @@ OrnamentToolBar::OrnamentToolBar()
 
 void OrnamentToolBar::resized()
 {
-    const auto bounds = getContentBounds();
+    const PaneStack topPanes    = shownPanes({ &libraryPane, &undoRedoPane });
+    const PaneStack bottomPanes = shownPanes({ &nodePane, &symbolPane, &publishPane });
 
-    const KitUI::ButtonPane::Grid grid = gridForWidth(bounds.getWidth());
+    const KitUI::Bar::Layout layout = makeLayout(topPanes, bottomPanes);
 
-    const PaneStack topStack    = shownPanes({ &libraryPane, &undoRedoPane });
-    const PaneStack bottomStack = shownPanes({ &nodePane, &symbolPane, &publishPane });
-
-    const int bottomHeight = stackHeight(ConstPaneStack(bottomStack.begin(), bottomStack.end()), grid);
-    const int bottomTop    = bounds.getBottom() - bottomHeight;
-
-    dividerPositions.clear();
-
-    placeStack(topStack, bounds, grid);
-    placeStack(bottomStack, bounds.withTop(bottomTop), grid);
-
-    repaint();
+    placeLayout(layout);
 }
 
-int OrnamentToolBar::narrowestHeight() const
+int OrnamentToolBar::narrowestHeight()
 {
-    const int barInset  = juce::roundToInt(barWidth * insetRatio);
-    const int paneWidth = barWidth - barInset * 2;
+    const KitUI::Bar::Layout layout = makeLayout({ &libraryPane, &undoRedoPane }, { &nodePane, &symbolPane, &publishPane });
 
-    const KitUI::ButtonPane::Grid grid = gridForWidth(paneWidth);
-
-    const ConstPaneStack topStack    { &libraryPane, &undoRedoPane };
-    const ConstPaneStack bottomStack { &nodePane, &symbolPane, &publishPane };
-
-    return barInset * 2 + stackHeight(topStack, grid) + unrelatedItemSpace + stackHeight(bottomStack, grid);
-}
-
-void OrnamentToolBar::paintOverBar(juce::Graphics& graphics)
-{
-    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
-
-    const float dividerLength = getWidth() * dividerWidthRatio;
-    const float dividerLeft   = (getWidth() - dividerLength) * 0.5f;
-    const float dividerSpan   = static_cast<float>(dividerWidth);
-
-    graphics.setColour(lookAndFeel.borderStrongColour);
-
-    for (const int dividerY : dividerPositions) {
-        const juce::Rectangle<float> divider(dividerLeft, static_cast<float>(dividerY), dividerLength, dividerSpan);
-
-        graphics.fillRect(divider);
-    }
+    return layoutLength(layout);
 }
 
 void OrnamentToolBar::configurePanes()
 {
+    const int paneWidth    = getContentBounds().getWidth();
+    const int buttonHeight = juce::roundToInt(paneWidth * KitUI::Theme::buttonAspectRatio);
+
+    const KitUI::ButtonPane::Grid singleColumn { .cellWidth = paneWidth, .cellHeight = buttonHeight, .gap = KitUI::Theme::buttonGap, .edgeInset = 0 };
+
     nodePane.selection     = KitUI::ButtonPane::Selection::ExclusiveOrNone;
     addButton              = &libraryPane.addButton(KitUI::IconLibrary::get().add, "Add a library or ornament");
     hostButton             = &nodePane.addButton(KitUI::IconLibrary::get().hostNode, "Host node");
@@ -74,38 +49,32 @@ void OrnamentToolBar::configurePanes()
     hostButton->state.look = KitUI::ButtonState::Look::Raised;
     nodeButton->state.look = KitUI::ButtonState::Look::Raised;
 
-    for (KitUI::ButtonPane* pane : { &libraryPane, &undoRedoPane, &nodePane, &symbolPane, &publishPane }) {
-        pane->look = KitUI::ButtonPane::Look::Flat;
+    for (KitUI::ButtonPane* pane : PaneStack { &libraryPane, &undoRedoPane, &nodePane, &symbolPane, &publishPane }) {
+        pane->look       = KitUI::ButtonPane::Look::Flat;
+        pane->gridLayout = singleColumn;
     }
 }
 
-void OrnamentToolBar::placeStack(const PaneStack& stack, juce::Rectangle<int> area, const KitUI::ButtonPane::Grid& grid)
+KitUI::Bar::Layout OrnamentToolBar::makeLayout(const PaneStack& topPanes, const PaneStack& bottomPanes) const
 {
-    constexpr int spaceBelowDivider = dividerWidth + unrelatedItemSpace;
+    const int buttonHeight = juce::roundToInt(getContentBounds().getWidth() * KitUI::Theme::buttonAspectRatio);
 
-    for (KitUI::ButtonPane* pane : stack) {
-        const int height = paneHeight(*pane, grid);
+    KitUI::Bar::Layout layout;
 
-        pane->gridLayout = grid;
-        pane->setBounds(area.removeFromTop(height));
+    layout.start        = groupsFor(topPanes, buttonHeight);
+    layout.end          = groupsFor(bottomPanes, buttonHeight);
+    layout.startPadding = 0;
+    layout.endPadding   = 0;
+    layout.sideGap      = unrelatedItemSpace;
 
-        if (pane == stack.back()) {
-            continue;
-        }
-
-        area.removeFromTop(unrelatedItemSpace);
-
-        dividerPositions.push_back(area.getY());
-
-        area.removeFromTop(spaceBelowDivider);
-    }
+    return layout;
 }
 
-OrnamentToolBar::PaneStack OrnamentToolBar::shownPanes(const PaneStack& stack)
+OrnamentToolBar::PaneStack OrnamentToolBar::shownPanes(const PaneStack& panes)
 {
     PaneStack shown;
 
-    for (KitUI::ButtonPane* pane : stack) {
+    for (KitUI::ButtonPane* pane : panes) {
         if (pane->isVisible()) {
             shown.push_back(pane);
         }
@@ -114,31 +83,19 @@ OrnamentToolBar::PaneStack OrnamentToolBar::shownPanes(const PaneStack& stack)
     return shown;
 }
 
-KitUI::ButtonPane::Grid OrnamentToolBar::gridForWidth(int paneWidth)
+std::vector<KitUI::Bar::Group> OrnamentToolBar::groupsFor(const PaneStack& panes, int buttonHeight)
 {
-    constexpr int edgeInset = 0;
+    std::vector<KitUI::Bar::Group> groups;
 
-    const int cellHeight = juce::roundToInt(paneWidth * KitUI::Theme::buttonAspectRatio);
+    for (KitUI::ButtonPane* pane : panes) {
+        const int buttonCount = pane->getNumChildComponents();
+        const int gapLength   = (buttonCount - 1) * KitUI::Theme::buttonGap;
+        const int paneLength  = buttonCount * buttonHeight + gapLength;
 
-    return { paneWidth, cellHeight, KitUI::Theme::buttonGap, edgeInset };
-}
+        const KitUI::Bar::Group paneGroup { { pane, paneLength } };
 
-int OrnamentToolBar::paneHeight(const KitUI::ButtonPane& pane, const KitUI::ButtonPane::Grid& grid)
-{
-    const int buttonCount  = pane.getNumChildComponents();
-    const int trailingGaps = buttonCount - 1;
-    const int gapCount     = juce::jmax(0, trailingGaps);
-
-    return grid.edgeInset * 2 + buttonCount * grid.cellHeight + gapCount * grid.gap;
-}
-
-int OrnamentToolBar::stackHeight(const ConstPaneStack& stack, const KitUI::ButtonPane::Grid& grid)
-{
-    int height = 0;
-
-    for (const KitUI::ButtonPane* pane : stack) {
-        height += paneHeight(*pane, grid) + dividerSeparation;
+        groups.push_back(paneGroup);
     }
 
-    return juce::jmax(0, height - dividerSeparation);
+    return groups;
 }

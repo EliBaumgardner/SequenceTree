@@ -1,12 +1,13 @@
 export module SequenceTree.Editor:MenuArea;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import std;
 
 /*
-    MenuArea is the side panel of EditorWorkspace. MenuArea::togglePanel shows the node or
-    traversal settings selected on MenuBar. Selecting the open panel again hides it. The terminal
-    button opens the separate TraversalRulesWindow.
+    MenuArea gives the node and voice settings panels a shared, resizable space beside the graph.
+    It opens traversal rules in a separate window so the user can keep either panel visible while
+    writing a script.
 */
 
 class MenuBar;
@@ -29,10 +30,11 @@ public:
 
     int narrowestHeight() const;
 
-    static constexpr int stripHeight = 20;
+    static constexpr int stripHeight  = 20;
+    static constexpr int menuBarWidth = KitUI::Theme::barHeight;
 
-    static constexpr float resizerWidthRatio = 0.167f;
-    static constexpr float menuBarWidthRatio = 1.0f;
+    static constexpr int narrowestWidth = menuBarWidth + KitUI::PanelResizer::thickness;
+    static constexpr int widestWidth    = narrowestWidth + KitUI::Theme::menuContentWidth + KitUI::PropertyPanel::rowInset * 2;
 
     std::function<void()> onSettingsClicked;
     std::function<void()> onRulesOpened;

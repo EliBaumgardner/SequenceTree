@@ -1,19 +1,15 @@
 export module SequenceTree.Editor:PlaybackOverlay;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import std;
 
 import :CanvasTools;
 
 /*
-    PlaybackOverlay shows playback on the nodes and arrows of NodeCanvas: a node lights up while
-    its note sounds, and a colored trail moves along each arrow a traversal takes.
-    AudioCommandDrainer passes on what the audio thread reports, and PlaybackOverlay changes every
-    node or arrow the report concerns. All of it runs on the message thread.
-
-    Trails freeze when playback stops and continue when it starts again. While the note preview
-    tool is selected, NotePreviewGestures hides the trails of playback so that only the preview's
-    own trails are seen.
+    PlaybackOverlay coordinates node highlights and moving lines on the graph as playback starts,
+    pauses and resumes. During a preview it hides the paused sequence's lines without losing their
+    positions, even when the preview follows the same arrows.
 */
 
 class PlaybackOverlay

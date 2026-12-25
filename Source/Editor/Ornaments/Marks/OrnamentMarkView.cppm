@@ -1,12 +1,11 @@
 export module SequenceTree.Editor:OrnamentMarkView;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 
 /*
-    OrnamentMarkView draws the symbol above a node that carries an ornament. OrnamentMarks
-    positions the symbol. When the patch no longer has the ornament, or its figure is incomplete,
-    OrnamentMarks has the view draw a sign for a missing ornament instead. A right click on the
-    mark opens a menu through OrnamentApplier.
+    OrnamentMarkView displays the symbol above one decorated note. A missing or unfinished phrase
+    gets a warning in the same place so the user can still remove the link from the note.
 */
 
 class OrnamentMarkView : public juce::Component, public juce::SettableTooltipClient

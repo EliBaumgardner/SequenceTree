@@ -10,9 +10,7 @@ WorkspaceManifest::WorkspaceManifest(const juce::File& directory, const Workspac
 
 bool WorkspaceManifest::write(const WrittenRules& written) const
 {
-    const PatchProperties properties(patch);
-
-    const juce::String patchName = properties.patchName;
+    const juce::String patchName = patch[JuceKit::PatchIdentifiers::PatchName];
 
     const int activeRuleId = traversalRuleState.activeRuleId;
 
@@ -21,7 +19,7 @@ bool WorkspaceManifest::write(const WrittenRules& written) const
     juce::Array<juce::var> ruleEntries;
 
     for (const auto& [path, rule] : written) {
-        const RuleProperties ruleProperties(traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, rule.ruleId));
+        const RuleProperties ruleProperties(JuceKit::CanvasTree::withId(traversalRuleState.rules, rule.ruleId));
 
         const juce::String name = ruleProperties.ruleName;
         const juce::String hash(rule.source.hashCode64());

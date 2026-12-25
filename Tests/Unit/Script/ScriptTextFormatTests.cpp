@@ -1,5 +1,5 @@
 import "Core/Script/ScriptTextFormat.h";
-import "Support/Catch2.h";
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import std;
 

@@ -1,18 +1,16 @@
 export module SequenceTree.Editor:Arrow;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    Arrow draws a connection between nodes or an arrow with a free end. ArrowInfo::Settings
-    determines how the distance between the endpoints affects the pitch or duration shown on the
-    canvas.
-
-    During playback and note previews, AudioCommandDrainer calls Arrow::startProgress to show a
-    traversal moving along the arrow. The note can stop sounding before or after the traversal
-    reaches the arrowhead.
+    Arrow draws a connection on the canvas and shows a voice's progress along it. An arrow can
+    lead to another node or end freely to set the length of a final note. When the user inspects a
+    delay calculated from distance, closing the label unchanged preserves the calculation even if
+    the displayed number was rounded.
 */
 
 export class Arrow : public KitUI::CanvasArrow

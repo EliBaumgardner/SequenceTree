@@ -96,7 +96,7 @@ std::optional<NodeInfo::Id> ChildSelector::chooseChild(const GraphSnapshot::Node
     const std::optional<NodeInfo::Id> chosenNodeId = selectNextChild(nodes, targetId, count, isEligible);
 
     nodeState.setChoice(NodeChoiceSlot::SwitchCandidate, targetId, chosenNodeId);
-    nodeState.setChoice(NodeChoiceSlot::LastNode, targetId, chosenNodeId);
+    nodeState.setChoice(NodeChoiceSlot::LastNode,        targetId, chosenNodeId);
 
     if (! chosenNodeId.has_value()) {
         return std::nullopt;

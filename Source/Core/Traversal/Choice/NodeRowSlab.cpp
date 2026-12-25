@@ -97,11 +97,13 @@ int NodeRowSlab::claim(int owner, NodeInfo::Id nodeId, int& firstRow) noexcept [
     int* const rowValues = values.data() + valueOffset;
 
     firstFreeRow         = nextRow[rowIndex];
+
     nextRow   [rowIndex] = firstRow;
     ownerOfRow[rowIndex] = owner;
     nodeOfRow [rowIndex] = nodeId;
     rowOfBucket[bucket]  = claimedRow;
     firstRow             = claimedRow;
+
     rowsInUse            = rowsInUse + 1;
 
     std::copy_n(defaultRowValues.data(), cellsPerRow, rowValues);
@@ -148,6 +150,8 @@ void NodeRowSlab::eraseBucket(std::size_t bucket) noexcept [[clang::nonblocking]
         const std::size_t distanceFromHome = (next - home) & bucketMask;
         const std::size_t distanceFromHole = (next - hole) & bucketMask;
 
+        // Deleting one voice's row can hide another voice's counts because lookups stop at the
+        // first empty bucket. Move a row into the gap only if its lookup would pass through it.
         if (distanceFromHome >= distanceFromHole) {
             rowOfBucket[hole] = rowOfBucket[next];
             rowOfBucket[next] = noRow;

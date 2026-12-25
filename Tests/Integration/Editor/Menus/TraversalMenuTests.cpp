@@ -1,27 +1,12 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;
-
-template <typename ComponentType>
-static ComponentType* findComponentOfType(juce::Component& root)
-{
-    if (ComponentType* const found = dynamic_cast<ComponentType*>(&root)) {
-        return found;
-    }
-
-    for (juce::Component* const child : root.getChildren()) {
-        if (ComponentType* const found = findComponentOfType<ComponentType>(*child)) {
-            return found;
-        }
-    }
-
-    return nullptr;
-}
 
 TEST_CASE("a traversal colour picked in the traversal menu is one undo step", "[editor][menu][undo]")
 {
@@ -39,7 +24,7 @@ TEST_CASE("a traversal colour picked in the traversal menu is one undo step", "[
 
     sequenceTreeEditor.workspace.nodeCanvas.handleAsyncUpdate();
 
-    TraversalMenu* const traversalMenu = findComponentOfType<TraversalMenu>(*editor);
+    TraversalMenu* const traversalMenu = KitUI::findComponent<TraversalMenu>(*editor);
 
     REQUIRE(traversalMenu != nullptr);
     REQUIRE(graph.traversals.map.getNumChildren() > 0);

@@ -1,13 +1,13 @@
 export module SequenceTree.Core:EnumArray;
 
+import "JuceKit/StandardMacros.h";
+import "JuceKit/TrustedNonblocking.h";
 import std;
 
 /*
-    EnumArray gives each value of a scoped enum its own entry in a fixed table. The enum
-    values must start at zero and increase by one in the same order as the entries.
-
-    NodeInfo::kindTraits, for example, uses a node kind to look up playback properties. Each table
-    accepts only its own enum, so the compiler catches an entry looked up with the wrong one.
+    EnumArray indexes a fixed table by a scoped enum. The compiler rejects keys from unrelated
+    enums even if their numeric values coincide. Entries follow the order of the keys, starting at
+    zero with no gaps.
 */
 
 export template <typename Enum, typename Value, std::size_t count>
@@ -18,6 +18,8 @@ struct EnumArray
     {
         const auto ordinal = std::to_underlying(key);
         const auto index   = static_cast<std::size_t>(ordinal);
+
+        TRUSTED_NONBLOCKING(assert(index < count));
 
         return table.values[index];
     }

@@ -1,19 +1,16 @@
 export module SequenceTree.Editor:OrnamentWindow;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 
 import :OrnamentBuildPanel;
 import :OrnamentSelectionPanel;
 
 /*
-    OrnamentWindow lets the user manage the patch's ornament libraries and edit individual
-    ornaments. OrnamentSelectionPanel chooses the ornament that OrnamentBuildPanel displays.
-
-    While this window has focus, undo and redo apply to the ornament editing history. Graph
-    editing shortcuts remain inactive.
-
-    SequenceTreeAudioProcessorEditor owns the window and creates it when the user first opens it.
+    OrnamentWindow brings the patch's ornament library and the phrase and symbol editors into one
+    window. It routes undo and redo to the patch's separate ornament history, so undoing a pen
+    stroke leaves the main graph untouched.
 */
 
 export class OrnamentWindow : public juce::Component, public juce::ApplicationCommandTarget
@@ -33,7 +30,7 @@ public:
     bool keyPressed(const juce::KeyPress& key) override;
     bool perform   (const InvocationInfo& info) override;
 
-    juce::Point<int> narrowestSize() const;
+    juce::Point<int> narrowestSize();
 
     juce::ApplicationCommandTarget* getNextCommandTarget() override;
 
@@ -45,8 +42,6 @@ private:
 
     juce::UndoManager&               undoManager;
     juce::ApplicationCommandManager& commandManager;
-
-    int selectionPanelWidth = 0;
 
     OrnamentSelectionPanel selectionPanel;
     OrnamentBuildPanel     buildPanel;

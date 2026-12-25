@@ -8,19 +8,19 @@ FigureDocument::FigureDocument(OrnamentLibraries& ornamentLibraries, juce::UndoM
 
 juce::ValueTree FigureDocument::findNode(int nodeId) const
 {
-    return nodes.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId);
+    return JuceKit::CanvasTree::withId(nodes, nodeId);
 }
 
 juce::ValueTree FigureDocument::addChildNode(int parentNodeId, juce::Point<int> position, const juce::ModifierKeys&)
 {
-    return OrnamentFigure::addNode(ornament, parentNodeId, position, &undoManager);
+    return OrnamentFigure::addNode(ornament, parentNodeId, position, JuceKit::Edit::join(undoManager));
 }
 
 int FigureDocument::growFrom(int nodeId) const
 {
     const juce::ValueTree nodeTree = findNode(nodeId);
 
-    if (! nodeTree.isValid() || nodeTree.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() > 0) {
+    if (! nodeTree.isValid() || JuceKit::CanvasTree::arrowsOf(nodeTree).getNumChildren() > 0) {
         return -1;
     }
 
@@ -29,32 +29,32 @@ int FigureDocument::growFrom(int nodeId) const
 
 void FigureDocument::addRootNode(juce::Point<int> position)
 {
-    OrnamentFigure::addNode(ornament, std::nullopt, position, &undoManager);
+    OrnamentFigure::addNode(ornament, std::nullopt, position, JuceKit::Edit::join(undoManager));
 }
 
 void FigureDocument::moveNode(juce::ValueTree nodeTree, juce::Point<int> position)
 {
-    OrnamentFigure::setNodePosition(ornament, nodeTree.getProperty(KitUI::CanvasIdentifiers::Id), position, &undoManager);
+    OrnamentFigure::setNodePosition(ornament, JuceKit::CanvasTree::idOf(nodeTree), position, JuceKit::Edit::join(undoManager));
 }
 
 void FigureDocument::removeNode(int nodeId)
 {
-    OrnamentFigure::removeNode(ornament, nodeId, &undoManager);
+    OrnamentFigure::removeNode(ornament, nodeId, JuceKit::Edit::join(undoManager));
 }
 
 void FigureDocument::addDanglingArrow(juce::ValueTree nodeTree, juce::Point<int> tipOffset)
 {
-    OrnamentFigure::addDanglingArrow(ornament, nodeTree.getProperty(KitUI::CanvasIdentifiers::Id), tipOffset, &undoManager);
+    OrnamentFigure::addDanglingArrow(ornament, JuceKit::CanvasTree::idOf(nodeTree), tipOffset, JuceKit::Edit::join(undoManager));
 }
 
 void FigureDocument::setDanglingArrowTip(juce::ValueTree, juce::Point<int> tipOffset)
 {
-    OrnamentFigure::setLastNodeLength(ornament, tipOffset, &undoManager);
+    OrnamentFigure::setLastNodeLength(ornament, tipOffset, JuceKit::Edit::join(undoManager));
 }
 
 void FigureDocument::removeDanglingArrow(juce::ValueTree)
 {
-    OrnamentFigure::removeDanglingArrow(ornament, &undoManager);
+    OrnamentFigure::removeDanglingArrow(ornament, JuceKit::Edit::join(undoManager));
 }
 
 void FigureDocument::connect(int, int, ConnectionGesture)

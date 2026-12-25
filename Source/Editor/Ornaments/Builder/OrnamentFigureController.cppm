@@ -1,16 +1,14 @@
 export module SequenceTree.Editor:OrnamentFigureController;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    OrnamentFigureController translates mouse gestures on OrnamentCanvas into edits to the
-    ornament's sequence of notes. OrnamentFigureController::mouseDown distinguishes placing the
-    first note from choosing the host, the step that plays the original decorated note. A press
-    that chooses the host is finished there: OrnamentFigureController::mouseUp does not treat its
-    release as a click on the note, which would change the note's value. FigureDocument enforces
-    the order of the notes.
+    OrnamentFigureController interprets mouse gestures in the ornament editor. The user can draw
+    the phrase or pick the step that represents the original note. Picking takes one complete
+    click so releasing the mouse over a pitch control cannot also change the step.
 */
 
 export class OrnamentCanvas;

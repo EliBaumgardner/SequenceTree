@@ -5,12 +5,10 @@ import std;
 import :NodeInfo;
 
 /*
-    ArrowInfo::Settings describes how an arrow changes the pitch and timing of notes. The user can
-    assign the horizontal and vertical distances between nodes to pitch or duration independently.
-
-    pitchOffsetFromDelta converts signed distances to semitones. durationFromDelta uses absolute
-    distances unless the user specified a fixed duration. The fraction of that duration for which
-    a note sounds can change without moving the next note.
+    ArrowInfo defines how the positions of two connected nodes affect pitch and timing. By
+    default, moving the destination upward raises its pitch and increasing the horizontal gap
+    delays its start. A typed delay overrides that calculation. The first note's length is
+    relative to the delay, so changing the rhythm preserves the proportion of silence or overlap.
 */
 
 export namespace ArrowInfo
@@ -29,6 +27,8 @@ inline constexpr int    maximumMillisecondsPerSpace = 60000;
 inline constexpr int    maximumSemitonesPerSpace    = 24;
 
 inline constexpr int    noDurationOverride    = -1;
+
+inline constexpr int    retiredType           = 1;
 
 inline constexpr double maximumSemitoneOffset = 127.0;
 
@@ -108,5 +108,4 @@ struct Settings {
         return static_cast<int>(std::round(clampedSemitones));
     }
 };
-
 }

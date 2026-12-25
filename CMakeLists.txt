@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-set(JUCEKIT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/JuceKit" CACHE PATH "Checkout of JuceKit, whose Tools folder holds the build functions and toolchain this project uses and whose UI folder holds the KitUI components")
+set(JUCEKIT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/JuceKit" CACHE PATH "Checkout of JuceKit, whose Tools folder holds the build functions and toolchain this project uses and whose Core folder holds the module JuceKit.Core")
 
 if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE ${JUCEKIT_PATH}/Tools/Toolchain.cmake)
@@ -8,7 +8,6 @@ endif()
 
 project(SequenceTree VERSION 1.0.0)
 
-option(SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE "Build HostTestPort, the local socket a test program uses to inspect and load the plugin's state inside a host, into release configurations as well as Debug; never for a build that is shipped" OFF)
 option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which JuceKit's Toolchain.cmake provides" OFF)
 
 set(SEQUENCETREE_COPY_PLUGIN TRUE)
@@ -20,15 +19,13 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
     set(SEQUENCETREE_COPY_PLUGIN FALSE)
 endif()
 
-# Only SequenceTree's own targets are scanned for module imports; JUCE, JuceKit, Luau and tlsf
-# are plain headers and sources.
+# Enable scanning per module target below. Scanning third-party translation units would
+# make the build search for module dependencies in JUCE, Luau and tlsf as well.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-# Add JUCEIO
 add_subdirectory(External/JUCE)
 
 include(${JUCEKIT_PATH}/Tools/JuceKit.cmake)
-add_subdirectory(${JUCEKIT_PATH}/UI ${CMAKE_CURRENT_BINARY_DIR}/KitUI)
 
 set(LUAU_BUILD_CLI   OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -41,7 +38,7 @@ add_library(tlsf STATIC External/tlsf/tlsf.c)
 target_include_directories(tlsf PUBLIC External/tlsf)
 set_target_properties(tlsf PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-juce_add_plugin(SequenceTree
+jucekit_plugin(SequenceTree
         PRODUCT_NAME "SequenceTree"
         COMPANY_NAME "ArsNova"
         COPY_PLUGIN_AFTER_BUILD ${SEQUENCETREE_COPY_PLUGIN}
@@ -53,17 +50,8 @@ juce_add_plugin(SequenceTree
         PLUGIN_CODE ST01
 )
 
-target_compile_features(SequenceTree PUBLIC cxx_std_23)
-
-target_compile_definitions(SequenceTree PRIVATE
-        JUCE_IGNORE_VST3_MISMATCHED_PARAMETER_ID_WARNING=1
-        JUCE_VST3_CAN_REPLACE_VST2=0
-)
-
-target_compile_definitions(SequenceTree PUBLIC
-        JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
-)
+target_compile_definitions(SequenceTree PRIVATE JUCE_IGNORE_VST3_MISMATCHED_PARAMETER_ID_WARNING=1)
+target_compile_options(SequenceTree PRIVATE ${JUCEKIT_WARNINGS})
 
 target_compile_definitions(SequenceTree_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 
@@ -74,48 +62,15 @@ juce_add_binary_data(SequenceTreeDocs
         ${CMAKE_CURRENT_SOURCE_DIR}/Documentation/ScriptingLanguage.md
 )
 
-# Each folder under Source/ is one C++20 named module and one static library: SequenceTree.Core
-# (SequenceTreeCore), SequenceTree.Processor (SequenceTreeProcessor), SequenceTree.Editor
-# (SequenceTreeEditor) and SequenceTree.Plugin (SequenceTreePlugin). The standalone application, in
-# Source/Plugin/Standalone, is a fifth (SequenceTreeStandalone). JuceKit.json lists them, with
-# the folder each is in and the libraries each links, and jucekit_project declares them. JuceKit
-# finds a module's files by their module line: its .cppm files are its interface and its .cpp files are
-# implementation units, and the primary interface (<Module>.cppm) re-exports every interface
-# partition through the generated partition :Exports. A library can import only the modules it
-# links, and it links only the layers below it, so the compiler refuses an import against the
-# direction. A file takes a library's headers, or a project header that carries macros, by
-# importing it as a header unit (`import "Libraries/JuceProcessor.h";`, from Source/ on the include
-# path), and JuceKit builds each header the files import. JuceKit also turns on module scanning
-# for every file that uses modules and has Clang write each interface's compiled form reduced to
-# what importers can reach (-fmodules-reduced-bmi).
-#
-# JUCE and KitUI are compiled once, into the plugin target, as JUCE requires. The module
-# libraries, and the header units they import, therefore take JUCE's and KitUI's headers from
-# SequenceTreeLibraryHeaders, which carries no source, and compile with the plugin target's
-# definitions, so every file sees the same JucePlugin_ settings as the JUCE code it links against.
-set(plugin_definitions $<TARGET_GENEX_EVAL:SequenceTree,$<TARGET_PROPERTY:SequenceTree,COMPILE_DEFINITIONS>>)
-
-function(sequencetree_warnings target)
-    if(MSVC)
-        target_compile_options(${target} PRIVATE /W4)
-    else()
-        target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter)
-    endif()
-endfunction()
-
+# The plugin target compiles JUCE once. The module libraries and their header units
+# need the same plugin definitions or they can disagree with JUCE about the host
+# interface. JuceKit.json gives those targets SequenceTreePluginDefinitions privately.
 function(sequencetree_module target)
-    target_compile_features(${target} PUBLIC cxx_std_23)
-    target_include_directories(${target} PUBLIC ${PROJECT_SOURCE_DIR}/Source)
-    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
-    sequencetree_warnings(${target})
-    target_link_libraries(${target} PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+    jucekit_plugin_module(${target})
     if(SEQUENCETREE_REALTIME_SANITIZER)
         target_compile_options(${target} PRIVATE -Werror=function-effects)
     endif()
 endfunction()
-
-sequencetree_warnings(SequenceTree)
-
 # Luau's VM writes every error message, lua_pushfstring and string.format with the C library's
 # vsnprintf and snprintf, which lock the process's locale on macOS, so a script that faults or formats
 # text during playback would take a lock on the audio thread. The VM alone is compiled with those two
@@ -150,173 +105,61 @@ else()
 endif()
 target_link_libraries(Luau.Ast PUBLIC SequenceTreeLuauFormat)
 
-# JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and KitUI as two header
-# units: JuceProcessor holds what the processor may use, and JuceInterface imports it and adds
-# JUCE's interface modules and KitUI. The layer check holds a file to the library headers the
-# headers it imports reach, so a processor file that imports JuceInterface fails SourceLayers.
-add_library(SequenceTreeLibraryHeaders INTERFACE)
-target_include_directories(SequenceTreeLibraryHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/External/JUCE/modules $<TARGET_PROPERTY:KitUI,INTERFACE_INCLUDE_DIRECTORIES>)
 
-# SequenceTreePluginDefinitions gives each module that uses JUCE the plugin target's definitions,
-# through privateUses in JuceKit.json.
-add_library(SequenceTreePluginDefinitions INTERFACE)
-target_compile_definitions(SequenceTreePluginDefinitions INTERFACE ${plugin_definitions})
-
-# The modules JuceKit.json lists, each built with sequencetree_module's settings, and std, the C++
-# standard library's own module, which every unit takes with `import std;` instead of including the
-# standard headers. jucekit_project builds std as SequenceTreeStandard from the source the C++
-# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's Toolchain.cmake sets on
-# macOS and Linux and a build with another toolchain passes on the command line. The header units
-# import it too, so the standard declarations their JUCE headers reach are the module's.
-#
-#   SequenceTree.Core: the graph model, the script compiler and runtime, and one walk through a
-#   graph. It uses no JUCE: its files take Luau and the TLSF allocator from Libraries/Scripting.h
-#   and the operating system's calls from Libraries/System.h, and it links the libraries behind them.
-#   SequenceTree.Processor: the plugin instance without its editor - the saved document, the audio
-#   model, playback and the output channels. SequenceTreeDocs is the scripting guide's text, which
-#   ProjectWorkspaceSync takes from Libraries/EmbeddedDocs.h.
-#   SequenceTree.Editor: the plugin window - the canvas, its gestures, the bars, menus and panes.
-#   SequenceTree.Plugin: SequenceTreePlugin and createPluginFilter, the one module that imports
-#   both the processor and the editor.
-#   SequenceTree.Standalone: the standalone application and its window, in Source/Plugin/Standalone.
-#   Only the standalone program links it; JUCE's wrapper calls the juce_CreateApplication it defines.
-#   SequenceTree.CoreTestSupport, SequenceTree.ProcessorTestSupport and
-#   SequenceTree.EditorTestSupport: the setup more than one test file uses, one module per layer
-#   under test, beside the tests in Tests/Support.
+# JuceKit generates the primary interfaces from the partitions it finds. Keep the
+# dependency list in JuceKit.json and the reasons for those boundaries in Documentation/Modules.md.
 jucekit_project(SETUP sequencetree_module)
-
-# HostTestPort is test machinery: a Debug build outside Windows, or a release build configured with
-# SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE, compiles HostTestPort.cpp and gives the processor its
-# hostTestPort member. Every other build leaves both out, so a shipped plugin carries no socket that
-# could read or replace its state. SEQUENCETREE_HOST_TEST_PORT is 1 or 0 to match.
-set(host_test_port $<AND:$<NOT:$<PLATFORM_ID:Windows>>,$<OR:$<CONFIG:Debug>,$<BOOL:${SEQUENCETREE_HOST_TEST_PORT_IN_RELEASE}>>>)
-target_sources(SequenceTreeProcessor PRIVATE $<${host_test_port}:${CMAKE_CURRENT_SOURCE_DIR}/Source/Processor/HostTestPort.cpp>)
-target_compile_definitions(SequenceTreeProcessor PRIVATE SEQUENCETREE_HOST_TEST_PORT=${host_test_port})
 
 target_link_libraries(SequenceTree_Standalone PRIVATE SequenceTreeStandalone)
 
-target_link_libraries(SequenceTree PRIVATE
+set(juce_modules
         juce::juce_core
         juce::juce_data_structures
         juce::juce_events
         juce::juce_graphics
         juce::juce_gui_basics
+        juce::juce_gui_extra
         juce::juce_audio_basics
         juce::juce_audio_processors
         juce::juce_audio_devices
         juce::juce_audio_utils
-        KitUI
-        SequenceTreePlugin
-        PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
 )
 
-# plugin_libraries is what a program links to get the plugin. The module libraries call the JUCE
-# and KitUI code compiled into the plugin target, and the plugin target is listed before them
-# on a link line. A linker that reads each static library once, as GNU ld does, then misses the
-# KitUI files only a module library uses, so where CMake can ask for it the four libraries are
-# read as one group, again and again until nothing new is found. Apple's linker already reads them
-# that way, and there plugin_libraries is the plugin target alone.
-set(plugin_libraries SequenceTree)
-if(CMAKE_LINK_GROUP_USING_RESCAN_SUPPORTED OR CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
-    set(plugin_libraries "$<LINK_GROUP:RESCAN,SequenceTree,SequenceTreePlugin,SequenceTreeEditor,SequenceTreeProcessor>")
-endif()
+jucekit_link_plugin(SequenceTree MODULES SequenceTreePlugin SequenceTreeEditor SequenceTreeProcessor JuceKitCore JUCE ${juce_modules})
 
-foreach(format IN ITEMS AU VST3 Standalone)
-    if(TARGET SequenceTree_${format})
-        target_link_libraries(SequenceTree_${format} PRIVATE ${plugin_libraries})
-    endif()
-endforeach()
-
-add_subdirectory(External/Catch2)
-list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/External/Catch2/extras)
-include(Catch)
-enable_testing()
-
+jucekit_catch(${CMAKE_CURRENT_SOURCE_DIR}/External/Catch2)
 
 jucekit_checks(ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
-# The three test-support modules put Tests/ on their own and every linking program's include path,
-# so a test file imports Catch2 as "Support/Catch2.h".
-foreach(support IN ITEMS SequenceTreeCoreTestSupport SequenceTreeProcessorTestSupport SequenceTreeEditorTestSupport)
-    target_include_directories(${support} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
-endforeach()
-
-function(sequencetree_test target)
-    sequencetree_warnings(${target})
-    target_compile_features(${target} PRIVATE cxx_std_23)
-    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    target_link_libraries(${target} PRIVATE juce::juce_recommended_config_flags)
-endfunction()
-
 file(GLOB_RECURSE unit_tests CONFIGURE_DEPENDS Tests/Unit/*.cpp)
-add_executable(SequenceTree_Tests ${unit_tests})
-sequencetree_test(SequenceTree_Tests)
-
-target_link_libraries(SequenceTree_Tests PRIVATE SequenceTreeCoreTestSupport Catch2::Catch2WithMain)
-
-catch_discover_tests(SequenceTree_Tests)
-
-set(canvas_settings_tests ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Integration/Processor/Document/Graph/CanvasSettingsTests.cpp)
-set(host_test_port_tests ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Integration/Processor/HostTestPortTests.cpp)
-set(test_main ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Support/JuceTestMain.cpp)
-
 file(GLOB_RECURSE editor_tests CONFIGURE_DEPENDS Tests/Integration/Editor/*.cpp)
 file(GLOB_RECURSE processor_tests CONFIGURE_DEPENDS Tests/Integration/Processor/*.cpp)
-list(REMOVE_ITEM processor_tests ${canvas_settings_tests} ${host_test_port_tests})
 
-add_executable(SequenceTree_GraphTests ${test_main} ${editor_tests} ${canvas_settings_tests})
-sequencetree_test(SequenceTree_GraphTests)
+set(test_fixtures SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
 
-target_compile_definitions(SequenceTree_GraphTests PRIVATE ${plugin_definitions} SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
-target_link_libraries(SequenceTree_GraphTests PRIVATE ${plugin_libraries} SequenceTreeEditorTestSupport SequenceTreeCoreTestSupport KitUIVterm Catch2::Catch2)
 
-catch_discover_tests(SequenceTree_GraphTests DISCOVERY_MODE PRE_TEST)
+jucekit_test(SequenceTree_Tests NO_JUCE SOURCES ${unit_tests} LIBRARIES SequenceTreeCoreTestSupport)
 
-# Links the processor without the editor or the rest of KitUI, so any use of either fails to
-# link. JUCE is compiled into this program with the plugin target's definitions, and the two
-# KitUI identifier files the document schema uses are its only KitUI code.
-add_executable(SequenceTree_ProcessorTests
-        ${test_main}
-        ${processor_tests}
-        ${JUCEKIT_PATH}/UI/Canvas/CanvasIdentifiers.cpp
-        ${JUCEKIT_PATH}/UI/Theme/InterfaceIdentifiers.cpp
-        $<${host_test_port}:${host_test_port_tests}>
-)
-sequencetree_test(SequenceTree_ProcessorTests)
-
-target_compile_definitions(SequenceTree_ProcessorTests PRIVATE ${plugin_definitions} SEQUENCETREE_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures")
-target_link_libraries(SequenceTree_ProcessorTests PRIVATE
-        SequenceTreeProcessorTestSupport
-        juce::juce_core
-        juce::juce_data_structures
-        juce::juce_events
-        juce::juce_graphics
-        juce::juce_gui_basics
-        juce::juce_audio_basics
-        juce::juce_audio_processors
-        juce::juce_audio_devices
-        juce::juce_audio_utils
-        Catch2::Catch2
+# Shared window tests need the real plugin editor, which only this test target links.
+jucekit_test(SequenceTree_GraphTests
+        SOURCES ${editor_tests} ${JUCEKIT_INTERFACE_TESTS}
+        LIBRARIES SequenceTreeProgram SequenceTreeEditorTestSupport SequenceTreeCoreTestSupport SequenceTreePluginDefinitions
+        DEFINITIONS ${test_fixtures}
 )
 
-# A [midiport] test finds its virtual MIDI port as the one port that appeared after it created it,
-# and every processor another test builds opens a port of its own, so those tests run alone. They
-# carry the midiport label because they depend on the system's MIDI server, which on a CI runner
-# sometimes refuses to create a MIDI client; CI reruns only those tests when that happens.
-catch_discover_tests(SequenceTree_ProcessorTests TEST_SPEC "~[midiport]" DISCOVERY_MODE PRE_TEST)
-catch_discover_tests(SequenceTree_ProcessorTests TEST_SPEC "[midiport]" DISCOVERY_MODE PRE_TEST PROPERTIES RUN_SERIAL TRUE LABELS midiport)
+# Linking without the editor catches window dependencies in the processor.
+# Run midiport tests alone. They identify a new port by comparing device lists, and
+# another processor opening a port at the same time would make the result ambiguous.
+jucekit_test(SequenceTree_ProcessorTests
+        SOURCES ${processor_tests} ${JUCEKIT_CORE_TESTS}
+        LIBRARIES SequenceTreeProcessorTestSupport ${juce_modules} SequenceTreePluginDefinitions
+        DEFINITIONS ${test_fixtures}
+        ALONE midiport
+)
 
 if(SEQUENCETREE_REALTIME_SANITIZER)
-    add_executable(SequenceTree_RealtimeTests
-            Tests/Support/JuceTestMain.cpp
-            Tests/Realtime/ProcessBlockRealtimeTests.cpp
+    jucekit_test(SequenceTree_RealtimeTests
+            SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Realtime/ProcessBlockRealtimeTests.cpp
+            LIBRARIES SequenceTreeProgram SequenceTreeProcessorTestSupport SequenceTreePluginDefinitions
     )
-    sequencetree_test(SequenceTree_RealtimeTests)
-
-    target_compile_definitions(SequenceTree_RealtimeTests PRIVATE ${plugin_definitions})
-    target_link_libraries(SequenceTree_RealtimeTests PRIVATE ${plugin_libraries} SequenceTreeProcessorTestSupport KitUIVterm Catch2::Catch2)
-
-    catch_discover_tests(SequenceTree_RealtimeTests DISCOVERY_MODE PRE_TEST)
 endif()

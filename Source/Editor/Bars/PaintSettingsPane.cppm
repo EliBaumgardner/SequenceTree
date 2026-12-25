@@ -1,15 +1,16 @@
 export module SequenceTree.Editor:PaintSettingsPane;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
 import :PaintToolSettings;
 
 /*
-    PaintSettingsPane keeps the brush controls above the canvas while the paint tool is active.
-    BottomBar uses PaintSettingsPane::setShown to move the same PaintToolSettings controls between
-    the floating pane and the paint button's menu. Painting leaves the pane open.
+    PaintSettingsPane keeps the brush controls visible above the graph while the user paints. It
+    displays the same controls as the brush menu so the user can adjust the current brush without
+    leaving the tool.
 */
 
 export class PaintSettingsPane : public juce::Component

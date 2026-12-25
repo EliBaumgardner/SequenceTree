@@ -1,6 +1,6 @@
 module SequenceTree.Core;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 import "Libraries/Scripting.h";
 
 ScriptProgram::~ScriptProgram()
@@ -24,10 +24,11 @@ bool ScriptProgram::checkpointTables(CheckpointAction action, int playbackSlots)
 
     const ScriptCallAllowance allowance(pool, ScriptCallAllowance::Scope::Own);
 
-    TRUSTED_NONBLOCKING(lua_getref(state, transferRef));
+    TRUSTED_NONBLOCKING(lua_getref(state, transferRef       ));
     TRUSTED_NONBLOCKING(lua_getref(state, traversalTablesRef));
-    TRUSTED_NONBLOCKING(lua_getref(state, sharedTablesRef));
-    TRUSTED_NONBLOCKING(lua_getref(state, checkpointRef));
+    TRUSTED_NONBLOCKING(lua_getref(state, sharedTablesRef   ));
+    TRUSTED_NONBLOCKING(lua_getref(state, checkpointRef     ));
+
     TRUSTED_NONBLOCKING(lua_pushinteger(state, playbackSlots));
     TRUSTED_NONBLOCKING(lua_pushboolean(state, saving));
     TRUSTED_NONBLOCKING(status = lua_pcall(state, argumentCount, 1, 0));
@@ -108,6 +109,8 @@ bool ScriptProgram::copyTable(lua_State* state, const TableSlot& source, const T
         return false;
     }
 
+    // Luau copies only the outer table. If a checkpoint kept a nested table, later changes to that
+    // table would also change the script state saved for the next loop.
     lua_clonetable(state, -1);
 
     lua_pushnil(state);

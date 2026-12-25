@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:TraversalStepper;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -9,14 +9,9 @@ import :ScriptReporter;
 import :TraversalDisplay;
 
 /*
-    TraversalStepper decides which note TraversalDispatcher should play for the next step. Without
-    a script main function, TraversalStepper::step advances the walk once.
-
-    When a script defines main, TraversalStepper handles the script's requests to advance through
-    nodes and choose a note. The script can advance several times before choosing a note or leave
-    the step silent.
-
-    TraversalDispatcher owns the TraversalStepper, which runs on the audio thread.
+    TraversalStepper advances a voice and determines which note, if any, it requests for the
+    current step. A Luau rule can follow several arrows before playing a note. Only the final note
+    request sounds. If the rule moves without requesting a note, the step is a rest.
 */
 
 class TraversalStepper : public ScriptReporter

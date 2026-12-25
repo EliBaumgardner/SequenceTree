@@ -6,16 +6,6 @@ RTGraphBuilder::RTGraphBuilder(GraphState& graphState, OrnamentLibraries& orname
       snapshots        (snapshots),
       converter        (graphState, ornamentLibraries)
 {
-    graphState.nodeMap         .addListener(this);
-    graphState.traversals.map  .addListener(this);
-    ornamentLibraries.libraries.addListener(this);
-}
-
-RTGraphBuilder::~RTGraphBuilder()
-{
-    graphState.nodeMap         .removeListener(this);
-    graphState.traversals.map  .removeListener(this);
-    ornamentLibraries.libraries.removeListener(this);
 }
 
 void RTGraphBuilder::rebuildAllGraphs()
@@ -27,7 +17,7 @@ void RTGraphBuilder::rebuildAllGraphs()
     pending = {};
 
     for (const int graphId : builtGraphIds) {
-        if (graphState.getNode(graphId).getType() != ValueTreeIdentifiers::RootNodeData) {
+        if (graphState.nodeIndex.find(graphId).getType() != ValueTreeIdentifiers::RootNodeData) {
             rootlessGraphIds.push_back(graphId);
         }
     }
@@ -50,7 +40,7 @@ void RTGraphBuilder::rebuildAllGraphs()
 void RTGraphBuilder::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child)
 {
     if (parent.getType() == ValueTreeIdentifiers::NodeMap) {
-        const int addedId = child.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int addedId = JuceKit::CanvasTree::idOf(child);
 
         pending.addedNodeIds.insert(addedId);
 
@@ -79,60 +69,11 @@ void RTGraphBuilder::valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueT
     rememberStructureChange(parent, child);
 }
 
-void RTGraphBuilder::applyValueTreePropertyChange(juce::ValueTree &tree, const juce::Identifier &propertyIdentifier,
-                                                  juce::ValueTree &graphOwner, juce::ValueTree  &reshapedNode)
-{
-    if (propertyIdentifier == KitUI::CanvasIdentifiers::XPosition
-        || propertyIdentifier == KitUI::CanvasIdentifiers::YPosition
-        || propertyIdentifier == ValueTreeIdentifiers::Radius) {
-        reshapedNode = tree;
-    }
-    else if (propertyIdentifier == ValueTreeIdentifiers::MidiDuration) {
-        graphOwner = tree.getParent().getParent();
-        pending.durationRefreshNodeIds.push_back(graphOwner.getProperty(KitUI::CanvasIdentifiers::Id));
-    }
-    else if (propertyIdentifier == ValueTreeIdentifiers::MidiPitch
-             || propertyIdentifier == ValueTreeIdentifiers::MidiVelocity) {
-        graphOwner = tree.getParent().getParent();
-    }
-    else if (NodePropertyTable::isAudioProperty(propertyIdentifier)) {
-        graphOwner = tree;
-    }
-    else if (tree.getType() == ValueTreeIdentifiers::TraversalData
-             && (propertyIdentifier == ValueTreeIdentifiers::TempoMultiplier
-                 || propertyIdentifier == ValueTreeIdentifiers::TraversalChannel
-                 || propertyIdentifier == ValueTreeIdentifiers::TraversalTranspose
-                 || propertyIdentifier == ValueTreeIdentifiers::TraversalVelocity)) {
-        const TraversalProperties traversal(tree);
-
-        const int changedTraversalId = traversal.traversalId;
-
-        pending.traversalIds.insert(changedTraversalId);
-    }
-    else if (propertyIdentifier == KitUI::CanvasIdentifiers::ArrowTipX
-             || propertyIdentifier == KitUI::CanvasIdentifiers::ArrowTipY) {
-        reshapedNode = tree.getParent().getParent();
-    }
-    else if (propertyIdentifier == ValueTreeIdentifiers::ArrowDuration || propertyIdentifier == ValueTreeIdentifiers::ArrowDurationRatio) {
-        pending.durationRefreshNodeIds.push_back(tree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id));
-    }
-    else if (propertyIdentifier == ValueTreeIdentifiers::ArrowType
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowSync
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowXBinding
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowYBinding
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowXMillisecondsPerSpace
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowYMillisecondsPerSpace
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowXSemitonesPerSpace
-             || propertyIdentifier == ValueTreeIdentifiers::ArrowYSemitonesPerSpace) {
-        graphOwner = tree.getParent().getParent();
-    }
-}
-
 void RTGraphBuilder::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& propertyIdentifier)
 {
-    juce::ValueTree graphOwner;
-    juce::ValueTree reshapedNode;
     juce::ValueTree ornamentFigure = tree;
+
+    DocumentSchema::PlaybackUpdate update = DocumentSchema::playbackUpdateOf(propertyIdentifier);
 
     if (tree.getRoot() == ornamentLibraries.libraries) {
         while (ornamentFigure.isValid() && ornamentFigure.getType() != ValueTreeIdentifiers::OrnamentFigure) {
@@ -148,9 +89,19 @@ void RTGraphBuilder::valueTreePropertyChanged(juce::ValueTree& tree, const juce:
         return;
     }
 
-    applyValueTreePropertyChange(tree, propertyIdentifier, graphOwner, reshapedNode);
+    if (propertyIdentifier == JuceKit::CanvasIdentifiers::XPosition || propertyIdentifier == JuceKit::CanvasIdentifiers::YPosition
+        || propertyIdentifier == JuceKit::CanvasIdentifiers::ArrowTipX || propertyIdentifier == JuceKit::CanvasIdentifiers::ArrowTipY) {
+        update = DocumentSchema::PlaybackUpdate::RefreshDurations;
+    }
 
-    rememberOwners(graphOwner, reshapedNode);
+    switch (update) {
+        case DocumentSchema::PlaybackUpdate::None:             return;
+        case DocumentSchema::PlaybackUpdate::RebuildGraph:     rememberOwners(tree, {});                                            return;
+        case DocumentSchema::PlaybackUpdate::RefreshDurations: rememberOwners({}, tree);                                            return;
+        case DocumentSchema::PlaybackUpdate::RefreshTraversal: pending.traversalIds.insert(TraversalProperties(tree).traversalId); break;
+    }
+
+    triggerAsyncUpdate();
 }
 
 void RTGraphBuilder::updateDurationMaps(std::span<const int> nodeIds)
@@ -184,21 +135,19 @@ void RTGraphBuilder::handleAsyncUpdate()
     std::swap(changes, pending);
 
     for (int nodeId : changes.addedNodeIds) {
-        if (! graphState.getNode(nodeId).isValid()) {
+        if (! graphState.nodeIndex.find(nodeId).isValid()) {
             continue;
         }
 
         changes.rebuildNodeIds.insert(nodeId);
 
-        auto parentsIt = graphState.parentIdsOf.find(nodeId);
+        const std::span<const int> parentIds = graphState.nodeIndex.parentsOf(nodeId);
 
-        if (parentsIt != graphState.parentIdsOf.end()) {
-            changes.rebuildNodeIds.insert(parentsIt->second.begin(), parentsIt->second.end());
-        }
+        changes.rebuildNodeIds.insert(parentIds.begin(), parentIds.end());
     }
 
     for (int nodeId : changes.rebuildNodeIds) {
-        const NodeProperties node(graphState.getNode(nodeId));
+        const NodeProperties node(graphState.nodeIndex.find(nodeId));
 
         const int rootNodeId = node.rootNodeId;
 
@@ -208,7 +157,7 @@ void RTGraphBuilder::handleAsyncUpdate()
     }
 
     for (int rootNodeId : changes.rebuildRootIds) {
-        const juce::ValueTree rootNodeTree = graphState.getNode(rootNodeId);
+        const juce::ValueTree rootNodeTree = graphState.nodeIndex.find(rootNodeId);
 
         if (rootNodeTree.isValid()) {
             makeRTGraph(rootNodeTree);
@@ -245,7 +194,7 @@ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
         return;
     }
 
-    if (nodeValueTree.getType() == KitUI::CanvasIdentifiers::DanglingArrow) {
+    if (nodeValueTree.getType() == JuceKit::CanvasIdentifiers::DanglingArrow) {
         makeRTGraph(nodeValueTree.getParent().getParent());
         return;
     }
@@ -258,7 +207,7 @@ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
         return;
     }
 
-    juce::ValueTree rootNodeValueTree = graphState.getNode(rootNodeId);
+    juce::ValueTree rootNodeValueTree = graphState.nodeIndex.find(rootNodeId);
 
     if (!rootNodeValueTree.isValid()) {
         discardGraph(rootNodeId);
@@ -333,7 +282,7 @@ void RTGraphBuilder::rebuildGraphsForTraversal(int traversalId)
     }
 
     for (int rootId : rootsToRebuild) {
-        makeRTGraph(graphState.getNode(rootId));
+        makeRTGraph(graphState.nodeIndex.find(rootId));
     }
 }
 
@@ -351,7 +300,7 @@ void RTGraphBuilder::publishQueuedGraphs()
         const auto queued = [sharedRootId](const GraphUpdate& update) { return update.graphId == sharedRootId; };
 
         if (std::ranges::none_of(queuedGraphs, queued)) {
-            makeRTGraph(graphState.getNode(rootId));
+            makeRTGraph(graphState.nodeIndex.find(rootId));
         }
     }
 
@@ -366,35 +315,25 @@ void RTGraphBuilder::collectDurationRefreshTargets(std::span<const int> nodeIds)
 {
     durationRefreshScratch.clear();
 
-    for (int nodeId : nodeIds) {
-        const juce::ValueTree childIds = graphState.getNode(nodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
-
-        const auto parents = graphState.parentIdsOf.find(nodeId);
-
-        if (std::ranges::find(durationRefreshScratch, nodeId) == durationRefreshScratch.end()) {
-            durationRefreshScratch.push_back(nodeId);
+    auto addTarget = [this](int targetId) {
+        if (! std::ranges::contains(durationRefreshScratch, targetId)) {
+            durationRefreshScratch.push_back(targetId);
         }
+    };
 
-        for (const juce::ValueTree& childIdTree : childIds) {
-            const int childId = childIdTree.getProperty(KitUI::CanvasIdentifiers::Id);
+    for (const int nodeId : nodeIds) {
+        addTarget(nodeId);
 
-            const juce::ValueTree childTree = graphState.getNode(childId);
+        for (const int childId : JuceKit::CanvasTree::targetsOf(graphState.nodeIndex.find(nodeId))) {
+            const juce::ValueTree childTree = graphState.nodeIndex.find(childId);
 
-            const bool isAlternativeChild = childTree.isValid() && NodeInfo::kindTraits[GraphState::kindOf(childTree)].isAlternative;
-
-            if (isAlternativeChild && std::ranges::find(durationRefreshScratch, childId) == durationRefreshScratch.end()) {
-                durationRefreshScratch.push_back(childId);
+            if (childTree.isValid() && NodeInfo::kindTraits[GraphState::kindOf(childTree)].isAlternative) {
+                addTarget(childId);
             }
         }
 
-        if (parents == graphState.parentIdsOf.end()) {
-            continue;
-        }
-
-        for (const int parentId : parents->second) {
-            if (std::ranges::find(durationRefreshScratch, parentId) == durationRefreshScratch.end()) {
-                durationRefreshScratch.push_back(parentId);
-            }
+        for (const int parentId : graphState.nodeIndex.parentsOf(nodeId)) {
+            addTarget(parentId);
         }
     }
 }
@@ -414,43 +353,49 @@ void RTGraphBuilder::rememberStructureChange(const juce::ValueTree& parent, cons
         return;
     }
 
-    if (parent.getType() == KitUI::CanvasIdentifiers::NodeChildrenIds) {
+    if (parent.getType() == JuceKit::CanvasIdentifiers::NodeChildrenIds) {
         graphOwner = parent.getParent();
     }
     else if (parent.getType() == ValueTreeIdentifiers::TraversalChildrenIds
           || parent.getType() == ValueTreeIdentifiers::DisabledTraversalIds) {
         graphOwner = parent;
     }
-    else if (child.getType() == KitUI::CanvasIdentifiers::DanglingArrows) {
+    else if (child.getType() == JuceKit::CanvasIdentifiers::DanglingArrows) {
         reshapedNode = parent;
     }
-    else if (child.getType() == KitUI::CanvasIdentifiers::DanglingArrow) {
+    else if (child.getType() == JuceKit::CanvasIdentifiers::DanglingArrow) {
         reshapedNode = parent.getParent();
     }
 
     rememberOwners(graphOwner, reshapedNode);
 }
 
-void RTGraphBuilder::rememberOwners(juce::ValueTree graphOwner, const juce::ValueTree& reshapedNode)
+static std::optional<int> owningNodeId(juce::ValueTree tree)
 {
-    while (graphOwner.isValid()) {
-        const NodeProperties owner(graphOwner);
+    while (tree.isValid()) {
+        const NodeProperties owner(tree);
 
         if (! owner.rootNodeId.isUsingDefault()) {
-            break;
+            return JuceKit::CanvasTree::idOf(tree);
         }
 
-        graphOwner = graphOwner.getParent();
+        tree = tree.getParent();
     }
 
-    if (graphOwner.isValid()) {
-        const int ownerId = graphOwner.getProperty(KitUI::CanvasIdentifiers::Id);
+    return std::nullopt;
+}
 
-        pending.rebuildNodeIds.insert(ownerId);
+void RTGraphBuilder::rememberOwners(const juce::ValueTree& rebuilt, const juce::ValueTree& reshaped)
+{
+    const std::optional<int> rebuiltNodeId  = owningNodeId(rebuilt);
+    const std::optional<int> reshapedNodeId = owningNodeId(reshaped);
+
+    if (rebuiltNodeId.has_value()) {
+        pending.rebuildNodeIds.insert(*rebuiltNodeId);
     }
 
-    if (reshapedNode.isValid()) {
-        pending.durationRefreshNodeIds.push_back(reshapedNode.getProperty(KitUI::CanvasIdentifiers::Id));
+    if (reshapedNodeId.has_value()) {
+        pending.durationRefreshNodeIds.push_back(*reshapedNodeId);
     }
 
     triggerAsyncUpdate();
@@ -465,7 +410,7 @@ bool RTGraphBuilder::refreshDurations(GraphSnapshot::NodeMap& globalNodes)
     for (int targetId : durationRefreshScratch) {
         const NodeInfo::Id targetNodeId { targetId };
 
-        const juce::ValueTree targetTree = graphState.getNode(targetId);
+        const juce::ValueTree targetTree = graphState.nodeIndex.find(targetId);
 
         const auto globalNode = std::ranges::lower_bound(sortedNodes, targetNodeId, {}, GraphSnapshot::NodeMap::idOf);
 

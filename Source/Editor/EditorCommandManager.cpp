@@ -1,11 +1,8 @@
 module SequenceTree.Editor;
 
-EditorCommandManager::EditorCommandManager(SequenceTreeAudioProcessor& processor, Titlebar& titleBar, NodeCanvas& nodeCanvas, KitUI::DynamicPort& port, SelectionGestures& selectionGestures)
-    : processor        (processor),
-      titleBar         (titleBar),
-      nodeCanvas       (nodeCanvas),
-      port             (port),
-      selectionGestures(selectionGestures)
+EditorCommandManager::EditorCommandManager(SequenceTreeAudioProcessor& processor, EditorWorkspace& workspace)
+    : processor(processor),
+      workspace(workspace)
 {
     registerAllCommandsForTarget(this);
 }
@@ -101,17 +98,12 @@ bool EditorCommandManager::perform(const InvocationInfo& info)
 
             processor.playback.standalonePlayRequested.store(shouldPlay);
 
-            titleBar.applyPlaybackState(shouldPlay);
+            workspace.applyPlaybackState(shouldPlay);
 
             return true;
         }
         case toggleNotePreviewCommand: {
-            nodeCanvas.tools.toggle(CanvasTool::NotePreview);
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::del: {
-            selectionGestures.deleteSelection();
+            workspace.nodeCanvas.tools.toggle(CanvasTool::NotePreview);
 
             return true;
         }
@@ -125,25 +117,8 @@ bool EditorCommandManager::perform(const InvocationInfo& info)
 
             return true;
         }
-        case juce::StandardApplicationCommandIDs::copy: {
-            selectionGestures.copySelection();
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::paste: {
-            const juce::Point<int> pastePosition = pastePositionOnCanvas();
-
-            selectionGestures.pasteAt(pastePosition);
-
-            return true;
-        }
-        case juce::StandardApplicationCommandIDs::selectAll: {
-            nodeCanvas.nodeManager.selectAll();
-
-            return true;
-        }
         default: {
-            return false;
+            return performGraphEdit(info.commandID);
         }
     }
 }
@@ -162,7 +137,7 @@ juce::ApplicationCommandTarget* EditorCommandManager::getFirstCommandTarget(juce
     const bool graphEdit = commandID == juce::StandardApplicationCommandIDs::del || commandID == juce::StandardApplicationCommandIDs::copy
                         || commandID == juce::StandardApplicationCommandIDs::paste || commandID == juce::StandardApplicationCommandIDs::selectAll;
 
-    if (graphEdit && focusedComponent != nullptr && focusedComponent->getTopLevelComponent() != nodeCanvas.getTopLevelComponent()) {
+    if (graphEdit && focusedComponent != nullptr && focusedComponent->getTopLevelComponent() != workspace.nodeCanvas.getTopLevelComponent()) {
         return nullptr;
     }
 
@@ -174,8 +149,44 @@ juce::ApplicationCommandTarget* EditorCommandManager::getNextCommandTarget()
     return nullptr;
 }
 
+bool EditorCommandManager::performGraphEdit(juce::CommandID commandID)
+{
+    SelectionGestures& selectionGestures = workspace.nodeController.selectionGestures;
+
+    switch (commandID) {
+        case juce::StandardApplicationCommandIDs::del: {
+            selectionGestures.deleteSelection();
+
+            return true;
+        }
+        case juce::StandardApplicationCommandIDs::copy: {
+            selectionGestures.copySelection();
+
+            return true;
+        }
+        case juce::StandardApplicationCommandIDs::paste: {
+            const juce::Point<int> pastePosition = pastePositionOnCanvas();
+
+            selectionGestures.pasteAt(pastePosition);
+
+            return true;
+        }
+        case juce::StandardApplicationCommandIDs::selectAll: {
+            workspace.nodeCanvas.nodeManager.selectAll();
+
+            return true;
+        }
+        default: {
+            return false;
+        }
+    }
+}
+
 juce::Point<int> EditorCommandManager::pastePositionOnCanvas()
 {
+    NodeCanvas&         nodeCanvas = workspace.nodeCanvas;
+    KitUI::DynamicPort& port       = workspace.port;
+
     const juce::Point<int> portCentre = port.getLocalBounds().getCentre();
 
     const bool mouseOverPort = port.getLocalBounds().contains(port.getMouseXYRelative());

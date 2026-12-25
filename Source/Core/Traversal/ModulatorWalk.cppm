@@ -5,13 +5,10 @@ import std;
 import :ChildSelector;
 
 /*
-    ModulatorWalk follows a sequence of changes to the notes played by TraversalLogic. When the
-    main traversal reaches a node with eligible modulators, ModulatorWalk chooses a starting
-    modulator with the same TraversalRule that chooses children, and tracks its position separately
-    from the note being played.
-
-    The modulator sequence can continue while the traversal visits descendants of the starting
-    note. Leaving that part of the graph ends the sequence.
+    ModulatorWalk follows a second tree whose steps change the pitch or timing of a melody. A
+    pattern can span several repeats of the melody because it has its own position. When a voice
+    selects the same pattern again at the same note, the sync setting determines whether the
+    pattern restarts or continues from that position.
 */
 
 export class ModulatorWalk
@@ -38,7 +35,7 @@ public:
     struct ModulatorGate
     {
         std::optional<NodeInfo::Id> activeRootId {};
-        std::optional<NodeInfo::Id> hostId {};
+        std::optional<NodeInfo::Id> hostId       {};
 
         int repeatCount = 0;
     };

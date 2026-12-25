@@ -38,6 +38,9 @@ void ScriptReporter::logConsole(const ScriptConsoleEvent& event) noexcept [[clan
     }
     else {
         command.printKind = ScriptPrintKind::Dropped;
+        // A lost console message leaves its text in the buffer. Reporting an empty line at the
+        // current write position lets the editor release the stranded text even when the buffer
+        // is full.
         textStart         = bridge.consoleText.write({});
     }
 

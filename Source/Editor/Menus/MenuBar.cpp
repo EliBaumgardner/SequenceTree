@@ -2,7 +2,47 @@ module SequenceTree.Editor;
 
 import :MenuBar;
 
-void MenuBar::configureIcons() {
+MenuBar::MenuBar(NodeCanvas& nodeCanvas)
+    : KitUI::Bar(nodeCanvas, Orientation::Vertical, iconInsetRatio)
+{
+    configureIcons();
+
+    addChildComponent(treeIcon);
+
+    addAndMakeVisible(settingsIcon);
+    addAndMakeVisible(nodeIcon);
+    addAndMakeVisible(traversalIcon);
+    addAndMakeVisible(terminalIcon);
+
+    setSize(MenuArea::menuBarWidth, MenuArea::menuBarWidth);
+}
+
+void MenuBar::resized()
+{
+    const juce::Rectangle<int> content = getContentBounds();
+
+    const int titlebarInset  = juce::roundToInt(MenuArea::stripHeight * KitUI::Theme::contentInsetRatio);
+    const int titlebarButton = MenuArea::stripHeight - titlebarInset * 2;
+
+    const juce::Rectangle<int> titlebarSlot = content.withY(titlebarInset).withHeight(titlebarButton);
+
+    const KitUI::Bar::Layout layout = makeLayout();
+
+    treeIcon    .setBounds(titlebarSlot);
+    settingsIcon.setBounds(titlebarSlot);
+
+    placeLayout(layout);
+}
+
+int MenuBar::narrowestHeight()
+{
+    const KitUI::Bar::Layout layout = makeLayout();
+
+    return layoutLength(layout);
+}
+
+void MenuBar::configureIcons()
+{
     treeIcon.icon      = &KitUI::IconLibrary::get().fork;
     settingsIcon.icon  = &KitUI::IconLibrary::get().settings;
     nodeIcon.icon      = &KitUI::IconLibrary::get().ringDot;
@@ -16,83 +56,25 @@ void MenuBar::configureIcons() {
     terminalIcon .setTooltip("Traversal rules");
 
     treeIcon.setEnabled(false);
+
+    markedIcons = { &nodeIcon, &traversalIcon, &terminalIcon };
 }
 
-MenuBar::MenuBar(NodeCanvas& nodeCanvas)
-    : KitUI::Bar(nodeCanvas, Orientation::Vertical, iconInsetRatio)
+KitUI::Bar::Layout MenuBar::makeLayout()
 {
-    configureIcons();
+    const int iconWidth  = getContentBounds().getWidth();
+    const int iconHeight = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
+    const int iconGap    = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
+    const int groupGap   = juce::roundToInt(iconWidth * groupGapRatio);
 
-    addChildComponent(treeIcon);
+    const KitUI::Bar::Group panelIcons { { &nodeIcon, iconHeight }, { &traversalIcon, iconHeight }, { &terminalIcon, iconHeight } };
 
-    addAndMakeVisible(settingsIcon);
-    addAndMakeVisible(nodeIcon);
-    addAndMakeVisible(traversalIcon);
-    addAndMakeVisible(terminalIcon);
-}
+    KitUI::Bar::Layout layout;
 
-int MenuBar::narrowestHeight(int barWidth) const
-{
-    const int iconInset = juce::roundToInt(barWidth * iconInsetRatio);
-    const int iconWidth = barWidth - iconInset * 2;
+    layout.start        = { panelIcons };
+    layout.startPadding = iconHeight + groupGap;
+    layout.endPadding   = 0;
+    layout.itemGap      = iconGap;
 
-    const IconColumn column = columnFor(iconWidth);
-
-    return column.height + iconInset * 2;
-}
-
-void MenuBar::paintOverBar(juce::Graphics& graphics)
-{
-    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
-
-    graphics.setColour(lookAndFeel.accentColour);
-
-    for (const KitUI::IconButton* icon : { &nodeIcon, &traversalIcon, &terminalIcon }) {
-        if (icon->state.isSelected) {
-            const auto iconBounds = icon->getBounds().toFloat();
-
-            const float markerInset  = iconBounds.getHeight() * markerInsetRatio;
-            const float markerRadius = KitUI::Theme::selectedMarkerWidth * 0.5f;
-
-            const auto marker = juce::Rectangle<float>(0.0f, iconBounds.getY(), KitUI::Theme::selectedMarkerWidth, iconBounds.getHeight())
-                                    .reduced(0.0f, markerInset);
-
-            graphics.fillRoundedRectangle(marker, markerRadius);
-        }
-    }
-}
-
-void MenuBar::resized()
-{
-    const auto bounds = getContentBounds();
-
-    const int titlebarInset  = juce::roundToInt(MenuArea::stripHeight * KitUI::Theme::contentInsetRatio);
-    const int titlebarButton = MenuArea::stripHeight - titlebarInset * 2;
-
-    const IconColumn column = columnFor(bounds.getWidth());
-
-    const auto iconSlot = bounds.withHeight(column.iconHeight);
-
-    treeIcon    .setBounds(bounds.getX(), titlebarInset, bounds.getWidth(), titlebarButton);
-    settingsIcon.setBounds(bounds.getX(), titlebarInset, bounds.getWidth(), titlebarButton);
-
-    nodeIcon     .setBounds(iconSlot.translated(0, column.nodeY));
-    traversalIcon.setBounds(iconSlot.translated(0, column.traversalY));
-    terminalIcon .setBounds(iconSlot.translated(0, column.terminalY));
-}
-
-MenuBar::IconColumn MenuBar::columnFor(int iconWidth)
-{
-    const int iconGap  = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
-    const int groupGap = juce::roundToInt(iconWidth * groupGapRatio);
-
-    IconColumn column;
-
-    column.iconHeight = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
-    column.nodeY      = column.iconHeight + groupGap;
-    column.traversalY = column.nodeY + column.iconHeight + iconGap;
-    column.terminalY  = column.traversalY + column.iconHeight + iconGap;
-    column.height     = column.terminalY + column.iconHeight;
-
-    return column;
+    return layout;
 }

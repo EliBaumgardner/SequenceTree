@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:FlagScheduler;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -8,20 +8,10 @@ import :DispatchContext;
 import :NoteDispatch;
 
 /*
-    FlagScheduler acts on traversal flags, graph nodes that start or stop the traversal they name.
-    A flag fires on every visit to its host that is a multiple of its count limit, as often as its
-    probability says. The arrow that leads to the flag sets the delay. EventManager calls
-    FlagScheduler::fireNextDue when the delay expires, even if playback has moved into a later
-    audio block.
-
-    A start flag begins its traversal at the node it is connected to, unless that traversal is
-    already walking there. A stop flag marks every walk of the traversal it names, wherever that
-    walk is, and TraversalDispatcher ends a marked walk when its current note ends.
-
-    If every place for a delayed flag is taken, FlagScheduler fires the flag at once and reports
-    the timing change through AudioUIBridge.
-
-    TraversalDispatcher owns the FlagScheduler, which runs on the audio thread.
+    FlagScheduler starts or stops a named voice when the delay on a flag's incoming arrow expires.
+    It keeps pending instructions across audio blocks. If the waiting list fills, it acts on the
+    newest instruction immediately because dropping a stop could leave a voice running
+    indefinitely.
 */
 
 export class AudioUIBridge;

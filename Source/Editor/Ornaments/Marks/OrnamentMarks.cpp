@@ -4,12 +4,10 @@ OrnamentMarks::OrnamentMarks(KitUI::EditCanvas& nodeCanvas, OrnamentLibraries& o
     : nodeCanvas       (nodeCanvas),
       ornamentLibraries(ornamentLibraries)
 {
-    ornamentLibraries.libraries.addListener(this);
 }
 
 OrnamentMarks::~OrnamentMarks()
 {
-    ornamentLibraries.libraries.removeListener(this);
 
     for (const auto& [node, view] : views) {
         node->removeComponentListener(this);

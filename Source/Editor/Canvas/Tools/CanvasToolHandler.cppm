@@ -1,12 +1,11 @@
 export module SequenceTree.Editor:CanvasToolHandler;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 
 /*
-    CanvasToolHandler defines how a graph editing tool responds to selection and mouse input.
-    NodeCanvas tells the tool when the user selects it or switches away. NodeController offers
-    mouse events to the active tool, which can handle a gesture or leave ordinary canvas editing
-    available.
+    CanvasToolHandler defines how a graph tool takes control of mouse input and releases it when
+    the user switches tools. A tool can claim only the gestures it needs. Preview can take an
+    Option-click to play a branch while leaving ordinary node dragging available.
 */
 
 class CanvasToolHandler

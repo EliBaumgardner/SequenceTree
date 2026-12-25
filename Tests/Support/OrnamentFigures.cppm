@@ -1,11 +1,13 @@
 export module SequenceTree.ProcessorTestSupport:OrnamentFigures;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Processor;
 
 /*
-    The buildLowerGrace function adds an ornament to OrnamentLibraries for tests. The figure plays
-    a softer note one semitone below the decorated note and then plays the decorated note itself.
+    The OrnamentFigures fixture gives document and playback tests the same two-step phrase. A
+    softer grace note below the melody takes one third of the time before the original pitch
+    returns. The unequal pitches and lengths expose both reversed playback and an incorrect even
+    split.
 */
 
 export juce::ValueTree buildLowerGrace(OrnamentLibraries& libraries, const juce::ValueTree& library);

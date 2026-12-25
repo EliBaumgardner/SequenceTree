@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -25,7 +26,7 @@ TEST_CASE("a pasted pitch-bound arrow keeps its pitch offset, so moving the past
     int pastedChildId = 0;
 
     for (const int pastedId : pastedIds) {
-        if (graph.getNode(pastedId).getType() != ValueTreeIdentifiers::RootNodeData) {
+        if (graph.nodeIndex.find(pastedId).getType() != ValueTreeIdentifiers::RootNodeData) {
             pastedChildId = pastedId;
         }
     }
@@ -47,8 +48,8 @@ TEST_CASE("a pasted pitch-bound arrow keeps its pitch offset, so moving the past
     originalMoved.yPosition -= 100;
     pastedMoved.yPosition   -= 100;
 
-    graph.setNodePosition(graph.getNode(childId), originalMoved, nullptr);
-    graph.setNodePosition(graph.getNode(pastedChildId), pastedMoved, nullptr);
+    graph.setNodePosition(graph.nodeIndex.find(childId), originalMoved, JuceKit::Edit::untracked);
+    graph.setNodePosition(graph.nodeIndex.find(pastedChildId), pastedMoved, JuceKit::Edit::untracked);
 
     const int originalEndPitch = originalNote.getProperty(ValueTreeIdentifiers::MidiPitch);
     const int pastedEndPitch   = pastedNote.getProperty(ValueTreeIdentifiers::MidiPitch);
@@ -76,9 +77,9 @@ TEST_CASE("copying a group node brings its members, and copying one member copie
     const std::vector<int> memberIds    { firstId, secondId, thirdId };
     const std::vector<int> copiedMember { secondId };
 
-    const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
+    const juce::ValueTree encapsulator = NodeFactory(graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
 
-    const int encapsulatorId = encapsulator.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int encapsulatorId = encapsulator.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const std::vector<int> copiedGroup { encapsulatorId };
 
@@ -88,7 +89,7 @@ TEST_CASE("copying a group node brings its members, and copying one member copie
 
     REQUIRE(pastedMember.size() == 1);
 
-    CHECK(graph.getNode(pastedMember.front()).getType() != ValueTreeIdentifiers::EncapsulatorData);
+    CHECK(graph.nodeIndex.find(pastedMember.front()).getType() != ValueTreeIdentifiers::EncapsulatorData);
 
     clipboard.copy(copiedGroup);
 
@@ -97,7 +98,7 @@ TEST_CASE("copying a group node brings its members, and copying one member copie
     int pastedEncapsulators = 0;
 
     for (const int pastedId : pastedGroup) {
-        if (graph.getNode(pastedId).getType() == ValueTreeIdentifiers::EncapsulatorData) {
+        if (graph.nodeIndex.find(pastedId).getType() == ValueTreeIdentifiers::EncapsulatorData) {
             ++pastedEncapsulators;
         }
     }
@@ -121,22 +122,22 @@ TEST_CASE("a pasted child keeps its own colour instead of taking its parent's", 
 
     int pastedChildId = 0;
 
-    graph.setNodeColour(rootId, "ff993300", nullptr);
-    graph.setNodeColour(childId, "ff0033cc", nullptr);
+    graph.setNodeColour(rootId, "ff993300", JuceKit::Edit::untracked);
+    graph.setNodeColour(childId, "ff0033cc", JuceKit::Edit::untracked);
 
     clipboard.copy(copiedIds);
 
     const std::vector<int> pastedIds = clipboard.pasteAt({ 600, 600 });
 
     for (const int pastedId : pastedIds) {
-        if (graph.getNode(pastedId).getType() == ValueTreeIdentifiers::NodeData) {
+        if (graph.nodeIndex.find(pastedId).getType() == ValueTreeIdentifiers::NodeData) {
             pastedChildId = pastedId;
         }
     }
 
     REQUIRE(pastedChildId != 0);
 
-    CHECK(graph.getNode(pastedChildId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff0033cc");
+    CHECK(graph.nodeIndex.find(pastedChildId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff0033cc");
 }
 
 TEST_CASE("a pasted node keeps a copied parent when its other copied parent is left out, so it is not made a root", "[graph][clipboard]")
@@ -150,7 +151,7 @@ TEST_CASE("a pasted node keeps a copied parent when its other copied parent is l
     const int rootId    = createRoot(graph, 0, 0);
     const int hostId    = createChild(graph, rootId, 100, 0);
     const int sharedId  = createChild(graph, rootId, 300, 0);
-    const int optionId  = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int optionId  = NodeFactory(graph, JuceKit::Edit::untracked).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const std::vector<int> copiedIds { optionId, rootId, sharedId };
 
@@ -158,14 +159,14 @@ TEST_CASE("a pasted node keeps a copied parent when its other copied parent is l
     int pastedRootId   = 0;
     int pastedSharedId = 0;
 
-    graph.connectNodes(optionId, sharedId, nullptr);
+    graph.connectNodes(optionId, sharedId, JuceKit::Edit::untracked);
 
     clipboard.copy(copiedIds);
 
     const std::vector<int> pastedIds = clipboard.pasteAt({ 600, 600 });
 
     for (const int pastedId : pastedIds) {
-        const juce::Identifier pastedType = graph.getNode(pastedId).getType();
+        const juce::Identifier pastedType = graph.nodeIndex.find(pastedId).getType();
 
         if (pastedType == ValueTreeIdentifiers::RootNodeData) {
             ++pastedRoots;
@@ -193,12 +194,12 @@ TEST_CASE("a copied cycle of alternatives with no parent that could be a root is
 
     const int rootId   = createRoot(graph, 0, 0);
     const int hostId   = createChild(graph, rootId, 100, 0);
-    const int firstId  = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(KitUI::CanvasIdentifiers::Id);
-    const int secondId = NodeFactory(graph, nullptr).createNode(firstId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 300, 100, 25 }).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int firstId  = NodeFactory(graph, JuceKit::Edit::untracked).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(JuceKit::CanvasIdentifiers::Id);
+    const int secondId = NodeFactory(graph, JuceKit::Edit::untracked).createNode(firstId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 300, 100, 25 }).getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const std::vector<int> copiedIds { firstId, secondId };
 
-    graph.connectNodes(secondId, firstId, nullptr);
+    graph.connectNodes(secondId, firstId, JuceKit::Edit::untracked);
 
     clipboard.copy(copiedIds);
 

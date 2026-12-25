@@ -6,21 +6,10 @@ import :GraphSnapshot;
 import :NodeStateTable;
 
 /*
-    TraversalRule chooses the next child when a traversal script leaves the choice to
-    SequenceTree. ChildSelector supplies the current node and the counts for this traversal.
-
-    TraversalRule::selectChild checks which arrows are available on this visit. For example, a
-    child with a count limit of three can be selected every third visit to the parent. Of the
-    eligible children, those with the highest count limit enter the random draw. WeightedPick uses
-    their probabilities to choose among them.
-
-    RuleContext::eligibleChild is the one place that says whether an arrow can be used at all. The
-    built-in choice, scripts, modulators, traversal flags and arrows to other trees all ask it, and
-    ArrowUse says which kind of arrow the caller follows. TraversalRule::voicedAlternative finds
-    the alternative that currently sounds in place of a node.
-
-    RuleContext::stateOf reads a count from RuleContext::pendingWrites before the traversal's
-    stored counts, so a script's look-ahead sees the trigger counts it changed itself.
+    TraversalRule chooses a branch for a voice using SequenceTree's built-in count and probability
+    rules. A branch with a count limit of four qualifies on every fourth choice at its parent.
+    Only branches with the highest qualifying limit enter the weighted draw, which can also leave
+    the voice with no branch.
 */
 
 export using ChildPredicate = bool (*)(NodeInfo::Kind) noexcept [[clang::nonblocking]];

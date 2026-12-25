@@ -1,16 +1,14 @@
 export module SequenceTree.Editor:ProjectTerminalPane;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    ProjectTerminalPane displays a command shell in the rules window. When the user first opens
-    the Terminal tab, ProjectTerminalPane::startShell starts the shell in the folder where
-    ProjectWorkspaceSync keeps editable copies of the patch's rules.
-
-    The processor owns the shell, so closing the rules window leaves the session running. The pane
-    offers a restart if the patch's workspace moves.
+    ProjectTerminalPane gives the rule editor a shell in the patch's script workspace. The plugin
+    keeps the session alive between windows. If saving the patch elsewhere moves the scripts, the
+    pane offers to restart the shell in the new folder.
 */
 
 class ProjectTerminalPane : public juce::Component

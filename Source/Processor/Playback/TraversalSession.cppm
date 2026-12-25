@@ -1,28 +1,22 @@
 export module SequenceTree.Processor:TraversalSession;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
 import :BridgeRecording;
-import :CommandFifo;
+
 import :DispatchContext;
 import :EditorCommands;
 import :FlagScheduler;
 import :NoteScheduler;
 
 /*
-    TraversalSession decides which walks run through the graph during playback and previews.
-    TraversalSession::syncWithGraph starts or removes traversals as the roots and their
-    assignments change. NotePreviewGestures sends requests to a separate set of preview traversals
-    through previewRequests.
-
-    After a change in host position, TraversalSession::beginReplay reconstructs playback without
-    sending the intervening notes to the host. A saved position can supply the starting state when
-    the graph, script and playback settings still match.
-
-    TraversalSession runs on the audio thread. The editor's thread reaches it only through
-    previewRequests and previewToolActive.
+    TraversalSession maintains the voices playing the sequence and keeps preview voices separate.
+    After a jump in the song, the new time alone cannot tell a voice which branches it has taken.
+    The session reconstructs those choices silently, starting from a saved position when the
+    graph, rule and settings still match and the script state can be restored.
 */
 
 export class EventManager;
@@ -61,9 +55,10 @@ public:
 
     static constexpr int previewRequestCapacity = 16;
 
-    CommandFifo<EditorCommands::Preview, previewRequestCapacity> previewRequests;
+    JuceKit::CommandFifo<EditorCommands::Preview, previewRequestCapacity> previewRequests;
 
     std::atomic<bool> previewToolActive { false };
+    std::atomic<bool> previewStopOwed   { false };
 
     Playback playback = Playback::Live;
 

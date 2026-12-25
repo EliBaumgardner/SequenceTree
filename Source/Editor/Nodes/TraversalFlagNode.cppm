@@ -1,6 +1,7 @@
 module SequenceTree.Editor:TraversalFlagNode;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -8,9 +9,10 @@ import std;
 import :Node;
 
 /*
-    TraversalFlagNode draws a triangular marker that tells playback to start or remove a traversal
-    when the marker is reached. The user edits the instruction on the marker. TraversalFlagFormat
-    interprets the sign, traversal number and optional instance letter.
+    TraversalFlagNode displays a triangular flag on the graph where one voice can start or stop
+    another. The user enters the action and voice name on the flag. A start needs an outgoing
+    arrow to the new voice's first note. A stop needs only the name because the voice may already
+    have moved to another tree.
 */
 
 class TraversalFlagNode : public Node

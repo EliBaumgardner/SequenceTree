@@ -5,15 +5,9 @@ import std;
 import :NodeInfo;
 
 /*
-    NodeRowSlab reserves storage for the node counts of all traversals in one TraversalPool. Each
-    row belongs to one traversal and one node. NodeStateTable requests a row the first time that
-    traversal updates a count for the node.
-
-    Removing a traversal returns its rows for reuse. The pool can start another traversal without
-    allocating memory on the audio thread.
-
-    When every row is taken, NodeRowSlab::claim refuses the row and sets ranOut. PlaybackEngine
-    reads and clears ranOut after each block and tells the editor that counts are being lost.
+    NodeRowSlab reserves space for voices to remember branch choices and repeat counts during
+    playback. Each voice takes a row only when it needs to record a choice or count at a node.
+    Releasing one voice's rows makes them available to others without erasing their history.
 */
 
 export enum class NodeStateSlot

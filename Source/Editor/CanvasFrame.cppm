@@ -1,11 +1,10 @@
 export module SequenceTree.Editor:CanvasFrame;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 
 /*
-    CanvasFrame draws the outline around NodeCanvas and fills the gap between the canvas and the
-    editor bars. EditorWorkspace places the frame above the canvas. Mouse events pass through the
-    frame to the canvas beneath it.
+    CanvasFrame draws the border where the graph meets the editor controls. The border overlaps
+    the canvas but lets mouse input through so nodes remain draggable at the edges.
 */
 
 export class NodeCanvas;

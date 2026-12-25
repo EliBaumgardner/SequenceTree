@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:EncapsulationGestures;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -9,13 +10,9 @@ import :CanvasToolHandler;
 import :Node;
 
 /*
-    EncapsulationGestures groups nodes on NodeCanvas. With the span tool active, the user clicks
-    two nodes in one tree, in either order. GraphState::nodeIdsBetween gives the nodes of the
-    group: the path between the two and the branches that leave it. Clicking the group with the
-    span tool dissolves it.
-
-    NodeController also routes requests to expand or collapse a group here. EncapsulationView
-    changes which members are visible while preserving the group.
+    EncapsulationGestures lets the user group a phrase by clicking its endpoints with the span
+    tool. The path through the graph determines which node comes first, so the user can select the
+    ends in either order. A click in another tree starts a new span there.
 */
 
 class EncapsulationView;
@@ -35,8 +32,6 @@ public:
     std::optional<int> spanAnchorNodeId {};
 
 private:
-
-    [[nodiscard]] juce::MouseCursor spanCursor() const;
 
     void extendSpan(Node& clickedNode);
 

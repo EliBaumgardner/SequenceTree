@@ -1,5 +1,7 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -16,9 +18,9 @@ TEST_CASE("saving the open patch writes an empty patch to its file and lists it 
 
     const juce::Array<juce::File> listedFiles { patchFile.getFile() };
 
-    processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    processor.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
-    processor.document.recentPatches.listFile = listFile.getFile();
+    processor.document.patchFiles.recentPatches.listFile = listFile.getFile();
 
     processor.getStateInformation(savedState);
 
@@ -27,19 +29,19 @@ TEST_CASE("saving the open patch writes an empty patch to its file and lists it 
     REQUIRE(processor.savePatchFile());
 
     CHECK(patchFile.getFile().existsAsFile());
-    CHECK(processor.document.recentPatches.files() == listedFiles);
+    CHECK(processor.document.patchFiles.recentPatches.files() == listedFiles);
 }
 
 TEST_CASE("a new patch keeps the name Untitled when the document's own unsaved Untitled is the only claim on it", "[graph][patch]")
 {
     SequenceTreeAudioProcessor processor;
 
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
-    processor.document.patchFolder = temporary.folder;
+    processor.document.patchFiles.patchFolder = temporary.folder;
 
-    const juce::File first  = processor.document.claimUntitledPatch();
-    const juce::File second = processor.document.claimUntitledPatch();
+    const juce::File first  = processor.document.patchFiles.claimUntitledPatch();
+    const juce::File second = processor.document.patchFiles.claimUntitledPatch();
 
     CHECK(first.getFileNameWithoutExtension() == "Untitled");
     CHECK(second == first);
@@ -47,24 +49,24 @@ TEST_CASE("a new patch keeps the name Untitled when the document's own unsaved U
 
 TEST_CASE("a patch file one instance holds is open elsewhere for every other instance until that instance closes", "[graph][patch]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     SequenceTreeAudioProcessor processor;
 
     auto other = std::make_unique<SequenceTreeAudioProcessor>();
 
-    processor.document.patchFolder = temporary.folder;
-    other->document.patchFolder    = temporary.folder;
+    processor.document.patchFiles.patchFolder = temporary.folder;
+    other->document.patchFiles.patchFolder    = temporary.folder;
 
-    const juce::File held = other->document.claimUntitledPatch();
+    const juce::File held = other->document.patchFiles.claimUntitledPatch();
 
-    CHECK(processor.document.isOpenElsewhere(held));
-    CHECK_FALSE(other->document.isOpenElsewhere(held));
-    CHECK(processor.document.claimUntitledPatch() != held);
+    CHECK(processor.document.patchFiles.isOpenElsewhere(held));
+    CHECK_FALSE(other->document.patchFiles.isOpenElsewhere(held));
+    CHECK(processor.document.patchFiles.claimUntitledPatch() != held);
 
     other.reset();
 
-    CHECK_FALSE(processor.document.isOpenElsewhere(held));
+    CHECK_FALSE(processor.document.patchFiles.isOpenElsewhere(held));
 }
 
 TEST_CASE("the plugin state never writes the patch file, only saving the open patch does", "[graph][patch]")
@@ -76,9 +78,9 @@ TEST_CASE("the plugin state never writes the patch file, only saving the open pa
     juce::TemporaryFile patchFile { StateJson::patchExtension };
     juce::TemporaryFile listFile  { ".txt" };
 
-    processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    processor.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
-    processor.document.recentPatches.listFile = listFile.getFile();
+    processor.document.patchFiles.recentPatches.listFile = listFile.getFile();
 
     createRoot(processor.document.graphState, 0, 0);
 
@@ -97,7 +99,7 @@ TEST_CASE("the last saved state leaves out unsaved edits, and is empty for a pat
     juce::TemporaryFile patchFile { StateJson::patchExtension };
     juce::TemporaryFile listFile  { ".txt" };
 
-    processor.document.recentPatches.listFile = listFile.getFile();
+    processor.document.patchFiles.recentPatches.listFile = listFile.getFile();
 
     createRoot(processor.document.graphState, 0, 0);
 
@@ -106,7 +108,7 @@ TEST_CASE("the last saved state leaves out unsaved edits, and is empty for a pat
     REQUIRE(neverSaved.has_value());
     CHECK(neverSaved->isEmpty());
 
-    processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    processor.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
     REQUIRE(processor.savePatchFile());
 
@@ -133,31 +135,31 @@ TEST_CASE("the open patch has unsaved changes after an edit until it is saved or
     juce::TemporaryFile patchFile { StateJson::patchExtension };
     juce::TemporaryFile listFile  { ".txt" };
 
-    processor.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    processor.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
-    processor.document.recentPatches.listFile = listFile.getFile();
+    processor.document.patchFiles.recentPatches.listFile = listFile.getFile();
 
-    CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+    CHECK_FALSE(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
     createRoot(processor.document.graphState, 0, 0);
 
-    CHECK(processor.document.unsavedChanges.hasChanges.load());
+    CHECK(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
     REQUIRE(processor.savePatchFile());
 
-    CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+    CHECK_FALSE(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
     createRoot(processor.document.graphState, 100, 100);
 
     processor.getStateInformation(savedState);
 
-    CHECK(processor.document.unsavedChanges.hasChanges.load());
+    CHECK(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
     const int savedSize = static_cast<int>(savedState.getSize());
 
     processor.setStateInformation(savedState.getData(), savedSize);
 
-    CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+    CHECK_FALSE(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 }
 
 TEST_CASE("changing the tempo or the host sync marks the patch unsaved, and loading a patch with its own tempo does not", "[graph][patch]")
@@ -171,20 +173,20 @@ TEST_CASE("changing the tempo or the host sync marks the patch unsaved, and load
 
     juce::AudioProcessorParameter& parameter = *processor.valueTreeState.getParameter(changedId);
 
-    CHECK_FALSE(processor.document.unsavedChanges.hasChanges.load());
+    CHECK_FALSE(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
     parameter.setValueNotifyingHost(0.37f);
 
     processor.getStateInformation(savedState);
 
-    CHECK(processor.document.unsavedChanges.hasChanges.load());
+    CHECK(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
     const int savedSize = static_cast<int>(savedState.getSize());
 
     reopened.setStateInformation(savedState.getData(), savedSize);
     reopened.valueTreeState.copyState();
 
-    CHECK_FALSE(reopened.document.unsavedChanges.hasChanges.load());
+    CHECK_FALSE(reopened.document.patchFiles.unsavedChanges.hasChanges.load());
 }
 
 TEST_CASE("recent patches list the recorded patch files newest first, without missing files, up to the limit", "[graph][patch]")
@@ -192,7 +194,7 @@ TEST_CASE("recent patches list the recorded patch files newest first, without mi
     const juce::File temporaryFolder = juce::File::getSpecialLocation(juce::File::tempDirectory);
     const juce::File folder          = temporaryFolder.getNonexistentChildFile("RecentPatches", "", false);
 
-    RecentPatches recentPatches;
+    JuceKit::RecentPatches recentPatches;
 
     juce::Array<juce::File> patchFiles;
 
@@ -200,7 +202,7 @@ TEST_CASE("recent patches list the recorded patch files newest first, without mi
 
     recentPatches.listFile = folder.getChildFile("Recent Patches.txt");
 
-    for (int index = 0; index <= RecentPatches::maximumPatchCount; ++index) {
+    for (int index = 0; index <= JuceKit::RecentPatches::maximumPatchCount; ++index) {
         const juce::String patchName = "Patch " + juce::String(index);
 
         const juce::File patchFile = folder.getChildFile(patchName).withFileExtension(StateJson::patchExtension);

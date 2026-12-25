@@ -261,7 +261,7 @@ void RuleTreeView::beginRename(RuleItemKind kind, int id)
     juce::Identifier property = ValueTreeIdentifiers::FolderName;
 
     if (kind == RuleItemKind::Rule) {
-        tree     = traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, id);
+        tree     = traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, id);
         property = ValueTreeIdentifiers::RuleName;
     }
 
@@ -282,9 +282,9 @@ void RuleTreeView::beginRename(RuleItemKind kind, int id)
 
 void RuleTreeView::addFolder(int parentFolderId)
 {
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    const juce::ValueTree folder = traversalRuleState.addFolder(parentFolderId, &undoManager);
+    const juce::ValueTree folder = traversalRuleState.addFolder(parentFolderId, edit);
 
     const FolderProperties properties(folder);
 
@@ -443,14 +443,12 @@ void RuleTreeView::confirmRemoval(const RuleTreeItem& item)
 
     const bool holdsLiveRule = kind == RuleItemKind::Folder && traversalRuleState.isInsideFolder(traversalRuleState.folderOfRule(traversalRuleState.activeRuleId), id);
 
-    const RuleProperties   rule  (traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, id));
+    const RuleProperties   rule  (traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, id));
     const FolderProperties folder(traversalRuleState.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, id));
 
     juce::String name = rule.ruleName;
     juce::String noun = "rules";
     juce::String message;
-
-    KitUI::Dialog dialog;
 
     if (kind == RuleItemKind::Folder) {
         name      = folder.folderName;
@@ -481,10 +479,7 @@ void RuleTreeView::confirmRemoval(const RuleTreeItem& item)
         message += " The live rule moves out of the folder instead of being deleted.";
     }
 
-    dialog.title   = "Delete";
-    dialog.message = message;
-
-    dialog.addButton("Delete", [safeThis, kind, id]() {
+    const KitUI::Dialog::Button deleteButton { "Delete", [safeThis, kind, id]() {
         if (safeThis == nullptr) {
             return;
         }
@@ -495,10 +490,9 @@ void RuleTreeView::confirmRemoval(const RuleTreeItem& item)
         else {
             safeThis->onFolderRemoved(id);
         }
-    });
+    } };
 
-    dialog.addButton("Cancel", nullptr);
-    dialog.show(*this);
+    KitUI::Dialog::confirm(*this, "Delete", message, deleteButton);
 }
 
 bool RuleTreeView::folderHasMatch(int folderId) const
@@ -508,7 +502,7 @@ bool RuleTreeView::folderHasMatch(int folderId) const
     for (int i = 0; i < rules.getNumChildren(); ++i) {
         const juce::ValueTree rule = rules.getChild(i);
 
-        const int ruleId = rule.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int ruleId = RuleProperties(rule).id;
 
         const RuleProperties properties(rule);
 
@@ -530,7 +524,7 @@ void RuleTreeView::addRuleItems(const juce::ValueTree& rules, int parentId, cons
 
         const RuleProperties properties(rule);
 
-        const int id = rule.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int id = RuleProperties(rule).id;
 
         RuleTreeItem item;
 

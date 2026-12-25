@@ -6,14 +6,10 @@ import std;
 import :ScriptCompiler;
 
 /*
-    ScriptTypeChecker checks a traversal script against the Luau types in
-    ScriptDeclarations::source. The rule editor can warn about a misspelled node property
-    or an argument of the wrong type before the user starts playback.
-
-    checkTraversalScript reports these findings as warnings. A type warning alone does not prevent
-    playback.
-
-    The check runs on the thread that compiles the rule, never on the audio thread.
+    ScriptTypeChecker warns rule authors about mistakes that valid Luau syntax can hide. It checks
+    the rule against SequenceTree's scripting interface and flags writes to variables captured by
+    the branch selection function. Playback can call that function to predict a branch and again
+    to take it, advancing a captured counter twice.
 */
 
 class ScriptTypeChecker : public Luau::FileResolver, private Luau::AstVisitor

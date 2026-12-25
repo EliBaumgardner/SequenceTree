@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
 TraversalDisplay::TraversalDisplay(BridgeWriter& writer)
     : writer(writer)

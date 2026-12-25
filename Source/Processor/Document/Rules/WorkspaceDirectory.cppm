@@ -1,22 +1,13 @@
 export module SequenceTree.Processor:WorkspaceDirectory;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    WorkspaceDirectory chooses where ProjectWorkspaceSync keeps a patch's traversal rule files.
-    A saved patch normally has a workspace beside it. Unsaved patches and other instances
-    editing the same patch get their own folders under Workspaces.
-
-    acquire checks the folders claimed within this process and tries to lock the chosen path
-    across processes. It updates the synchronizer's directory when the claim changes.
-
-    When the patch leaves a temporary folder, the synchronizer deletes the files it wrote there.
-    WorkspaceDirectory::moveRemaining then carries the user's own files along without replacing any
-    file at the new place, and WorkspaceDirectory::removeEmptyFolders deletes a folder only when
-    nothing is left in it.
-
-    ProjectWorkspaceSync owns the WorkspaceDirectory and calls it on the message thread.
+    WorkspaceDirectory gives each open copy of a patch its own folder for external script editing.
+    A saved patch normally uses a folder beside the patch file. If another instance already has
+    that folder open, a separate workspace keeps changes to one performance from affecting the
+    other.
 */
 
 class WorkspaceDirectory

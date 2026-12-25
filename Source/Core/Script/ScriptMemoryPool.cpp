@@ -1,6 +1,6 @@
 module SequenceTree.Core;
 
-import "Libraries/System.h";
+import "JuceKit/System.h";
 
 ScriptMemoryPool::ScriptMemoryPool()
     : memory(std::make_unique<std::byte[]>(poolBytes))

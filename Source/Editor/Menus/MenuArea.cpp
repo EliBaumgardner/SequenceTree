@@ -9,6 +9,8 @@ MenuArea::MenuArea(NodeCanvas& nodeCanvas, TraversalMenu& traversalMenu, NodeMen
       traversalMenu(traversalMenu),
       nodeMenu     (nodeMenu)
 {
+    resizer.limits = { narrowestWidth, widestWidth };
+
     menuBar                        = std::make_unique<MenuBar>(nodeCanvas);
     menuBar->settingsIcon.onClick  = [this] { onSettingsClicked(); };
     menuBar->traversalIcon.onClick = [this] { togglePanel(ActivePanel::Traversal); };
@@ -32,19 +34,15 @@ void MenuArea::paint(juce::Graphics& graphics)
 
     const juce::Rectangle<int> menuGlass = getLocalBounds().withRight(menuBar->getX()).withTrimmedTop(topBar.getBottom());
 
-    lookAndFeel.drawFrostedGlass(graphics, *this, nodeCanvas, resizer.getBounds());
-    lookAndFeel.drawFrostedGlass(graphics, *this, nodeCanvas, menuGlass);
+    lookAndFeel.frostedGlass.draw(graphics, *this, nodeCanvas, resizer.getBounds());
+    lookAndFeel.frostedGlass.draw(graphics, *this, nodeCanvas, menuGlass);
 }
 
 void MenuArea::resized()
 {
-    const int barHeight    = KitUI::Theme::barHeight;
-    const int resizerWidth = juce::roundToInt(barHeight * resizerWidthRatio);
-    const int menuBarWidth = juce::roundToInt(barHeight * menuBarWidthRatio);
-
     auto bounds = getLocalBounds();
 
-    resizer.setBounds(bounds.removeFromRight(resizerWidth));
+    resizer.setBounds(bounds.removeFromRight(KitUI::PanelResizer::thickness));
 
     auto menuColumn = bounds.removeFromRight(menuBarWidth);
 
@@ -64,9 +62,7 @@ void MenuArea::setRulesSelected(bool isSelected)
 
 int MenuArea::narrowestHeight() const
 {
-    const int menuBarWidth = juce::roundToInt(KitUI::Theme::barHeight * menuBarWidthRatio);
-
-    return juce::jmax(menuBar->narrowestHeight(menuBarWidth), traversalMenu.narrowestHeight(), nodeMenu.narrowestHeight());
+    return juce::jmax(menuBar->narrowestHeight(), traversalMenu.narrowestHeight(), nodeMenu.narrowestHeight());
 }
 
 void MenuArea::togglePanel(ActivePanel panel)

@@ -156,7 +156,7 @@ static int nextChild(lua_State* state)
         return 1;
     }
 
-    const std::span<const NodeStateWrite> trialWrites = std::span(run->trial.writes).first(static_cast<std::size_t>(run->trial.writeCount));
+    const std::span<const NodeStateWrite> trialWrites = run->trial.writes;
 
     const RuleContext ruleContext { run->context.nodes, *parent, 0, run->context.traversalKey, run->context.isEligible,
                                     run->context.nodeState, run->context.randomValue, ArrowUse::Step, trialWrites };
@@ -327,10 +327,10 @@ static void pushNodeField(lua_State* state, ScriptRun& run, ScriptName name, con
     const int childCount = static_cast<int>(node.connections.size());
 
     switch (name) {
-        case ScriptName::Id:           lua_pushinteger(state, std::to_underlying(nodeId));                           return;
-        case ScriptName::Pitch:        lua_pushinteger(state, noteValue(run, name, node));                           return;
-        case ScriptName::Velocity:     lua_pushinteger(state, noteValue(run, name, node));                           return;
-        case ScriptName::Duration:     lua_pushnumber(state, noteDuration(state, run, nodeId));                     return;
+        case ScriptName::Id:           lua_pushinteger(state, std::to_underlying(nodeId));                            return;
+        case ScriptName::Pitch:        lua_pushinteger(state, noteValue(run, name, node));                            return;
+        case ScriptName::Velocity:     lua_pushinteger(state, noteValue(run, name, node));                            return;
+        case ScriptName::Duration:     lua_pushnumber(state, noteDuration(state, run, nodeId));                       return;
         case ScriptName::Count:        lua_pushinteger(state, run.readState(run.context.countSlot, nodeId));          return;
         case ScriptName::SwitchCount:  lua_pushinteger(state, run.readState(NodeStateSlot::SwitchCount, nodeId));     return;
         case ScriptName::TriggerCount: lua_pushinteger(state, run.readState(NodeStateSlot::Trigger, nodeId));         return;

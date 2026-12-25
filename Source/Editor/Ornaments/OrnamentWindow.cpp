@@ -10,13 +10,8 @@ OrnamentWindow::OrnamentWindow(KitUI::CustomLookAndFeel& lookAndFeel, OrnamentLi
     setLookAndFeel(&lookAndFeel);
     setWantsKeyboardFocus(true);
 
-    selectionPanelWidth = selectionPanel.retractedWidth();
-
-    selectionPanel.resizer.onWidthDragged = [this](int newWidth) {
-        selectionPanelWidth = newWidth;
-
-        resized();
-    };
+    selectionPanel.resizer.panelSize = OrnamentSelectionPanel::retractedWidth;
+    selectionPanel.resizer.onResized = [this]() { resized(); };
 
     addAndMakeVisible(buildPanel);
     addAndMakeVisible(selectionPanel);
@@ -44,11 +39,12 @@ void OrnamentWindow::resized()
 {
     auto bounds = getLocalBounds().reduced(borderWidth);
 
-    const int minPanelWidth = selectionPanel.retractedWidth();
-    const int maxPanelWidth = juce::jmax(minPanelWidth, bounds.getWidth() - buildPanel.minimumWidth());
-    const int panelWidth    = juce::jlimit(minPanelWidth, maxPanelWidth, selectionPanelWidth);
+    const int availableWidth = bounds.getWidth() - buildPanel.minimumWidth();
+    const int maxPanelWidth  = juce::jmax(OrnamentSelectionPanel::retractedWidth, availableWidth);
 
-    selectionPanel.setBounds(bounds.removeFromRight(panelWidth));
+    selectionPanel.resizer.limits = { OrnamentSelectionPanel::retractedWidth, maxPanelWidth };
+
+    selectionPanel.setBounds(bounds.removeFromRight(selectionPanel.resizer.shownSize()));
     buildPanel.setBounds(bounds);
 }
 
@@ -100,7 +96,7 @@ bool OrnamentWindow::perform(const InvocationInfo& info)
     return false;
 }
 
-juce::Point<int> OrnamentWindow::narrowestSize() const
+juce::Point<int> OrnamentWindow::narrowestSize()
 {
     const juce::Point<int> selectionSize = selectionPanel.narrowestSize();
 

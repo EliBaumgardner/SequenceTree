@@ -1,81 +1,65 @@
 module SequenceTree.Processor;
 
-void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce::Point<int> position, juce::UndoManager* undoManager)
+void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce::Point<int> position, JuceKit::Edit edit)
 {
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
-
-    juce::ValueTree node  = figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId);
-    juce::ValueTree moved = node;
+    const juce::ValueTree node   = JuceKit::CanvasTree::withId(figure, nodeId);
 
     FigureNoteProperties properties(node);
 
-    const int oldX          = node.getProperty(KitUI::CanvasIdentifiers::XPosition);
-    const int oldY          = node.getProperty(KitUI::CanvasIdentifiers::YPosition);
+    const juce::Point<int> oldPosition = JuceKit::CanvasTree::positionOf(node);
+    const juce::Point<int> delta       = position - oldPosition;
 
-    const int oldRow        = juce::roundToInt(oldY / OrnamentInfo::pixelsPerRow);
+    const int oldRow        = juce::roundToInt(oldPosition.y / OrnamentInfo::pixelsPerRow);
     const int newRow        = juce::roundToInt(position.y / OrnamentInfo::pixelsPerRow);
-    const int rowShift      = oldRow - newRow;
-
-    const int oldOffset     = properties.offset;
-    const int shiftedOffset = oldOffset + rowShift;
+    const int shiftedOffset = properties.offset + oldRow - newRow;
     const int clampedOffset = std::clamp(shiftedOffset, -maximumOffset, maximumOffset);
 
-    const juce::Point<int> oldPosition { oldX, oldY };
-    const juce::Point<int> delta = position - oldPosition;
-
-    auto clearDurationOverride = [undoManager](juce::ValueTree arrowTree) {
-        ArrowProperties arrow(arrowTree);
-
-        if (arrow.durationOverride != ArrowInfo::noDurationOverride) {
-            arrow.durationOverride.setValue(ArrowInfo::noDurationOverride, undoManager);
-        }
-    };
+    const auto followingIds = [&figure](int id) { return JuceKit::CanvasTree::targetsOf(JuceKit::CanvasTree::withId(figure, id)); };
 
     if (! node.isValid()) {
         return;
     }
 
-    properties.offset.setValue(clampedOffset, undoManager);
+    properties.offset.setValue(clampedOffset, edit);
 
     for (const juce::ValueTree& candidate : figure) {
-        clearDurationOverride(candidate.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId));
+        ArrowBindingOps::clearDurationOverride(JuceKit::CanvasTree::arrowTo(candidate, nodeId), edit);
     }
 
-    for (int visited = 0; moved.isValid() && visited < figure.getNumChildren(); ++visited) {
-        const juce::ValueTree outgoing = moved.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);
+    for (const int movedId : JuceKit::CanvasTree::reach({ nodeId }, followingIds)) {
+        const juce::ValueTree moved = JuceKit::CanvasTree::withId(figure, movedId);
 
-        const juce::Point<int> movedFrom { moved.getProperty(KitUI::CanvasIdentifiers::XPosition), moved.getProperty(KitUI::CanvasIdentifiers::YPosition) };
-        const juce::Point<int> movedTo = movedFrom + delta;
+        const juce::Point<int> movedTo = JuceKit::CanvasTree::positionOf(moved) + delta;
 
-        moved.setProperty(KitUI::CanvasIdentifiers::XPosition, movedTo.x, undoManager);
-        moved.setProperty(KitUI::CanvasIdentifiers::YPosition, movedTo.y, undoManager);
-
-        moved = figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, outgoing.getProperty(KitUI::CanvasIdentifiers::Id, -1));
+        if (moved.isValid()) {
+            JuceKit::CanvasTree::setPosition(moved, movedTo, edit);
+        }
     }
 }
 
-void OrnamentFigure::removeNode(juce::ValueTree ornament, int nodeId, juce::UndoManager* undoManager)
+void OrnamentFigure::removeNode(juce::ValueTree ornament, int nodeId, JuceKit::Edit edit)
 {
     juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
-    const juce::ValueTree node     = figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId);
-    const juce::ValueTree outgoing = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);
+    const juce::ValueTree node     = JuceKit::CanvasTree::withId(figure, nodeId);
+    const juce::ValueTree outgoing = JuceKit::CanvasTree::arrowsOf(node).getChild(0);
 
     juce::ValueTree parent;
     juce::ValueTree incoming;
 
-    juce::CachedValue<int> hostId(figure, ValueTreeIdentifiers::OrnamentHostId, nullptr, noHostId);
+    FigureProperties figureProperties(figure);
 
     if (! node.isValid()) {
         return;
     }
 
-    if (hostId == nodeId) {
-        hostId.setValue(noHostId, undoManager);
+    if (figureProperties.hostId == nodeId) {
+        figureProperties.hostId.setValue(OrnamentInfo::noHostId, edit);
     }
 
     for (const juce::ValueTree& candidate : figure) {
-        const juce::ValueTree connection = candidate.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId);
+        const juce::ValueTree connection = JuceKit::CanvasTree::arrowTo(candidate, nodeId);
 
         if (connection.isValid()) {
             parent   = candidate;
@@ -84,48 +68,49 @@ void OrnamentFigure::removeNode(juce::ValueTree ornament, int nodeId, juce::Undo
     }
 
     if (incoming.isValid() && outgoing.isValid()) {
-        incoming.setProperty(KitUI::CanvasIdentifiers::Id, outgoing.getProperty(KitUI::CanvasIdentifiers::Id), undoManager);
+        JuceKit::CanvasTree::setId(incoming, JuceKit::CanvasTree::idOf(outgoing), edit);
     }
 
     if (incoming.isValid() && ! outgoing.isValid()) {
-        const juce::ValueTree danglingArrows = node.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
+        const juce::ValueTree danglingArrows = JuceKit::CanvasTree::danglingArrowsOf(node);
 
-        parent.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).removeChild(incoming, undoManager);
+        JuceKit::CanvasTree::arrowsOf(parent).removeChild(incoming, edit);
 
         if (danglingArrows.isValid() && danglingArrows.getNumChildren() > 0) {
-            parent.appendChild(danglingArrows.createCopy(), undoManager);
+            parent.appendChild(danglingArrows.createCopy(), edit);
         }
     }
 
-    figure.removeChild(node, undoManager);
+    figure.removeChild(node, edit);
 }
 
-void OrnamentFigure::toggleHost(juce::ValueTree ornament, int nodeId, juce::UndoManager* undoManager)
+void OrnamentFigure::toggleHost(juce::ValueTree ornament, int nodeId, JuceKit::Edit edit)
 {
     juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
-    juce::CachedValue<int> storedHostId(figure, ValueTreeIdentifiers::OrnamentHostId, nullptr, noHostId);
+    FigureProperties properties(figure);
 
     int hostId = nodeId;
 
-    if (! figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId).isValid()) {
+    if (! JuceKit::CanvasTree::withId(figure, nodeId).isValid()) {
         return;
     }
 
-    if (storedHostId == nodeId) {
-        hostId = noHostId;
+    if (properties.hostId == nodeId) {
+        hostId = OrnamentInfo::noHostId;
     }
 
-    storedHostId.setValue(hostId, undoManager);
+    properties.hostId.setValue(hostId, edit);
 }
 
-void OrnamentFigure::addDanglingArrow(juce::ValueTree ornament, int nodeId, juce::Point<int> tipOffset, juce::UndoManager* undoManager)
+void OrnamentFigure::addDanglingArrow(juce::ValueTree ornament, int nodeId, juce::Point<int> tipOffset, JuceKit::Edit edit)
 {
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
-    juce::ValueTree node           = figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId);
-    juce::ValueTree danglingArrows = node.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
-    juce::ValueTree danglingArrow  {KitUI::CanvasIdentifiers::DanglingArrow};
+    const juce::ValueTree node           = JuceKit::CanvasTree::withId(figure, nodeId);
+    const juce::ValueTree danglingArrows = JuceKit::CanvasTree::danglingArrowsOf(node);
+
+    juce::ValueTree danglingArrow {JuceKit::CanvasIdentifiers::DanglingArrow};
 
     ArrowInfo::Settings arrowInfo;
 
@@ -133,15 +118,8 @@ void OrnamentFigure::addDanglingArrow(juce::ValueTree ornament, int nodeId, juce
         return;
     }
 
-    if (! danglingArrows.isValid()) {
-        danglingArrows = juce::ValueTree(KitUI::CanvasIdentifiers::DanglingArrows);
-
-        node.appendChild(danglingArrows, undoManager);
-    }
-
     if (danglingArrows.getNumChildren() > 0) {
-        danglingArrows.getChild(0).setProperty(KitUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
-        danglingArrows.getChild(0).setProperty(KitUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
+        JuceKit::CanvasTree::setTip(danglingArrows.getChild(0), tipOffset, edit);
 
         return;
     }
@@ -149,52 +127,50 @@ void OrnamentFigure::addDanglingArrow(juce::ValueTree ornament, int nodeId, juce
     arrowInfo.xBinding = ArrowInfo::Binding::DurationBind;
     arrowInfo.yBinding = ArrowInfo::Binding::NoBind;
 
-    danglingArrow.setProperty(KitUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, nullptr);
-    danglingArrow.setProperty(KitUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, nullptr);
+    JuceKit::CanvasTree::setTip(danglingArrow, tipOffset, JuceKit::Edit::untracked);
 
-    ArrowBindingOps::setArrowInfo(danglingArrow, arrowInfo, nullptr);
+    ArrowBindingOps::setArrowInfo(danglingArrow, arrowInfo, JuceKit::Edit::untracked);
 
-    danglingArrows.appendChild(danglingArrow, undoManager);
+    JuceKit::CanvasTree::addDanglingArrow(node, danglingArrow, edit);
 }
 
-void OrnamentFigure::removeDanglingArrow(juce::ValueTree ornament, juce::UndoManager* undoManager)
+void OrnamentFigure::removeDanglingArrow(juce::ValueTree ornament, JuceKit::Edit edit)
 {
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
     for (juce::ValueTree node : figure) {
-        const juce::ValueTree danglingArrows = node.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
+        const juce::ValueTree danglingArrows = JuceKit::CanvasTree::danglingArrowsOf(node);
 
         if (danglingArrows.isValid()) {
-            node.removeChild(danglingArrows, undoManager);
+            node.removeChild(danglingArrows, edit);
         }
     }
 }
 
-void OrnamentFigure::setLastNodeLength(juce::ValueTree ornament, juce::Point<int> tipOffset, juce::UndoManager* undoManager)
+void OrnamentFigure::setLastNodeLength(juce::ValueTree ornament, juce::Point<int> tipOffset, JuceKit::Edit edit)
 {
     const juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
     for (const juce::ValueTree& node : figure) {
-        juce::ValueTree danglingArrow = node.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows).getChild(0);
+        juce::ValueTree danglingArrow = JuceKit::CanvasTree::danglingArrowsOf(node).getChild(0);
 
         if (danglingArrow.isValid()) {
-            danglingArrow.setProperty(KitUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
-            danglingArrow.setProperty(KitUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
+            JuceKit::CanvasTree::setTip(danglingArrow, tipOffset, edit);
 
             return;
         }
     }
 
     for (const juce::ValueTree& node : figure) {
-        if (node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() == 0) {
-            addDanglingArrow(ornament, node.getProperty(KitUI::CanvasIdentifiers::Id), tipOffset, undoManager);
+        if (JuceKit::CanvasTree::arrowsOf(node).getNumChildren() == 0) {
+            addDanglingArrow(ornament, JuceKit::CanvasTree::idOf(node), tipOffset, edit);
 
             return;
         }
     }
 }
 
-juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, std::optional<int> parentNodeId, juce::Point<int> position, juce::UndoManager* undoManager)
+juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, std::optional<int> parentNodeId, juce::Point<int> position, JuceKit::Edit edit)
 {
     OrnamentProperties properties(ornament);
 
@@ -214,9 +190,9 @@ juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, std::optional<
     }
 
     if (parentNodeId.has_value()) {
-        parent = figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, *parentNodeId);
+        parent = JuceKit::CanvasTree::withId(figure, *parentNodeId);
 
-        if (! parent.isValid() || parent.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getNumChildren() > 0) {
+        if (! parent.isValid() || JuceKit::CanvasTree::arrowsOf(parent).getNumChildren() > 0) {
             return {};
         }
     }
@@ -224,28 +200,27 @@ juce::ValueTree OrnamentFigure::addNode(juce::ValueTree ornament, std::optional<
     arrowInfo.xBinding = ArrowInfo::Binding::DurationBind;
     arrowInfo.yBinding = ArrowInfo::Binding::NoBind;
 
-    node.setProperty(KitUI::CanvasIdentifiers::Id,                   nodeId,                 nullptr);
-    node.setProperty(KitUI::CanvasIdentifiers::XPosition,            position.x,             nullptr);
-    node.setProperty(KitUI::CanvasIdentifiers::YPosition,            position.y,             nullptr);
+    JuceKit::CanvasTree::setId(node, nodeId, JuceKit::Edit::untracked);
+    JuceKit::CanvasTree::setPosition(node, position, JuceKit::Edit::untracked);
 
-    noteProperties.offset      .setValue(0,                      nullptr);
-    noteProperties.velocity    .setValue(defaultVelocityPercent, nullptr);
-    properties.nextFigureNodeId.setValue(nextFigureNodeId,       undoManager);
+    noteProperties.offset      .setValue(0,                      JuceKit::Edit::untracked);
+    noteProperties.velocity    .setValue(defaultVelocityPercent, JuceKit::Edit::untracked);
+    properties.nextFigureNodeId.setValue(nextFigureNodeId,       edit);
 
-    node.appendChild(juce::ValueTree(KitUI::CanvasIdentifiers::NodeChildrenIds), nullptr);
+    node.appendChild(juce::ValueTree(JuceKit::CanvasIdentifiers::NodeChildrenIds), JuceKit::Edit::untracked);
 
     if (parent.isValid()) {
         juce::ValueTree connection {ValueTreeIdentifiers::NodeId};
 
-        connection.setProperty(KitUI::CanvasIdentifiers::Id, nodeId, nullptr);
+        JuceKit::CanvasTree::setId(connection, nodeId, JuceKit::Edit::untracked);
 
-        ArrowBindingOps::setArrowInfo(connection, arrowInfo, nullptr);
+        ArrowBindingOps::setArrowInfo(connection, arrowInfo, JuceKit::Edit::untracked);
 
-        parent.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).appendChild(connection, undoManager);
-        parent.removeChild(parent.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows), undoManager);
+        JuceKit::CanvasTree::arrowsOf(parent).appendChild(connection, edit);
+        parent.removeChild(JuceKit::CanvasTree::danglingArrowsOf(parent), edit);
     }
 
-    figure.appendChild(node, undoManager);
+    figure.appendChild(node, edit);
 
     return node;
 }
@@ -254,9 +229,9 @@ bool OrnamentFigure::isComplete(const juce::ValueTree& ornament)
 {
     juce::ValueTree figure = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
 
-    const juce::CachedValue<int> hostId(figure, ValueTreeIdentifiers::OrnamentHostId, nullptr, noHostId);
+    const FigureProperties properties(figure);
 
-    const int storedHostId = hostId;
+    const int storedHostId = properties.hostId;
 
     double totalWeight = 0.0;
 
@@ -264,33 +239,30 @@ bool OrnamentFigure::isComplete(const juce::ValueTree& ornament)
         totalWeight += step.durationWeight;
     }
 
-    return figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, storedHostId).isValid()
+    return JuceKit::CanvasTree::withId(figure, storedHostId).isValid()
            && figure.getNumChildren() > 1 && totalWeight > 0;
 }
 
 std::vector<OrnamentInfo::Step> OrnamentFigure::steps(const juce::ValueTree& figure)
 {
-    juce::ValueTree figureTree = figure;
     juce::ValueTree node;
 
-    const juce::CachedValue<int> storedHostId(figureTree, ValueTreeIdentifiers::OrnamentHostId, nullptr, noHostId);
+    const FigureProperties properties(figure);
 
-    const int hostId = storedHostId;
+    const int hostId = properties.hostId;
 
     std::vector<OrnamentInfo::Step> steps;
 
     std::set<int> pointedAt;
 
     for (const juce::ValueTree& candidate : figure) {
-        for (const juce::ValueTree& connection : candidate.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds)) {
-            const int targetId = connection.getProperty(KitUI::CanvasIdentifiers::Id);
-
+        for (const int targetId : JuceKit::CanvasTree::targetsOf(candidate)) {
             pointedAt.insert(targetId);
         }
     }
 
     for (const juce::ValueTree& candidate : figure) {
-        const int candidateId = candidate.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int candidateId = JuceKit::CanvasTree::idOf(candidate);
 
         if (pointedAt.count(candidateId) == 0) {
             node = candidate;
@@ -315,9 +287,9 @@ OrnamentStatus OrnamentFigure::statusOf(const juce::ValueTree& ornament)
         return OrnamentStatus::Draft;
     }
 
-    current.removeChild(current.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), nullptr);
+    current.removeChild(current.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), JuceKit::Edit::untracked);
 
-    comparable.copyPropertiesAndChildrenFrom(published, nullptr);
+    comparable.copyPropertiesAndChildrenFrom(published, JuceKit::Edit::untracked);
 
     if (comparable.isEquivalentTo(current)) {
         return OrnamentStatus::Published;
@@ -331,11 +303,8 @@ void OrnamentFigure::walkChain(juce::ValueTree node, const juce::ValueTree& figu
     double previousDurationWeight = 0.0;
 
     for (int visited = 0; node.isValid() && visited < figure.getNumChildren(); ++visited) {
-        const juce::ValueTree connection    = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);
-        const juce::ValueTree danglingArrow = node.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows).getChild(0);
-
-        const int nodeX = node.getProperty(KitUI::CanvasIdentifiers::XPosition);
-        const int nodeY = node.getProperty(KitUI::CanvasIdentifiers::YPosition);
+        const juce::ValueTree connection    = JuceKit::CanvasTree::arrowsOf(node).getChild(0);
+        const juce::ValueTree danglingArrow = JuceKit::CanvasTree::danglingArrowsOf(node).getChild(0);
 
         juce::ValueTree next;
 
@@ -344,28 +313,25 @@ void OrnamentFigure::walkChain(juce::ValueTree node, const juce::ValueTree& figu
         OrnamentInfo::Step step { OrnamentInfo::NodeKind::Note, note.offset, note.velocity, 0 };
 
         if (connection.isValid()) {
-            next = figure.getChildWithProperty(KitUI::CanvasIdentifiers::Id, connection.getProperty(KitUI::CanvasIdentifiers::Id));
+            next = JuceKit::CanvasTree::withId(figure, JuceKit::CanvasTree::idOf(connection));
         }
 
-        if (static_cast<int>(node.getProperty(KitUI::CanvasIdentifiers::Id)) == hostId) {
+        if (JuceKit::CanvasTree::idOf(node) == hostId) {
             step.kind = OrnamentInfo::NodeKind::Host;
         }
 
         if (next.isValid()) {
-            const int nextX  = next.getProperty(KitUI::CanvasIdentifiers::XPosition);
-            const int nextY  = next.getProperty(KitUI::CanvasIdentifiers::YPosition);
-            const int deltaX = nextX - nodeX;
-            const int deltaY = nextY - nodeY;
+            const juce::Point<int> length = JuceKit::CanvasTree::positionOf(next) - JuceKit::CanvasTree::positionOf(node);
 
             const ArrowInfo::Settings connectionInfo = ArrowBindingOps::getArrowInfo(connection);
 
-            step.durationWeight    = ArrowInfo::Settings::durationFromDelta(connectionInfo, deltaX, deltaY);
+            step.durationWeight    = ArrowInfo::Settings::durationFromDelta(connectionInfo, length.x, length.y);
             previousDurationWeight = step.durationWeight;
         }
         else if (danglingArrow.isValid()) {
-            step.durationWeight = ArrowInfo::Settings::durationFromDelta(ArrowBindingOps::getArrowInfo(danglingArrow),
-                                                                         danglingArrow.getProperty(KitUI::CanvasIdentifiers::ArrowTipX),
-                                                                         danglingArrow.getProperty(KitUI::CanvasIdentifiers::ArrowTipY));
+            const juce::Point<int> tip = JuceKit::CanvasTree::tipOf(danglingArrow);
+
+            step.durationWeight = ArrowInfo::Settings::durationFromDelta(ArrowBindingOps::getArrowInfo(danglingArrow), tip.x, tip.y);
         }
         else {
             step.durationWeight = previousDurationWeight;

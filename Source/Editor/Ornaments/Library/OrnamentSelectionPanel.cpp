@@ -2,6 +2,7 @@ module SequenceTree.Editor;
 
 OrnamentSelectionPanel::OrnamentSelectionPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::UndoManager& undoManager)
     : resizer           (KitUI::PanelResizer::Edge::Left),
+      toolBar           (undoManager),
       ornamentLibraries (ornamentLibraries),
       publishedLibraries(publishedLibraries),
       undoManager       (undoManager)
@@ -16,14 +17,7 @@ OrnamentSelectionPanel::OrnamentSelectionPanel(OrnamentLibraries& ornamentLibrar
     addAndMakeVisible(toolBar);
     addAndMakeVisible(resizer);
 
-    ornamentLibraries.libraries.addListener(this);
-
     triggerAsyncUpdate();
-}
-
-OrnamentSelectionPanel::~OrnamentSelectionPanel()
-{
-    ornamentLibraries.libraries.removeListener(this);
 }
 
 void OrnamentSelectionPanel::paint(juce::Graphics& graphics)
@@ -47,11 +41,9 @@ void OrnamentSelectionPanel::resized()
 {
     auto bounds = getLocalBounds();
 
-    const int resizerWidth = juce::roundToInt(KitUI::Theme::barHeight * resizerWidthRatio);
-
     bounds.removeFromLeft(KitUI::Theme::windowGutter);
 
-    resizer.setBounds(bounds.removeFromLeft(resizerWidth));
+    resizer.setBounds(bounds.removeFromLeft(KitUI::PanelResizer::thickness));
     toolBar.setBounds(bounds.removeFromLeft(OrnamentToolBar::barWidth));
 
     bounds.removeFromRight(KitUI::Theme::windowGutter);
@@ -66,18 +58,11 @@ void OrnamentSelectionPanel::resized()
     layoutSections();
 }
 
-int OrnamentSelectionPanel::retractedWidth() const
-{
-    const int resizerWidth = juce::roundToInt(KitUI::Theme::barHeight * resizerWidthRatio);
-
-    return KitUI::Theme::windowGutter * 2 + resizerWidth + OrnamentToolBar::barWidth;
-}
-
-juce::Point<int> OrnamentSelectionPanel::narrowestSize() const
+juce::Point<int> OrnamentSelectionPanel::narrowestSize()
 {
     const int sectionHeight   = OrnamentLibrarySection::headerHeight + OrnamentLibrarySection::tileGap * 2 + OrnamentTile::tileHeight;
     const int listHeight      = KitUI::Theme::windowGutter * 2 + sectionHeight;
-    const int narrowestWidth  = retractedWidth() + KitUI::Theme::windowGutter + listMinimumWidth();
+    const int narrowestWidth  = retractedWidth + KitUI::Theme::windowGutter + listMinimumWidth();
     const int narrowestHeight = juce::jmax(toolBar.narrowestHeight(), listHeight);
 
     return { narrowestWidth, narrowestHeight };
@@ -97,9 +82,9 @@ void OrnamentSelectionPanel::showAddMenu()
         KitUI::ContextMenu libraryMenu;
 
         libraryMenu.addItem("whole library", KitUI::ContextMenu::ItemKind::Action, [this, library]() {
-            undoManager.beginNewTransaction();
+            const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-            ornamentLibraries.addPublished(library, {}, &undoManager);
+            ornamentLibraries.addPublished(library, {}, edit);
         });
 
         libraryMenu.addSeparator();
@@ -111,11 +96,11 @@ void OrnamentSelectionPanel::showAddMenu()
             const juce::String ornamentName = ornamentInfo.ornamentName;
 
             libraryMenu.addItem(ornamentName, KitUI::ContextMenu::ItemKind::Action, [this, library, ornament, ornamentUid]() {
-                undoManager.beginNewTransaction();
+                const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-                ornamentLibraries.addPublished(library, ornament, &undoManager);
+                ornamentLibraries.addPublished(library, ornament, edit);
 
-                ornamentLibraries.activeOrnamentUid.setValue(ornamentUid, nullptr);
+                ornamentLibraries.activeOrnamentUid.setValue(ornamentUid, JuceKit::Edit::untracked);
             });
         }
 
@@ -129,9 +114,9 @@ void OrnamentSelectionPanel::showAddMenu()
     menu.addSeparator();
 
     menu.addItem("new library", KitUI::ContextMenu::ItemKind::Action, [this]() {
-        undoManager.beginNewTransaction();
+        const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-        ornamentLibraries.addLibrary("New Library", &undoManager);
+        ornamentLibraries.addLibrary("New Library", edit);
     });
 
     menu.addItem("import from file...", KitUI::ContextMenu::ItemKind::Action, [this]() { chooseLibraryFile(); });
@@ -148,7 +133,7 @@ void OrnamentSelectionPanel::chooseLibraryFile()
     fileChooser->launchAsync(chooserFlags, [this](const juce::FileChooser& chooser) {
         const juce::File file = chooser.getResult();
 
-        KitUI::Dialog dialog;
+        const juce::String refusal = file.getFileName() + " is already a saved library, or is not an ornament library.";
 
         if (file == juce::File()) {
             return;
@@ -157,17 +142,14 @@ void OrnamentSelectionPanel::chooseLibraryFile()
         const juce::ValueTree imported = publishedLibraries.importLibrary(file);
 
         if (imported.isValid()) {
-            undoManager.beginNewTransaction();
+            const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-            ornamentLibraries.addPublished(imported, {}, &undoManager);
+            ornamentLibraries.addPublished(imported, {}, edit);
 
             return;
         }
 
-        dialog.title   = "Library not added";
-        dialog.message = file.getFileName() + " is already a saved library, or is not an ornament library.";
-        dialog.addButton("OK", nullptr);
-        dialog.show(*this);
+        KitUI::Dialog::showNotice(*this, "Library not added", refusal);
     });
 }
 

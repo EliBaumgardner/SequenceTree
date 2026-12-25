@@ -1,15 +1,12 @@
 export module SequenceTree.Core:BoundedList;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 import std;
 
 /*
-    BoundedList reserves storage before playback so the audio thread can add items without
-    allocating memory. Playback uses these lists for the notes that are sounding and for the ids it
-    gathers while handling one block, such as the trees that a node's arrows start.
-
-    When the list is full, BoundedList::push returns false. The caller decides how to handle the
-    missing item. Clearing the list keeps the storage available for reuse.
+    BoundedList holds notes and other pending playback events in space reserved before playback.
+    When the list fills, adding an item fails without allocating more memory on the audio thread
+    or displacing an earlier event.
 */
 
 export template <typename Item>

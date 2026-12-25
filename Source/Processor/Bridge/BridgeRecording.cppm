@@ -1,19 +1,16 @@
 export module SequenceTree.Processor:BridgeRecording;
 
+import "JuceKit/InlineVector.h";
 import SequenceTree.Core;
 import std;
 
 import :BridgeCommands;
 
 /*
-    BridgeRecording holds the display changes that playback collects while reconstructing
-    a sequence at a new host position. BridgeWriter keeps the latest node highlights,
-    arrow progress and visit counts in fixed storage on the audio thread.
-
-    TraversalSession saves the recording with each playback checkpoint. When playback resumes
-    from a checkpoint, the saved clock and arrow start times tell BridgeWriter::deliverRecording
-    how far each arrow has progressed. BridgeWriter skips connections that already ended during
-    replay when it sends the final display changes to the editor.
+    BridgeRecording holds the graph display that playback reconstructs when the host jumps to
+    another point in the song. It measures progress in song time. If the jump lands halfway
+    between notes, the voice appears halfway along the arrow even when retracing the passage took
+    only milliseconds.
 */
 
 struct BridgeRecording
@@ -25,21 +22,13 @@ struct BridgeRecording
         double recordedAtMs = 0.0;
     };
 
-    template <typename Entry, std::size_t capacity>
-    struct Buffer
-    {
-        std::array<Entry, capacity> entries {};
-
-        std::size_t count = 0;
-    };
-
     static constexpr std::size_t highlightCapacity = 256;
     static constexpr std::size_t arrowCapacity     = 512;
     static constexpr std::size_t countCapacity     = 256;
 
-    Buffer<BridgeCommands::HighlightCommand, highlightCapacity> highlights;
-    Buffer<RecordedArrow, arrowCapacity>                        arrows;
-    Buffer<BridgeCommands::CountCommand, countCapacity>         counts;
+    JuceKit::InlineVector<BridgeCommands::HighlightCommand, highlightCapacity> highlights;
+    JuceKit::InlineVector<RecordedArrow, arrowCapacity>                        arrows;
+    JuceKit::InlineVector<BridgeCommands::CountCommand, countCapacity>         counts;
 
     double clockMs = 0.0;
 };

@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
 TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, BridgeWriter& writer)
     : flagScheduler     (*this, writer.bridge),

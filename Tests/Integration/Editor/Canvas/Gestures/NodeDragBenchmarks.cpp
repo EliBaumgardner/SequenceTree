@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -131,11 +132,11 @@ static DragScene makeDragScene(int treeNodes)
         const NodeInfo::Position nodePosition      = graph.getNodePosition(nodeId);
         const juce::Point<int>   modulatorPosition = juce::Point<int>(nodePosition.xPosition, nodePosition.yPosition) + modulatorOffset;
 
-        const juce::ValueTree modulator = NodeFactory(graph, nullptr).create(NodeCreationMode::Modulator, nodeId, false, { modulatorPosition.x, modulatorPosition.y, nodeRadius });
+        const juce::ValueTree modulator = NodeFactory(graph, JuceKit::Edit::untracked).create(NodeCreationMode::Modulator, nodeId, false, { modulatorPosition.x, modulatorPosition.y, nodeRadius });
 
         REQUIRE(modulator.isValid());
 
-        scene.movedIds.push_back(modulator.getProperty(KitUI::CanvasIdentifiers::Id));
+        scene.movedIds.push_back(modulator.getProperty(JuceKit::CanvasIdentifiers::Id));
     }
 
     for (std::size_t index = crossRootEvery - 1; index < scene.treeIds.size(); index += crossRootEvery) {
@@ -175,7 +176,7 @@ static double timeEditorPaint(SequenceTreeAudioProcessorEditor& editor, juce::Im
 
     const double paintStart = juce::Time::getMillisecondCounterHiRes();
 
-    editor.lookAndFeel.frostedBackdropStale = true;
+    editor.lookAndFeel.frostedGlass.backdropStale = true;
 
     juce::Graphics graphics(frameImage);
 

@@ -72,58 +72,16 @@ jobs:
 
   # The whole test suite runs here and only here, built with AddressSanitizer and
   # UndefinedBehaviorSanitizer, so the same tests are not built and run a second time without them.
+  # The realtime test is a second job of the same shared workflow. The midiport tests are tried
+  # again when they fail, because a runner's MIDI server sometimes refuses to create a client.
   tests:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
-    runs-on: macos-latest
-    timeout-minutes: 40
-    env:
-      UBSAN_OPTIONS: halt_on_error=1
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - name: Install LLVM and Ninja
-        run: brew install llvm ninja
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-
-      - name: Configure with the address and undefined-behavior sanitizers
-        run: |
-          flags="-fsanitize=address,undefined -fno-omit-frame-pointer"
-          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
-
-      - name: Build the test targets
-        run: cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests SequenceTree_ProcessorTests --parallel "$(sysctl -n hw.ncpu)"
-
-      - name: Run the tests
-        run: |
-          cd build
-          ctest --parallel "$(sysctl -n hw.ncpu)" --output-on-failure --timeout 120 --label-exclude midiport
-          ctest --output-on-failure --timeout 120 --label-regex midiport --repeat until-pass:3
-
-  realtime:
-    if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - name: Install LLVM and Ninja
-        run: brew install llvm ninja
-
-      - name: Configure
-        run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DSEQUENCETREE_REALTIME_SANITIZER=ON
-
-      - name: Build the realtime tests
-        run: cmake --build build --target SequenceTree_RealtimeTests --parallel "$(sysctl -n hw.ncpu)"
-
-      - name: Run the realtime tests
-        run: build/SequenceTree_RealtimeTests
+    uses: EliBaumgardner/JuceKit/.github/workflows/plugin-tests.yml@main
+    with:
+      targets: SequenceTree_Tests SequenceTree_GraphTests SequenceTree_ProcessorTests
+      retried-label: midiport
+      realtime-option: SEQUENCETREE_REALTIME_SANITIZER
+      realtime-target: SequenceTree_RealtimeTests
 
   pluginval:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'

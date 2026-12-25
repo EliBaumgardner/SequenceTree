@@ -60,14 +60,10 @@ void PaintToolSettings::resized()
 
 void PaintToolSettings::configureValueFields(float brushFlow)
 {
-    auto sizeFormat = std::make_unique<KitUI::NumberFormat>(0.0, 1.0, KitUI::ValueFormat::editableDecimalPlaces);
-    auto flowFormat = std::make_unique<KitUI::NumberFormat>(0.0, 1.0, KitUI::ValueFormat::editableDecimalPlaces);
+    const KitUI::NumberRange fraction { .maximum = 1.0, .decimalPlaces = KitUI::ValueFormat::editableDecimalPlaces, .keepsTrailingZeros = true };
 
-    sizeFormat->keepsTrailingZeros = true;
-    flowFormat->keepsTrailingZeros = true;
-
-    sizeField.editor.setFormat(std::move(sizeFormat));
-    flowField.editor.setFormat(std::move(flowFormat));
+    sizeField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(fraction));
+    flowField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(fraction));
 
     sizeField.editor.boundValue = juce::jmap(valueField.brushRadius, minBrushRadius, maxBrushRadius, 0.0f, 1.0f);
     flowField.editor.boundValue = juce::jmap(brushFlow, minBrushFlow, maxBrushFlow, 0.0f, 1.0f);

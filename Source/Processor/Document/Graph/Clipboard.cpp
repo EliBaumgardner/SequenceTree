@@ -7,7 +7,7 @@ void Clipboard::copy(std::span<const int> selectedIds)
     juce::ValueTree copied { ValueTreeIdentifiers::SelectionClipboard };
 
     for (const int nodeId : ids) {
-        const juce::ValueTree node = graphState.getNode(nodeId);
+        const juce::ValueTree node = graphState.nodeIndex.find(nodeId);
 
         if (! node.isValid() || node.getType() == ValueTreeIdentifiers::EncapsulatorData) {
             continue;
@@ -17,13 +17,13 @@ void Clipboard::copy(std::span<const int> selectedIds)
 
         NodeProperties copiedProperties(copiedNode);
 
-        copiedProperties.encapsulatorId.resetToDefault(nullptr);
+        copiedProperties.encapsulatorId.resetToDefault(JuceKit::Edit::untracked);
 
-        copied.addChild(copiedNode, -1, nullptr);
+        copied.addChild(copiedNode, -1, JuceKit::Edit::untracked);
     }
 
     for (const juce::ValueTree& encapsulator : encapsulatorsCovering(ids)) {
-        copied.addChild(encapsulator.createCopy(), -1, nullptr);
+        copied.addChild(encapsulator.createCopy(), -1, JuceKit::Edit::untracked);
     }
 
     contents = copied;
@@ -35,7 +35,7 @@ void Clipboard::copy(std::span<const int> selectedIds)
     for (const juce::ValueTree& node : clipboardNodes()) {
         const NodeProperties properties(node);
 
-        const int nodeId     = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId     = JuceKit::CanvasTree::idOf(node);
         const int rootNodeId = properties.rootNodeId;
 
         if (wasChordMember(node)) {
@@ -47,7 +47,7 @@ void Clipboard::copy(std::span<const int> selectedIds)
         }
 
         const juce::ValueTree rootTraversals =
-            graphState.getNode(rootNodeId).getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
+            graphState.nodeIndex.find(rootNodeId).getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
 
         if (rootTraversals.isValid()) {
             copiedRootTraversals[rootNodeId] = rootTraversals.createCopy();
@@ -57,16 +57,16 @@ void Clipboard::copy(std::span<const int> selectedIds)
 
 std::vector<int> Clipboard::pasteAt(juce::Point<int> canvasPoint)
 {
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
     const PasteLayout      layout = buildPasteLayout();
     const juce::Point<int> offset = canvasPoint - pastedCentre(layout);
 
-    insertClipboardNodes(layout, offset);
-    connectClipboardNodes(layout);
-    restoreDanglingArrows(layout);
+    insertClipboardNodes(layout, offset, edit);
+    connectClipboardNodes(layout, edit);
+    restoreDanglingArrows(layout, edit);
 
-    std::vector<int> pastedIds = createPastedEncapsulators(layout);
+    std::vector<int> pastedIds = createPastedEncapsulators(layout, edit);
 
     for (const auto& [originalId, newId] : layout.idMap) {
         pastedIds.push_back(newId);
@@ -75,65 +75,64 @@ std::vector<int> Clipboard::pasteAt(juce::Point<int> canvasPoint)
     return pastedIds;
 }
 
-void Clipboard::insertClipboardNodes(const PasteLayout& layout, juce::Point<int> offset) const
+void Clipboard::insertClipboardNodes(const PasteLayout& layout, juce::Point<int> offset, JuceKit::Edit edit) const
 {
     for (const juce::ValueTree& source : pastedSources(layout)) {
-        const int originalId   = source.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int originalId   = JuceKit::CanvasTree::idOf(source);
         const int newId        = layout.idMap.at(originalId);
         const int pastedRootId = layout.rootIdOf.at(originalId);
 
-        juce::ValueTree node = buildPastedNode(source, layout.promotedToRoot.count(originalId) > 0);
+        juce::ValueTree node = buildPastedNode(source, layout.promotedToRoot.count(originalId) > 0, edit);
 
         NodeProperties properties(node);
 
-        node.setProperty(KitUI::CanvasIdentifiers::Id, newId, nullptr);
+        JuceKit::CanvasTree::setId(node, newId, JuceKit::Edit::untracked);
 
-        properties.rootNodeId.setValue(pastedRootId, nullptr);
+        properties.rootNodeId.setValue(pastedRootId, JuceKit::Edit::untracked);
 
-        const juce::Point<int> copiedPosition { node.getProperty(KitUI::CanvasIdentifiers::XPosition), node.getProperty(KitUI::CanvasIdentifiers::YPosition) };
+        const juce::Point<int> copiedPosition = JuceKit::CanvasTree::positionOf(node);
         const juce::Point<int> pastedPosition = copiedPosition + offset;
 
-        node.setProperty(KitUI::CanvasIdentifiers::XPosition, pastedPosition.x, nullptr);
-        node.setProperty(KitUI::CanvasIdentifiers::YPosition, pastedPosition.y, nullptr);
+        JuceKit::CanvasTree::setPosition(node, pastedPosition, JuceKit::Edit::untracked);
 
-        node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).removeAllChildren(nullptr);
+        JuceKit::CanvasTree::arrowsOf(node).removeAllChildren(JuceKit::Edit::untracked);
 
-        const juce::ValueTree danglingArrows = node.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
+        const juce::ValueTree danglingArrows = JuceKit::CanvasTree::danglingArrowsOf(node);
         if (danglingArrows.isValid()) {
-            node.removeChild(danglingArrows, nullptr);
+            node.removeChild(danglingArrows, JuceKit::Edit::untracked);
         }
 
-        graphState.nodeMap.addChild(node, -1, &undoManager);
+        graphState.nodeMap.addChild(node, -1, edit);
     }
 }
 
-void Clipboard::connectClipboardNodes(const PasteLayout& layout) const
+void Clipboard::connectClipboardNodes(const PasteLayout& layout, JuceKit::Edit edit) const
 {
     for (const juce::ValueTree& source : pastedSources(layout)) {
-        const int sourceId = source.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int sourceId = JuceKit::CanvasTree::idOf(source);
         const int parentId = layout.idMap.at(sourceId);
 
-        const juce::ValueTree childrenIds = source.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
+        const juce::ValueTree childrenIds = JuceKit::CanvasTree::arrowsOf(source);
 
         for (int child = 0; child < childrenIds.getNumChildren(); ++child) {
             const juce::ValueTree childId = childrenIds.getChild(child);
-            const int  originalChildId    = childId.getProperty(KitUI::CanvasIdentifiers::Id);
+            const int  originalChildId    = JuceKit::CanvasTree::idOf(childId);
             const auto copiedChild        = layout.idMap.find(originalChildId);
 
             if (copiedChild != layout.idMap.end()) {
-                const juce::ValueTree copiedChildNode = contents.getChildWithProperty(KitUI::CanvasIdentifiers::Id, originalChildId);
+                const juce::ValueTree copiedChildNode = JuceKit::CanvasTree::withId(contents, originalChildId);
 
                 const NodeProperties copiedChildProperties(copiedChildNode);
 
-                NodeProperties pastedChildProperties(graphState.getNode(copiedChild->second));
+                NodeProperties pastedChildProperties(graphState.nodeIndex.find(copiedChild->second));
 
-                graphState.connectNodes(parentId, copiedChild->second, &undoManager);
+                graphState.connectNodes(parentId, copiedChild->second, edit);
 
                 if (copiedChildProperties.nodeColour.isUsingDefault()) {
-                    pastedChildProperties.nodeColour.resetToDefault(&undoManager);
+                    pastedChildProperties.nodeColour.resetToDefault(edit);
                 }
                 else {
-                    pastedChildProperties.nodeColour.setValue(copiedChildProperties.nodeColour, &undoManager);
+                    pastedChildProperties.nodeColour.setValue(copiedChildProperties.nodeColour, edit);
                 }
 
                 juce::ValueTree pastedArrow = graphState.getConnection(parentId, copiedChild->second);
@@ -144,49 +143,49 @@ void Clipboard::connectClipboardNodes(const PasteLayout& layout) const
 
                 ArrowProperties pastedProperties(pastedArrow);
 
-                ArrowBindingOps::setArrowInfo(pastedArrow, ArrowBindingOps::getArrowInfo(childId), &undoManager);
+                ArrowBindingOps::setArrowInfo(pastedArrow, ArrowBindingOps::getArrowInfo(childId), edit);
 
                 if (disabledTraversals.isValid()) {
                     juce::ValueTree pastedDisabledTraversals = disabledTraversals.createCopy();
 
-                    pastedArrow.addChild(pastedDisabledTraversals, -1, &undoManager);
+                    pastedArrow.addChild(pastedDisabledTraversals, -1, edit);
                 }
 
                 if (! sourceProperties.pitchOffset.isUsingDefault()) {
                     const int sourcePitchOffset = sourceProperties.pitchOffset;
 
-                    pastedProperties.pitchOffset.setValue(sourcePitchOffset, &undoManager);
+                    pastedProperties.pitchOffset.setValue(sourcePitchOffset, edit);
                 }
             }
         }
     }
 }
 
-void Clipboard::restoreDanglingArrows(const PasteLayout& layout) const
+void Clipboard::restoreDanglingArrows(const PasteLayout& layout, JuceKit::Edit edit) const
 {
     for (const juce::ValueTree& source : pastedSources(layout)) {
-        const juce::ValueTree danglingArrows = source.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
+        const juce::ValueTree danglingArrows = JuceKit::CanvasTree::danglingArrowsOf(source);
         if (!danglingArrows.isValid()) {
             continue;
         }
 
-        const int sourceId = source.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int sourceId = JuceKit::CanvasTree::idOf(source);
         const int pastedId = layout.idMap.at(sourceId);
 
-        juce::ValueTree node = graphState.getNode(pastedId);
+        juce::ValueTree node = graphState.nodeIndex.find(pastedId);
         if (node.isValid()) {
-            node.addChild(danglingArrows.createCopy(), -1, &undoManager);
+            node.addChild(danglingArrows.createCopy(), -1, edit);
         }
     }
 }
 
-void Clipboard::addRootTraversals(juce::ValueTree node, int originalRootId) const
+void Clipboard::addRootTraversals(juce::ValueTree node, int originalRootId, JuceKit::Edit edit) const
 {
     juce::ValueTree traversals = node.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
 
     if (!traversals.isValid()) {
         traversals = juce::ValueTree(ValueTreeIdentifiers::TraversalChildrenIds);
-        node.addChild(traversals, -1, nullptr);
+        node.addChild(traversals, -1, JuceKit::Edit::untracked);
     }
 
     if (traversals.getNumChildren() > 0) {
@@ -197,20 +196,20 @@ void Clipboard::addRootTraversals(juce::ValueTree node, int originalRootId) cons
 
     if (inheritedTraversals != copiedRootTraversals.end() && inheritedTraversals->second.getNumChildren() > 0) {
         for (int i = 0; i < inheritedTraversals->second.getNumChildren(); ++i) {
-            traversals.addChild(inheritedTraversals->second.getChild(i).createCopy(), -1, nullptr);
+            traversals.addChild(inheritedTraversals->second.getChild(i).createCopy(), -1, JuceKit::Edit::untracked);
         }
         return;
     }
 
-    graphState.traversals.addTraversalData(TraversalState::defaultTraversalId, &undoManager);
+    graphState.traversals.addTraversalData(TraversalState::defaultTraversalId, edit);
 
     juce::ValueTree traversalId { ValueTreeIdentifiers::TraversalId };
 
     TraversalReferenceProperties reference(traversalId);
 
-    reference.traversalId.setValue(TraversalState::defaultTraversalId, nullptr);
+    reference.traversalId.setValue(TraversalState::defaultTraversalId, JuceKit::Edit::untracked);
 
-    traversals.addChild(traversalId, -1, nullptr);
+    traversals.addChild(traversalId, -1, JuceKit::Edit::untracked);
 }
 
 bool Clipboard::wasChordMember(const juce::ValueTree& source) const
@@ -219,33 +218,26 @@ bool Clipboard::wasChordMember(const juce::ValueTree& source) const
         return false;
     }
 
-    const juce::ValueTree parent = graphState.getNodeParent(source.getProperty(KitUI::CanvasIdentifiers::Id));
+    const juce::ValueTree parent = graphState.getNodeParent(JuceKit::CanvasTree::idOf(source));
 
     if (!parent.isValid()) {
         return false;
     }
 
-    const int sourceX  = source.getProperty(KitUI::CanvasIdentifiers::XPosition);
-    const int sourceY  = source.getProperty(KitUI::CanvasIdentifiers::YPosition);
-    const int parentX  = parent.getProperty(KitUI::CanvasIdentifiers::XPosition);
-    const int parentY  = parent.getProperty(KitUI::CanvasIdentifiers::YPosition);
-    const int sourceId = source.getProperty(KitUI::CanvasIdentifiers::Id);
-    const int parentId = parent.getProperty(KitUI::CanvasIdentifiers::Id);
-    const int deltaX   = sourceX - parentX;
-    const int deltaY   = sourceY - parentY;
+    const juce::ValueTree connection = JuceKit::CanvasTree::arrowTo(parent, JuceKit::CanvasTree::idOf(source));
 
-    const juce::ValueTree connection = graphState.getConnection(parentId, sourceId);
+    const juce::Point<int> length = JuceKit::CanvasTree::positionOf(source) - JuceKit::CanvasTree::positionOf(parent);
 
     const ArrowInfo::Settings connectionInfo = ArrowBindingOps::getArrowInfo(connection);
 
-    return ArrowInfo::Settings::durationFromDelta(connectionInfo, deltaX, deltaY) == 0;
+    return ArrowInfo::Settings::durationFromDelta(connectionInfo, length.x, length.y) == 0;
 }
 
 bool Clipboard::hasParentOutsideCopy(int nodeId) const
 {
     const juce::ValueTree parent = graphState.getNodeParent(nodeId);
 
-    return !parent.isValid() || !contents.getChildWithProperty(KitUI::CanvasIdentifiers::Id, parent.getProperty(KitUI::CanvasIdentifiers::Id)).isValid();
+    return !parent.isValid() || !JuceKit::CanvasTree::withId(contents, JuceKit::CanvasTree::idOf(parent)).isValid();
 }
 
 namespace {
@@ -276,7 +268,7 @@ std::optional<int> Clipboard::chooseComponentHead(const PasteLayout& layout, con
     std::optional<int> firstPromotable;
 
     for (const juce::ValueTree& node : pastedSources(layout)) {
-        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId = JuceKit::CanvasTree::idOf(node);
 
         if (component.count(nodeId) == 0 || !canBecomeRoot(node)) {
             continue;
@@ -328,7 +320,7 @@ Clipboard::PasteLayout Clipboard::buildPasteLayout() const
     return layout;
 }
 
-juce::ValueTree Clipboard::buildPastedNode(const juce::ValueTree& source, bool promoteToRoot) const
+juce::ValueTree Clipboard::buildPastedNode(const juce::ValueTree& source, bool promoteToRoot, JuceKit::Edit edit) const
 {
     juce::Identifier nodeType = source.getType();
 
@@ -338,10 +330,10 @@ juce::ValueTree Clipboard::buildPastedNode(const juce::ValueTree& source, bool p
 
     juce::ValueTree node { nodeType };
 
-    node.copyPropertiesFrom(source, nullptr);
+    node.copyPropertiesFrom(source, JuceKit::Edit::untracked);
 
     for (int i = 0; i < source.getNumChildren(); ++i) {
-        node.addChild(source.getChild(i).createCopy(), -1, nullptr);
+        node.addChild(source.getChild(i).createCopy(), -1, JuceKit::Edit::untracked);
     }
 
     if (promoteToRoot && node.getType() == ValueTreeIdentifiers::RootNodeData) {
@@ -349,9 +341,9 @@ juce::ValueTree Clipboard::buildPastedNode(const juce::ValueTree& source, bool p
 
         const NodeProperties sourceProperties(source);
 
-        properties.loopLimit.setValue(NodePropertyTable::defaultRootLoopLimit, nullptr);
+        properties.loopLimit.setValue(properties.loopLimit.getDefault(), JuceKit::Edit::untracked);
 
-        addRootTraversals(node, sourceProperties.rootNodeId);
+        addRootTraversals(node, sourceProperties.rootNodeId, edit);
     }
 
     return node;
@@ -363,11 +355,9 @@ juce::Point<int> Clipboard::pastedCentre(const PasteLayout& layout) const
     bool                 started = false;
 
     for (const juce::ValueTree& node : pastedSources(layout)) {
-        juce::Rectangle<int> nodeExtent {
-            static_cast<int>(node.getProperty(KitUI::CanvasIdentifiers::XPosition)),
-            static_cast<int>(node.getProperty(KitUI::CanvasIdentifiers::YPosition)),
-            1, 1
-        };
+        const juce::Point<int> position = JuceKit::CanvasTree::positionOf(node);
+
+        juce::Rectangle<int> nodeExtent(position.x, position.y, 1, 1);
 
         if (started) {
             nodeExtent = extent.getUnion(nodeExtent);
@@ -400,7 +390,7 @@ std::vector<int> Clipboard::withEncapsulatedMembers(std::span<const int> nodeIds
     return ids;
 }
 
-std::vector<int> Clipboard::createPastedEncapsulators(const PasteLayout& layout) const
+std::vector<int> Clipboard::createPastedEncapsulators(const PasteLayout& layout, JuceKit::Edit edit) const
 {
     std::vector<int> encapsulatorIds;
 
@@ -416,7 +406,7 @@ std::vector<int> Clipboard::createPastedEncapsulators(const PasteLayout& layout)
         std::vector<int> pastedMemberIds;
 
         for (int member = 0; member < memberIds.getNumChildren(); ++member) {
-            const int  originalMemberId = memberIds.getChild(member).getProperty(KitUI::CanvasIdentifiers::Id);
+            const int  originalMemberId = JuceKit::CanvasTree::idOf(memberIds.getChild(member));
             const auto pastedMember     = layout.idMap.find(originalMemberId);
 
             if (pastedMember != layout.idMap.end()) {
@@ -431,9 +421,9 @@ std::vector<int> Clipboard::createPastedEncapsulators(const PasteLayout& layout)
             continue;
         }
 
-        const juce::ValueTree encapsulator = NodeFactory(graphState, &undoManager).createEncapsulator(pastedMemberIds);
+        const juce::ValueTree encapsulator = NodeFactory(graphState, edit).createEncapsulator(pastedMemberIds);
 
-        encapsulatorIds.push_back(encapsulator.getProperty(KitUI::CanvasIdentifiers::Id));
+        encapsulatorIds.push_back(JuceKit::CanvasTree::idOf(encapsulator));
     }
 
     return encapsulatorIds;
@@ -447,7 +437,7 @@ std::vector<juce::ValueTree> Clipboard::encapsulatorsCovering(std::span<const in
     std::vector<juce::ValueTree> encapsulators;
 
     for (const int nodeId : nodeIds) {
-        const juce::ValueTree node = graphState.getNode(nodeId);
+        const juce::ValueTree node = graphState.nodeIndex.find(nodeId);
 
         const NodeProperties properties(node);
 
@@ -472,7 +462,7 @@ std::vector<juce::ValueTree> Clipboard::encapsulatorsCovering(std::span<const in
         }
 
         if (coversAllMembers) {
-            encapsulators.push_back(graphState.getNode(encapsulatorId));
+            encapsulators.push_back(graphState.nodeIndex.find(encapsulatorId));
         }
     }
 
@@ -499,7 +489,7 @@ std::vector<juce::ValueTree> Clipboard::pastedSources(const PasteLayout& layout)
     std::vector<juce::ValueTree> sources;
 
     for (const juce::ValueTree& node : clipboardNodes()) {
-        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId = JuceKit::CanvasTree::idOf(node);
 
         if (layout.discarded.count(nodeId) == 0) {
             sources.push_back(node);
@@ -518,7 +508,7 @@ std::map<int, std::set<int>> Clipboard::mapClipboardParents() const
     std::set<int> nonRootIds;
 
     for (const juce::ValueTree& node : nodes) {
-        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId = JuceKit::CanvasTree::idOf(node);
 
         if (! isRootNodeType(node)) {
             nonRootIds.insert(nodeId);
@@ -526,12 +516,12 @@ std::map<int, std::set<int>> Clipboard::mapClipboardParents() const
     }
 
     for (const juce::ValueTree& parent : nodes) {
-        const int parentId = parent.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int parentId = JuceKit::CanvasTree::idOf(parent);
 
-        const juce::ValueTree childrenIds = parent.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
+        const juce::ValueTree childrenIds = JuceKit::CanvasTree::arrowsOf(parent);
 
         for (const juce::ValueTree& childIdTree : childrenIds) {
-            const int childId = childIdTree.getProperty(KitUI::CanvasIdentifiers::Id);
+            const int childId = JuceKit::CanvasTree::idOf(childIdTree);
 
             if (nonRootIds.count(childId) > 0) {
                 parentsOf[childId].insert(parentId);
@@ -547,9 +537,9 @@ std::map<int,int> Clipboard::allocatePastedIds(const PasteLayout& layout) const
     std::map<int,int> idMap;
 
     for (const juce::ValueTree& node : pastedSources(layout)) {
-        const int originalId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int originalId = JuceKit::CanvasTree::idOf(node);
 
-        idMap[originalId] = graphState.allocateNodeId();
+        idMap[originalId] = graphState.nodeIndex.allocateId();
     }
 
     return idMap;
@@ -560,7 +550,7 @@ std::map<int,int> Clipboard::resolvePastedRootIds(const PasteLayout& layout) con
     std::map<int,int> rootIdOf;
 
     for (const juce::ValueTree& node : pastedSources(layout)) {
-        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId = JuceKit::CanvasTree::idOf(node);
 
         std::vector<int> ancestorIds { nodeId };
 
@@ -569,7 +559,7 @@ std::map<int,int> Clipboard::resolvePastedRootIds(const PasteLayout& layout) con
         for (std::size_t next = 0; next < ancestorIds.size() && rootIdOf.count(nodeId) == 0; ++next) {
             const int ancestorId = ancestorIds[next];
 
-            const juce::ValueTree ancestor = contents.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ancestorId);
+            const juce::ValueTree ancestor = JuceKit::CanvasTree::withId(contents, ancestorId);
 
             const auto parents = layout.parentsOf.find(ancestorId);
 
@@ -601,7 +591,7 @@ std::set<int> Clipboard::findDiscardedOrphans(const std::map<int, std::set<int>>
         foundMore = false;
 
         for (const juce::ValueTree& node : nodes) {
-            const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+            const int nodeId = JuceKit::CanvasTree::idOf(node);
 
             if (discarded.count(nodeId) > 0 || isRootNodeType(node)) {
                 continue;
@@ -625,7 +615,7 @@ std::set<int> Clipboard::findOrphansToPromote(const PasteLayout& layout) const
     std::set<int> promoted;
 
     for (const juce::ValueTree& node : clipboardNodes()) {
-        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId = JuceKit::CanvasTree::idOf(node);
 
         if (layout.discarded.count(nodeId) > 0 || isRootNodeType(node)) {
             continue;
@@ -703,7 +693,7 @@ std::set<int> Clipboard::findUnreachedNodes(const PasteLayout& layout) const
     }
 
     for (const juce::ValueTree& node : pastedSources(layout)) {
-        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId = JuceKit::CanvasTree::idOf(node);
 
         if (isRootNodeType(node) || layout.promotedToRoot.count(nodeId) > 0) {
             reached.insert(nodeId);
@@ -725,7 +715,7 @@ std::set<int> Clipboard::findUnreachedNodes(const PasteLayout& layout) const
     }
 
     for (const juce::ValueTree& node : pastedSources(layout)) {
-        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId = JuceKit::CanvasTree::idOf(node);
 
         if (reached.count(nodeId) == 0) {
             unreached.insert(nodeId);

@@ -1,16 +1,12 @@
 export module SequenceTree.Processor:StateJson;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    StateJson converts the XML representation of a SequenceTree document to and from the JSON
-    stored in patch files. Each object preserves the tree's type, properties and children.
-
-    StateJson::read returns nothing for text that is not JSON or does not have that shape, and
-    SequenceTreeAudioProcessor then tries the older binary format. A file nested deeply enough to
-    overflow the stack is refused by JUCE itself: juce::JSON and juce::XmlDocument stop at 256
-    levels.
+    StateJson converts the patch's tree of saved settings to and from the JSON used in a .sqtree
+    file. Storing children in an ordered array preserves the sequence of nodes even when many
+    children have the same type.
 */
 
 export class StateJson

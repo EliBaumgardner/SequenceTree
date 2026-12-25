@@ -30,9 +30,9 @@ bool EncapsulationGestures::respondToToolMouse(const juce::MouseEvent& event, Mo
 
         spanAnchorNodeId.reset();
 
-        undoManager.beginNewTransaction();
+        const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-        graphState.encapsulation.dissolve(nodeId, &undoManager);
+        graphState.encapsulation.dissolve(nodeId, edit);
 
         return true;
     }
@@ -88,12 +88,18 @@ void EncapsulationGestures::switchTool(juce::Component& canvas, ToolSwitch toolS
         return;
     }
 
-    canvas.setMouseCursor(spanCursor());
+    const juce::MouseCursor spanCursor = KitUI::drawnCursor(spanCursorSize, [](juce::Graphics& graphics, juce::Rectangle<int> area) {
+        const int borderWidth = 1;
+
+        graphics.drawRect(area.reduced(borderWidth), borderWidth);
+    });
+
+    canvas.setMouseCursor(spanCursor);
 }
 
 void EncapsulationGestures::adoptCreatedChild(int parentNodeId, const juce::ValueTree& child)
 {
-    const NodeProperties parent(graphState.getNode(parentNodeId));
+    const NodeProperties parent(graphState.nodeIndex.find(parentNodeId));
 
     const int owningEncapsulatorId = parent.encapsulatorId;
 
@@ -107,22 +113,7 @@ void EncapsulationGestures::adoptCreatedChild(int parentNodeId, const juce::Valu
         return;
     }
 
-    graphState.encapsulation.insertNodeAfter(child.getProperty(KitUI::CanvasIdentifiers::Id), parentNodeId, &undoManager);
-}
-
-juce::MouseCursor EncapsulationGestures::spanCursor() const
-{
-    const int borderWidth = 1;
-    const int hotspot     = spanCursorSize / 2;
-
-    juce::Image cursorImage(juce::Image::ARGB, spanCursorSize, spanCursorSize, true);
-
-    juce::Graphics cursorGraphics(cursorImage);
-
-    cursorGraphics.setColour(juce::Colours::black);
-    cursorGraphics.drawRect(cursorImage.getBounds().reduced(borderWidth), borderWidth);
-
-    return juce::MouseCursor(cursorImage, hotspot, hotspot);
+    graphState.encapsulation.insertNodeAfter(JuceKit::CanvasTree::idOf(child), parentNodeId, JuceKit::Edit::join(undoManager));
 }
 
 void EncapsulationGestures::extendSpan(Node& clickedNode)
@@ -134,7 +125,7 @@ void EncapsulationGestures::extendSpan(Node& clickedNode)
     juce::ValueTree anchorTree;
 
     if (spanAnchorNodeId.has_value()) {
-        anchorTree = graphState.getNode(*spanAnchorNodeId);
+        anchorTree = graphState.nodeIndex.find(*spanAnchorNodeId);
     }
 
     const NodeProperties anchor(anchorTree);
@@ -169,7 +160,7 @@ void EncapsulationGestures::extendSpan(Node& clickedNode)
 
     view.clearOutlines();
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    NodeFactory(graphState, &undoManager).createEncapsulator(spanNodeIds);
+    NodeFactory(graphState, edit).createEncapsulator(spanNodeIds);
 }

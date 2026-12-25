@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -62,27 +63,27 @@ static void addVariedGraph(GraphState& graph, const juce::Point<int>& origin)
     const int firstY  = origin.y + firstRow;
     const int secondY = origin.y + secondRow;
 
-    NodeFactory(graph, nullptr).createRootNode({ origin.x, origin.y, nodeRadius });
+    NodeFactory(graph, JuceKit::Edit::untracked).createRootNode({ origin.x, origin.y, nodeRadius });
 
     const juce::ValueTree root = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1);
 
-    const int rootId = root.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int rootId = root.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    const juce::ValueTree first = NodeFactory(graph, nullptr).createNode(rootId, ValueTreeIdentifiers::NodeData, { firstX, origin.y, nodeRadius });
+    const juce::ValueTree first = NodeFactory(graph, JuceKit::Edit::untracked).createNode(rootId, ValueTreeIdentifiers::NodeData, { firstX, origin.y, nodeRadius });
 
-    const int firstId = first.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int firstId = first.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    const juce::ValueTree second        = NodeFactory(graph, nullptr).createNode(firstId, ValueTreeIdentifiers::NodeData, { secondX, origin.y, nodeRadius });
-    const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, { origin.x, secondY, nodeRadius });
+    const juce::ValueTree second        = NodeFactory(graph, JuceKit::Edit::untracked).createNode(firstId, ValueTreeIdentifiers::NodeData, { secondX, origin.y, nodeRadius });
+    const juce::ValueTree modulatorRoot = NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, { origin.x, secondY, nodeRadius });
 
-    const int secondId        = second.getProperty(KitUI::CanvasIdentifiers::Id);
-    const int modulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int secondId        = second.getProperty(JuceKit::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const std::vector<int> members { firstId, secondId };
 
-    NodeFactory(graph, nullptr).createTraversalFlagNode(rootId, { firstX, firstY, nodeRadius });
-    NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, { firstX, secondY, nodeRadius });
-    NodeFactory(graph, nullptr).createEncapsulator(members);
+    NodeFactory(graph, JuceKit::Edit::untracked).createTraversalFlagNode(rootId, { firstX, firstY, nodeRadius });
+    NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, { firstX, secondY, nodeRadius });
+    NodeFactory(graph, JuceKit::Edit::untracked).createEncapsulator(members);
 }
 
 static int countDistinctColours(const juce::Image& image)
@@ -190,7 +191,7 @@ TEST_CASE("opening the editor leaves the patch without unsaved changes under eve
 
         REQUIRE(editor != nullptr);
 
-        CHECK_FALSE(processor->document.unsavedChanges.hasChanges.load());
+        CHECK_FALSE(processor->document.patchFiles.unsavedChanges.hasChanges.load());
     }
 }
 

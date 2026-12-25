@@ -7,18 +7,10 @@ import :NodeInfo;
 import :NodeRowSlab;
 
 /*
-    NodeStateTable stores the visit counts and previous choices that determine which nodes one
-    traversal may visit next. TraversalPool reserves the storage in a NodeRowSlab. Each traversal
-    has a separate row for each node whose state it changes.
-
-    If NodeStateTable cannot reserve another row, the table discards updates that need new rows.
-    Until the table is cleared, NodeStateTable::get gives limitReachedCount for a count that has
-    no row, a number above every limit, so that a loop waiting on the count still ends. All
-    traversals of a pool share its rows, so the rows can run out in a patch whose node count is far
-    below NodeRowSlab::playbackRowCapacity; PlaybackWarnings tells the user when they do.
-
-    A NodeStateWrite is one count written but not yet stored in the table, such as a count a
-    script's look-ahead changed (ScriptRun::Trial).
+    NodeStateTable remembers one voice's choices and counters at each node. An unrecorded count
+    normally starts at zero. If the voice runs out of storage, missing counts instead read as
+    having reached their limits. Otherwise a voice unable to record a completed repeat could loop
+    forever.
 */
 
 export struct NodeStateWrite

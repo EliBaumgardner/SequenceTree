@@ -1,11 +1,35 @@
-import "Libraries/JuceInterface.h";
-import "Libraries/System.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/System.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;
+
+struct RulesPanelSetup
+{
+    TraversalRuleState ruleState;
+
+    AudioSnapshotPublisher snapshots;
+
+    ActiveRulePublisher activeRule { ruleState, snapshots };
+
+    AudioUIBridge bridge;
+
+    std::atomic<bool> playing { false };
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { JuceKit::PatchIdentifiers::Patch };
+
+    JuceKit::TemporaryFolder temporary;
+
+    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
+
+    KitUI::TerminalSession terminalSession;
+};
 
 static const char* const printingRule = "local Walk = {}\n"
                                         "function Walk.main(self)\n"
@@ -33,25 +57,9 @@ TEST_CASE("a compile fills the rules drawer's Errors pane and counts its errors 
 {
     KitUI::CustomLookAndFeel lookAndFeel;
 
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
@@ -83,25 +91,9 @@ TEST_CASE("clicking the rules drawer's status line opens the Errors pane for a p
 {
     KitUI::CustomLookAndFeel lookAndFeel;
 
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
@@ -131,34 +123,18 @@ TEST_CASE("clicking the rules drawer's status line opens the Errors pane for a p
 
 TEST_CASE("what the playing script prints reaches the Console as one line, its text read from the bridge's ring", "[editor][rules][bottompanel][console]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     ruleState.ensureDefaultRule();
-    ruleState.setRuleSource(ruleState.activeRuleId, printingRule, nullptr);
+    ruleState.setRuleSource(ruleState.activeRuleId, printingRule, JuceKit::Edit::untracked);
 
     REQUIRE(activeRule.publishActiveTraversalRule().succeeded());
 
-    const std::uint64_t generation = snapshots.getPublished()->traversalScript->generation;
+    const std::uint64_t generation = snapshots.handOff.published->traversalScript->generation;
 
     REQUIRE_FALSE(panel.consolePane.log.entries.empty());
 
@@ -176,34 +152,18 @@ TEST_CASE("what the playing script prints reaches the Console as one line, its t
 
 TEST_CASE("a fault of the playing script is traced to its function and line, counted once, and cleared by the next publish", "[editor][rules][bottompanel][errorlog]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     ruleState.ensureDefaultRule();
-    ruleState.setRuleSource(ruleState.activeRuleId, printingRule, nullptr);
+    ruleState.setRuleSource(ruleState.activeRuleId, printingRule, JuceKit::Edit::untracked);
 
     REQUIRE(activeRule.publishActiveTraversalRule().succeeded());
 
-    const ScriptProgram& script = *snapshots.getPublished()->traversalScript;
+    const ScriptProgram& script = *snapshots.handOff.published->traversalScript;
 
     const int printLine = 3;
 
@@ -211,10 +171,14 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
 
     command.fault.kind             = ScriptFaultKind::StepBudgetExceeded;
     command.fault.scriptGeneration = script.generation;
-    command.fault.frames[0].line   = printLine;
-    command.fault.frameCount       = 1;
 
-    std::ranges::copy(std::string_view("main"), command.fault.frames[0].function.begin());
+    ScriptFaultFrame frame;
+
+    frame.line = printLine;
+
+    std::ranges::copy(std::string_view("main"), frame.function.begin());
+
+    command.fault.frames.push(frame);
 
     const std::size_t consoleLinesBefore = panel.consolePane.log.entries.size();
 
@@ -235,7 +199,7 @@ TEST_CASE("a fault of the playing script is traced to its function and line, cou
     CHECK(panel.consolePane.log.entries.size() == consoleLinesBefore + 1);
     CHECK(panel.consolePane.log.entries.back().actionId == 0);
 
-    ruleState.setRuleSource(ruleState.activeRuleId, juce::String(printingRule) + "\n", nullptr);
+    ruleState.setRuleSource(ruleState.activeRuleId, juce::String(printingRule) + "\n", JuceKit::Edit::untracked);
 
     REQUIRE(activeRule.publishActiveTraversalRule().succeeded());
 
@@ -247,25 +211,9 @@ TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the s
 {
     KitUI::CustomLookAndFeel lookAndFeel;
 
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     std::unique_ptr<RulesBottomPanel> panel = std::make_unique<RulesBottomPanel>(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
@@ -299,28 +247,13 @@ TEST_CASE("showing the Terminal tab starts the shell in the workspace, and the s
 
 TEST_CASE("opening the rules drawer does not report drops that happened before it opened", "[editor][rules][bottompanel]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
-    ActiveRulePublisher activeRule { ruleState, snapshots };
+    while (bridge.console.push({})) {}
+    while (bridge.faults .push({})) {}
 
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
-
-    bridge.console.overflowed.store(true);
-    bridge.faults.overflowed.store(true);
     bridge.consoleNotesDropped.store(true);
     bridge.consoleEventsDeferred.store(true);
 
@@ -335,31 +268,15 @@ TEST_CASE("opening the rules drawer does not report drops that happened before i
 
 TEST_CASE("the rules drawer reports a full fault queue", "[editor][rules][bottompanel]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     bool reported = false;
 
-    bridge.faults.overflowed.store(true);
+    while (bridge.faults.push({})) {}
 
     panel.drainBridge();
 
@@ -374,25 +291,9 @@ TEST_CASE("the rules drawer reports a full fault queue", "[editor][rules][bottom
 
 TEST_CASE("a fault from a script that has since been replaced is not shown", "[editor][rules][bottompanel]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
@@ -403,7 +304,8 @@ TEST_CASE("a fault from a script that has since been replaced is not shown", "[e
 
     staleFault.fault.kind             = ScriptFaultKind::StepBudgetExceeded;
     staleFault.fault.scriptGeneration = replacedGeneration;
-    staleFault.fault.frameCount       = 1;
+
+    staleFault.fault.frames.push({});
 
     panel.debugSession.liveGeneration = liveGeneration;
 
@@ -417,25 +319,9 @@ TEST_CASE("a fault from a script that has since been replaced is not shown", "[e
 
 TEST_CASE("the drawer writes the current problems and the Console's lines into an opened workspace", "[editor][rules][bottompanel][workspace]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
@@ -471,42 +357,26 @@ TEST_CASE("the drawer writes the current problems and the Console's lines into a
 
 TEST_CASE("the Console shows prints and faults in the order the audio thread sent them", "[editor][rules][bottompanel][console]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
     BridgeCommands::RuntimeFaultCommand fault;
 
     ruleState.ensureDefaultRule();
-    ruleState.setRuleSource(ruleState.activeRuleId, printingRule, nullptr);
+    ruleState.setRuleSource(ruleState.activeRuleId, printingRule, JuceKit::Edit::untracked);
 
     REQUIRE(activeRule.publishActiveTraversalRule().succeeded());
 
-    const ScriptProgram& script = *snapshots.getPublished()->traversalScript;
+    const ScriptProgram& script = *snapshots.handOff.published->traversalScript;
 
     fault.fault.kind             = ScriptFaultKind::StepBudgetExceeded;
     fault.fault.scriptGeneration = script.generation;
-    fault.fault.frames[0].line   = 3;
-    fault.fault.frameCount       = 1;
     fault.sequence               = 1;
+
+    fault.fault.frames.push({ .line = 3 });
 
     bridge.console.push(printedLine(bridge, "60", script.generation, 2));
     bridge.faults.push(fault);
@@ -523,25 +393,9 @@ TEST_CASE("the Console shows prints and faults in the order the audio thread sen
 
 TEST_CASE("the Console notes playback starting and stopping, and notes playback dropped or played late", "[editor][rules][bottompanel][console]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
@@ -574,25 +428,9 @@ TEST_CASE("the Console notes playback starting and stopping, and notes playback 
 
 TEST_CASE("a rule that stops compiling is noted in the Console once for each change in its error count", "[editor][rules][bottompanel][console]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
@@ -630,25 +468,9 @@ TEST_CASE("a print from a script that no walk is stepping is labelled script in 
 
 TEST_CASE("a line the full text ring refuses is reported as dropped, not as left out by the call", "[editor][rules][bottompanel][console]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 
@@ -682,25 +504,9 @@ TEST_CASE("a line the full text ring refuses is reported as dropped, not as left
 
 TEST_CASE("the console shows lines again after its queue and its text ring were both full", "[editor][rules][bottompanel][console]")
 {
-    TraversalRuleState ruleState;
+    RulesPanelSetup setup;
 
-    AudioSnapshotPublisher snapshots;
-
-    ActiveRulePublisher activeRule { ruleState, snapshots };
-
-    AudioUIBridge bridge;
-
-    std::atomic<bool> playing { false };
-
-    juce::UndoManager undoManager;
-
-    juce::ValueTree patch { ValueTreeIdentifiers::Patch };
-
-    TemporaryFolder temporary;
-
-    ProjectWorkspaceSync workspace { ruleState, undoManager, patch, temporary.folder };
-
-    KitUI::TerminalSession terminalSession;
+    auto& [ruleState, snapshots, activeRule, bridge, playing, undoManager, patch, temporary, workspace, terminalSession] = setup;
 
     RulesBottomPanel panel(ruleState, activeRule, bridge, playing, workspace, terminalSession);
 

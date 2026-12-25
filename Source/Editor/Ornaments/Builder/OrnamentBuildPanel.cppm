@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:OrnamentBuildPanel;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 
 import :FigureDocument;
@@ -10,15 +11,9 @@ import :OrnamentSymbolEditor;
 import :OrnamentToolBar;
 
 /*
-    OrnamentBuildPanel edits the ornament selected in OrnamentSelectionPanel. The figure
-    determines which notes play. The symbol identifies the ornament on the graph.
-    OrnamentBuildPanel::showActiveOrnament loads both views when the selection changes.
-
-    OrnamentToolBar chooses what a click in the figure does. OrnamentBuildPanel::wireToolSelection
-    links its buttons and OrnamentFigureController in both directions, so a button always shows the
-    tool in use, also when the controller changes the tool itself after a host was chosen.
-
-    OrnamentBuildPanel::publishOrnament saves the completed ornament to its library on disk.
+    OrnamentBuildPanel lets the user compose an ornament and draw the symbol that will appear
+    above each note it decorates. Selecting a different ornament in the library switches both
+    editors together so the next stroke belongs to the newly selected phrase.
 */
 
 class OrnamentBuildPanel : public juce::Component, private juce::ValueTree::Listener
@@ -62,7 +57,7 @@ private:
     void valueTreeChildRemoved   (juce::ValueTree& parent, juce::ValueTree& child, int index) override;
 
     void configureNameAndPort();
-    void wireToolBar         (juce::UndoManager& undoManager);
+    void wireToolBar         ();
     void wireToolSelection   ();
     void showSelectedTool    ();
 
@@ -72,4 +67,7 @@ private:
 
     OrnamentSymbolEditor   symbolEditor;
     KitUI::ValueEditor nameEditor;
+
+    JuceKit::TreeWatcher librariesWatcher { *this, ornamentLibraries.libraries };
+    JuceKit::TreeWatcher figureWatcher    { canvas.treeListener, document.nodes };
 };

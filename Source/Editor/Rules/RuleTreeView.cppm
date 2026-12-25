@@ -1,17 +1,15 @@
 export module SequenceTree.Editor:RuleTreeView;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import std;
 
 import :RuleReorderGestures;
 
 /*
-    RuleTreeView displays the folders and traversal rules stored in TraversalRuleState. The list
-    distinguishes the rule open for editing from the rule currently controlling playback. Opening
-    a rule and choosing it for playback are separate actions.
-
-    RuleReorderGestures handles moves in the full list. Filtering by name temporarily disables
-    dragging because the list hides some destinations.
+    RuleTreeView displays the patch's scripts in their folders and lets the user rearrange them.
+    Dragging is disabled while a search hides rows because two visible neighbours may be far apart
+    in the saved order.
 */
 
 class RuleTreeView : public KitUI::RowList

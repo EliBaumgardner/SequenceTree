@@ -16,14 +16,7 @@ OrnamentPane::OrnamentPane(OrnamentLibraries& ornamentLibraries)
         paintGlyph(graphics, bounds, state);
     };
 
-    ornamentLibraries.libraries.addListener(this);
-
     showActiveOrnamentName();
-}
-
-OrnamentPane::~OrnamentPane()
-{
-    ornamentLibraries.libraries.removeListener(this);
 }
 
 void OrnamentPane::paintGlyph(juce::Graphics& graphics, juce::Rectangle<float> bounds, const KitUI::ButtonState& state)
@@ -48,7 +41,7 @@ void OrnamentPane::paintGlyph(juce::Graphics& graphics, juce::Rectangle<float> b
 
     const juce::String symbol = active.symbol;
 
-    const std::vector<KitUI::SymbolStroke> strokes = OrnamentSymbol::read(symbol);
+    const std::vector<JuceKit::SymbolStroke> strokes = OrnamentSymbol::read(symbol);
 
     juce::Rectangle<float> extent;
 
@@ -70,7 +63,7 @@ void OrnamentPane::paintGlyph(juce::Graphics& graphics, juce::Rectangle<float> b
 
     graphics.restoreState();
 
-    for (const KitUI::SymbolStroke& stroke : strokes) {
+    for (const JuceKit::SymbolStroke& stroke : strokes) {
         const float halfWidth = stroke.width * 0.5f;
 
         extent = extent.getUnion(stroke.path.getBounds().expanded(halfWidth));

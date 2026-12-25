@@ -1,11 +1,7 @@
 module SequenceTree.EditorTestSupport;
 
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
-import SequenceTree.Core;
-import SequenceTree.Editor;
-import SequenceTree.Processor;
-import std;
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
 
 GestureCanvas::GestureCanvas()
 {
@@ -21,20 +17,20 @@ GestureCanvas::~GestureCanvas()
 
 int GestureCanvas::addRoot(int x)
 {
-    NodeFactory(graph, nullptr).createRootNode({ x, nodeRowY, nodeRadius });
+    NodeFactory(graph, JuceKit::Edit::untracked).createRootNode({ x, nodeRowY, nodeRadius });
 
     const int lastIndex = graph.nodeMap.getNumChildren() - 1;
 
-    return graph.nodeMap.getChild(lastIndex).getProperty(KitUI::CanvasIdentifiers::Id);
+    return graph.nodeMap.getChild(lastIndex).getProperty(JuceKit::CanvasIdentifiers::Id);
 }
 
 int GestureCanvas::addChild(int parentId, int x)
 {
-    const juce::ValueTree child = NodeFactory(graph, nullptr).createNode(parentId, ValueTreeIdentifiers::NodeData, { x, nodeRowY, nodeRadius });
+    const juce::ValueTree child = NodeFactory(graph, JuceKit::Edit::untracked).createNode(parentId, ValueTreeIdentifiers::NodeData, { x, nodeRowY, nodeRadius });
 
     REQUIRE(child.isValid());
 
-    return child.getProperty(KitUI::CanvasIdentifiers::Id);
+    return child.getProperty(JuceKit::CanvasIdentifiers::Id);
 }
 
 int GestureCanvas::dragOutChild(int parentId)
@@ -54,7 +50,7 @@ int GestureCanvas::dragOutChild(int parentId)
 
     const int lastIndex = graph.nodeMap.getNumChildren() - 1;
 
-    return graph.nodeMap.getChild(lastIndex).getProperty(KitUI::CanvasIdentifiers::Id);
+    return graph.nodeMap.getChild(lastIndex).getProperty(JuceKit::CanvasIdentifiers::Id);
 }
 
 Node& GestureCanvas::nodeComponent(int nodeId)

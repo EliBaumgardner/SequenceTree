@@ -49,7 +49,7 @@ void CanvasFrame::paint(juce::Graphics& graphics)
         graphics.reduceClipRegion(surround);
 
         if (! graphics.isClipEmpty()) {
-            lookAndFeel.drawFrostedGlass(graphics, *this, nodeCanvas, graphics.getClipBounds());
+            lookAndFeel.frostedGlass.draw(graphics, *this, nodeCanvas, graphics.getClipBounds());
         }
     }
 

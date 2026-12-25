@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -18,7 +19,7 @@ static std::vector<PlayedNote> playLowerGraceChain(bool ornamentsFirstNode)
     const int rootId  = createRoot(graph, 0, 0);
     const int firstId = createChild(graph, rootId, 100, 0);
 
-    juce::ValueTree first = graph.getNode(firstId);
+    juce::ValueTree first = graph.nodeIndex.find(firstId);
 
     createChild(graph, firstId, 220, 0);
 
@@ -149,7 +150,7 @@ TEST_CASE("an edit to an ornament's figure reaches playback without publishing i
 
     juce::ValueTree grace = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0);
 
-    graph.getNode(childId).setProperty(ValueTreeIdentifiers::OrnamentUid, ornament.getProperty(ValueTreeIdentifiers::OrnamentUid), nullptr);
+    graph.nodeIndex.find(childId).setProperty(ValueTreeIdentifiers::OrnamentUid, ornament.getProperty(ValueTreeIdentifiers::OrnamentUid), nullptr);
 
     const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
@@ -162,7 +163,7 @@ TEST_CASE("an edit to an ornament's figure reaches playback without publishing i
 
     processor.rtGraphBuilder.handleUpdateNowIfNeeded();
 
-    const GraphSnapshot::NodeMap& edited = *processor.snapshots.getPublished()->globalNodes;
+    const GraphSnapshot::NodeMap& edited = *processor.snapshots.handOff.published->globalNodes;
 
     REQUIRE(edited.find(NodeInfo::Id { childId }) != nullptr);
     REQUIRE(edited.find(NodeInfo::Id { childId })->ornament.size() == 2);
@@ -172,7 +173,7 @@ TEST_CASE("an edit to an ornament's figure reaches playback without publishing i
 
 TEST_CASE("a patch saved before it kept its ornaments loads with the ornaments its nodes use, taken from the libraries on disk", "[graph][ornament][patch]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     SequenceTreeAudioProcessor original;
     SequenceTreeAudioProcessor restored;
@@ -197,7 +198,7 @@ TEST_CASE("a patch saved before it kept its ornaments loads with the ornaments i
 
     restored.document.publishedLibraries.rescan();
 
-    graph.getNode(childId).setProperty(ValueTreeIdentifiers::OrnamentUid, usedUid, nullptr);
+    graph.nodeIndex.find(childId).setProperty(ValueTreeIdentifiers::OrnamentUid, usedUid, nullptr);
 
     juce::ValueTree oldState = original.document.createState(parameters);
 
@@ -224,7 +225,7 @@ TEST_CASE("a patch saved before it kept its ornaments loads with the ornaments i
 
 TEST_CASE("a new patch starts with no ornament libraries, and the patch's ornaments are saved with it but never published on their own", "[graph][ornament][patch]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     SequenceTreeAudioProcessor original;
     SequenceTreeAudioProcessor restored;
@@ -233,7 +234,7 @@ TEST_CASE("a new patch starts with no ornament libraries, and the patch's orname
 
     juce::TemporaryFile patchFile { StateJson::patchExtension };
 
-    original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    original.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
     original.document.publishedLibraries.load(temporary.folder);
 
@@ -245,16 +246,16 @@ TEST_CASE("a new patch starts with no ornament libraries, and the patch's orname
 
     REQUIRE(original.document.publishedLibraries.publish(ornament));
 
-    original.document.unsavedChanges.setHasChanges(false);
+    original.document.patchFiles.unsavedChanges.setHasChanges(false);
 
     original.document.ornamentLibraries.activeOrnamentUid = juce::String();
     original.document.ornamentLibraries.activeOrnamentUid = uid;
 
-    CHECK_FALSE(original.document.unsavedChanges.hasChanges.load());
+    CHECK_FALSE(original.document.patchFiles.unsavedChanges.hasChanges.load());
 
     ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).setProperty(ValueTreeIdentifiers::OrnamentOffset, -2, nullptr);
 
-    CHECK(original.document.unsavedChanges.hasChanges.load());
+    CHECK(original.document.patchFiles.unsavedChanges.hasChanges.load());
 
     original.getStateInformation(savedState);
 

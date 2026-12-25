@@ -16,17 +16,15 @@ void Modulator::paint(juce::Graphics& graphics)
 
 void Modulator::bindValueEditorForMode()
 {
+    const KitUI::NumberRange offsetRange { .minimum = NodeInfo::minimumModulatorOffset, .maximum = NodeInfo::maximumModulatorOffset, .showsPositiveSign = true };
+
     Node::bindValueEditorForMode();
 
     if (mode != Node::DisplayMode::Pitch || ! nodeValueTree.isValid()) {
         return;
     }
 
-    auto offsetFormat = std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumModulatorOffset, NodeInfo::maximumModulatorOffset);
-
-    offsetFormat->showsPositiveSign = true;
-
-    nodeValueEditor.setFormat(std::move(offsetFormat));
+    nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(offsetRange));
     nodeValueEditor.bindEditor(nodeValueTree, ValueTreeIdentifiers::ModAmount);
     nodeValueEditor.setTooltip("Pitch Offset");
     nodeValueEditor.editable = true;

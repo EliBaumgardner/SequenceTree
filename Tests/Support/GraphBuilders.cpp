@@ -1,27 +1,25 @@
 module SequenceTree.ProcessorTestSupport;
 
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
-import SequenceTree.Core;
-import SequenceTree.Processor;
-import std;
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 
 int createRoot(GraphState& graph, int x, int y)
 {
-    NodeFactory(graph, nullptr).createRootNode(NodeInfo::Position { x, y, nodeRadius });
+    NodeFactory(graph, JuceKit::Edit::untracked).createRootNode(NodeInfo::Position { x, y, nodeRadius });
 
     const juce::ValueTree root = graph.nodeMap.getChild(graph.nodeMap.getNumChildren() - 1);
 
     REQUIRE(root.getType() == ValueTreeIdentifiers::RootNodeData);
 
-    return root.getProperty(KitUI::CanvasIdentifiers::Id);
+    return root.getProperty(JuceKit::CanvasIdentifiers::Id);
 }
 
 int createChild(GraphState& graph, int parentId, int x, int y)
 {
-    const juce::ValueTree child = NodeFactory(graph, nullptr).createNode(parentId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { x, y, nodeRadius });
+    const juce::ValueTree child = NodeFactory(graph, JuceKit::Edit::untracked).createNode(parentId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { x, y, nodeRadius });
 
-    return child.getProperty(KitUI::CanvasIdentifiers::Id);
+    return child.getProperty(JuceKit::CanvasIdentifiers::Id);
 }
 
 void setNodePitch(GraphState& graph, int nodeId, int pitch)

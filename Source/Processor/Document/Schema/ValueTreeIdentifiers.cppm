@@ -1,12 +1,11 @@
 export module SequenceTree.Processor:ValueTreeIdentifiers;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
 /*
-    ValueTreeIdentifiers defines the names used to store tree types and properties in patches and
-    ornament files. The property types in TypedProperties.cppm use these names to find saved values.
-    Changing a stored name requires a way to read the old name or older patches will lose that
-    value on load.
+    ValueTreeIdentifiers defines the names of entries and properties in the patch format. Keeping
+    their stored spellings independent of C++ names lets the implementation change without losing
+    saved values. A spelling change on disk needs a way to read older patches.
 */
 
 export class ValueTreeIdentifiers {
@@ -16,13 +15,14 @@ public:
     static const juce::Identifier PluginState;
     static const juce::Identifier SchemaVersion;
     static const juce::Identifier Parameter;
-    static const juce::Identifier NodeMap;
-    static const juce::Identifier Patch;
-    static const juce::Identifier PatchName;
-    static const juce::Identifier PatchFile;
+
     static const juce::Identifier CanvasSettings;
     static const juce::Identifier GraphGridMultiplier;
     static const juce::Identifier OrnamentGridMultiplier;
+
+    static const juce::Identifier NodeMap;
+    static const juce::Identifier NodeId;
+    static const juce::Identifier RootNodeId;
 
     static const juce::Identifier RootNodeData;
     static const juce::Identifier NodeData;
@@ -39,29 +39,6 @@ public:
 
     static const juce::Identifier SelectionClipboard;
 
-    static const juce::Identifier MidiNotesData;
-    static const juce::Identifier MidiNoteData;
-
-    static const juce::Identifier ArrowType;
-    static const juce::Identifier ArrowDuration;
-    static const juce::Identifier ArrowDurationRatio;
-    static const juce::Identifier ArrowSync;
-
-    static const juce::Identifier ArrowXBinding;
-    static const juce::Identifier ArrowYBinding;
-    static const juce::Identifier ArrowXMillisecondsPerSpace;
-    static const juce::Identifier ArrowYMillisecondsPerSpace;
-    static const juce::Identifier ArrowXSemitonesPerSpace;
-    static const juce::Identifier ArrowYSemitonesPerSpace;
-    static const juce::Identifier LegacyArrowXMultiplier;
-    static const juce::Identifier LegacyArrowYMultiplier;
-    static const juce::Identifier ArrowPitchOffset;
-    static const juce::Identifier ArrowXTarget;
-    static const juce::Identifier ArrowYTarget;
-
-    static const juce::Identifier RootNodeId;
-    static const juce::Identifier NodeId;
-
     static const juce::Identifier CountLimit;
     static const juce::Identifier TriggerLimit;
     static const juce::Identifier LoopLimit;
@@ -70,39 +47,40 @@ public:
 
     static const juce::Identifier RepeatValue;
     static const juce::Identifier Probability;
-
+    static const juce::Identifier ModAmount;
     static const juce::Identifier Radius;
     static const juce::Identifier NodeColour;
 
+    static const juce::Identifier MidiNotesData;
+    static const juce::Identifier MidiNoteData;
     static const juce::Identifier MidiPitch;
     static const juce::Identifier MidiVelocity;
     static const juce::Identifier MidiDuration;
     static const juce::Identifier MidiChannel;
 
-    static const juce::Identifier ModAmount;
+    static const juce::Identifier ArrowType;
+    static const juce::Identifier ArrowSync;
+    static const juce::Identifier ArrowDuration;
+    static const juce::Identifier ArrowDurationRatio;
+    static const juce::Identifier ArrowPitchOffset;
 
-    static const juce::Identifier TraversalData;
+    static const juce::Identifier ArrowXBinding;
+    static const juce::Identifier ArrowYBinding;
+    static const juce::Identifier ArrowXTarget;
+    static const juce::Identifier ArrowYTarget;
+
+    static const juce::Identifier ArrowXMillisecondsPerSpace;
+    static const juce::Identifier ArrowYMillisecondsPerSpace;
+    static const juce::Identifier ArrowXSemitonesPerSpace;
+    static const juce::Identifier ArrowYSemitonesPerSpace;
+
     static const juce::Identifier TraversalMap;
-
+    static const juce::Identifier TraversalData;
     static const juce::Identifier TraversalId;
     static const juce::Identifier TraversalInstance;
+    static const juce::Identifier TraversalFlagValue;
     static const juce::Identifier TraversalChildrenIds;
     static const juce::Identifier DisabledTraversalIds;
-    static const juce::Identifier TraversalFlagValue;
-
-    static const juce::Identifier TraversalRules;
-    static const juce::Identifier TraversalRuleData;
-    static const juce::Identifier TraversalRuleFolders;
-    static const juce::Identifier TraversalRuleFolder;
-
-    static const juce::Identifier RuleName;
-    static const juce::Identifier RuleSource;
-    static const juce::Identifier RuleFolderId;
-    static const juce::Identifier ActiveRuleId;
-
-    static const juce::Identifier FolderId;
-    static const juce::Identifier FolderName;
-    static const juce::Identifier FolderParentId;
 
     static const juce::Identifier TempoMultiplier;
     static const juce::Identifier TraversalColour;
@@ -110,27 +88,43 @@ public:
     static const juce::Identifier TraversalTranspose;
     static const juce::Identifier TraversalVelocity;
 
+    static const juce::Identifier TraversalRules;
+    static const juce::Identifier TraversalRuleData;
+    static const juce::Identifier TraversalRuleFolders;
+    static const juce::Identifier TraversalRuleFolder;
+
+    static const juce::Identifier ActiveRuleId;
+    static const juce::Identifier RuleName;
+    static const juce::Identifier RuleSource;
+    static const juce::Identifier RuleFolderId;
+
+    static const juce::Identifier FolderId;
+    static const juce::Identifier FolderName;
+    static const juce::Identifier FolderParentId;
+
     static const juce::Identifier OrnamentLibraries;
     static const juce::Identifier OrnamentLibrary;
     static const juce::Identifier LibraryUid;
     static const juce::Identifier LibraryName;
 
     static const juce::Identifier OrnamentData;
-    static const juce::Identifier OrnamentFigure;
-    static const juce::Identifier PublishedFigure;
-    static const juce::Identifier PublishedOrnament;
-    static const juce::Identifier OrnamentNoteData;
-
     static const juce::Identifier OrnamentUid;
     static const juce::Identifier OrnamentName;
     static const juce::Identifier OrnamentSymbol;
-    static const juce::Identifier OrnamentHostId;
+    static const juce::Identifier OrnamentIndex;
+    static const juce::Identifier ActiveOrnamentUid;
     static const juce::Identifier NextFigureNodeId;
 
+    static const juce::Identifier OrnamentFigure;
+    static const juce::Identifier OrnamentHostId;
+    static const juce::Identifier OrnamentNoteData;
     static const juce::Identifier OrnamentOffset;
     static const juce::Identifier OrnamentVelocity;
 
-    static const juce::Identifier ActiveOrnamentUid;
-    static const juce::Identifier OrnamentIndex;
+    static const juce::Identifier PublishedFigure;
+    static const juce::Identifier PublishedOrnament;
+
     static const juce::Identifier LegacyLibrariesImported;
+    static const juce::Identifier LegacyArrowXMultiplier;
+    static const juce::Identifier LegacyArrowYMultiplier;
 };

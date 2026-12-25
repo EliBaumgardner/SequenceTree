@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:PlaybackEngine;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -10,30 +10,10 @@ import :EventManager;
 import :TraversalSession;
 
 /*
-    PlaybackEngine converts the current graph, traversal rule and playback position into MIDI for
-    the host. SequenceTreeAudioProcessor calls PlaybackEngine::processBlock once for each interval
-    of audio the host requests.
-
-    TraversalSession tracks the running walks. Separate EventManager instances handle playback and
-    note previews. Selecting the preview tool suspends the normal walks so the user hears the
-    chosen passage in isolation.
-
-    When playback follows the host and the host jumps to a new position, the engine can advance
-    the walks silently to reconstruct the notes due there.
-
-    Opening another patch or restoring a state raises Snapshot::restoreCount. The first block that
-    sees a different count ends every walk, preview, replay and note of the old patch, so playback
-    starts from the new patch's first root and nothing of the old one runs inside the new graph.
-
-    A restart comes either from a new patch or from the reset button, and PlaybackEngine::Restart
-    says which. The reset button restarts the walks that are playing, unless the same block replays
-    the way to a host position, which starts them from the root already.
-
-    PlaybackEngine::processBypassed runs in place of processBlock while the host bypasses the
-    plugin. It ends the sounding notes and leaves the walks where they are.
-
-    SequenceTreeAudioProcessor owns the PlaybackEngine. Its processing runs on the audio thread,
-    and the editor reaches it only through the atomic values and queues it declares public.
+    PlaybackEngine uses the host's transport or the standalone controls to decide which part of
+    the sequence to play in each audio block. Bypassing the plugin silences notes while preserving
+    each voice's position. Loading another patch discards those positions because the new graph
+    can reuse node identifiers for different music.
 */
 
 export class PlaybackEngine

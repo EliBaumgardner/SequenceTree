@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:BottomBar;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -14,12 +15,9 @@ import :PaintSettingsPane;
 import :PaintToolSettings;
 
 /*
-    BottomBar lets the user select a graph editing tool and set how new arrows affect pitch and
-    duration. The bar reflects the active tool on NodeCanvas, including changes made outside the
-    bar.
-
-    BottomBar::applyActiveTool keeps the paint settings visible while the user paints. BindPane
-    shows and changes the horizontal and vertical arrow settings, whichever tool is active.
+    BottomBar groups the tools for modifying the graph with the settings for drawing new
+    connections. Its buttons and brush controls follow the tool selected on the canvas, including
+    changes made by keyboard shortcut.
 */
 
 export class GraphDocument;

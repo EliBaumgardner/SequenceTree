@@ -4,7 +4,7 @@
 
 **Draw a graph. Hear a sequence.**
 
-A graph based music sequencer. You create trees of nodes containing midi note information, and traversals walk them: counting their visits, branching, looping, spawning one another, and playing the notes. 
+Draw notes and connect them with arrows. Give a melody two endings and let each voice take the second ending every fourth time it reaches the fork.
 
 ![C++23](https://img.shields.io/badge/C%2B%2B23-1f2328?style=for-the-badge&logo=cplusplus&logoColor=white)
 ![JUCE 8](https://img.shields.io/badge/JUCE_8-1f2328?style=for-the-badge&logo=juce&logoColor=white)
@@ -24,7 +24,7 @@ A graph based music sequencer. You create trees of nodes containing midi note in
 
 ## What it is
 
-My personal definition of a music sequencer is: a device which generates and modifies a musical pattern (sequence) over time. SequenceTree is a device that lets a user create and generate musical patterns on an editable graph 
+SequenceTree is a MIDI sequencer. Drag a note to change its pitch or timing. Give two voices different paths through the same notes, or let one voice start another tree while it keeps playing. A connected instrument makes the sound.
 
 ## Building
 
@@ -91,8 +91,9 @@ SequenceTree's own source is available under the [MIT license](LICENSE). [JUCE](
 1. [User guide][guide] covers MIDI routing, controls and how a sequence plays.
 2. [Scripting guide][scripts] explains the Luau functions and includes complete examples.
 3. [Development guide][development] covers build configurations, testing and source layout.
-4. [Architecture](Documentation/Architecture.md) traces a graph edit from the editor to MIDI output.
-5. [Writing C++ header overviews](Documentation/HeaderOverviews.md) gives examples and a review checklist.
+4. [Architecture](Documentation/Architecture.md) traces a note dragged on the canvas through to MIDI output.
+5. [Modules](Documentation/Modules.md) says what each part of the source code is for and what it uses.
+6. [Writing C++ header overviews](Documentation/HeaderOverviews.md) gives examples and a review checklist.
 
 [guide]: Documentation/UserGuide.md
 [scripts]: Documentation/ScriptingLanguage.md

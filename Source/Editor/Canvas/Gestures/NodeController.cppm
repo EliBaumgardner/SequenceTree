@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:NodeController;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -13,14 +14,10 @@ import :OrnamentApplier;
 import :SelectionGestures;
 
 /*
-    NodeController decides which graph editing action receives a mouse event on NodeCanvas.
-
-    NodeController::mouseDown offers a press to one candidate after another, and the first that
-    accepts it keeps the drag and the release too. An Option-click comes first: on a node it starts
-    a note preview through NotePreviewGestures. A Control-press on a duration arrow comes second,
-    the active tool third, an ornament mark fourth. Then come the menus, the selection box and
-    expanding a group. A press nobody took is an ordinary canvas gesture and goes to
-    KitUI::CanvasController. A new gesture is placed in this order by which presses it must win.
+    NodeController routes mouse input on the main graph. It uses the active tool, modifier keys
+    and the part of the graph under the pointer to decide which action starts. A drag stays with
+    that action, so crossing a pitch field while dragging a duration arrow keeps adjusting note
+    length.
 */
 
 export class GraphDocument;

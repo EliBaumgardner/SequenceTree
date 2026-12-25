@@ -20,11 +20,6 @@ RootNode::RootNode(juce::UndoManager& undoManager, GraphState& graphState)
     addAndMakeVisible(rootRectangle);
 }
 
-RootNode::~RootNode()
-{
-    equippedTraversals.removeListener(this);
-}
-
 void RootNode::paint(juce::Graphics& graphics)
 {
     const float rectangleWidth = static_cast<float>(loopLimitRectangleWidth);
@@ -51,15 +46,11 @@ void RootNode::bindToTree()
 {
     Node::bindToTree();
 
-    equippedTraversals.removeListener(this);
+    equippedTraversals = nodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
 
     if (! nodeValueTree.isValid()) {
         return;
     }
-
-    equippedTraversals = nodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
-
-    equippedTraversals.addListener(this);
 
     handleAsyncUpdate();
 }
@@ -151,9 +142,9 @@ void RootNode::equipTraversals()
         return;
     }
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    graphState.traversals.equipRoot(nodeValueTree, keys, &undoManager);
+    graphState.traversals.equipRoot(nodeValueTree, keys, edit);
 }
 
 void RootNode::handleAsyncUpdate()

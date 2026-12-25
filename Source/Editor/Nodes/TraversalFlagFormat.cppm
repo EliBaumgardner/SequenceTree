@@ -1,14 +1,14 @@
 export module SequenceTree.Editor:TraversalFlagFormat;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
 /*
-    TraversalFlagFormat converts between traversal identifiers and the text used by RootNode,
-    TraversalFlagNode and ArrowTraversalGate. In a flag such as "+3b", the number names traversal
-    3 and the letter selects its second instance. A plus sign starts that instance and a minus
-    sign removes it.
+    TraversalFlagFormat reads and writes the voice names used by roots and flags. A root lists the
+    voices it starts. A flag adds a sign to specify the action, so +3b starts voice 3b and -3b
+    stops it. Omitting the sign clears the instruction.
 */
 
 export class TraversalFlagFormat : public KitUI::NumberFormat

@@ -1,5 +1,5 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -43,11 +43,7 @@ static ChainTiming playChainWithDurationRatio(double durationRatio)
 
     rebuildAndPublish(processor);
 
-    host.playHead.position.setIsPlaying(true);
-    host.playHead.position.setBpm(hostBpm);
-
-    processor.setPlayHead(&host.playHead);
-    processor.prepareToPlay(sampleRate, blockSize);
+    host.start(hostBpm);
 
     host.midi.ensureSize(NoteBudget::hostReserveBytes);
 
@@ -76,7 +72,6 @@ static ChainTiming playChainWithDurationRatio(double durationRatio)
         }
     }
 
-    processor.setPlayHead(nullptr);
 
     return timing;
 }

@@ -1,12 +1,9 @@
 export module SequenceTree.Core:WeightedPick;
 
 /*
-    WeightedPick selects a child for TraversalRule or a modulator for ModulatorWalk. Only
-    candidates with the highest eligible count limit enter the draw. Each candidate's probability
-    determines its share of the draw.
-
-    If those probabilities add up to less than 100 percent, the remaining probability is the
-    chance of selecting nothing.
+    WeightedPick resolves a branch choice among candidates tied for the highest qualifying count
+    limit. If their probabilities total less than 100 percent, the remainder is the chance of
+    choosing none. Above 100 percent the probabilities act as relative weights.
 */
 
 export struct WeightedPick

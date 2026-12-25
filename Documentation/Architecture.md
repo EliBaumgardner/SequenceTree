@@ -1,16 +1,18 @@
 # SequenceTree architecture
 
-When you drag a note, the editor moves a shape on the canvas and playback changes the music. Both results come from the same edit to the graph. The editor reads the editable graph directly. Playback reads a **snapshot**, a version of the graph and its traversal rule that stays available for one complete audio block.
+SequenceTree turns a graph of notes into a MIDI sequence. The editor records the notes and their connections in a patch. The processor prepares a read-only graph for playback. Each voice follows its own path through that graph, choosing branches and scheduling notes as it goes.
 
-This guide follows that edit from the canvas to a receiving instrument. For gestures, see [Drawing a graph](UserGuide.md#drawing-a-graph) in the user guide. For build commands and file placement, see the [development guide](Development.md).
+**Why does dragging a note change the rhythm while zooming leaves it alone?** Place a second note one column to the right of a tree's starting note and connect them with an arrow. At the default settings the second note starts 250 ms later. Drag it twice as far away and the delay doubles to 500 ms. Zooming can double the distance on screen, but only dragging changes the positions saved in the patch.
 
-## 1. The two roots
+This guide follows that change from the canvas to the receiving instrument. The [user guide](UserGuide.md#timing-and-pitch) covers drawing controls and the [development guide](Development.md) covers build commands and file placement.
 
-The processor owns what a plugin instance needs to keep playing with its window closed. The editor owns what the user sees and interacts with while the window is open.
+## 1. What survives when the editor closes
 
-In `Source/Processor/PluginProcessor.cpp`, `createPluginFilter` creates a `SequenceTreeAudioProcessor`. When the host needs a window, it calls `SequenceTreeAudioProcessor::createEditor`. The implementation lives in `Source/Editor/PluginEditor.cpp`, where it can construct a `SequenceTreeAudioProcessorEditor` without introducing an editor include in the processor directory.
+The music application running the plugin, called the host, can close the editor in the middle of a song. The processor keeps the patch, undo history and running voices alive. The editor owns the views and mouse gestures that only make sense while the window is open.
 
-The processor also owns `projectTerminal`. Each editor can open the rules window on the same terminal session. Closing the editor releases the views while the processor retains the document, undo history, terminal session and playback state.
+The [plugin](../Source/Plugin/SequenceTreePlugin.cpp) gives the host a processor and opens an editor on request. The processor can run on its own, which lets the processor tests link without any editor code.
+
+The rules terminal illustrates why ownership matters. The plugin owns the shell session and lends it to each editor. Closing a window releases its terminal view while a command keeps running. If the patch has moved since the shell started, the next view warns that the shell still points at the old folder.
 
 ![The processor retains the document, playback and output channels. The editor owns the workspace and auxiliary windows.](media/architecture-ownership.svg)
 
@@ -18,74 +20,79 @@ The processor also owns `projectTerminal`. Each editor can open the rules window
 
 ### 2.1 Document
 
-The **message thread** handles user input and edits. `PluginDocument` holds the patch and the undo history. Its `GraphState` stores nodes and their connections in `nodeMap`, a JUCE `ValueTree`. A `ValueTree` represents data as named properties and child trees. When a property changes, registered listeners can react to it.
+The **message thread** handles mouse input and updates the saved patch. The canvas and playback graph builder both listen for changes to the [document](../Source/Processor/Document/PluginDocument.cppm). Undoing a drag therefore updates both the drawing and the music.
 
-For example, moving a child changes its position. `ArrowBindingOps::syncPitchBindings` updates pitches that depend on the movement. `TraversalState` supplies the settings of the voices assigned to roots. `EncapsulationOps` tracks which nodes belong to a group. The document owns the clipboard, so copied nodes remain available after the editor closes.
+Add a third note after the second and type a delay on each arrow. When the user drags the middle note, [GraphDocument](../Source/Editor/Canvas/GraphDocument.cpp) follows its outgoing connection to include the last note in the drag. [GraphState](../Source/Processor/Document/Graph/GraphState.cpp) moves those two notes together.
 
-Two other parts of the patch affect what a node plays.
+[ArrowBindingOps](../Source/Processor/Document/Graph/ArrowBindingOps.cpp) decides which typed delays to keep. The starting note stayed put, so playback measures the first delay from the new distance to the middle note. The middle and last notes kept their separation, so the second arrow keeps its typed delay. A [canvas test](../Tests/Integration/Editor/Canvas/CanvasTests.cpp) checks both outcomes in one drag.
 
-- `TraversalRuleState` stores rule source, folders and the active rule ID. `ProjectWorkspaceSync` writes the rules to a workspace and imports external edits as undoable changes.
-- `OrnamentLibraries` stores the patch's figures. The playback graph can use a completed figure as soon as the user edits it. `PublishedLibraries` reads the separate copies on disk and writes a chosen figure when the user publishes it.
+Each arrow belongs to its source node. An [index of incoming connections](../Source/Processor/Document/Graph/NodeIndex.cppm) lets the document find the arrow that starts at the stationary root without searching every node in the patch.
 
-The processor keeps host parameters such as transpose and tempo in `valueTreeState`. `PluginDocument::createState` combines the patch data and parameter state for saving. `StateJson` converts the tree's XML representation to the JSON stored in a `.sqtree` file.
+Pitch follows a different rule. If the user types MIDI pitch 70 into the middle node and moves it down by one semitone, the result is 69. Applying only the change in pitch preserves the value the user typed as the starting point.
 
-A host can request a save on a different thread. `StateCopy` builds a complete copy on the message thread after edits pause. If the copy is stale, the requesting thread can wait briefly for a refresh. If that wait expires, the host receives the last complete copy.
+The patch also stores the scripts that can direct the voices and the ornaments that can turn a note into a short phrase. Importing a script from an external editor creates its own undo step. Changing a grace note affects only this patch until the user publishes the phrase and another patch imports it.
+
+A host can request a save from another thread during the drag. The message thread prepares a complete copy after changes settle. The requester can wait briefly for a refresh, then use the last complete copy if the message thread is busy. The processor refreshes host parameters separately so a recent tempo change can still reach the saved patch. A `.sqtree` file stores the combined state as JSON.
 
 ### 2.2 Audio model
 
-The **audio thread** has a deadline for each call to `SequenceTreeAudioProcessor::processBlock`. The short interval covered by one call is an **audio block**. Converting the editable document on the message thread lets playback work with prepared data for that interval.
+The **audio thread** must finish each block of sound on time. It needs a consistent version of the music even if the user is halfway through a drag. The message thread prepares a [read-only graph](../Source/Core/Model/GraphSnapshot.cppm) describing where voices start, the paths through each tree and the notes and timing along each path. The graph and the compiled rule that directs playback form one snapshot.
 
-1. `RTGraphBuilder::handleAsyncUpdate` collects the trees affected by edits. A change confined to timing can refresh durations without rebuilding every node.
-2. `RTGraphConverter` reads the document and builds playback nodes and connections. `ArrowInfo::Settings::durationFromDelta` converts the distance along each time-bound axis to milliseconds. A fixed interval overrides that calculation.
-3. `AudioSnapshotPublisher::publishGraphs` merges replacements with unchanged nodes in a `GraphSnapshot::NodeMap`. It chooses the starting root and publishes a snapshot that retains the current `ScriptProgram`. Moving a node therefore preserves the script's variables.
+In the opening example the arrow belongs to the first note, even though the user moved the second. [RTGraphBuilder](../Source/Processor/AudioModel/RTGraphBuilder.cppm) includes the stationary first note when it collects the nodes whose timing changed. [RTGraphConverter](../Source/Processor/AudioModel/RTGraphConverter.cppm) uses the two saved positions to calculate the new 500 ms delay. Zooming changes only the view, so it never enters this calculation.
 
-A rule edit can replace the program while retaining the graph. The [threading section](#4-how-the-parts-talk) explains when playback sees either change.
+A timing change can reuse the remaining nodes. Changing a stored pitch requires rebuilding the affected tree. In both cases the [snapshot publisher](../Source/Processor/AudioModel/AudioSnapshotPublisher.cppm) keeps the running script, so a rule that accents every fourth step can continue counting. Changing the script can replace the program while keeping the graph. Loading another patch replaces both together. [How the parts talk](#4-how-the-parts-talk) explains why.
 
 ### 2.3 Playback
 
-`SequenceTreeAudioProcessor::processBlock` reads the snapshot, host playhead and parameter values. It clears the audio and MIDI buffers and passes the block information to `PlaybackEngine::processBlock`. SequenceTree generates MIDI events. A connected instrument turns those events into sound.
+The host supplies a block of time and a playhead position when available. Each voice follows its own path through the shared graph. This journey is a **traversal**. Each [running traversal](../Source/Core/Traversal/TraversalPool.cppm) keeps its own position and history, so one voice can be making its fourth choice at a fork while another makes its first.
 
-**Starting a voice.** `TraversalSession::startTraversalsFromFirstRoot` starts the traversals assigned to the root identified by `startRootId`. `AudioSnapshotPublisher::findStartRootId` chooses the first root in node ID order without an incoming connection. If all roots have incoming connections, it chooses the first root in that order.
+**Starting a voice.** A tree with an incoming connection may be waiting for another voice to start it. Playback prefers the root with the lowest identifier among those with no incoming connection. If every root is connected, the lowest identifier still gives a cycle a starting point.
 
-**Choosing the next node.** Each running voice has a `TraversalLogic` in a `TraversalPool`. Its `ChildSelector` keeps the voice's counts in a `NodeStateTable`. When a step ends, `EventManager` calls `TraversalDispatcher::handleExpiredNote`. The dispatcher can repeat the current note or ask `TraversalStepper` to advance.
+**Choosing a branch.** The [branch selector](../Source/Core/Traversal/Choice/ChildSelector.cppm) checks whether the voice should stay on its previous branch. Only a new choice advances the counter for that voice at the fork. The [built-in rule](../Source/Core/Traversal/Choice/TraversalRule.cppm) compares that counter with each branch's count limit. A branch with a limit of four qualifies on choices four, eight and so on. The [user guide](UserGuide.md#how-a-traversal-unfolds) works through competing branches.
 
-- For the built-in choice, `RuleContext::eligibleChild` excludes unavailable connections. `TraversalRule::selectChild` checks each positive count limit against the parent's departure count. `WeightedPick` applies probability weights among the highest qualifying limits.
-- For a [scripted choice](ScriptingLanguage.md#script-structure), `ScriptRun` calls the rule's functions. `TraversalStepper` handles the script's requests to advance and play a note. A trial call can find the next destination without committing changes to the voice's counts.
-- `ModulatorWalk` tracks a second path through the modulators attached to a branch. Its current node can change the pitch and timing of the main voice.
+**Letting a script choose.** A Luau rule can choose the destination itself. The [script bindings](../Source/Core/Script/ScriptBindings.cppm) let the rule read the current node and examine the paths open to this voice. The rule returns a node, which the bindings translate into a destination for playback. The voice can play a different pitch there without changing the patch for the other voices.
 
-**Scheduling a note.** `TraversalDispatcher::pushNote` coordinates the note with chords, flags and connections to other roots. `NotePlan` determines the pitch and timing from the graph, active alternative, script and modulator. The interval until the next step and the length of the sounding note can differ. For a 500 ms step with a duration ratio of 0.5 at normal speed, `NoteScheduler` releases the note after 250 ms. The traversal still advances at 500 ms.
+**Timing the current note.** The delay before the next note depends on the branch the voice will take. Suppose a branch can play just once more. If predicting the destination consumed that last opportunity, the traversal could no longer follow the predicted path. A [trial run](../Source/Core/Script/ScriptRun.cppm) discards changes to branch counters after the prediction.
 
-**Following the host.** When playhead sync is enabled and the host jumps, `TraversalSession::beginReplay` reconstructs the walks at the new position. Replay proceeds from the first root in short intervals. A long jump can take several audio blocks. Playback suppresses intervening notes and `AudioUIBridge` records the resulting display changes so the editor can show the final state.
+**Releasing the note.** Set the root note to sound for half of the 500 ms step. The [note plan](../Source/Processor/Playback/Dispatch/NotePlan.cppm) now puts the release at 250 ms and the start of the child at 500 ms. [Scheduling the two events separately](../Source/Processor/Playback/Dispatch/TraversalDispatcher.cpp) leaves a gap without speeding up the phrase. The same separation permits notes to overlap.
+
+**Following the host.** With sync enabled, the playback engine detects a jump by comparing the host's reported position with the expected one. The session then reconstructs the voices at the destination. The time alone cannot tell the session how often each voice has taken a branch.
+
+#### Returning to a loop
+
+A jump to a point late in a song can take several audio blocks to reconstruct. During real-time playback the session works in short intervals, suppressing skipped notes and recording what the graph should show when it catches up. The host can keep moving. The session still ends one interval exactly at the original destination so it can save that position for the next loop.
+
+Suppose the host jumps to 192 seconds. Once the session saves that position, it can return there without replaying any earlier notes. Jumping one block farther requires just that block. For an earlier destination, the session must replay from the beginning because a voice can only follow its path forwards. [PlaybackTests](../Tests/Integration/Processor/Playback/PlaybackTests.cpp) checks the first two cases and verifies that replacing the playback graph invalidates the saved position.
+
+The saved position, or **checkpoint**, includes the voices, pending notes and flags, display state and eligible script tables. A changed graph, rule or playback setting can invalidate it. Active preview voices also prevent reuse. A checkpoint can save simple counters but cannot safely share a nested table that the running script may change. [ScriptPlaybackTests](../Tests/Integration/Processor/Playback/ScriptPlaybackTests.cpp) compares the pitches, velocities and sample positions across repeated passes with private and shared counters.
 
 ### 2.4 Output channels
 
-`NoteScheduler` writes MIDI note-on and note-off messages into the block's `juce::MidiBuffer`. The plugin build sets `NEEDS_MIDI_OUTPUT FALSE`, so a host may offer no plugin MIDI output bus.
+The processor writes MIDI into the block buffer. Live playback and previews also go to a virtual MIDI port. [VirtualMidiOutput](../Source/Processor/VirtualMidiOutput.cppm) converts positions inside the block to delivery times and queues them for a sender thread. An offline render can run faster than the music, so it skips the port.
 
-For real-time playback and previews, `processBlock` also calls `VirtualMidiOutput::mirrorBlock`. Each event has a sample position within the block. The method converts that position to a scheduled time and queues the message. Each instance claims a port name no other port in the process holds, since CoreMIDI lists a new port only later. A dedicated sender thread sends due messages through the virtual MIDI port to applications that selected it as an input. Offline rendering skips this port.
+The current plugin declares no host MIDI output. After the processor has queued the live events, the plugin clears the host buffer. A test running the base processor can still inspect those events directly. To hear the plugin, [connect an instrument to the virtual port](UserGuide.md#play-your-first-sequence).
 
-`AudioUIBridge` carries playback information to the editor. `AudioCommandDrainer` reads highlights, arrow progress and counts for the canvas. `RulesBottomPanel` reads script output and faults. `PlaybackWarnings` tells the user when playback had to omit something, such as notes, traversals or node counts, and when an opened patch's rule does not compile. On the audio thread, `BridgeWriter` writes the messages of playback or of a preview into the bridge.
+The graph can show a traversal moving even through a rest. The MIDI stream omits silent steps, so `AudioUIBridge` carries highlights and arrow progress to the editor independently of MIDI.
 
 ## 3. The editor
 
-`SequenceTreeAudioProcessorEditor` applies pending restored state and builds the canvas before subscribing to `onStateRestored`. A later load lets the processor notify the open editor to rebuild. The editor clears the callback before releasing its windows and listeners.
+A newly opened editor applies any pending patch restore and draws the current document before subscribing to later restores. It reads the current play state and discards old highlights and arrow animations. Replaying those messages would show notes that sounded while the window was closed.
 
-`EditorWorkspace` constructs `NodeCanvas`, `NotePreviewGestures` and `NodeController` in that order. C++ destroys them in reverse order, so the controller can stop a preview or finish a paint stroke while the objects it uses still exist.
+An editor can also close mid-gesture. It disconnects the restore callback before releasing its views. In [EditorWorkspace](../Source/Editor/EditorWorkspace.cppm), the mouse controller is destroyed before the preview handler and the canvas. That order gives the controller a last chance to end a paint stroke or release the pause on normal playback.
 
 ### 3.1 `NodeCanvas`
 
-`NodeCanvas` displays the graph. It inherits the shared drawing and editing behavior of `NodeArrowCanvas` and `KitUI::EditCanvas`. `CanvasTreeListener` queues changes to the document. When `NodeCanvas::handleAsyncUpdate` runs, it drains playback commands and applies pending changes through the canvas's node and arrow managers. Undo and redo update the screen through the same listener.
+The saved position of a note and its position on screen can differ. Collapsing a phrase draws the notes beyond it closer together without rewriting the distances that determine pitch and time. [NodeCanvas](../Source/Editor/Canvas/NodeCanvas.cppm) combines that view of the document with transient playback highlights. A save or undo concerns only the document.
 
 ### 3.2 `NodeController`
 
-`NodeController` routes canvas input to the active tool or gesture. For example, when the user Shift-drags a child from a note, `KitUI::CanvasController` routes the drag to `NodeGestures`. `GraphDocument::addChildNode` calls `NodeFactory::create` to add the child to `GraphState`. The canvas listener and playback graph builder both see that change.
+[NodeController](../Source/Editor/Canvas/Gestures/NodeController.cppm) decides which action owns a gesture. Holding Control can mean changing a displayed value or dragging the second arrow that sets a note's sounding length. Once the user grabs that arrow, crossing a note must keep adjusting the length.
 
-Holding Control and dragging the duration arrow takes a different path. `DurationArrowGestures::dragTo` changes the sounding fraction used by `NotePlan`. The next node stays in place, so its start time stays the same.
+[GraphDocument](../Source/Editor/Canvas/GraphDocument.cppm) decides what to save. Drawing an arrow to another root sends the current voice into that tree. Dropping a note onto the same root starts the other tree's voices alongside it. The endpoints alone cannot recover the user's choice.
 
 ### 3.3 Bars and menus
 
-`Titlebar` provides the creation modes, transport, patches and note preview. `BottomBar` provides tools including paint, grouping and ornaments. `MenuArea` displays the traversal and node menus that the workspace builds.
-
-The editor opens `TraversalRulesWindow` for the rule selected in the rules list. Viewing a rule and selecting it for playback are separate actions. In `OrnamentWindow`, `OrnamentFigureController` edits the figure through `FigureDocument`, and `OrnamentCanvas` displays the result.
+The title bar sets what a Shift-drag creates. Clearing the node-type selection enables drawing arrows. The bottom bar follows the active tool even when a keyboard shortcut selects it. The side panel shares its space between note and voice settings. The rules editor opens separately so a user can keep those settings visible while writing a script.
 
 ### 3.4 KitUI
 
@@ -93,40 +100,42 @@ KitUI, the component library of the [JuceKit](../External/JuceKit) submodule, su
 
 ## 4. How the parts talk
 
-![The message thread prepares edits and preview requests. Playback reads them at block boundaries and queues changes for the display.](media/architecture-dataflow.svg)
+![The message thread prepares the graph and preview requests. Playback reads them at block boundaries and queues changes for the display.](media/architecture-dataflow.svg)
 
 ### Keeping a snapshot alive
 
-`AudioSnapshotPublisher::publish` stores the new snapshot pointer atomically. `BlockScope` calls `beginBlock` to load one pointer for the audio thread and `endBlock` when processing finishes. A publication during a block therefore leaves the running block on its original snapshot.
+Moving a note can replace the graph while an audio block is still playing. SequenceTree decides which rule goes with the new graph. JuceKit keeps the previous pair alive until the audio thread finishes reading it.
 
-The counter `blockEpoch` is odd during a block. If the message thread replaces a snapshot while the counter is odd, the publisher keeps the old snapshot with that counter value. After the counter advances, `collectRetiredSnapshots` can release the old snapshot on the message thread.
+During a patch load the graph and rule can finish at different times. SequenceTree holds intermediate changes on the message thread. The first block to receive the replacement also sees a changed patch counter. It ends the old voices even if both patches happen to use the same node IDs.
+
+[JuceKit's snapshot publisher](../External/JuceKit/Core/Realtime/SnapshotPublisher.cppm) marks a block in progress before loading the snapshot pointer. The counter is odd inside a block and even between blocks. The publisher replaces the pointer before checking that counter. If a block could still hold the old version, the message thread keeps it until the counter advances. This ordering lets the audio thread borrow the data without ever having to destroy it.
 
 ### Editing a live rule
 
-In the rules window, `RulePageCompiler` compiles the open rule to show diagnostics. The user can view a different rule from the one controlling playback.
+The open tab, the rule selected for playback and the program actually running can differ. The rules window shows a check result only if its rule ID and text still match the open page. [ActiveRulePublisher](../Source/Processor/AudioModel/ActiveRulePublisher.cppm) independently decides whether the result can change playback.
 
-`ActiveRulePublisher` listens to `TraversalRuleState`. Making another rule active compiles and publishes it at once. When the active rule's source changes, a timer waits for a 250 ms pause in typing, and `RuleCompiler` then compiles the text on a background thread. Only a successful compilation replaces the program. Renaming a folder leaves the playing script's variables intact.
+Choosing **Make this the live traversal rule** compiles that rule immediately. Typing in the live rule starts a background compile after a pause. If the new text fails to compile, the previous program keeps playing. If a newly loaded patch has a broken rule, playback uses the built-in choice of branches. Keeping the old program in that case would run one patch's script on another patch's notes.
 
-The compiler runs the script's top level before publication. During playback, Luau allocates from a reserved `ScriptMemoryPool`. `ScriptRun` limits work and memory per call. `EventManager::processEvents` also checks a block allowance during real-time processing. See [limits and errors](ScriptingLanguage.md#limits-and-errors) for the consequences a script author can observe.
+The rules window and the publisher both ask the [compiler](../Source/Core/Script/ScriptCompiler.cpp) to run the script's setup. This lets the window report a setup error before the user chooses that script for playback. Once the publisher hands the program to playback, only the audio thread runs its interpreter. Script allocations come from a reserved pool, and each call has [limits on memory and work](ScriptingLanguage.md#limits-and-errors).
 
 ### Transport, previews and display updates
 
-The standalone transport writes `standalonePlayRequested`. The plugin follows the host's play state. `NotePreviewGestures` puts preview requests into `previewRequests`, a queue that `TraversalSession::playPreview` reads in order. Preview traversals use a separate pool so auditioning a branch leaves the main traversal's counts intact. They share the main traversals' `AudioUIBridge`, so `playPreview` delivers their highlights and prints directly even while a replay is recording.
+In the standalone app the Play button and keyboard shortcut request playback. In the plugin the host controls playback. The preview tool pauses the main sequence and uses separate traversals. Hearing an ending in preview therefore leaves the main traversal's branch counter at the fork unchanged.
 
-Restoring another patch or project publishes the new graph and script in one snapshot with a higher `Snapshot::restoreCount`. The first block that sees the new count ends the old patch's notes, walks, previews and replay, and playback starts from the new patch's first root. If the new patch's active rule does not compile, the snapshot holds no script, playback uses the built-in walk, and the editor shows the error.
-
-The editor's `audioCommandFrames` callback runs on display refresh. It checks for transport changes and pending canvas commands. Playback can continue with the window closed because the audio thread can write to fixed-size queues without waiting for the editor. A full `CommandFifo` drops an incoming command and records the overflow.
+A full queue has different consequences in each direction. The audio thread can drop a display update and keep playing. If a highlight or arrow message is lost, the editor clears both animations to avoid leaving a silent note lit. A dropped request to stop a repeating preview could leave it running after the window closes. The preview tool therefore sets a separate flag when the stop request cannot fit. The audio thread checks it before processing queued requests.
 
 ## 5. Folders and dependency direction
 
-Each folder under `Source/` is a C++20 named module. `SequenceTree.Editor` handles gestures and draws the document. It imports `SequenceTree.Processor`, which owns the document, playback and communication with the editor. Both import `SequenceTree.Core` for the graph model, traversal decisions and Luau runtime. Core runs without JUCE. `SequenceTree.Plugin` imports the editor and the processor and joins them in `SequenceTreePlugin`.
+[Modules](Modules.md) explains which layer owns each decision and why dependencies run one way. The processor can notify an open editor of a restore without importing editor code. The editor registers a callback while it exists and clears it on close.
 
-A module sees only the declarations another module marks `export`, and the compiler refuses an import against the direction, because a library can import only the libraries it links. Inside a module, no two directories may depend on each other, directly or through others, and the layer check reports a cycle. For example, the editor can issue commands to the processor. The processor reports a restore through `onStateRestored` without importing the editor. See [Directory responsibilities](Development.md#directory-responsibilities) before adding a file.
-
-No module includes a JUCE or KitUI header. JUCE and KitUI reach the modules through two headers in `Source/Libraries/`, which the build compiles once each as header units. `JuceProcessor.h` holds what the processor may use, and `JuceInterface.h` adds JUCE's interface modules and all of KitUI for the editor and the plugin. A file imports one of them (`import "Libraries/JuceProcessor.h";`), so the compiler parses JUCE once instead of once per file, and the import carries JUCE's macros and constants as well as its declarations. The layer check holds each file to the library headers its imports reach, so the processor cannot reach the interface libraries. Luau, the operating system's calls, Catch2 and the standard library's macros come the same way, through headers the files import. [Header units: libraries and macros](Development.md#header-units-libraries-and-macros) describes them.
+The compiler checks module imports. The layer check also detects cycles between folders within a module and restricts access to library features. See [Directory responsibilities](Development.md#directory-responsibilities) for file placement and [Header units](Development.md#header-units-libraries-and-macros) for library imports.
 
 ## 6. Tests
 
-If a branch plays the wrong note, first check the choice in `SequenceTree_Tests`. These unit tests construct a graph directly. Then use `SequenceTree_GraphTests` to check whether the gesture created the expected document, whether the published graph reflects it and which MIDI events the processor scheduled. Both processor and editor integration tests run in this target.
+If a branch plays the wrong note, narrow the problem with the smallest test that can reproduce it.
+
+- `SequenceTree_Tests` starts with a graph already prepared for playback. Check which arrow the traversal takes on its fourth choice at a fork.
+- `SequenceTree_ProcessorTests` starts with an editable patch. Check what reaches the playback graph and which MIDI events the processor emits, down to the sample.
+- `SequenceTree_GraphTests` opens the editor. Check which notes a drag moved, whether undo restores their positions and whether the same graph appears after reopening the window.
 
 The optional `SequenceTree_RealtimeTests` exercises playback under RealtimeSanitizer. It checks the paths the test actually runs. The [test instructions](Development.md#tests) cover the commands and the checks that still need a host.

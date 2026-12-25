@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -21,23 +22,23 @@ TEST_CASE("removing an encapsulator removes its members and every link to them",
 
     const std::vector<int> memberIds { firstId, lastId };
 
-    const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
+    const juce::ValueTree encapsulator = NodeFactory(graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
 
-    const int encapsulatorId = encapsulator.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int encapsulatorId = encapsulator.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    graph.removeNode(encapsulatorId, nullptr);
+    graph.removeNode(encapsulatorId, JuceKit::Edit::untracked);
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    CHECK_FALSE(graph.getNode(encapsulatorId).isValid());
-    CHECK_FALSE(graph.getNode(firstId).isValid());
-    CHECK_FALSE(graph.getNode(lastId).isValid());
+    CHECK_FALSE(graph.nodeIndex.find(encapsulatorId).isValid());
+    CHECK_FALSE(graph.nodeIndex.find(firstId).isValid());
+    CHECK_FALSE(graph.nodeIndex.find(lastId).isValid());
     CHECK_FALSE(graph.getConnection(rootId, firstId).isValid());
 
-    CHECK(graph.getNode(afterId).isValid());
-    CHECK(graph.parentIdsOf.count(firstId) == 0);
-    CHECK(graph.parentIdsOf.count(lastId)  == 0);
-    CHECK(graph.parentIdsOf.count(afterId) == 0);
+    CHECK(graph.nodeIndex.find(afterId).isValid());
+    CHECK(graph.nodeIndex.parentIdsOf.count(firstId) == 0);
+    CHECK(graph.nodeIndex.parentIdsOf.count(lastId)  == 0);
+    CHECK(graph.nodeIndex.parentIdsOf.count(afterId) == 0);
     CHECK(nodes.find(firstNodeId) == nullptr);
     CHECK(nodes.find(lastNodeId)  == nullptr);
 }
@@ -56,22 +57,22 @@ TEST_CASE("dissolving an encapsulator keeps its members and their arrows", "[gra
 
     const std::vector<int> memberIds { firstId, lastId };
 
-    const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
+    const juce::ValueTree encapsulator = NodeFactory(graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
 
-    const int encapsulatorId = encapsulator.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int encapsulatorId = encapsulator.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     CHECK(graph.encapsulation.memberIds(encapsulatorId) == std::vector<int> { firstId, lastId });
 
-    graph.encapsulation.dissolve(encapsulatorId, nullptr);
+    graph.encapsulation.dissolve(encapsulatorId, JuceKit::Edit::untracked);
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
-    REQUIRE(graph.getNode(firstId).isValid());
-    REQUIRE(graph.getNode(lastId).isValid());
+    REQUIRE(graph.nodeIndex.find(firstId).isValid());
+    REQUIRE(graph.nodeIndex.find(lastId).isValid());
 
-    CHECK_FALSE(graph.getNode(encapsulatorId).isValid());
-    CHECK_FALSE(graph.getNode(firstId).hasProperty(ValueTreeIdentifiers::EncapsulatorId));
-    CHECK_FALSE(graph.getNode(lastId).hasProperty(ValueTreeIdentifiers::EncapsulatorId));
+    CHECK_FALSE(graph.nodeIndex.find(encapsulatorId).isValid());
+    CHECK_FALSE(graph.nodeIndex.find(firstId).hasProperty(ValueTreeIdentifiers::EncapsulatorId));
+    CHECK_FALSE(graph.nodeIndex.find(lastId).hasProperty(ValueTreeIdentifiers::EncapsulatorId));
 
     CHECK(graph.getConnection(rootId, firstId).isValid());
     CHECK(graph.getConnection(firstId, lastId).isValid());
@@ -89,11 +90,11 @@ TEST_CASE("removing an encapsulator's last member dissolves it", "[graph][encaps
 
     const std::vector<int> memberIds { memberId };
 
-    const juce::ValueTree encapsulator = NodeFactory(graph, nullptr).createEncapsulator(memberIds);
+    const juce::ValueTree encapsulator = NodeFactory(graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
 
-    const int encapsulatorId = encapsulator.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int encapsulatorId = encapsulator.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    graph.removeNode(memberId, nullptr);
+    graph.removeNode(memberId, JuceKit::Edit::untracked);
 
-    CHECK_FALSE(graph.getNode(encapsulatorId).isValid());
+    CHECK_FALSE(graph.nodeIndex.find(encapsulatorId).isValid());
 }

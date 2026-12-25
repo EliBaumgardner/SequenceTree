@@ -1,16 +1,14 @@
 export module SequenceTree.Editor:ValueFieldRenderer;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    ValueFieldRenderer draws the selected MIDI property as a glow around each node.
-    ValueField uses maximumPaintValue for the brightest value when painting and rendering.
-
-    A full rebuild fits the image to all the nodes. When one note changes, redrawAround
-    blends the overlapping glows again within the affected area and returns the region
-    for ValueField to repaint. NodeCanvas uses imageToGraph to align the image with the nodes.
+    ValueFieldRenderer draws the pitch or velocity of nearby notes as overlapping patches of
+    colour behind the graph. When one value changes, the renderer blends all the notes
+    contributing to that area again so the colours of neighbouring notes remain visible.
 */
 
 inline constexpr int maximumPaintValue = 127;

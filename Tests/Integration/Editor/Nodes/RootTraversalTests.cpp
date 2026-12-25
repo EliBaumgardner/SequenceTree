@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -22,7 +23,7 @@ TEST_CASE("traversals typed on a root reach the saved document without playing",
 
     rootNode->rootRectangle.traversalEditor.boundValue.getValueSource().sendChangeMessage(true);
 
-    const juce::ValueTree traversalChildrenIds = fixture.graph.getNode(rootId).getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
+    const juce::ValueTree traversalChildrenIds = fixture.graph.nodeIndex.find(rootId).getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
 
     REQUIRE(traversalChildrenIds.getNumChildren() == 2);
 
@@ -57,7 +58,7 @@ TEST_CASE("undoing traversals typed on a root puts the root's traversals back, a
 
     traversalEditor.boundValue.getValueSource().sendChangeMessage(true);
 
-    const juce::ValueTree traversalChildrenIds = fixture.graph.getNode(rootId).getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
+    const juce::ValueTree traversalChildrenIds = fixture.graph.nodeIndex.find(rootId).getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
 
     REQUIRE(traversalChildrenIds.getNumChildren() == 2);
 
@@ -81,23 +82,17 @@ TEST_CASE("a traversal typed on a flag is created inside the typing's undo step"
 
     const int rootId = fixture.addRoot(100);
 
-    const juce::ValueTree flag = NodeFactory(fixture.graph, nullptr).createTraversalFlagNode(rootId, { 200, GestureCanvas::nodeRowY, GestureCanvas::nodeRadius });
+    const juce::ValueTree flag = NodeFactory(fixture.graph, JuceKit::Edit::untracked).createTraversalFlagNode(rootId, { 200, GestureCanvas::nodeRowY, GestureCanvas::nodeRadius });
 
-    const int flagId = flag.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int flagId = flag.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const int typedTraversalId = 7;
 
-    KitUI::ValueEditor* flagEditor = nullptr;
+    const auto takesTraversal = [](KitUI::ValueEditor& editor) { return editor.getTooltip().startsWith("Type +N"); };
 
     fixture.canvas.handleAsyncUpdate();
 
-    for (juce::Component* child : fixture.nodeComponent(flagId).getChildren()) {
-        KitUI::ValueEditor* const editor = dynamic_cast<KitUI::ValueEditor*>(child);
-
-        if (editor != nullptr && editor->getTooltip().startsWith("Type +N")) {
-            flagEditor = editor;
-        }
-    }
+    KitUI::ValueEditor* const flagEditor = KitUI::findComponent<KitUI::ValueEditor>(fixture.nodeComponent(flagId), takesTraversal);
 
     REQUIRE(flagEditor != nullptr);
 

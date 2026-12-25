@@ -8,12 +8,10 @@ import :OrnamentInfo;
 import :TraversalInfo;
 
 /*
-    GraphSnapshot describes the nodes and connections that playback can read without accessing the
-    editable document. Each connection already contains the timing information needed to follow
-    the arrow.
-
-    RTGraphBuilder builds the graph on the message thread. AudioSnapshotPublisher publishes the
-    graph with the traversal script so the audio thread can read both together.
+    GraphSnapshot describes the graph that all voices share during one audio block. It gives
+    playback the starting points, the paths between nodes and the notes and timing along those
+    paths. The audio thread reads this fixed version while the editor changes the patch. Each
+    voice tracks its own position and earlier choices separately.
 */
 
 export namespace GraphSnapshot

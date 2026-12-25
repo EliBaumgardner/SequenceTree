@@ -5,7 +5,7 @@ TraversalState::TraversalState(GraphState& graphState) : graphState(graphState)
     map = juce::ValueTree(ValueTreeIdentifiers::TraversalMap);
 }
 
-juce::ValueTree TraversalState::addTraversalData(int traversalId, juce::UndoManager* undoManager)
+juce::ValueTree TraversalState::addTraversalData(int traversalId, JuceKit::Edit edit)
 {
     juce::ValueTree existing = map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, traversalId);
 
@@ -17,16 +17,15 @@ juce::ValueTree TraversalState::addTraversalData(int traversalId, juce::UndoMana
 
     TraversalProperties properties(traversalData);
 
-    const juce::String defaultColour = juce::Colours::white.toString();
+    properties.traversalId.setValue(traversalId, edit);
 
-    properties.traversalId    .setValue(traversalId,      undoManager);
-    properties.tempoMultiplier.setValue(defaultTempoMult, undoManager);
-    properties.colour         .setValue(defaultColour,    undoManager);
-    properties.channel        .setValue(defaultChannel,   undoManager);
-    properties.transpose      .setValue(defaultTranspose, undoManager);
-    properties.velocity       .setValue(defaultVelocity,  undoManager);
+    DocumentSchema::fillMissing(properties.tempoMultiplier, edit);
+    DocumentSchema::fillMissing(properties.colour,          edit);
+    DocumentSchema::fillMissing(properties.channel,         edit);
+    DocumentSchema::fillMissing(properties.transpose,       edit);
+    DocumentSchema::fillMissing(properties.velocity,        edit);
 
-    map.addChild(traversalData, -1, undoManager);
+    map.addChild(traversalData, -1, edit);
 
     return traversalData;
 }
@@ -35,32 +34,17 @@ TraversalInfo::Settings TraversalState::settingsFor(TraversalInfo::Key key) cons
 {
     TraversalInfo::Settings settings;
 
-    juce::ValueTree traversalData = map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, key.typeId);
-
-    const TraversalProperties traversal(traversalData);
+    const TraversalProperties traversal(map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, key.typeId));
 
     settings.key = key;
 
-    if (traversalData.isValid()) {
-        const double storedTempoMultiplier = traversal.tempoMultiplier;
-        const double storedVelocity        = traversal.velocity;
-
-        if (storedTempoMultiplier > 0.0) {
-            settings.tempoMultiplier = juce::jlimit(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier, storedTempoMultiplier);
-        }
-
-        if (! traversal.channel.isUsingDefault()) {
-            settings.channel = std::clamp<int>(traversal.channel, NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel);
-        }
-
-        if (! traversal.transpose.isUsingDefault()) {
-            settings.transpose = std::clamp<int>(traversal.transpose, TraversalInfo::Settings::minimumTranspose, TraversalInfo::Settings::maximumTranspose);
-        }
-
-        if (! traversal.velocity.isUsingDefault() && std::isfinite(storedVelocity)) {
-            settings.velocityMultiplier = std::clamp(storedVelocity, TraversalInfo::Settings::minimumVelocityMultiplier, TraversalInfo::Settings::maximumVelocityMultiplier);
-        }
+    if (traversal.tempoMultiplier.get() > 0.0) {
+        DocumentSchema::loadNumber(traversal.tempoMultiplier, TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier, settings.tempoMultiplier);
     }
+
+    DocumentSchema::loadNumber(traversal.velocity,  TraversalInfo::Settings::minimumVelocityMultiplier, TraversalInfo::Settings::maximumVelocityMultiplier, settings.velocityMultiplier);
+    DocumentSchema::loadNumber(traversal.channel,   NodeInfo::minimumMidiChannel,                       NodeInfo::maximumMidiChannel,                       settings.channel);
+    DocumentSchema::loadNumber(traversal.transpose, TraversalInfo::Settings::minimumTranspose,          TraversalInfo::Settings::maximumTranspose,          settings.transpose);
 
     return settings;
 }
@@ -104,7 +88,7 @@ void TraversalState::collectKeys(std::vector<TraversalInfo::Key>& keys) const
     }
 }
 
-void TraversalState::equipRoot(juce::ValueTree rootNode, const std::vector<TraversalInfo::Key>& keys, juce::UndoManager* undoManager)
+void TraversalState::equipRoot(juce::ValueTree rootNode, const std::vector<TraversalInfo::Key>& keys, JuceKit::Edit edit)
 {
     juce::ValueTree traversalChildrenIds = rootNode.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
 
@@ -116,7 +100,7 @@ void TraversalState::equipRoot(juce::ValueTree rootNode, const std::vector<Trave
         const TraversalInfo::Key existingKey { referenceProperties.traversalId, referenceProperties.traversalInstance };
 
         if (std::ranges::find(keys, existingKey) == keys.end()) {
-            traversalChildrenIds.removeChild(referenceIndex, undoManager);
+            traversalChildrenIds.removeChild(referenceIndex, edit);
         }
     }
 
@@ -125,16 +109,16 @@ void TraversalState::equipRoot(juce::ValueTree rootNode, const std::vector<Trave
 
         TraversalReferenceProperties reference(traversalIdTree);
 
-        addTraversalData(key.typeId, undoManager);
+        addTraversalData(key.typeId, edit);
 
         if (findReference(traversalChildrenIds, key).isValid()) {
             continue;
         }
 
-        reference.traversalId      .setValue(key.typeId,   undoManager);
-        reference.traversalInstance.setValue(key.instance, undoManager);
+        reference.traversalId      .setValue(key.typeId,   edit);
+        reference.traversalInstance.setValue(key.instance, edit);
 
-        traversalChildrenIds.addChild(traversalIdTree, -1, undoManager);
+        traversalChildrenIds.addChild(traversalIdTree, -1, edit);
     }
 }
 

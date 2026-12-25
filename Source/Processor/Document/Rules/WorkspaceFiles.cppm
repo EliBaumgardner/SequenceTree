@@ -1,21 +1,14 @@
 export module SequenceTree.Processor:WorkspaceFiles;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 import :WorkspacePaths;
 
 /*
-    WorkspaceFiles reads and writes the files of a patch's workspace for ProjectWorkspaceSync,
-    which decides when. It writes one .luau file per traversal rule, a guide to the folder and the
-    reports of the rules window, and finds the rule files that are on disk.
-
-    WorkspaceFiles::writeRules never overwrites an edit nobody has read: when a file no longer
-    holds the text SequenceTree last wrote, the file stays and its old text is recorded, so
-    ProjectWorkspaceSync still sees the difference and reads the edit in. Links are neither
-    followed nor written, so the workspace cannot reach files outside its folder.
-
-    Everything here runs on the message thread.
+    WorkspaceFiles reads and writes the patch's scripts on disk. Before replacing a file it checks
+    for changes since the last version SequenceTree wrote or imported. An unexpected change stays
+    on disk for the next import so a save from another editor cannot be silently overwritten.
 */
 
 class WorkspaceFiles
@@ -28,7 +21,7 @@ public:
 
     void removeWritten(const juce::File& folder, const WrittenRules& written) const;
 
-    bool writeRules  (const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded) const;
+    bool writeRules  (const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded);
     bool writeGuide  () const;
     bool writeReports(const juce::String& diagnosticsText, const juce::String& consoleText) const;
     bool isRuleFile  (const juce::File& file) const;
@@ -61,7 +54,7 @@ private:
 
     bool removeUnprojected(const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded) const;
 
-    FileWrite writeRule(const juce::String& path, const juce::String& source, const juce::String& baseline) const;
+    FileWrite writeRule(const juce::String& path, const juce::String& source, const juce::String& baseline);
 
     const juce::File&     directory;
     const WorkspacePaths& paths;

@@ -1,15 +1,16 @@
 export module SequenceTree.Editor:OrnamentLibrarySection;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import std;
 
 import :OrnamentTile;
 
 /*
-    OrnamentLibrarySection displays one library in OrnamentSelectionPanel. Each OrnamentTile
-    represents an ornament in the patch. Removing a library through
-    OrnamentLibrarySection::confirmRemove leaves the published library on disk.
+    OrnamentLibrarySection displays one collection of ornaments in the patch. Users can add
+    phrases to the collection or remove the collection from this patch. Removing it leaves the
+    published library on disk available to other patches.
 */
 
 class OrnamentLibrarySection : public juce::Component

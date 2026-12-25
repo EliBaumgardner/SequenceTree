@@ -1,108 +1,95 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
-GraphState::GraphState()
+juce::ValueTree GraphState::addRootNode(JuceKit::Edit edit)
 {
-    nodeMap = juce::ValueTree(ValueTreeIdentifiers::NodeMap);
-
-    nodeMap.addListener(this);
-}
-
-GraphState::~GraphState()
-{
-    nodeMap.removeListener(this);
-}
-
-juce::ValueTree GraphState::addRootNode(juce::UndoManager* undoManager)
-{
-    const int rootId = allocateNodeId();
+    const int rootId = nodeIndex.allocateId();
 
     juce::ValueTree rootNode             {ValueTreeIdentifiers::RootNodeData};
-    juce::ValueTree nodeChildrenIds      {KitUI::CanvasIdentifiers::NodeChildrenIds};
+    juce::ValueTree nodeChildrenIds      {JuceKit::CanvasIdentifiers::NodeChildrenIds};
     juce::ValueTree midiNotesData        {ValueTreeIdentifiers::MidiNotesData};
     juce::ValueTree traversalChildrenIds {ValueTreeIdentifiers::TraversalChildrenIds};
 
     NodeProperties properties(rootNode);
 
-    rootNode.addChild(midiNotesData,        -1, undoManager);
-    rootNode.addChild(nodeChildrenIds,      -1, undoManager);
-    rootNode.addChild(traversalChildrenIds, -1, undoManager);
+    rootNode.addChild(midiNotesData,        -1, edit);
+    rootNode.addChild(nodeChildrenIds,      -1, edit);
+    rootNode.addChild(traversalChildrenIds, -1, edit);
 
-    setNodeLimitProperties(rootNode, undoManager);
+    DocumentSchema::setInitialValues(rootNode, edit);
 
-    properties.loopLimit .setValue(NodePropertyTable::defaultRootLoopLimit, undoManager);
-    properties.rootNodeId.setValue(rootId,               undoManager);
+    properties.loopLimit .setValue(properties.loopLimit.getDefault(), edit);
+    properties.rootNodeId.setValue(rootId,                            edit);
 
-    rootNode.setProperty(KitUI::CanvasIdentifiers::Id, rootId, undoManager);
+    JuceKit::CanvasTree::setId(rootNode, rootId, edit);
 
-    nodeMap.addChild(rootNode, -1, undoManager);
+    nodeMap.addChild(rootNode, -1, edit);
 
     return rootNode;
 }
 
 juce::ValueTree GraphState::addChildNode(int parentNodeId, const juce::Identifier& nodeType,
-                                         juce::UndoManager* undoManager)
+                                         JuceKit::Edit edit)
 {
-    juce::ValueTree parentNode = getNode(parentNodeId);
+    juce::ValueTree parentNode = nodeIndex.find(parentNodeId);
 
-    if (!parentNode.isValid() || !parentNode.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).isValid()) {
+    if (!parentNode.isValid() || !JuceKit::CanvasTree::arrowsOf(parentNode).isValid()) {
         return {};
     }
 
     const NodeProperties parentProperties(parentNode);
 
     const int rootId    = parentProperties.rootNodeId;
-    const int newNodeId = allocateNodeId();
+    const int newNodeId = nodeIndex.allocateId();
 
     juce::ValueTree node            {nodeType};
-    juce::ValueTree nodeChildrenIds {KitUI::CanvasIdentifiers::NodeChildrenIds};
+    juce::ValueTree nodeChildrenIds {JuceKit::CanvasIdentifiers::NodeChildrenIds};
     juce::ValueTree midiNotesData   {ValueTreeIdentifiers::MidiNotesData};
 
     NodeProperties properties(node);
 
-    node.addChild(nodeChildrenIds, -1, undoManager);
-    node.addChild(midiNotesData,   -1, undoManager);
+    node.addChild(nodeChildrenIds, -1, edit);
+    node.addChild(midiNotesData,   -1, edit);
 
-    setNodeLimitProperties(node, undoManager);
+    DocumentSchema::setInitialValues(node, edit);
 
-    properties.rootNodeId.setValue(rootId, undoManager);
+    properties.rootNodeId.setValue(rootId, edit);
 
-    node.setProperty(KitUI::CanvasIdentifiers::Id, newNodeId, undoManager);
+    JuceKit::CanvasTree::setId(node, newNodeId, edit);
 
     if (! parentProperties.nodeColour.isUsingDefault()) {
-        properties.nodeColour.setValue(parentProperties.nodeColour, undoManager);
+        properties.nodeColour.setValue(parentProperties.nodeColour, edit);
     }
 
-    connectNodes(parentNodeId, newNodeId, undoManager);
+    connectNodes(parentNodeId, newNodeId, edit);
 
-    nodeMap.addChild(node, -1, undoManager);
+    nodeMap.addChild(node, -1, edit);
 
     return node;
 }
 
-juce::ValueTree GraphState::addTraversalFlagNode(int parentNodeId, juce::UndoManager* undoManager)
+juce::ValueTree GraphState::addTraversalFlagNode(int parentNodeId, JuceKit::Edit edit)
 {
-    [[maybe_unused]] const NodeInfo::Kind parentKind = kindOf(getNode(parentNodeId));
+    [[maybe_unused]] const NodeInfo::Kind parentKind = kindOf(nodeIndex.find(parentNodeId));
 
     jassert(NodeInfo::kindTraits[parentKind].playsNotes || parentKind == NodeInfo::Kind::TraversalFlag);
 
-    juce::ValueTree node = addChildNode(parentNodeId, ValueTreeIdentifiers::TraversalFlagData, undoManager);
-
+    juce::ValueTree node = addChildNode(parentNodeId, ValueTreeIdentifiers::TraversalFlagData, edit);
     juce::ValueTree traversalChildrenIds {ValueTreeIdentifiers::TraversalChildrenIds};
 
     NodeProperties properties(node);
 
-    node.addChild(traversalChildrenIds, -1, undoManager);
+    node.addChild(traversalChildrenIds, -1, edit);
 
-    properties.traversalFlagValue.setValue(0, undoManager);
+    properties.traversalFlagValue.setValue(0, edit);
 
     return node;
 }
 
-juce::ValueTree GraphState::addModulator(int parentNodeId, NodeInfo::Kind kind, juce::UndoManager* undoManager)
+juce::ValueTree GraphState::addModulator(int parentNodeId, NodeInfo::Kind kind, JuceKit::Edit edit)
 {
-    juce::ValueTree parentNode = getNode(parentNodeId);
+    juce::ValueTree parentNode = nodeIndex.find(parentNodeId);
 
     [[maybe_unused]] const NodeInfo::KindTraits& parentTraits  = NodeInfo::kindTraits[kindOf(parentNode)];
     [[maybe_unused]] const NodeInfo::KindTraits& newNodeTraits = NodeInfo::kindTraits[kind];
@@ -114,24 +101,13 @@ juce::ValueTree GraphState::addModulator(int parentNodeId, NodeInfo::Kind kind, 
     jassert(newNodeTraits.isModulator);
     jassert(parentFitsKind);
 
-    const int newNodeId = allocateNodeId();
+    const int newNodeId = nodeIndex.allocateId();
 
-    juce::ValueTree modulatorNode = addModulatorNode(parentNode, kind, newNodeId, undoManager);
+    juce::ValueTree modulatorNode = addModulatorNode(parentNode, kind, newNodeId, edit);
 
-    nodeMap.addChild(modulatorNode, -1, undoManager);
+    nodeMap.addChild(modulatorNode, -1, edit);
 
     return modulatorNode;
-}
-
-juce::ValueTree GraphState::getNode(int nodeId) const
-{
-    const auto indexed = nodeIndex.find(nodeId);
-
-    if (indexed == nodeIndex.end()) {
-        return {};
-    }
-
-    return indexed->second;
 }
 
 juce::ValueTree GraphState::getNodeParent(int nodeId) const
@@ -143,14 +119,8 @@ juce::ValueTree GraphState::getNodeParent(int nodeId) const
         const int currentId = frontier.front();
         frontier.erase(frontier.begin());
 
-        const auto parents = parentIdsOf.find(currentId);
-
-        if (parents == parentIdsOf.end()) {
-            continue;
-        }
-
-        for (const int parentId : parents->second) {
-            const juce::ValueTree parent = getNode(parentId);
+        for (const int parentId : nodeIndex.parentsOf(currentId)) {
+            const juce::ValueTree parent = nodeIndex.find(parentId);
 
             if (! parent.isValid()) {
                 continue;
@@ -171,7 +141,7 @@ juce::ValueTree GraphState::getNodeParent(int nodeId) const
 
 juce::ValueTree GraphState::getMidiNotes(int nodeId) const
 {
-    juce::ValueTree node      = getNode(nodeId);
+    juce::ValueTree node      = nodeIndex.find(nodeId);
     juce::ValueTree midiNotes = node.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
 
     if (! node.isValid() || ! midiNotes.isValid()) {
@@ -183,26 +153,24 @@ juce::ValueTree GraphState::getMidiNotes(int nodeId) const
 
 juce::ValueTree GraphState::getConnection(int parentNodeId, int childNodeId) const
 {
-    juce::ValueTree nodeChildrenIds = getNode(parentNodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
+    const juce::ValueTree parentNode = nodeIndex.find(parentNodeId);
 
-    return nodeChildrenIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, childNodeId);
+    return JuceKit::CanvasTree::arrowTo(parentNode, childNodeId);
 }
 
 GraphState::ArrowOwnership GraphState::ownershipOf(int startNodeId, int endNodeId) const
 {
-    const juce::ValueTree startChildren = getNode(startNodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
-
-    if (startChildren.getChildWithProperty(KitUI::CanvasIdentifiers::Id, endNodeId).isValid()) {
+    if (getConnection(startNodeId, endNodeId).isValid()) {
         return { startNodeId, endNodeId };
     }
 
     return { endNodeId, startNodeId };
 }
 
-void GraphState::connectNodes(int parentNodeId, int childNodeId, juce::UndoManager* undoManager)
+void GraphState::connectNodes(int parentNodeId, int childNodeId, JuceKit::Edit edit)
 {
-    juce::ValueTree parentNode = getNode(parentNodeId);
-    juce::ValueTree childNode  = getNode(childNodeId);
+    juce::ValueTree parentNode = nodeIndex.find(parentNodeId);
+    juce::ValueTree childNode  = nodeIndex.find(childNodeId);
 
     if (!parentNode.isValid() || parentNodeId == childNodeId || getConnection(parentNodeId, childNodeId).isValid()) {
         return;
@@ -211,7 +179,7 @@ void GraphState::connectNodes(int parentNodeId, int childNodeId, juce::UndoManag
     const NodeInfo::Kind parentKind = kindOf(parentNode);
 
     juce::ValueTree childId {ValueTreeIdentifiers::NodeId};
-    childId.setProperty(KitUI::CanvasIdentifiers::Id, childNodeId, undoManager);
+    JuceKit::CanvasTree::setId(childId, childNodeId, edit);
 
     ArrowInfo::Settings arrowInfo;
 
@@ -220,9 +188,9 @@ void GraphState::connectNodes(int parentNodeId, int childNodeId, juce::UndoManag
         arrowInfo.yBinding = ArrowInfo::Binding::DurationBind;
     }
 
-    ArrowBindingOps::setArrowInfo(childId, arrowInfo, undoManager);
+    ArrowBindingOps::setArrowInfo(childId, arrowInfo, edit);
 
-    parentNode.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds).addChild(childId, -1, undoManager);
+    JuceKit::CanvasTree::arrowsOf(parentNode).addChild(childId, -1, edit);
 
     if (! childNode.isValid()) {
         return;
@@ -233,64 +201,52 @@ void GraphState::connectNodes(int parentNodeId, int childNodeId, juce::UndoManag
     NodeProperties childProperties(childNode);
 
     if (! parentProperties.nodeColour.isUsingDefault()) {
-        childProperties.nodeColour.setValue(parentProperties.nodeColour, undoManager);
+        childProperties.nodeColour.setValue(parentProperties.nodeColour, edit);
     }
     else {
-        childProperties.nodeColour.resetToDefault(undoManager);
+        childProperties.nodeColour.resetToDefault(edit);
     }
 }
 
-void GraphState::disconnectNodes(int parentNodeId, int childNodeId, juce::UndoManager* undoManager)
+void GraphState::disconnectNodes(int parentNodeId, int childNodeId, JuceKit::Edit edit)
 {
-    juce::ValueTree parentNode = getNode(parentNodeId);
+    const juce::ValueTree connection = getConnection(parentNodeId, childNodeId);
 
-    juce::ValueTree nodeChildrenIds = parentNode.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
-
-    if (! nodeChildrenIds.isValid()) {
-        return;
-    }
-
-    juce::ValueTree childId = nodeChildrenIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, childNodeId);
-
-    if (childId.isValid()) {
-        nodeChildrenIds.removeChild(childId, undoManager);
+    if (connection.isValid()) {
+        connection.getParent().removeChild(connection, edit);
     }
 }
 
-void GraphState::removeNode(int nodeId, juce::UndoManager* undoManager)
+void GraphState::removeNode(int nodeId, JuceKit::Edit edit)
 {
-    juce::ValueTree node = getNode(nodeId);
+    juce::ValueTree node = nodeIndex.find(nodeId);
     jassert(node.isValid());
 
     if (node.getType() == ValueTreeIdentifiers::EncapsulatorData) {
-        encapsulation.removeGroup(nodeId, undoManager);
+        encapsulation.removeGroup(nodeId, edit);
         return;
-    }
-
-    std::vector<int> parentIds;
-
-    const auto parents = parentIdsOf.find(nodeId);
-
-    if (parents != parentIdsOf.end()) {
-        parentIds = parents->second;
     }
 
     const NodeProperties properties(node);
 
+    const std::span<const int> parents = nodeIndex.parentsOf(nodeId);
+
+    const std::vector<int> parentIds(parents.begin(), parents.end());
+
     const int encapsulatorId = properties.encapsulatorId;
 
-    nodeMap.removeChild(node, undoManager);
+    nodeMap.removeChild(node, edit);
 
     for (const int parentId : parentIds) {
-        disconnectNodes(parentId, nodeId, undoManager);
+        disconnectNodes(parentId, nodeId, edit);
     }
 
-    encapsulation.removeMember(nodeId, encapsulatorId, undoManager);
+    encapsulation.removeMember(nodeId, encapsulatorId, edit);
 }
 
-void GraphState::addMidiNote(int nodeId, NodeInfo::Note note, juce::UndoManager* undoManager)
+void GraphState::addMidiNote(int nodeId, NodeInfo::Note note, JuceKit::Edit edit)
 {
-    juce::ValueTree node = getNode(nodeId);
+    juce::ValueTree node = nodeIndex.find(nodeId);
 
     jassert(node.isValid());
     jassert(NodeInfo::kindTraits[kindOf(node)].playsNotes);
@@ -299,171 +255,128 @@ void GraphState::addMidiNote(int nodeId, NodeInfo::Note note, juce::UndoManager*
 
     NoteProperties properties(midiNote);
 
-    properties.midiPitch   .setValue(note.pitch,       undoManager);
-    properties.midiVelocity.setValue(note.velocity,    undoManager);
-    properties.midiDuration.setValue(note.duration,    undoManager);
-    properties.midiChannel .setValue(note.midiChannel, undoManager);
+    properties.midiPitch   .setValue(note.pitch,       edit);
+    properties.midiVelocity.setValue(note.velocity,    edit);
+    properties.midiDuration.setValue(note.duration,    edit);
+    properties.midiChannel .setValue(note.midiChannel, edit);
 
-    node.getChildWithName(ValueTreeIdentifiers::MidiNotesData).addChild(midiNote, -1, undoManager);
+    node.getChildWithName(ValueTreeIdentifiers::MidiNotesData).addChild(midiNote, -1, edit);
 }
 
-void GraphState::setNodeColour(int nodeId, const juce::String& colourText, juce::UndoManager* undoManager)
+void GraphState::setNodeColour(int nodeId, const juce::String& colourText, JuceKit::Edit edit)
 {
-    juce::ValueTree node = getNode(nodeId);
+    const juce::ValueTree node = nodeIndex.find(nodeId);
 
-    NodeProperties properties(node);
+    const int encapsulatorId = NodeProperties(node).encapsulatorId;
 
-    const int encapsulatorId = properties.encapsulatorId;
+    const auto targetsInSameGroup = [this, encapsulatorId](int parentId) {
+        std::vector<int> targetIds = JuceKit::CanvasTree::targetsOf(nodeIndex.find(parentId));
 
-    std::vector<int> pendingIds { nodeId };
+        std::erase_if(targetIds, [this, encapsulatorId](int targetId) {
+            const juce::ValueTree target = nodeIndex.find(targetId);
 
-    std::unordered_set<int> visitedIds { nodeId };
+            const bool isInOtherGroup = encapsulatorId >= 0 && NodeProperties(target).encapsulatorId != encapsulatorId;
+
+            return ! target.isValid() || isInOtherGroup;
+        });
+
+        return targetIds;
+    };
+
+    std::vector<int> recolouredIds { nodeId };
 
     jassert(node.isValid());
-
-    properties.nodeColour.setValue(colourText, undoManager);
 
     if (node.getType() == ValueTreeIdentifiers::EncapsulatorData) {
         const std::vector<int> memberNodeIds = encapsulation.memberIds(nodeId);
 
         if (! memberNodeIds.empty()) {
-            NodeProperties firstMember(getNode(memberNodeIds.front()));
-
-            firstMember.nodeColour.setValue(colourText, undoManager);
+            recolouredIds.push_back(memberNodeIds.front());
         }
-
-        return;
+    }
+    else {
+        recolouredIds = JuceKit::CanvasTree::reach(recolouredIds, targetsInSameGroup);
     }
 
-    while (! pendingIds.empty()) {
-        const juce::ValueTree childIds = getNode(pendingIds.back()).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
-
-        pendingIds.pop_back();
-
-        for (int childIndex = 0; childIndex < childIds.getNumChildren(); ++childIndex) {
-            const int       childId = childIds.getChild(childIndex).getProperty(KitUI::CanvasIdentifiers::Id);
-            juce::ValueTree child   = getNode(childId);
-
-            NodeProperties childProperties(child);
-
-            const int childEncapsulatorId = childProperties.encapsulatorId;
-
-            if (! child.isValid() || ! visitedIds.insert(childId).second) {
-                continue;
-            }
-
-            if (encapsulatorId >= 0 && childEncapsulatorId != encapsulatorId) {
-                continue;
-            }
-
-            childProperties.nodeColour.setValue(colourText, undoManager);
-
-            pendingIds.push_back(childId);
-        }
+    for (const int recolouredId : recolouredIds) {
+        NodeProperties(nodeIndex.find(recolouredId)).nodeColour.setValue(colourText, edit);
     }
 }
 
-void GraphState::setNodePosition(juce::ValueTree node, NodeInfo::Position nodePosition, juce::UndoManager* undoManager)
+void GraphState::setNodePosition(juce::ValueTree node, NodeInfo::Position nodePosition, JuceKit::Edit edit)
 {
-    NodeProperties properties(node);
+    const int nodeId = JuceKit::CanvasTree::idOf(node);
+
+    const juce::Point<int> centre { nodePosition.xPosition, nodePosition.yPosition };
 
     jassert(node.isValid());
 
-    node.setProperty(KitUI::CanvasIdentifiers::XPosition, nodePosition.xPosition, undoManager);
-    node.setProperty(KitUI::CanvasIdentifiers::YPosition, nodePosition.yPosition, undoManager);
+    JuceKit::CanvasTree::setPosition(node, centre, edit);
 
-    properties.radius.setValue(nodePosition.radius, undoManager);
+    NodeProperties(node).radius.setValue(nodePosition.radius, edit);
 
-    const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+    arrows.clearArrowDurations(nodeId, { nodeId }, edit);
 
-    arrows.clearArrowDurations(nodeId, { nodeId }, undoManager);
-
-    arrows.syncPitchBindings(nodeId, undoManager);
+    arrows.syncPitchBindings(nodeId, edit);
 }
 
-void GraphState::shiftNodes(const std::unordered_set<int>& nodeIds, juce::Point<int> offset, juce::UndoManager* undoManager)
+void GraphState::shiftNodes(const std::unordered_set<int>& nodeIds, juce::Point<int> offset, JuceKit::Edit edit)
 {
     for (const int nodeId : nodeIds) {
-        juce::ValueTree node = getNode(nodeId);
+        const juce::ValueTree node = nodeIndex.find(nodeId);
 
-        const NodeInfo::Position position = getNodePosition(nodeId);
+        const juce::Point<int> shifted = JuceKit::CanvasTree::positionOf(node) + offset;
 
-        const int shiftedX = position.xPosition + offset.x;
-        const int shiftedY = position.yPosition + offset.y;
-
-        node.setProperty(KitUI::CanvasIdentifiers::XPosition, shiftedX, undoManager);
-        node.setProperty(KitUI::CanvasIdentifiers::YPosition, shiftedY, undoManager);
+        JuceKit::CanvasTree::setPosition(node, shifted, edit);
     }
 
     for (const int nodeId : nodeIds) {
-        arrows.clearArrowDurations(nodeId, nodeIds, undoManager);
+        arrows.clearArrowDurations(nodeId, nodeIds, edit);
 
-        arrows.syncPitchBindings(nodeId, undoManager);
+        arrows.syncPitchBindings(nodeId, edit);
     }
 }
 
 void GraphState::replaceState(const juce::ValueTree& restoredNodeMap,
                               const juce::ValueTree& restoredTraversalMap)
 {
-    traversals.map.removeAllChildren(nullptr);
-    nodeMap.removeAllChildren(nullptr);
+    traversals.map.removeAllChildren(JuceKit::Edit::untracked);
+    nodeMap.removeAllChildren(JuceKit::Edit::untracked);
 
     for (int i = 0; i < restoredTraversalMap.getNumChildren(); ++i) {
         juce::ValueTree restored = restoredTraversalMap.getChild(i).createCopy();
 
-        const TraversalProperties properties(restored);
+        TraversalProperties properties(restored);
 
-        if (properties.channel.isUsingDefault()) {
-            restored.setProperty(ValueTreeIdentifiers::TraversalChannel, TraversalState::defaultChannel, nullptr);
-        }
+        DocumentSchema::fillMissing(properties.channel,   JuceKit::Edit::untracked);
+        DocumentSchema::fillMissing(properties.transpose, JuceKit::Edit::untracked);
+        DocumentSchema::fillMissing(properties.velocity,  JuceKit::Edit::untracked);
 
-        if (properties.transpose.isUsingDefault()) {
-            restored.setProperty(ValueTreeIdentifiers::TraversalTranspose, TraversalState::defaultTranspose, nullptr);
-        }
-
-        if (properties.velocity.isUsingDefault()) {
-            restored.setProperty(ValueTreeIdentifiers::TraversalVelocity, TraversalState::defaultVelocity, nullptr);
-        }
-
-        traversals.map.addChild(restored, -1, nullptr);
+        traversals.map.addChild(restored, -1, JuceKit::Edit::untracked);
     }
 
     for (int i = 0; i < restoredNodeMap.getNumChildren(); ++i) {
-        nodeMap.addChild(restoredNodeMap.getChild(i).createCopy(), -1, nullptr);
+        nodeMap.addChild(restoredNodeMap.getChild(i).createCopy(), -1, JuceKit::Edit::untracked);
     }
 
-    nodeIdIncrement = 0;
-
-    for (int i = 0; i < nodeMap.getNumChildren(); ++i) {
-        const int id = nodeMap.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
-
-        if (id > nodeIdIncrement) {
-            nodeIdIncrement = id;
-        }
-    }
+    nodeIndex.continueFromHighestId();
 }
 
 NodeInfo::Position GraphState::getNodePosition(int nodeId) const
 {
-    juce::ValueTree node = getNode(nodeId);
+    const juce::ValueTree node = nodeIndex.find(nodeId);
 
-    const NodeProperties properties(node);
-
-    NodeInfo::Position nodePosition;
+    const juce::Point<int> centre = JuceKit::CanvasTree::positionOf(node);
 
     jassert(node.isValid());
 
-    nodePosition.xPosition = node.getProperty(KitUI::CanvasIdentifiers::XPosition);
-    nodePosition.yPosition = node.getProperty(KitUI::CanvasIdentifiers::YPosition);
-    nodePosition.radius    = properties.radius;
-
-    return nodePosition;
+    return { centre.x, centre.y, NodeProperties(node).radius };
 }
 
 bool GraphState::connectsToOtherTreeRoot(int parentNodeId, int childNodeId) const
 {
-    const juce::ValueTree childTree  = getNode(childNodeId);
-    const juce::ValueTree parentTree = getNode(parentNodeId);
+    const juce::ValueTree childTree  = nodeIndex.find(childNodeId);
+    const juce::ValueTree parentTree = nodeIndex.find(parentNodeId);
 
     if (childTree.getType() != ValueTreeIdentifiers::RootNodeData) {
         return false;
@@ -476,19 +389,6 @@ bool GraphState::connectsToOtherTreeRoot(int parentNodeId, int childNodeId) cons
     const NodeProperties parentProperties(parentTree);
 
     return parentProperties.rootNodeId != childNodeId;
-}
-
-int GraphState::allocateNodeId()
-{
-    do {
-        if (nodeIdIncrement >= highestNodeId) {
-            nodeIdIncrement = lowestNodeId - 1;
-        }
-
-        ++nodeIdIncrement;
-    } while (nodeIndex.contains(nodeIdIncrement));
-
-    return nodeIdIncrement;
 }
 
 std::vector<int> GraphState::nodeIdsBetween(int startNodeId, int endNodeId) const
@@ -504,9 +404,7 @@ std::vector<int> GraphState::nodeIdsBetween(int startNodeId, int endNodeId) cons
     }
 
     for (int nodeId = endNodeId; nodeId != startNodeId; nodeId = previousNodeId.at(nodeId)) {
-        const auto parents = parentIdsOf.find(previousNodeId.at(nodeId));
-
-        if (parents != parentIdsOf.end() && std::ranges::contains(parents->second, nodeId)) {
+        if (std::ranges::contains(nodeIndex.parentsOf(previousNodeId.at(nodeId)), nodeId)) {
             ++stepsTowardsRoot;
         }
 
@@ -530,34 +428,12 @@ std::vector<int> GraphState::nodeIdsBetween(int startNodeId, int endNodeId) cons
 
 NodeInfo::Kind GraphState::kindOf(const juce::ValueTree& node)
 {
-    const juce::Identifier type = node.getType();
+    for (int index = 0; index < NodeInfo::kindCount; ++index) {
+        const auto kind = static_cast<NodeInfo::Kind>(index);
 
-    if (type == ValueTreeIdentifiers::RootNodeData) {
-        return NodeInfo::Kind::Root;
-    }
-
-    if (type == ValueTreeIdentifiers::AlternativeNodeData) {
-        return NodeInfo::Kind::Alternative;
-    }
-
-    if (type == ValueTreeIdentifiers::ModulatorRootData) {
-        return NodeInfo::Kind::ModulatorRoot;
-    }
-
-    if (type == ValueTreeIdentifiers::ModulatorData) {
-        return NodeInfo::Kind::Modulator;
-    }
-
-    if (type == ValueTreeIdentifiers::AlternativeModulatorData) {
-        return NodeInfo::Kind::AlternativeModulator;
-    }
-
-    if (type == ValueTreeIdentifiers::TraversalFlagData) {
-        return NodeInfo::Kind::TraversalFlag;
-    }
-
-    if (type == ValueTreeIdentifiers::EncapsulatorData) {
-        return NodeInfo::Kind::Encapsulator;
+        if (node.hasType(DocumentSchema::treeOf(kind))) {
+            return kind;
+        }
     }
 
     return NodeInfo::Kind::Node;
@@ -565,34 +441,26 @@ NodeInfo::Kind GraphState::kindOf(const juce::ValueTree& node)
 
 static bool containsItself(const std::unordered_map<int, std::vector<int>>& groupMembers, int groupId)
 {
-    std::unordered_set<int> visitedIds;
-
-    std::vector<int> pendingIds = groupMembers.at(groupId);
-
-    while (! pendingIds.empty()) {
-        const int memberId = pendingIds.back();
-
-        pendingIds.pop_back();
-
-        if (memberId == groupId) {
-            return true;
-        }
-
+    const auto membersOf = [&groupMembers](int memberId) {
         const auto members = groupMembers.find(memberId);
 
-        if (members != groupMembers.end() && visitedIds.insert(memberId).second) {
-            pendingIds.insert(pendingIds.end(), members->second.begin(), members->second.end());
+        if (members == groupMembers.end()) {
+            return std::vector<int> {};
         }
-    }
 
-    return false;
+        return members->second;
+    };
+
+    const std::vector<int> reached = JuceKit::CanvasTree::reach(groupMembers.at(groupId), membersOf);
+
+    return std::ranges::contains(reached, groupId);
 }
 
 static juce::String findNodeProblem(const juce::ValueTree& node)
 {
     std::unordered_set<int> targets;
 
-    const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int nodeId = JuceKit::CanvasTree::idOf(node);
 
     const bool isUnknownType = GraphState::kindOf(node) == NodeInfo::Kind::Node && node.getType() != ValueTreeIdentifiers::NodeData;
 
@@ -600,14 +468,12 @@ static juce::String findNodeProblem(const juce::ValueTree& node)
         return "A node has the unknown type " + node.getType().toString() + ".";
     }
 
-    if (nodeId < GraphState::lowestNodeId || nodeId > GraphState::highestNodeId) {
-        return "A node has the id " + juce::String(nodeId) + ", but node ids run from " + juce::String(GraphState::lowestNodeId)
-             + " to " + juce::String(GraphState::highestNodeId) + ".";
+    if (nodeId < NodeIndex::lowestId || nodeId > NodeIndex::highestId) {
+        return "A node has the id " + juce::String(nodeId) + ", but node ids run from " + juce::String(NodeIndex::lowestId)
+             + " to " + juce::String(NodeIndex::highestId) + ".";
     }
 
-    for (const juce::ValueTree& arrow : node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds)) {
-        const int target = arrow.getProperty(KitUI::CanvasIdentifiers::Id);
-
+    for (const int target : JuceKit::CanvasTree::targetsOf(node)) {
         if (! targets.insert(target).second) {
             return "A node has more than one arrow to the same child.";
         }
@@ -623,7 +489,7 @@ juce::String GraphState::findNodeMapProblem(const juce::ValueTree& restoredNodeM
     std::unordered_set<int> seenIds;
 
     for (const juce::ValueTree& node : restoredNodeMap) {
-        const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int nodeId = JuceKit::CanvasTree::idOf(node);
 
         const juce::String nodeProblem = findNodeProblem(node);
 
@@ -636,11 +502,7 @@ juce::String GraphState::findNodeMapProblem(const juce::ValueTree& restoredNodeM
         }
 
         if (node.getType() == ValueTreeIdentifiers::EncapsulatorData) {
-            std::vector<int>& members = groupMembers[nodeId];
-
-            for (const juce::ValueTree& member : node.getChildWithName(ValueTreeIdentifiers::EncapsulatedIds)) {
-                members.push_back(member.getProperty(KitUI::CanvasIdentifiers::Id));
-            }
+            groupMembers[nodeId] = JuceKit::CanvasTree::idsIn(node.getChildWithName(ValueTreeIdentifiers::EncapsulatedIds));
         }
     }
 
@@ -653,119 +515,15 @@ juce::String GraphState::findNodeMapProblem(const juce::ValueTree& restoredNodeM
     return {};
 }
 
-void GraphState::setNodeLimitProperties(juce::ValueTree node, juce::UndoManager* undoManager)
-{
-    for (const NodePropertyTable::Row& row : NodePropertyTable::rows) {
-        if (row.isSetOnCreation) {
-            node.setProperty(row.identifier, row.initialValue, undoManager);
-        }
-    }
-}
-
-void GraphState::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child)
-{
-    if (parent.getType() == ValueTreeIdentifiers::NodeMap) {
-        indexNode(child);
-    }
-    else if (parent.getType() == KitUI::CanvasIdentifiers::NodeChildrenIds) {
-        linkParent(parent.getParent().getProperty(KitUI::CanvasIdentifiers::Id), child.getProperty(KitUI::CanvasIdentifiers::Id));
-    }
-}
-
-void GraphState::valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int childIndex)
-{
-    juce::ignoreUnused(childIndex);
-
-    if (parent.getType() == ValueTreeIdentifiers::NodeMap) {
-        unindexNode(child);
-    }
-    else if (parent.getType() == KitUI::CanvasIdentifiers::NodeChildrenIds) {
-        unlinkParent(parent.getParent().getProperty(KitUI::CanvasIdentifiers::Id), child.getProperty(KitUI::CanvasIdentifiers::Id));
-    }
-}
-
-void GraphState::indexNode(const juce::ValueTree& node)
-{
-    const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
-
-    nodeIndex[nodeId] = node;
-
-    const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
-
-    for (int i = 0; i < childIds.getNumChildren(); ++i) {
-        linkParent(nodeId, childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id));
-    }
-}
-
-void GraphState::unindexNode(const juce::ValueTree& node)
-{
-    const int nodeId = node.getProperty(KitUI::CanvasIdentifiers::Id);
-
-    nodeIndex.erase(nodeId);
-
-    const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
-
-    for (int i = 0; i < childIds.getNumChildren(); ++i) {
-        unlinkParent(nodeId, childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id));
-    }
-}
-
-void GraphState::linkParent(int parentNodeId, int childNodeId)
-{
-    std::vector<int>& parents = parentIdsOf[childNodeId];
-
-    if (std::ranges::find(parents, parentNodeId) == parents.end()) {
-        parents.push_back(parentNodeId);
-    }
-}
-
-void GraphState::unlinkParent(int parentNodeId, int childNodeId)
-{
-    const auto entry = parentIdsOf.find(childNodeId);
-
-    if (entry == parentIdsOf.end()) {
-        return;
-    }
-
-    std::vector<int>& parents = entry->second;
-
-    std::erase(parents, parentNodeId);
-
-    if (parents.empty()) {
-        parentIdsOf.erase(entry);
-    }
-}
-
-static const juce::Identifier& modulatorIdentifier(NodeInfo::Kind kind)
-{
-    switch (kind) {
-        case NodeInfo::Kind::ModulatorRoot:
-            return ValueTreeIdentifiers::ModulatorRootData;
-
-        case NodeInfo::Kind::AlternativeModulator:
-            return ValueTreeIdentifiers::AlternativeModulatorData;
-
-        case NodeInfo::Kind::Root:
-        case NodeInfo::Kind::Node:
-        case NodeInfo::Kind::Alternative:
-        case NodeInfo::Kind::TraversalFlag:
-        case NodeInfo::Kind::Modulator:
-        case NodeInfo::Kind::Encapsulator:
-            return ValueTreeIdentifiers::ModulatorData;
-    }
-
-    return ValueTreeIdentifiers::ModulatorData;
-}
-
 juce::ValueTree GraphState::addModulatorNode(juce::ValueTree parentNode, NodeInfo::Kind kind,
-                                             int newNodeId, juce::UndoManager* undoManager)
+                                             int newNodeId, JuceKit::Edit edit)
 {
     const NodeProperties parentProperties(parentNode);
 
     int rootId = parentProperties.rootNodeId;
 
-    juce::ValueTree modulatorNode        {modulatorIdentifier(kind)};
-    juce::ValueTree modulatorChildrenIds {KitUI::CanvasIdentifiers::NodeChildrenIds};
+    juce::ValueTree modulatorNode        {DocumentSchema::treeOf(kind)};
+    juce::ValueTree modulatorChildrenIds {JuceKit::CanvasIdentifiers::NodeChildrenIds};
 
     NodeProperties properties(modulatorNode);
 
@@ -773,103 +531,79 @@ juce::ValueTree GraphState::addModulatorNode(juce::ValueTree parentNode, NodeInf
         rootId = newNodeId;
     }
 
-    modulatorNode.addChild(modulatorChildrenIds, -1, undoManager);
+    modulatorNode.addChild(modulatorChildrenIds, -1, edit);
 
-    setNodeLimitProperties(modulatorNode, undoManager);
+    DocumentSchema::setInitialValues(modulatorNode, edit);
 
-    properties.rootNodeId.setValue(rootId,           undoManager);
-    properties.modAmount .setValue(NodePropertyTable::defaultModAmount, undoManager);
+    properties.rootNodeId.setValue(rootId,                            edit);
+    properties.modAmount .setValue(properties.modAmount.getDefault(), edit);
 
-    modulatorNode.setProperty(KitUI::CanvasIdentifiers::Id, newNodeId, undoManager);
+    JuceKit::CanvasTree::setId(modulatorNode, newNodeId, edit);
 
     if (! parentProperties.nodeColour.isUsingDefault()) {
-        properties.nodeColour.setValue(parentProperties.nodeColour, undoManager);
+        properties.nodeColour.setValue(parentProperties.nodeColour, edit);
     }
 
-    connectNodes(parentNode.getProperty(KitUI::CanvasIdentifiers::Id), newNodeId, undoManager);
+    connectNodes(JuceKit::CanvasTree::idOf(parentNode), newNodeId, edit);
 
     return modulatorNode;
 }
 
+static bool canJoinGroup(const juce::ValueTree& node)
+{
+    const NodeProperties properties(node);
+
+    const bool playsNotes = NodeInfo::kindTraits[GraphState::kindOf(node)].playsNotes;
+
+    return playsNotes && properties.encapsulatorId.isUsingDefault();
+}
+
 void GraphState::collectDescendants(std::vector<int>& spanNodeIds) const
 {
-    std::unordered_set<int> spannedIds(spanNodeIds.begin(), spanNodeIds.end());
+    const int lastSpannedId = spanNodeIds.back();
 
-    std::vector<int> descendantFrontier(spanNodeIds.begin(), spanNodeIds.end() - 1);
+    const std::vector<int> startIds(spanNodeIds.begin(), spanNodeIds.end() - 1);
 
-    while (! descendantFrontier.empty()) {
-        const int nodeId = descendantFrontier.back();
-        descendantFrontier.pop_back();
+    const auto targetsThatCanJoin = [this, lastSpannedId](int parentId) {
+        std::vector<int> targetIds = JuceKit::CanvasTree::targetsOf(nodeIndex.find(parentId));
 
-        const juce::ValueTree childIds = getNode(nodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
+        std::erase_if(targetIds, [this, lastSpannedId](int targetId) { return targetId == lastSpannedId || ! canJoinGroup(nodeIndex.find(targetId)); });
 
-        for (int i = 0; i < childIds.getNumChildren(); ++i) {
-            const int childId = childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
+        return targetIds;
+    };
 
-            const juce::ValueTree child = getNode(childId);
+    const std::vector<int> reached = JuceKit::CanvasTree::reach(startIds, targetsThatCanJoin);
 
-            const NodeInfo::Kind childKind = kindOf(child);
+    const auto firstDescendant = reached.begin() + std::ssize(startIds);
 
-            const NodeProperties childProperties(child);
-
-            const bool isSequenceNode = NodeInfo::kindTraits[childKind].playsNotes;
-
-            if (! isSequenceNode || ! childProperties.encapsulatorId.isUsingDefault() || ! spannedIds.insert(childId).second) {
-                continue;
-            }
-
-            spanNodeIds.push_back(childId);
-            descendantFrontier.push_back(childId);
-        }
-    }
+    spanNodeIds.insert(spanNodeIds.end(), firstDescendant, reached.end());
 }
 
 std::unordered_map<int, int> GraphState::searchParentLinks(int startNodeId, int endNodeId) const
 {
-    std::unordered_map<int, int> previousNodeId;
-    std::vector<int>             frontier;
-    std::vector<int>             neighbourIds;
+    std::unordered_map<int, int> previousNodeId { { startNodeId, startNodeId } };
 
-    previousNodeId[startNodeId] = startNodeId;
-    frontier.push_back(startNodeId);
+    std::vector<int> frontier { startNodeId };
 
-    while (! frontier.empty() && previousNodeId.count(endNodeId) == 0) {
+    while (! frontier.empty() && ! previousNodeId.contains(endNodeId)) {
         std::vector<int> nextFrontier;
 
         for (const int nodeId : frontier) {
-            neighbourIds.clear();
+            const std::span<const int> parentIds = nodeIndex.parentsOf(nodeId);
 
-            const juce::ValueTree childIds = getNode(nodeId).getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
+            std::vector<int> neighbourIds = JuceKit::CanvasTree::targetsOf(nodeIndex.find(nodeId));
 
-            for (int i = 0; i < childIds.getNumChildren(); ++i) {
-                neighbourIds.push_back(childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id));
-            }
-
-            const auto parents = parentIdsOf.find(nodeId);
-
-            if (parents != parentIdsOf.end()) {
-                neighbourIds.insert(neighbourIds.end(), parents->second.begin(), parents->second.end());
-            }
+            neighbourIds.insert(neighbourIds.end(), parentIds.begin(), parentIds.end());
 
             for (const int neighbourId : neighbourIds) {
-                const juce::ValueTree neighbour = getNode(neighbourId);
-
-                const NodeInfo::Kind neighbourKind = kindOf(neighbour);
-
-                const NodeProperties neighbourProperties(neighbour);
-
-                const bool isSequenceNode = NodeInfo::kindTraits[neighbourKind].playsNotes;
-
-                if (! isSequenceNode || ! neighbourProperties.encapsulatorId.isUsingDefault() || previousNodeId.count(neighbourId) > 0) {
-                    continue;
+                if (canJoinGroup(nodeIndex.find(neighbourId)) && previousNodeId.try_emplace(neighbourId, nodeId).second) {
+                    nextFrontier.push_back(neighbourId);
                 }
-
-                previousNodeId[neighbourId] = nodeId;
-                nextFrontier.push_back(neighbourId);
             }
         }
 
         frontier = std::move(nextFrontier);
     }
+
     return previousNodeId;
 }

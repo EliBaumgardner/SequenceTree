@@ -1,20 +1,13 @@
 export module SequenceTree.Processor:DispatchContext;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
 /*
-    DispatchContext gives the playback schedulers the graph, running traversals, timing settings
-    and MIDI destination for one audio block. Each call to PlaybackEngine::processBlock handles
-    one such interval of audio.
-
-    PlaybackEngine::blockContext supplies references to the data for that interval. NoteOutput
-    distinguishes notes sent to the host from notes processed silently to reconstruct playback
-    after a change in position.
-
-    PlaybackEngine builds the DispatchContext on the audio thread, and it is gone when the block
-    ends.
+    DispatchContext gives the playback schedulers a common graph, set of voices and timing for the
+    current audio block. It also tells them whether to produce MIDI. The same scheduling decisions
+    can then reconstruct a passage after a jump without sounding the skipped notes.
 */
 
 enum class NoteOutput { Heard, Discarded };

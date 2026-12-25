@@ -28,7 +28,7 @@ void EncapsulationView::collapse(int encapsulatorId) const
 
     repositionAll();
 
-    nodeCanvas.arrowManager.refreshCollapsedArrows();
+    refreshCollapsedArrows();
 }
 
 void EncapsulationView::expand(int encapsulatorId) const
@@ -86,13 +86,13 @@ void EncapsulationView::collapseAll() const
         const juce::ValueTree nodeValueTree = nodeMap.getChild(i);
 
         if (nodeValueTree.getType() == ValueTreeIdentifiers::EncapsulatorData) {
-            applyCollapsedState(nodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id));
+            applyCollapsedState(JuceKit::CanvasTree::idOf(nodeValueTree));
         }
     }
 
     repositionAll();
 
-    nodeCanvas.arrowManager.refreshCollapsedArrows();
+    refreshCollapsedArrows();
 }
 
 void EncapsulationView::showMembers(std::span<const int> memberNodeIds) const
@@ -104,8 +104,8 @@ void EncapsulationView::showMembers(std::span<const int> memberNodeIds) const
             continue;
         }
 
-        member->isCollapsed        = false;
-        member->isCollapsedExit   = false;
+        member->isCollapsed           = false;
+        member->isCollapsedExit       = false;
         member->isEncapsulationRinged = false;
         member->hasInnerRim           = false;
 
@@ -115,7 +115,7 @@ void EncapsulationView::showMembers(std::span<const int> memberNodeIds) const
 
     repositionAll();
 
-    nodeCanvas.arrowManager.refreshCollapsedArrows();
+    refreshCollapsedArrows();
 }
 
 void EncapsulationView::syncHighlights() const
@@ -144,7 +144,7 @@ void EncapsulationView::recolourGroup(const Encapsulator& encapsulator) const
 
 juce::Point<int> EncapsulationView::collapsedSpanShift(int nodeId) const
 {
-    const juce::ValueTree node = graphState.getNode(nodeId);
+    const juce::ValueTree node = graphState.nodeIndex.find(nodeId);
 
     const NodeProperties properties(node);
 
@@ -172,28 +172,22 @@ juce::Point<int> EncapsulationView::collapsedSpanShift(int nodeId) const
         std::vector<int> nextFrontier;
 
         for (const int currentId : frontier) {
-            const auto parents = graphState.parentIdsOf.find(currentId);
-
-            if (parents == graphState.parentIdsOf.end()) {
-                continue;
-            }
-
-            for (const int parentId : parents->second) {
+            for (const int parentId : graphState.nodeIndex.parentsOf(currentId)) {
                 if (! visited.insert(parentId).second) {
                     continue;
                 }
 
                 nextFrontier.push_back(parentId);
 
-                const NodeProperties parent(graphState.getNode(parentId));
+                const NodeProperties parent(graphState.nodeIndex.find(parentId));
 
                 const int encapsulatorId = parent.encapsulatorId;
 
-                if (encapsulatorId == NodeProperties::noEncapsulatorId || encapsulatorId == ownEncapsulatorId) {
+                if (encapsulatorId == NodeInfo::noEncapsulatorId || encapsulatorId == ownEncapsulatorId) {
                     continue;
                 }
 
-                const juce::ValueTree encapsulator = graphState.getNode(encapsulatorId);
+                const juce::ValueTree encapsulator = graphState.nodeIndex.find(encapsulatorId);
 
                 if (! encapsulator.isValid() || ! shiftedEncapsulatorIds.insert(encapsulatorId).second) {
                     continue;
@@ -229,9 +223,7 @@ bool EncapsulationView::applyCollapsedState(int encapsulatorId) const
     }
 
     encapsulator->isExpanded = false;
-
     encapsulator->bindToTree();
-
     encapsulator->setVisible(true);
     encapsulator->setInterceptsMouseClicks(mouseTargets.nodes, mouseTargets.nodeParts);
 
@@ -242,8 +234,8 @@ bool EncapsulationView::applyCollapsedState(int encapsulatorId) const
             continue;
         }
 
-        member->isCollapsed        = true;
-        member->isCollapsedExit   = memberNodeId == encapsulator->memberNodeIds.back();
+        member->isCollapsedExit       = memberNodeId == encapsulator->memberNodeIds.back();
+        member->isCollapsed           = true;
         member->isOutlined            = false;
         member->isEncapsulationRinged = false;
         member->hasInnerRim           = false;
@@ -262,5 +254,25 @@ void EncapsulationView::repositionAll() const
 {
     for (const auto& [nodeId, node] : nodeCanvas.nodeManager.all()) {
         nodeCanvas.nodeManager.setPosition(nodeId);
+    }
+}
+
+void EncapsulationView::refreshCollapsedArrows() const
+{
+    for (KitUI::CanvasArrow* const arrow : nodeCanvas.arrowManager.all()) {
+        const Node* const startNode = static_cast<const Node*>(arrow->startNode);
+        const Node* const endNode   = static_cast<const Node*>(arrow->endNode);
+
+        if (startNode == nullptr) {
+            continue;
+        }
+
+        bool isShown = ! startNode->isCollapsed || startNode->isCollapsedExit;
+
+        if (! arrow->isDangling()) {
+            isShown = ! (startNode->isCollapsed && endNode->isCollapsed);
+        }
+
+        arrow->setVisible(isShown);
     }
 }

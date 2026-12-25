@@ -2,24 +2,11 @@ module SequenceTree.Editor;
 
 BindPane::BindPane(juce::ValueTree canvasSettings, juce::UndoManager& undoManager)
     : canvasSettings(canvasSettings),
-      xAxis         { nullptr, SpaceRow(undoManager) },
-      yAxis         { nullptr, SpaceRow(undoManager) }
+      xAxis         { nullptr, SpaceRow(undoManager), { settings.xBinding, settings.xMillisecondsPerSpace, settings.xSemitonesPerSpace, settings.xTarget } },
+      yAxis         { nullptr, SpaceRow(undoManager), { settings.yBinding, settings.yMillisecondsPerSpace, settings.ySemitonesPerSpace, settings.yTarget } }
 {
-    xAxis.properties = { ValueTreeIdentifiers::ArrowXBinding, ValueTreeIdentifiers::ArrowXMillisecondsPerSpace,
-                         ValueTreeIdentifiers::ArrowXSemitonesPerSpace, ValueTreeIdentifiers::ArrowXTarget };
-
-    yAxis.properties = { ValueTreeIdentifiers::ArrowYBinding, ValueTreeIdentifiers::ArrowYMillisecondsPerSpace,
-                         ValueTreeIdentifiers::ArrowYSemitonesPerSpace, ValueTreeIdentifiers::ArrowYTarget };
-
     configureAxis(xAxis, "X");
     configureAxis(yAxis, "Y");
-
-    this->canvasSettings.addListener(this);
-}
-
-BindPane::~BindPane()
-{
-    canvasSettings.removeListener(this);
 }
 
 void BindPane::configureAxis(BindAxis& axis, const juce::String& text)
@@ -32,32 +19,31 @@ void BindPane::configureAxis(BindAxis& axis, const juce::String& text)
     configureField(axis.spaceRow.millisecondsField, axis.properties.milliseconds, millisecondsSpec);
     configureField(axis.spaceRow.semitonesField,    axis.properties.semitones,    semitonesSpec);
 
-    valueTreePropertyChanged(canvasSettings, axis.properties.binding);
-    valueTreePropertyChanged(canvasSettings, axis.properties.target);
+    valueTreePropertyChanged(canvasSettings, axis.properties.binding.getPropertyID());
+    valueTreePropertyChanged(canvasSettings, axis.properties.target.getPropertyID());
 }
 
-void BindPane::configureField(KitUI::MenuFieldRow& field, const juce::Identifier& property, const FieldSpec& spec)
+void BindPane::configureField(KitUI::MenuFieldRow& field, juce::CachedValue<int>& property, const FieldSpec& spec)
 {
     field.label.setText(spec.label, juce::dontSendNotification);
 
     field.editor.setTooltip(spec.tooltip);
-    field.editor.setFormat(std::make_unique<KitUI::NumberFormat>(spec.lowest, spec.highest));
-    field.editor.boundValue.referTo(canvasSettings.getPropertyAsValue(property, nullptr));
+    field.editor.setFormat(std::make_unique<KitUI::NumberFormat>(spec.minimum, spec.maximum));
+
+    field.editor.boundValue.referTo(property.getPropertyAsValue());
 }
 
 void BindPane::toggleAxis(BindAxis& axis)
 {
-    const int storedBinding = canvasSettings.getProperty(axis.properties.binding);
-    const int storedTarget  = canvasSettings.getProperty(axis.properties.target);
-    const int noBinding     = static_cast<int>(ArrowInfo::Binding::NoBind);
+    const int noBinding = static_cast<int>(ArrowInfo::Binding::NoBind);
 
     int toggledBinding = noBinding;
 
-    if (storedBinding == noBinding) {
-        toggledBinding = storedTarget;
+    if (axis.properties.binding == noBinding) {
+        toggledBinding = axis.properties.target;
     }
 
-    canvasSettings.setProperty(axis.properties.binding, toggledBinding, nullptr);
+    axis.properties.binding.setValue(toggledBinding, JuceKit::Edit::untracked);
 }
 
 void BindPane::showAxisMenu(BindAxis& axis)
@@ -67,14 +53,12 @@ void BindPane::showAxisMenu(BindAxis& axis)
     for (const BindTarget& target : bindTargets) {
         const int targetBinding = static_cast<int>(target.binding);
 
-        auto chooseTarget = [this, &axis, targetBinding]() {
-            canvasSettings.setProperty(axis.properties.target,  targetBinding, nullptr);
-            canvasSettings.setProperty(axis.properties.binding, targetBinding, nullptr);
+        auto chooseTarget = [&axis, targetBinding]() {
+            axis.properties.target .setValue(targetBinding, JuceKit::Edit::untracked);
+            axis.properties.binding.setValue(targetBinding, JuceKit::Edit::untracked);
         };
 
-        auto isChosen = [this, &axis, targetBinding]() {
-            return static_cast<int>(canvasSettings.getProperty(axis.properties.binding)) == targetBinding;
-        };
+        auto isChosen = [&axis, targetBinding]() { return axis.properties.binding == targetBinding; };
 
         menu.addLiveToggle(target.label, chooseTarget, isChosen);
     }
@@ -93,18 +77,17 @@ void BindPane::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Ident
     }
 
     for (BindAxis* axis : { &xAxis, &yAxis }) {
-        if (property == axis->properties.target) {
-            const int storedTarget = canvasSettings.getProperty(property);
+        axis->properties.target .forceUpdateOfCachedValue();
+        axis->properties.binding.forceUpdateOfCachedValue();
 
-            const auto target = static_cast<ArrowInfo::Binding>(storedTarget);
+        if (property == axis->properties.target.getPropertyID()) {
+            const auto target = static_cast<ArrowInfo::Binding>(axis->properties.target.get());
 
             axis->spaceRow.showTarget(target);
         }
 
-        if (property == axis->properties.binding) {
-            const int storedBinding = canvasSettings.getProperty(property);
-
-            const bool isBound = static_cast<ArrowInfo::Binding>(storedBinding) != ArrowInfo::Binding::NoBind;
+        if (property == axis->properties.binding.getPropertyID()) {
+            const bool isBound = static_cast<ArrowInfo::Binding>(axis->properties.binding.get()) != ArrowInfo::Binding::NoBind;
 
             axis->button->setSelected(isBound);
         }

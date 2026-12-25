@@ -1,5 +1,5 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -21,15 +21,15 @@ TEST_CASE("deleting the selection removes every selected node in one undo transa
 
     fixture.controller.selectionGestures.deleteSelection();
 
-    CHECK(fixture.graph.getNode(rootId).isValid());
+    CHECK(fixture.graph.nodeIndex.find(rootId).isValid());
 
-    CHECK_FALSE(fixture.graph.getNode(firstId).isValid());
-    CHECK_FALSE(fixture.graph.getNode(secondId).isValid());
+    CHECK_FALSE(fixture.graph.nodeIndex.find(firstId).isValid());
+    CHECK_FALSE(fixture.graph.nodeIndex.find(secondId).isValid());
 
     fixture.processor.document.undoManager.undo();
 
-    CHECK(fixture.graph.getNode(firstId).isValid());
-    CHECK(fixture.graph.getNode(secondId).isValid());
+    CHECK(fixture.graph.nodeIndex.find(firstId).isValid());
+    CHECK(fixture.graph.nodeIndex.find(secondId).isValid());
 }
 
 TEST_CASE("pasting adds copies of the copied nodes and leaves only the copies selected", "[gestures][selection]")

@@ -1,8 +1,6 @@
 module SequenceTree.CoreTestSupport;
 
-import "Support/Catch2.h";
-import SequenceTree.Core;
-import std;
+import "JuceKit/Catch2.h";
 
 std::string scriptWith(const std::string& body)
 {

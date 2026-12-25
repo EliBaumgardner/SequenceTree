@@ -1,23 +1,23 @@
 export module SequenceTree.Processor:OrnamentSymbol;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import std;
 
 /*
-    OrnamentSymbol stores the drawing that identifies an ornament on the graph.
-    OrnamentSymbolEditor saves strokes as paths and widths relative to a unit square.
-    OrnamentSymbol::read reconstructs the strokes so the same drawing can appear at different
-    sizes on a node, a library tile or a tool button.
+    OrnamentSymbol stores the pen strokes that identify a phrase above a note. Positions and
+    widths are relative to the drawing area, so the symbol keeps its proportions when scaled from
+    the drawing window to the graph.
 */
 
 export class OrnamentSymbol
 {
 public:
 
-    static void addStroke(juce::ValueTree ornament, const juce::Path& stroke, float width, juce::UndoManager* undoManager);
-    static void erase    (juce::ValueTree ornament, juce::Point<float> centre, float radius, juce::UndoManager* undoManager);
+    static void addStroke(juce::ValueTree ornament, const juce::Path& stroke, float width, JuceKit::Edit edit);
+    static void erase    (juce::ValueTree ornament, juce::Point<float> centre, float radius, JuceKit::Edit edit);
 
-    static std::vector<KitUI::SymbolStroke> read(const juce::String& symbol);
+    static std::vector<JuceKit::SymbolStroke> read(const juce::String& symbol);
 
     static constexpr float defaultStrokeWidth = 0.06f;
 };

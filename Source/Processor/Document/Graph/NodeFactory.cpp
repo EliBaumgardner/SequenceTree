@@ -1,17 +1,17 @@
 module SequenceTree.Processor;
 
-NodeFactory::NodeFactory(GraphState& state, juce::UndoManager* undoManager)
-    : state      (state),
-      undoManager(undoManager)
+NodeFactory::NodeFactory(GraphState& state, JuceKit::Edit edit)
+    : state(state),
+      edit (edit)
 {
 }
 
 void NodeFactory::createRootNode(const NodeInfo::Position& nodePosition)
 {
-    const juce::ValueTree rootNodeValueTree = state.addRootNode(undoManager);
-    const int             rootId            = rootNodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id);
+    const juce::ValueTree rootNodeValueTree = state.addRootNode(edit);
+    const int             rootId            = JuceKit::CanvasTree::idOf(rootNodeValueTree);
 
-    state.setNodePosition(rootNodeValueTree, nodePosition, undoManager);
+    state.setNodePosition(rootNodeValueTree, nodePosition, edit);
 
     setDefaultNodeNote(rootId);
 
@@ -20,29 +20,21 @@ void NodeFactory::createRootNode(const NodeInfo::Position& nodePosition)
 
 void NodeFactory::createDanglingArrow(juce::ValueTree nodeTree, const juce::Point<int>& tipOffset, ArrowInfo::Settings arrowInfo)
 {
+    juce::ValueTree arrowTree(JuceKit::CanvasIdentifiers::DanglingArrow);
+
+    ArrowProperties arrowProperties(arrowTree);
+
     if (!nodeTree.isValid()) {
         return;
     }
 
-    juce::ValueTree arrowList = nodeTree.getChildWithName(KitUI::CanvasIdentifiers::DanglingArrows);
-    juce::ValueTree arrowTree(KitUI::CanvasIdentifiers::DanglingArrow);
+    JuceKit::CanvasTree::setTip(arrowTree, tipOffset, edit);
 
-    ArrowProperties arrowProperties(arrowTree);
+    DocumentSchema::fillMissing(arrowProperties.countLimit, edit);
 
-    if (!arrowList.isValid()) {
-        arrowList = juce::ValueTree(KitUI::CanvasIdentifiers::DanglingArrows);
+    ArrowBindingOps::setArrowInfo(arrowTree, arrowInfo, edit);
 
-        nodeTree.addChild(arrowList, -1, undoManager);
-    }
-
-    arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
-    arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
-
-    arrowProperties.countLimit.setValue(NodePropertyTable::defaultNodeCountLimit, undoManager);
-
-    ArrowBindingOps::setArrowInfo(arrowTree, arrowInfo, undoManager);
-
-    arrowList.addChild(arrowTree, -1, undoManager);
+    JuceKit::CanvasTree::addDanglingArrow(nodeTree, arrowTree, edit);
 }
 
 void NodeFactory::setDanglingArrowTip(juce::ValueTree arrowTree, const juce::Point<int>& tipOffset)
@@ -53,10 +45,9 @@ void NodeFactory::setDanglingArrowTip(juce::ValueTree arrowTree, const juce::Poi
 
     ArrowProperties arrowProperties(arrowTree);
 
-    arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipX, tipOffset.x, undoManager);
-    arrowTree.setProperty(KitUI::CanvasIdentifiers::ArrowTipY, tipOffset.y, undoManager);
+    JuceKit::CanvasTree::setTip(arrowTree, tipOffset, edit);
 
-    arrowProperties.durationOverride.setValue(ArrowInfo::noDurationOverride, undoManager);
+    arrowProperties.durationOverride.setValue(ArrowInfo::noDurationOverride, edit);
 }
 
 void NodeFactory::destroyDanglingArrow(juce::ValueTree arrowTree)
@@ -64,14 +55,14 @@ void NodeFactory::destroyDanglingArrow(juce::ValueTree arrowTree)
     juce::ValueTree arrowList = arrowTree.getParent();
 
     if (arrowList.isValid()) {
-        arrowList.removeChild(arrowTree, undoManager);
+        arrowList.removeChild(arrowTree, edit);
     }
 }
 
 void NodeFactory::applyArrowInfo(int parentNodeId, int childNodeId, ArrowInfo::Settings arrowInfo, ArrowInfo::Type rootConnectionType)
 {
     const bool            connectsToOtherRoot  = state.connectsToOtherTreeRoot(parentNodeId, childNodeId);
-    const bool            ownedByTraversalFlag = state.getNode(parentNodeId).getType() == ValueTreeIdentifiers::TraversalFlagData;
+    const bool            ownedByTraversalFlag = state.nodeIndex.find(parentNodeId).getType() == ValueTreeIdentifiers::TraversalFlagData;
     const juce::ValueTree connection           = state.getConnection(parentNodeId, childNodeId);
 
     if (arrowInfo.type == ArrowInfo::Type::Traversal && ! connectsToOtherRoot) {
@@ -84,14 +75,14 @@ void NodeFactory::applyArrowInfo(int parentNodeId, int childNodeId, ArrowInfo::S
 
     swapBindingsForAlternative(arrowInfo, connection);
 
-    ArrowBindingOps::setArrowInfo(connection, arrowInfo, undoManager);
+    ArrowBindingOps::setArrowInfo(connection, arrowInfo, edit);
 
-    state.arrows.syncPitchBindings(childNodeId, undoManager);
+    state.arrows.syncPitchBindings(childNodeId, edit);
 }
 
 juce::ValueTree NodeFactory::create(NodeCreationMode mode, int parentNodeId, bool makeAlternative, const NodeInfo::Position& position)
 {
-    const NodeInfo::KindTraits& parentTraits = NodeInfo::kindTraits[GraphState::kindOf(state.getNode(parentNodeId))];
+    const NodeInfo::KindTraits& parentTraits = NodeInfo::kindTraits[GraphState::kindOf(state.nodeIndex.find(parentNodeId))];
 
     switch (mode)
     {
@@ -128,10 +119,10 @@ juce::ValueTree NodeFactory::create(NodeCreationMode mode, int parentNodeId, boo
 
 juce::ValueTree NodeFactory::createNode(int parentNodeId, const juce::Identifier& nodeType, const NodeInfo::Position& nodePosition)
 {
-    const juce::ValueTree childNodeValueTree = state.addChildNode(parentNodeId, nodeType, undoManager);
-    const int             nodeId             = childNodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id);
+    const juce::ValueTree childNodeValueTree = state.addChildNode(parentNodeId, nodeType, edit);
+    const int             nodeId             = JuceKit::CanvasTree::idOf(childNodeValueTree);
 
-    state.setNodePosition(childNodeValueTree, nodePosition, undoManager);
+    state.setNodePosition(childNodeValueTree, nodePosition, edit);
 
     inheritFromParent(parentNodeId, nodeId, childNodeValueTree);
 
@@ -140,9 +131,9 @@ juce::ValueTree NodeFactory::createNode(int parentNodeId, const juce::Identifier
 
 juce::ValueTree NodeFactory::createTraversalFlagNode(int parentNodeId, const NodeInfo::Position& nodePosition)
 {
-    const juce::ValueTree childNodeValueTree = state.addTraversalFlagNode(parentNodeId, undoManager);
+    const juce::ValueTree childNodeValueTree = state.addTraversalFlagNode(parentNodeId, edit);
 
-    state.setNodePosition(childNodeValueTree, nodePosition, undoManager);
+    state.setNodePosition(childNodeValueTree, nodePosition, edit);
 
     return childNodeValueTree;
 }
@@ -150,7 +141,7 @@ juce::ValueTree NodeFactory::createTraversalFlagNode(int parentNodeId, const Nod
 juce::ValueTree NodeFactory::createEncapsulator(std::span<const int> memberNodeIds)
 {
     const int       encapsulatorLabel     = state.encapsulation.unusedLabel();
-    juce::ValueTree encapsulatorValueTree = state.encapsulation.create(memberNodeIds, undoManager);
+    juce::ValueTree encapsulatorValueTree = state.encapsulation.create(memberNodeIds, edit);
 
     if (! encapsulatorValueTree.isValid()) {
         return encapsulatorValueTree;
@@ -158,20 +149,20 @@ juce::ValueTree NodeFactory::createEncapsulator(std::span<const int> memberNodeI
 
     NodeProperties encapsulatorProperties(encapsulatorValueTree);
 
-    encapsulatorProperties.encapsulatorLabel.setValue(encapsulatorLabel, undoManager);
+    encapsulatorProperties.encapsulatorLabel.setValue(encapsulatorLabel, edit);
 
     const NodeInfo::Position memberPosition = state.getNodePosition(memberNodeIds.front());
 
-    state.setNodePosition(encapsulatorValueTree, memberPosition, undoManager);
+    state.setNodePosition(encapsulatorValueTree, memberPosition, edit);
 
     return encapsulatorValueTree;
 }
 
 juce::ValueTree NodeFactory::createModulatorNode(NodeInfo::Kind kind, int parentNodeId, const NodeInfo::Position& nodePosition)
 {
-    const juce::ValueTree modulatorValueTree = state.addModulator(parentNodeId, kind, undoManager);
+    const juce::ValueTree modulatorValueTree = state.addModulator(parentNodeId, kind, edit);
 
-    state.setNodePosition(modulatorValueTree, nodePosition, undoManager);
+    state.setNodePosition(modulatorValueTree, nodePosition, edit);
 
     return modulatorValueTree;
 }
@@ -183,31 +174,31 @@ void NodeFactory::setDefaultNodeNote(int nodeId)
     note.pitch       = NodeInfo::defaultMidiPitch;
     note.velocity    = NodeInfo::defaultMidiVelocity;
     note.duration    = NodeInfo::defaultNoteDurationMs;
-    note.midiChannel = NodePropertyTable::defaultMidiChannel;
+    note.midiChannel = NodeInfo::minimumMidiChannel;
 
-    state.addMidiNote(nodeId, note, undoManager);
+    state.addMidiNote(nodeId, note, edit);
 }
 
 void NodeFactory::setDefaultTraversal(int nodeId)
 {
-    const juce::ValueTree rootNodeValueTree    = state.getNode(nodeId);
+    const juce::ValueTree rootNodeValueTree    = state.nodeIndex.find(nodeId);
     const int             traversalInstance    = state.traversals.unusedInstance(TraversalState::defaultTraversalId);
     juce::ValueTree       traversalChildrenIds = rootNodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
     juce::ValueTree       traversalId          { ValueTreeIdentifiers::TraversalId };
 
     TraversalReferenceProperties reference(traversalId);
 
-    state.traversals.addTraversalData(TraversalState::defaultTraversalId, undoManager);
+    state.traversals.addTraversalData(TraversalState::defaultTraversalId, edit);
 
-    reference.traversalId      .setValue(TraversalState::defaultTraversalId, undoManager);
-    reference.traversalInstance.setValue(traversalInstance,                  undoManager);
+    reference.traversalId      .setValue(TraversalState::defaultTraversalId, edit);
+    reference.traversalInstance.setValue(traversalInstance,                  edit);
 
-    traversalChildrenIds.addChild(traversalId, -1, undoManager);
+    traversalChildrenIds.addChild(traversalId, -1, edit);
 }
 
 void NodeFactory::inheritFromParent(int parentNodeId, int newNodeId, juce::ValueTree newNode)
 {
-    const juce::ValueTree  parentNode         = state.getNode(parentNodeId);
+    const juce::ValueTree  parentNode         = state.nodeIndex.find(parentNodeId);
     const juce::ValueTree  parentMidi         = parentNode.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
     juce::ValueTree        newMidi            = newNode.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
 
@@ -219,11 +210,7 @@ void NodeFactory::inheritFromParent(int parentNodeId, int newNodeId, juce::Value
         return;
     }
 
-    for (const NodePropertyTable::Row& row : NodePropertyTable::rows) {
-        if (row.isInheritedByChild && parentNode.hasProperty(row.identifier)) {
-            newNode.setProperty(row.identifier, parentNode.getProperty(row.identifier), undoManager);
-        }
-    }
+    DocumentSchema::inheritValues(parentNode, newNode, edit);
 
     if (!parentMidi.isValid() || parentMidi.getNumChildren() == 0) {
         setDefaultNodeNote(newNodeId);
@@ -232,19 +219,15 @@ void NodeFactory::inheritFromParent(int parentNodeId, int newNodeId, juce::Value
     }
 
     for (int noteIndex = 0; noteIndex < parentMidi.getNumChildren(); ++noteIndex) {
-        newMidi.addChild(parentMidi.getChild(noteIndex).createCopy(), -1, undoManager);
+        newMidi.addChild(parentMidi.getChild(noteIndex).createCopy(), -1, edit);
     }
 }
 
 void NodeFactory::swapBindingsForAlternative(ArrowInfo::Settings& arrowInfo, const juce::ValueTree& newArrow) const
 {
-    if (! newArrow.hasProperty(KitUI::CanvasIdentifiers::Id)) {
-        return;
-    }
+    const int targetId = JuceKit::CanvasTree::idOf(newArrow);
 
-    const int targetId = newArrow.getProperty(KitUI::CanvasIdentifiers::Id);
-
-    const NodeInfo::KindTraits& targetTraits = NodeInfo::kindTraits[GraphState::kindOf(state.getNode(targetId))];
+    const NodeInfo::KindTraits& targetTraits = NodeInfo::kindTraits[GraphState::kindOf(state.nodeIndex.find(targetId))];
 
     if (targetTraits.isAlternative) {
         std::swap(arrowInfo.xBinding,    arrowInfo.yBinding);

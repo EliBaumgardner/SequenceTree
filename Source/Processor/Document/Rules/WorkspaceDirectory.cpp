@@ -54,12 +54,10 @@ bool WorkspaceDirectory::isTemporary(const juce::File& folder) const
 
 juce::File WorkspaceDirectory::preferredPath(const juce::ValueTree& patch) const
 {
-    const PatchProperties properties(patch);
-
-    const juce::String patchPath  = properties.patchFile;
+    const juce::String patchPath  = patch[JuceKit::PatchIdentifiers::PatchFile];
     const juce::String besidePath = patchPath + folderExtension;
 
-    const juce::String patchName = properties.patchName;
+    const juce::String patchName = patch[JuceKit::PatchIdentifiers::PatchName];
 
     juce::String folderStem = juce::File::createLegalFileName(patchName);
 

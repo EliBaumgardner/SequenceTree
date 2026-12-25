@@ -1,16 +1,14 @@
 export module SequenceTree.Processor:Clipboard;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import std;
 
 /*
-    Clipboard keeps a copy of selected nodes in PluginDocument so the user can paste after
-    reopening the editor. SelectionGestures supplies the selection and the destination on the
-    canvas.
-
-    Clipboard::pasteAt assigns new node identifiers and reconnects the copies to one another. A
-    copied group is restored only when the selection included all of its members. The entire paste
-    can be undone in one step.
+    Clipboard copies a selection from the patch and reconnects the copied nodes when the user
+    pastes. A branch copied without its root may need a new starting node. The clipboard remembers
+    the original root's voice assignments so the new root can inherit them even if the original
+    tree has since been deleted.
 */
 
 export class GraphState;
@@ -33,11 +31,11 @@ private:
 
     struct PasteLayout;
 
-    void insertClipboardNodes (const PasteLayout& layout, juce::Point<int> offset) const;
-    void connectClipboardNodes(const PasteLayout& layout) const;
-    void restoreDanglingArrows(const PasteLayout& layout) const;
+    void insertClipboardNodes (const PasteLayout& layout, juce::Point<int> offset, JuceKit::Edit edit) const;
+    void connectClipboardNodes(const PasteLayout& layout, JuceKit::Edit edit) const;
+    void restoreDanglingArrows(const PasteLayout& layout, JuceKit::Edit edit) const;
 
-    void addRootTraversals(juce::ValueTree node, int originalRootId) const;
+    void addRootTraversals(juce::ValueTree node, int originalRootId, JuceKit::Edit edit) const;
 
     bool wasChordMember      (const juce::ValueTree& source) const;
     bool hasParentOutsideCopy(int nodeId) const;
@@ -46,12 +44,12 @@ private:
 
     PasteLayout buildPasteLayout() const;
 
-    juce::ValueTree buildPastedNode(const juce::ValueTree& source, bool promoteToRoot) const;
+    juce::ValueTree buildPastedNode(const juce::ValueTree& source, bool promoteToRoot, JuceKit::Edit edit) const;
 
     juce::Point<int> pastedCentre(const PasteLayout& layout) const;
 
     std::vector<int> withEncapsulatedMembers  (std::span<const int> nodeIds) const;
-    std::vector<int> createPastedEncapsulators(const PasteLayout& layout) const;
+    std::vector<int> createPastedEncapsulators(const PasteLayout& layout, JuceKit::Edit edit) const;
 
     std::vector<juce::ValueTree> encapsulatorsCovering(std::span<const int> nodeIds) const;
     std::vector<juce::ValueTree> clipboardNodes       () const;

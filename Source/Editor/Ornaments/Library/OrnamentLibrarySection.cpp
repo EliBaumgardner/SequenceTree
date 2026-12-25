@@ -156,13 +156,13 @@ void OrnamentLibrarySection::addOrnament()
 {
     juce::ValueTree ornament;
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    ornament = ornamentLibraries.addOrnament(library, &undoManager);
+    ornament = ornamentLibraries.addOrnament(library, edit);
 
     const OrnamentProperties added(ornament);
 
-    ornamentLibraries.activeOrnamentUid.setValue(added.ornamentUid, nullptr);
+    ornamentLibraries.activeOrnamentUid.setValue(added.ornamentUid, JuceKit::Edit::untracked);
 }
 
 void OrnamentLibrarySection::showMenu()
@@ -194,17 +194,13 @@ void OrnamentLibrarySection::confirmRemove()
     const juce::String uid  = properties.libraryUid;
     const juce::String name = properties.libraryName;
 
-    KitUI::Dialog dialog;
+    const juce::String message = "Remove \"" + name + "\" from this patch? Its folder on disk stays.";
 
-    dialog.title   = "Remove library";
-    dialog.message = "Remove \"" + name + "\" from this patch? Its folder on disk stays.";
+    const KitUI::Dialog::Button removeButton { "Remove", [&libraries = ornamentLibraries, &undoManager = undoManager, uid]() {
+        const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    dialog.addButton("Remove", [&libraries = ornamentLibraries, &undoManager = undoManager, uid]() {
-        undoManager.beginNewTransaction();
+        libraries.removeLibrary(uid, edit);
+    } };
 
-        libraries.removeLibrary(uid, &undoManager);
-    });
-
-    dialog.addButton("Cancel", nullptr);
-    dialog.show(*this);
+    KitUI::Dialog::confirm(*this, "Remove library", message, removeButton);
 }

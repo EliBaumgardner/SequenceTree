@@ -1,28 +1,19 @@
 export module SequenceTree.Editor:TraversalRulesWindow;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
-import :RulePageCompiler;
 import :RuleTabBar;
 import :RuleTreePanel;
 import :RulesBottomPanel;
 
 /*
-    TraversalRulesWindow lets the user write and test the Luau rules that choose a path through
-    the graph. A tab can show a different rule from the one selected for playback.
-
-    RulePageCompiler checks the text on screen as the user types, and the window shows the result
-    only while the page and text still match. ActiveRulePublisher independently compiles the rule
-    selected for playback, even with the window closed.
-
-    The tab and the row marked as live belong to the rule whose script is playing
-    (Snapshot::scriptRuleId). When the user makes a rule live that does not compile, the mark stays
-    where it is and the window opens that rule to show its errors.
-
-    SequenceTreeAudioProcessorEditor owns the window and creates it when the user first opens it.
+    TraversalRulesWindow lets the user write and check the Luau rules that direct voices through
+    the graph. The script being edited can differ from the one running. A background check updates
+    the editor only if the open script and its text still match what the checker read.
 */
 
 export class TraversalRulesWindow : public juce::Component,
@@ -47,8 +38,6 @@ public:
     static constexpr int minPanelWidth     = 96;
     static constexpr int defaultPanelWidth = 190;
 
-    static constexpr float resizerWidthRatio = 0.167f;
-
 private:
 
     void configureWindowComponents(KitUI::CustomLookAndFeel& lookAndFeel);
@@ -69,10 +58,10 @@ private:
     void createPage       (int ruleId, const juce::String& source);
     void compileViewedPage();
     void showCheckStarted ();
-    void showCompilation  (const RuleCompiler::Compilation& completed);
+    void showCompilation  (const RuleText& rule, const ScriptCompileResult& result);
     void showCompileStatus(const ScriptCompileResult& result);
     void showCaretPosition();
-    void setPanelWidth    (int newWidth);
+
     void goToLocation     (ErrorLogPane::Location location);
 
     void handleAsyncUpdate() override;
@@ -82,8 +71,8 @@ private:
     void valueTreeChildOrderChanged(juce::ValueTree& parent, int oldIndex, int newIndex) override;
     void valueTreePropertyChanged  (juce::ValueTree& tree, const juce::Identifier& property) override;
 
-    int clampPanelWidth(int newWidth) const;
-    int playingRuleId  () const;
+    int playingRuleId() const;
+
     std::optional<std::size_t> outlineEntryAt(int line) const;
 
     bool removeStalePages(TraversalRuleState& state);
@@ -112,7 +101,7 @@ private:
     juce::UndoManager&   undoManager;
     ActiveRulePublisher& activeRule;
 
-    RulePageCompiler pageCompiler;
+    JuceKit::LatestJob<RuleText, ScriptCompileResult> pageCheck;
 
     std::unordered_map<int, std::unique_ptr<KitUI::FilePage>> filePages;
 
@@ -120,5 +109,6 @@ private:
 
     juce::Rectangle<int> editorArea;
 
-    int panelWidth = defaultPanelWidth;
+    JuceKit::TreeWatcher rulesWatcher   { *this, traversalRuleState.rules };
+    JuceKit::TreeWatcher foldersWatcher { *this, traversalRuleState.folders };
 };

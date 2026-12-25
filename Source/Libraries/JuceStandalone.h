@@ -2,15 +2,13 @@
 
 import std;
 
-export import "Libraries/JuceInterface.h";
+export import "JuceKit/JuceInterface.h";
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 /*
-    JuceStandalone is what the standalone application's window takes from JUCE: everything in
-    JuceInterface.h, which it imports, and juce_audio_utils with JUCE's StandaloneFilterWindow,
-    the window and plugin holder StandaloneWindow builds on. Only the SequenceTree.Standalone
-    module, StandaloneApp and StandaloneWindow, is given it. The build compiles it once as a
-    header unit, and a file takes it with `import "Libraries/JuceStandalone.h";`.
+    JuceStandalone.h brings JUCE's plugin host and window into the standalone build. They let
+    SequenceTree run without a separate music application while keeping standalone hosting
+    dependencies out of the plugin builds.
 */

@@ -7,21 +7,21 @@ NodeArrowCanvas::NodeArrowCanvas(KitUI::CanvasDocument& document) : KitUI::EditC
 void NodeArrowCanvas::treePropertyChanged(const juce::ValueTree& tree, const juce::Identifier& propertyIdentifier)
 {
     if (propertyIdentifier == ValueTreeIdentifiers::Radius) {
-        asyncUpdates.push_back({ .type = AsyncUpdateType::NodeMoved, .nodeId = tree.getProperty(KitUI::CanvasIdentifiers::Id) });
+        asyncUpdates.push_back({ .type = AsyncUpdateType::NodeMoved, .nodeId = JuceKit::CanvasTree::idOf(tree) });
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::MidiPitch
         || propertyIdentifier == ValueTreeIdentifiers::MidiVelocity) {
         asyncUpdates.push_back({ .type   = AsyncUpdateType::ValueChanged,
-                                 .nodeId = tree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id) });
+                                 .nodeId = JuceKit::CanvasTree::idOf(JuceKit::CanvasTree::startOf(tree)) });
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::NodeColour || propertyIdentifier == ValueTreeIdentifiers::OrnamentUid) {
         asyncUpdates.push_back({ .type     = AsyncUpdateType::PropertyChanged,
-                                 .nodeId   = tree.getProperty(KitUI::CanvasIdentifiers::Id),
+                                 .nodeId   = JuceKit::CanvasTree::idOf(tree),
                                  .property = propertyIdentifier });
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::ArrowDuration || propertyIdentifier == ValueTreeIdentifiers::ArrowDurationRatio) {
         asyncUpdates.push_back({ .type     = AsyncUpdateType::PropertyChanged,
-                                 .nodeId   = tree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id),
+                                 .nodeId   = JuceKit::CanvasTree::idOf(JuceKit::CanvasTree::startOf(tree)),
                                  .property = propertyIdentifier });
     }
     else if (propertyIdentifier == ValueTreeIdentifiers::ArrowType
@@ -33,8 +33,8 @@ void NodeArrowCanvas::treePropertyChanged(const juce::ValueTree& tree, const juc
         || propertyIdentifier == ValueTreeIdentifiers::ArrowXSemitonesPerSpace
         || propertyIdentifier == ValueTreeIdentifiers::ArrowYSemitonesPerSpace) {
         asyncUpdates.push_back({ .type        = AsyncUpdateType::ArrowInfoChanged,
-                                 .nodeId      = tree.getParent().getParent().getProperty(KitUI::CanvasIdentifiers::Id),
-                                 .childNodeId = tree.getProperty(KitUI::CanvasIdentifiers::Id) });
+                                 .nodeId      = JuceKit::CanvasTree::idOf(JuceKit::CanvasTree::startOf(tree)),
+                                 .childNodeId = JuceKit::CanvasTree::idOf(tree) });
     }
 }
 

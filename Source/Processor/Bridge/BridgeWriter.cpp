@@ -1,26 +1,13 @@
 module SequenceTree.Processor;
 
-static void tryAppend(auto& buffer, const auto& entry) noexcept [[clang::nonblocking]]
+static void swapEraseIf(auto& entries, auto&& matches) noexcept [[clang::nonblocking]]
 {
-    if (buffer.count >= buffer.entries.size()) {
-        return;
-    }
-
-    buffer.entries[buffer.count] = entry;
-    ++buffer.count;
-}
-
-static void swapEraseIf(auto& buffer, auto&& matches) noexcept [[clang::nonblocking]]
-{
-    for (std::size_t remaining = buffer.count; remaining > 0; --remaining) {
+    for (std::size_t remaining = entries.size(); remaining > 0; --remaining) {
         const std::size_t index = remaining - 1;
 
-        if (!matches(buffer.entries[index])) {
-            continue;
+        if (matches(entries[index])) {
+            entries.removeUnordered(index);
         }
-
-        --buffer.count;
-        buffer.entries[index] = buffer.entries[buffer.count];
     }
 }
 
@@ -44,11 +31,12 @@ void BridgeWriter::pushTrace(BridgeCommands::ConsoleCommand command) noexcept [[
 
 void BridgeWriter::beginRecording() noexcept [[clang::nonblocking]]
 {
-    delivery                   = CommandDelivery::Record;
-    recording.clockMs          = 0.0;
-    recording.highlights.count = 0;
-    recording.arrows.count     = 0;
-    recording.counts.count     = 0;
+    delivery          = CommandDelivery::Record;
+    recording.clockMs = 0.0;
+
+    recording.highlights.clear();
+    recording.arrows.clear();
+    recording.counts.clear();
 }
 
 void BridgeWriter::deliverRecording() noexcept [[clang::nonblocking]]
@@ -59,13 +47,11 @@ void BridgeWriter::deliverRecording() noexcept [[clang::nonblocking]]
 
     send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
 
-    for (std::size_t i = 0; i < recording.highlights.count; ++i) {
-        bridge.highlights.push(recording.highlights.entries[i]);
+    for (const BridgeCommands::HighlightCommand& recorded : recording.highlights) {
+        bridge.highlights.push(recorded);
     }
 
-    for (std::size_t i = 0; i < recording.arrows.count; ++i) {
-        const BridgeRecording::RecordedArrow& recorded = recording.arrows.entries[i];
-
+    for (const BridgeRecording::RecordedArrow& recorded : recording.arrows) {
         BridgeCommands::ArrowCommand command = recorded.command;
 
         const int elapsedMs = static_cast<int>(recording.clockMs - recorded.recordedAtMs);
@@ -82,8 +68,8 @@ void BridgeWriter::deliverRecording() noexcept [[clang::nonblocking]]
         bridge.arrows.push(command);
     }
 
-    for (std::size_t i = 0; i < recording.counts.count; ++i) {
-        bridge.counts.push(recording.counts.entries[i]);
+    for (const BridgeCommands::CountCommand& recorded : recording.counts) {
+        bridge.counts.push(recorded);
     }
 }
 
@@ -98,7 +84,7 @@ void BridgeWriter::send(const BridgeCommands::HighlightCommand& command) noexcep
     }
 
     if (command.kind == BridgeCommands::HighlightKind::ClearEveryNode) {
-        recording.highlights.count = 0;
+        recording.highlights.clear();
 
         return;
     }
@@ -110,7 +96,7 @@ void BridgeWriter::send(const BridgeCommands::HighlightCommand& command) noexcep
     });
 
     if (command.kind == BridgeCommands::HighlightKind::Show) {
-        tryAppend(recording.highlights, command);
+        recording.highlights.push(command);
     }
 }
 
@@ -147,9 +133,7 @@ void BridgeWriter::send(const BridgeCommands::ArrowCommand& command) noexcept [[
     });
 
     if (!resetsTrail) {
-        const BridgeRecording::RecordedArrow arrow { command, recording.clockMs };
-
-        tryAppend(recording.arrows, arrow);
+        recording.arrows.push({ command, recording.clockMs });
     }
 }
 
@@ -161,15 +145,15 @@ void BridgeWriter::send(const BridgeCommands::CountCommand& command) noexcept [[
         return;
     }
 
-    for (std::size_t i = 0; i < recording.counts.count; ++i) {
-        if (recording.counts.entries[i].nodeId == command.nodeId) {
-            recording.counts.entries[i] = command;
+    for (BridgeCommands::CountCommand& recorded : recording.counts) {
+        if (recorded.nodeId == command.nodeId) {
+            recorded = command;
 
             return;
         }
     }
 
-    tryAppend(recording.counts, command);
+    recording.counts.push(command);
 }
 
 void BridgeWriter::highlightNode(NodeInfo::Id nodeId, BridgeCommands::HighlightKind kind, std::optional<int> runId, std::optional<int> traversalId) noexcept [[clang::nonblocking]]

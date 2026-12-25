@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -16,7 +17,7 @@ TEST_CASE("the arrow traversal gate shows a switch for every traversal in the gr
 
     juce::StringArray shownLabels;
 
-    fixture.graph.traversals.addTraversalData(addedTraversal.typeId, nullptr);
+    fixture.graph.traversals.addTraversalData(addedTraversal.typeId, JuceKit::Edit::untracked);
 
     ArrowTraversalGate gate(fixture.lookAndFeel, fixture.graph, fixture.processor.document.undoManager, {});
 

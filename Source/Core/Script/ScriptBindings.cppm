@@ -7,16 +7,10 @@ import :NodeInfo;
 import :ScriptProgram;
 
 /*
-    ScriptBindings::install makes SequenceTree's node properties and playback commands available
-    to Luau traversal scripts. Each node passed to a script carries its identifier in the graph.
-
-    When the rule's main function calls playNote, ScriptBindings uses the current ScriptRun to
-    find the ScriptHost handling the call. During playback, TraversalStepper records which note
-    the script chose.
-
-    ScriptBindings::install runs on the thread that compiles the rule. The functions it installs
-    run on the audio thread whenever the playing script calls them, so none of them may wait for
-    another thread.
+    ScriptBindings lets a Luau rule inspect the graph and direct a voice through it. The bindings
+    show the rule which branches the voice can take from its current node and translate the
+    returned node into a destination for playback. The rule can request a different pitch for that
+    step without changing the note other voices read.
 */
 
 namespace ScriptBindings

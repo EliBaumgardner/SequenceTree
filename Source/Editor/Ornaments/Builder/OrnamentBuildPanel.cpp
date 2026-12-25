@@ -14,7 +14,7 @@ OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, Pub
 {
     configureNameAndPort();
 
-    wireToolBar(undoManager);
+    wireToolBar();
 
     wireToolSelection();
 
@@ -22,17 +22,11 @@ OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, Pub
     addChildComponent(symbolEditor);
     addChildComponent(nameEditor);
 
-    ornamentLibraries.libraries.addListener(this);
-
     showActiveOrnament();
 }
 
 OrnamentBuildPanel::~OrnamentBuildPanel()
 {
-    ornamentLibraries.libraries.removeListener(this);
-
-    document.nodes.removeListener(&canvas.treeListener);
-
     canvas.removeMouseListener(&controller);
 }
 
@@ -92,14 +86,10 @@ void OrnamentBuildPanel::showActiveOrnament()
 {
     const juce::String activeUid = ornamentLibraries.activeOrnamentUid;
 
-    document.nodes.removeListener(&canvas.treeListener);
-
     ornament              = ornamentLibraries.findOrnament(activeUid);
     document.ornament     = ornament;
     document.nodes        = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
     symbolEditor.ornament = ornament;
-
-    document.nodes.addListener(&canvas.treeListener);
 
     canvas.rebuildRequested = true;
 
@@ -128,15 +118,8 @@ void OrnamentBuildPanel::refreshFigure()
 
 void OrnamentBuildPanel::publishOrnament()
 {
-    KitUI::Dialog dialog;
-
-    dialog.title   = "Not published";
-    dialog.message = "The ornament could not be written to its library's folder on disk.";
-
-    dialog.addButton("OK", nullptr);
-
     if (! publishedLibraries.publish(ornament)) {
-        dialog.show(*this);
+        KitUI::Dialog::showNotice(*this, "Not published", "The ornament could not be written to its library's folder on disk.");
     }
 }
 
@@ -205,11 +188,8 @@ void OrnamentBuildPanel::configureNameAndPort()
     canvas.addMouseListener(&controller, true);
 }
 
-void OrnamentBuildPanel::wireToolBar(juce::UndoManager& undoManager)
+void OrnamentBuildPanel::wireToolBar()
 {
-    toolBar.undoRedoPane.addButton(KitUI::IconLibrary::get().undo, "Undo", [&undoManager]() { undoManager.undo(); });
-    toolBar.undoRedoPane.addButton(KitUI::IconLibrary::get().redo, "Redo", [&undoManager]() { undoManager.redo(); });
-
     toolBar.publishButton->onClick = [this]() { publishOrnament(); };
 
     toolBar.symbolButton->onClick = [this]() {

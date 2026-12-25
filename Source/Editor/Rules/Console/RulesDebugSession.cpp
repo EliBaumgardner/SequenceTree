@@ -40,9 +40,7 @@ std::vector<RulesDebugSession::Frame> RulesDebugSession::framesOf(const ScriptFa
         ruleId = entry->ruleId;
     }
 
-    for (int depth = 0; depth < fault.frameCount; ++depth) {
-        const ScriptFaultFrame& recorded = fault.frames[static_cast<std::size_t>(depth)];
-
+    for (const ScriptFaultFrame& recorded : fault.frames) {
         frames.push_back({ juce::String(recorded.function.data()), ruleId, recorded.line });
     }
 

@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:Encapsulator;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -8,9 +9,9 @@ import std;
 import :Node;
 
 /*
-    Encapsulator represents a collapsed group as one node on the graph canvas. The node displays
-    the group's letter and the first member's limits. EncapsulationView uses
-    Encapsulator::syncHighlightsFromMembers to show when playback reaches a hidden member.
+    Encapsulator represents a grouped phrase as a single node on the graph. Its count control
+    edits the first member's limit because that node governs entry to the phrase. When the group
+    is collapsed, the symbol lights up whenever a member plays.
 */
 
 class EncapsulationView;

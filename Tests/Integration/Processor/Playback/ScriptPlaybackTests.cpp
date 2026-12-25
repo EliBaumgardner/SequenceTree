@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -59,11 +60,7 @@ TEST_CASE("loop replay restores script counters and emits the same notes at the 
 
     processor.snapshots.publishScript(compiled.program);
 
-    host.playHead.position.setBpm(bpm);
-    host.playHead.position.setIsPlaying(true);
-
-    processor.setPlayHead(&host.playHead);
-    processor.prepareToPlay(sampleRate, playedBlockSize);
+    host.start(bpm);
 
     for (int pass = 0; pass < passes; ++pass) {
         std::vector<PlayedNote> notes;
@@ -150,14 +147,14 @@ TEST_CASE("a saved patch with branches and a live rule loads and plays exactly a
     const int rootId   = createRoot(graph, 0, 0);
     const int firstId  = createChild(graph, rootId, 100, 0);
     const int secondId = createChild(graph, rootId, 100, 100);
-    const int ruleId   = ruleState.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int ruleId   = ruleState.addRule(0, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
 
     createChild(graph, firstId, 220, 0);
     createChild(graph, secondId, 220, 100);
 
-    original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    original.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
-    ruleState.setRuleSource(ruleId, shifted, nullptr);
+    ruleState.setRuleSource(ruleId, shifted, JuceKit::Edit::untracked);
 
     ruleState.activeRuleId.setValue(ruleId, nullptr);
 
@@ -336,7 +333,7 @@ TEST_CASE("a note a script played on another node repeats that node, not the nod
 
     auto isNoteOfPlayedNode = [playedId](const NoteScheduler::ActiveNote& note) { return note.nodeId == playedId; };
 
-    graph.getNode(storedPlayedId).setProperty(ValueTreeIdentifiers::RepeatValue, repeatedTimes, nullptr);
+    graph.nodeIndex.find(storedPlayedId).setProperty(ValueTreeIdentifiers::RepeatValue, repeatedTimes, nullptr);
 
     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
 
@@ -537,7 +534,7 @@ TEST_CASE("while the rules window follows playback, each walk's start and end re
 
     createChild(graph, rootId, childOffset, 0);
 
-    graph.getNode(rootId).setProperty(ValueTreeIdentifiers::LoopLimit, playedOnce, nullptr);
+    graph.nodeIndex.find(rootId).setProperty(ValueTreeIdentifiers::LoopLimit, playedOnce, nullptr);
 
     rebuildAndPublish(processor);
 
@@ -588,7 +585,7 @@ TEST_CASE("a playing script that runs past its budget sends the fault and the fu
 
     CHECK(fault.kind == ScriptFaultKind::StepBudgetExceeded);
     CHECK(fault.scriptGeneration == generation);
-    CHECK(fault.frameCount == 1);
+    CHECK(fault.frames.size() == 1);
     CHECK(std::string(fault.frames[0].function.data()) == "main");
 }
 

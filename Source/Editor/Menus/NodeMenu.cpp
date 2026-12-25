@@ -1,25 +1,28 @@
 module SequenceTree.Editor;
 
 NodeMenu::NodeMenu(KitUI::NodeManager& nodeManager, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
-    : graphState     (graphState),
-      undoManager    (undoManager),
-      nodeManager    (nodeManager),
-      colourSelector (colourPresets, undoManager),
-      propertyEditors(undoManager)
+    : graphState    (graphState),
+      undoManager   (undoManager),
+      nodeManager   (nodeManager),
+      colourSelector(colourPresets, undoManager)
 {
-    colourLabel.setText("COL", juce::dontSendNotification);
-
     colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
         if (! selectedNodeId.has_value()) {
             return;
         }
 
-        this->graphState.setNodeColour(*selectedNodeId, pickedColour.toString(), &this->undoManager);
+        this->graphState.setNodeColour(*selectedNodeId, pickedColour.toString(), JuceKit::Edit::join(this->undoManager));
     };
 
-    addChildComponent(propertyEditors);
-    addChildComponent(colourLabel);
-    addChildComponent(colourSelector);
+    addChildComponent(panel);
+
+    panel.captionDivisor = captionDivisor;
+
+    panel.addRow("COL", colourSelector);
+
+    for (NumberRow& row : numberRows) {
+        panel.addNumberRow(row.caption, row.editor, row.range);
+    }
 
     nodeManager.nodeSelectedListeners.add(this);
 }
@@ -33,8 +36,6 @@ void NodeMenu::paint(juce::Graphics& graphics)
 {
     KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const int spacing = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuSpacingRatio);
-
     if (selectedNodeId.has_value()) {
         lookAndFeel.drawPane(graphics, getLocalBounds().toFloat());
 
@@ -46,48 +47,21 @@ void NodeMenu::paint(juce::Graphics& graphics)
     graphics.setColour(lookAndFeel.mutedTextColour);
     graphics.setFont(font);
 
-    graphics.drawFittedText("Left click a node to edit it", getLocalBounds().reduced(spacing), juce::Justification::centred, 2);
+    graphics.drawFittedText("Left click a node to edit it", getLocalBounds().reduced(KitUI::PropertyPanel::rowInset), juce::Justification::centred, 2);
 }
 
 void NodeMenu::resized()
 {
-    auto& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
+    const juce::Rectangle<int> area = getLocalBounds().reduced(KitUI::PropertyPanel::rowInset);
 
-    const juce::Font textFont = lookAndFeel.font(KitUI::Theme::FontStyle::Regular, KitUI::Theme::textHeight);
+    const int contentWidth = panel.contentWidthFor(area.getWidth());
 
-    const juce::String widestValue(NodeInfo::maximumMidiPitch);
-
-    const int barHeight = KitUI::Theme::barHeight;
-    const int spacing   = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
-    const int rowHeight = juce::roundToInt(barHeight * KitUI::Theme::menuRowHeightRatio);
-
-    const int colourWidth    = juce::GlyphArrangement::getStringWidthInt(textFont, colourLabel.getText());
-    const int labelTextWidth = juce::jmax(colourWidth, propertyEditors.widestLabel(textFont));
-    const int valueWidth     = juce::GlyphArrangement::getStringWidthInt(textFont, widestValue) + juce::roundToInt(KitUI::Theme::fieldTextInset) * 2;
-
-    const int availableWidth   = getWidth() - spacing * 2;
-    const int narrowestContent = labelTextWidth + valueWidth;
-    const int contentWidth     = juce::jlimit(narrowestContent, KitUI::Theme::menuContentWidth, availableWidth);
-    const int labelWidth       = juce::jmax(labelTextWidth, contentWidth / 3);
-
-    auto bounds          = getLocalBounds().reduced(spacing).withWidth(contentWidth);
-    auto colourRowBounds = bounds.removeFromTop(rowHeight);
-
-    colourLabel.setFont(textFont);
-    colourLabel.setBounds(colourRowBounds.removeFromLeft(labelWidth));
-    colourSelector.setBounds(colourRowBounds);
-    propertyEditors.setBounds(bounds);
-
-    propertyEditors.layoutRows(textFont, labelWidth, rowHeight, spacing);
+    panel.setBounds(area.withWidth(contentWidth));
 }
 
 int NodeMenu::narrowestHeight() const
 {
-    const int barHeight = KitUI::Theme::barHeight;
-    const int spacing   = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
-    const int rowHeight = juce::roundToInt(barHeight * KitUI::Theme::menuRowHeightRatio);
-
-    return spacing * 2 + rowHeight + NodePropertyEditors::rowCount * (spacing + rowHeight);
+    return KitUI::PropertyPanel::rowInset * 2 + panel.fullHeight();
 }
 
 void NodeMenu::nodeSelectionChanged(KitUI::CanvasNode* canvasNode, bool selected)
@@ -100,17 +74,58 @@ void NodeMenu::nodeSelectionChanged(KitUI::CanvasNode* canvasNode, bool selected
         selectedNodeId        = node->nodeId;
         colourSelector.colour = node->nodeColour;
 
-        propertyEditors.showNode(*node);
+        showNode(*node);
     }
     else {
         selectedNodeId.reset();
     }
 
-    colourLabel.setVisible(hasSelection);
-    colourSelector.setVisible(hasSelection);
-    propertyEditors.setVisible(hasSelection);
-
-    resized();
+    panel.setVisible(hasSelection);
 
     repaint();
+}
+
+void NodeMenu::showNode(const Node& node)
+{
+    const bool hasNodeTree = node.nodeValueTree.isValid();
+    const bool hasMidiNote = node.midiNoteData.isValid();
+    const bool hasSubLoop  = hasNodeTree && ! node.arrowPointsToParent;
+    const bool isRoot      = node.nodeType == NodeInfo::Kind::Root;
+
+    for (NumberRow& row : numberRows) {
+        juce::ValueTree boundTree = node.nodeValueTree;
+
+        juce::Identifier boundProperty = row.property;
+
+        bool isShown = false;
+
+        switch (row.source) {
+            case RowSource::NodeTree: {
+                isShown = hasNodeTree;
+
+                break;
+            }
+            case RowSource::SubLoop: {
+                isShown = hasSubLoop;
+
+                if (isRoot) {
+                    boundProperty = ValueTreeIdentifiers::LoopLimit;
+                }
+
+                break;
+            }
+            case RowSource::MidiNote: {
+                boundTree = node.midiNoteData;
+                isShown   = hasMidiNote;
+
+                break;
+            }
+        }
+
+        if (isShown) {
+            row.editor.bindEditor(boundTree, boundProperty);
+        }
+
+        panel.showRow(row.editor, isShown);
+    }
 }

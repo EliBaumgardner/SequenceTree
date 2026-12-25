@@ -1,14 +1,13 @@
 export module SequenceTree.Editor:RulesDebugSession;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
 /*
-    RulesDebugSession associates each recently published script's generation number with its
-    traversal rule. A fault can reach the editor after another script has replaced the one that
-    failed. ErrorLogPane uses RulesDebugSession to locate the original rule and the source lines
-    involved in the fault.
+    RulesDebugSession connects playback errors to the rule that produced them. It remembers which
+    rule supplied each recent compiled version so the editor can locate the failing function even
+    if the user has opened another tab.
 */
 
 class RulesDebugSession

@@ -5,10 +5,10 @@ import std;
 import :EnumArray;
 
 /*
-    NodeInfo defines the positions, notes and node kinds shared by the graph editor and playback.
-    GraphState uses these types to read and write the saved graph. The limits in NodeInfo give the
-    editor and playback a common range for each editable value, and millisecondsPerSecond lets
-    playback and MIDI output turn note durations in milliseconds into sample counts and back.
+    NodeInfo defines the kinds of nodes in a SequenceTree graph and the musical values each node
+    can carry. The editor and playback engine use the same distinctions. For example, an
+    alternative note can supply the pitch a voice plays while the voice continues along the
+    original note's path.
 */
 
 export namespace NodeInfo
@@ -50,15 +50,29 @@ inline constexpr int minimumMidiChannel = 1;
 inline constexpr int maximumMidiChannel = 16;
 
 inline constexpr int minimumProbability = 0;
+inline constexpr int defaultProbability = 100;
 inline constexpr int maximumProbability = 100;
 
 inline constexpr int minimumCountLimit = 1;
+inline constexpr int defaultCountLimit = 1;
 inline constexpr int maximumCountLimit = 9999;
 
+inline constexpr int minimumTriggerLimit = 0;
+inline constexpr int defaultTriggerLimit = 0;
+
+inline constexpr int minimumSwitchCountLimit = 0;
+inline constexpr int defaultSwitchCountLimit = 0;
+inline constexpr int initialSwitchCountLimit = 1;
+
 inline constexpr int minimumSubLoopLimit = 0;
+inline constexpr int defaultSubLoopLimit = 0;
+inline constexpr int initialSubLoopLimit = 1;
 inline constexpr int maximumSubLoopLimit = 9999;
 
+inline constexpr int noEncapsulatorId = -1;
+
 inline constexpr int minimumRepeatValue = 1;
+inline constexpr int defaultRepeatValue = 1;
 inline constexpr int maximumRepeatValue = 9999;
 
 enum class Kind        { Root, Node, Alternative, TraversalFlag, Modulator, ModulatorRoot, AlternativeModulator, Encapsulator };
@@ -95,5 +109,4 @@ inline constexpr auto kindTraits = [] {
 
     return EnumArray<Kind, KindTraits, rows.size()> { rows };
 }();
-
 }

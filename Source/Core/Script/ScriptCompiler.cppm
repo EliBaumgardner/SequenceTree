@@ -5,17 +5,10 @@ import std;
 import :ScriptProgram;
 
 /*
-    SequenceTree uses two stages to turn a Luau traversal rule into a playable script.
-    checkTraversalScript produces an outline and diagnostics for the rule editor. Type warnings
-    allow compilation to continue.
-
-    compileTraversalScript also runs the top level of the script to find the rule's functions. It
-    holds the top level to the allowance of one call (ScriptProgram::safepointBudget steps and
-    ScriptMemoryPool::callCapBytes of memory), so what the top level keeps cannot crowd out the
-    calls made during playback; a top level that goes over fails to compile with a diagnostic. If
-    the run succeeds, ActiveRulePublisher can publish the resulting ScriptProgram for playback.
-
-    Both functions run on the message thread.
+    ScriptCompiler turns a Luau traversal rule into a program playback can run. It first checks
+    the text and builds an outline, then runs the script's setup under execution and memory
+    limits. The rule editor uses this full compilation path so it can report setup failures even
+    in syntactically valid scripts.
 */
 
 export struct ScriptDiagnostic

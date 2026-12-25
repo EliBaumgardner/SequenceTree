@@ -1,50 +1,15 @@
 export module SequenceTree.Processor:VirtualMidiOutput;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/InlineVector.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import std;
 
-import :CommandFifo;
-
 /*
-    VirtualMidiOutput creates a virtual MIDI port through which other
-    applications can receive notes played or previewed in SequenceTree.
-
-    Each call to SequenceTreeAudioProcessor::processBlock covers a short
-    interval of audio called an audio block. During playback and note
-    previews, processBlock passes the MIDI messages for the current
-    audio block to VirtualMidiOutput::mirrorBlock.
-
-    SequenceTreeAudioProcessor::prepareToPlay opens the port through
-    VirtualMidiOutput::openPort, so a plugin that a host only scans or loads
-    without playing adds no port to the system.
-
-    MIDI messages within the same audio block can occur at different
-    times. VirtualMidiOutput calculates when to send each MIDI message
-    from its position within the audio block. Some hosts deliver several
-    blocks at once and then pause, so while notes are sounding each block
-    is scheduled to start where the block before it ends, and note lengths
-    stay as they were written. That leaves the port behind the host after
-    such a burst, so while notes are sounding, each block that does not
-    arrive early starts up to catchUpShare of its length sooner until the
-    port has caught up. With nothing sounding, only a block that arrives
-    early is scheduled after the block before it, and any other block is
-    scheduled from the moment it arrives. So is a block whose predecessor
-    ends in the past or more than maximumLeadMs ahead. The first messages
-    of a block can then fall due before the last messages of the block
-    before it, so the sender sends messages only in the order they were
-    produced, and a message waits until every message before it has been
-    sent.
-
-    VirtualMidiOutput runs a dedicated sender thread that sends each
-    MIDI message at its scheduled time through SequenceTree's virtual
-    MIDI port to applications that have selected the virtual MIDI port
-    as a MIDI input.
-
-    Each port takes the first free name among SequenceTree, SequenceTree 2
-    and so on (VirtualMidiOutput::portName). CoreMIDI reports a new port to
-    the device list only later, so VirtualMidiOutput::claimPortName also
-    skips the names held by the other ports in this process, and two
-    instances loaded together never share a name.
+    VirtualMidiOutput delivers live MIDI to instruments in other applications. The audio thread
+    queues events for a separate thread to send when due. Unevenly spaced blocks can give a
+    repeated note an earlier timestamp than the preceding release. Sending events in queue order
+    keeps that release from cutting off the repeat. On overflow the sender silences all channels.
 */
 
 export class VirtualMidiOutput : private juce::Thread
@@ -73,9 +38,7 @@ private:
     {
         static constexpr std::size_t maximumBytes = 3;
 
-        std::array<juce::uint8, maximumBytes> bytes {};
-
-        int size = 0;
+        JuceKit::InlineVector<juce::uint8, maximumBytes> bytes;
 
         double timeMs = 0.0;
     };
@@ -97,17 +60,14 @@ private:
 
     std::unique_ptr<juce::MidiOutput> port;
 
-    CommandFifo<TimedMessage, capacity> messages;
-
-    std::array<TimedMessage, capacity> waitingMessages {};
+    JuceKit::CommandFifo<TimedMessage, capacity>  messages;
+    JuceKit::InlineVector<TimedMessage, capacity> waitingMessages;
 
     PreviousBlock previousBlock;
 
     int heldNotes = 0;
 
     double lastQueuedMs = 0.0;
-
-    std::size_t waitingCount = 0;
 
     std::atomic<bool> senderAsleep { false };
 

@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -231,12 +232,9 @@ TEST_CASE("host interruptions release audible notes and playback resumes", "[pla
 
     addPlayedChain(processor);
 
-    host.playHead.position.setBpm(bpm);
-    host.playHead.position.setIsPlaying(true);
-
-    processor.setPlayHead(&host.playHead);
     processor.setNonRealtime(true);
-    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.start(bpm);
 
     host.play(1);
 
@@ -295,8 +293,6 @@ TEST_CASE("host interruptions release audible notes and playback resumes", "[pla
 
         CHECK(host.noteOns == 2);
     }
-
-    processor.setPlayHead(nullptr);
 }
 
 TEST_CASE("restoring another patch during playback ends the old walk's note and starts the new patch from its root", "[playback]")
@@ -316,15 +312,12 @@ TEST_CASE("restoring another patch during playback ends the old walk's note and 
     addPlayedChain(processor);
     addPlayedChain(other);
 
-    other.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, otherPatchFile.getFile().getFullPathName(), nullptr);
+    other.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, otherPatchFile.getFile().getFullPathName(), nullptr);
     other.getStateInformation(otherState);
 
-    host.playHead.position.setBpm(bpm);
-    host.playHead.position.setIsPlaying(true);
-
-    processor.setPlayHead(&host.playHead);
     processor.setNonRealtime(true);
-    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.start(bpm);
 
     host.play(1);
 
@@ -339,8 +332,6 @@ TEST_CASE("restoring another patch during playback ends the old walk's note and 
 
     CHECK(host.noteOffs == 1);
     CHECK(host.noteOns == 2);
-
-    processor.setPlayHead(nullptr);
 }
 
 TEST_CASE("a patch loaded during playback starts from its own first root, even when the old walk's root exists in it", "[playback]")
@@ -367,7 +358,7 @@ TEST_CASE("a patch loaded during playback starts from its own first root, even w
 
     REQUIRE(sharedRoot == playingRoot);
 
-    graph.removeNode(removedRoot, nullptr);
+    graph.removeNode(removedRoot, JuceKit::Edit::untracked);
 
     setNodePitch(otherGraph, firstRoot, otherPitch);
 
@@ -375,24 +366,21 @@ TEST_CASE("a patch loaded during playback starts from its own first root, even w
 
     other.getStateInformation(otherState);
 
-    host.playHead.position.setBpm(120.0);
-    host.playHead.position.setIsPlaying(true);
-
-    processor.setPlayHead(&host.playHead);
     processor.setNonRealtime(true);
-    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.start(120.0);
 
     host.play(1);
 
     REQUIRE(host.noteOns == 1);
 
-    const std::uint64_t generationBefore = processor.snapshots.getPublished()->generation;
+    const std::uint64_t generationBefore = processor.snapshots.handOff.published->generation;
 
     const int otherStateSize = static_cast<int>(otherState.getSize());
 
     processor.setStateInformation(otherState.getData(), otherStateSize);
 
-    CHECK(processor.snapshots.getPublished()->generation == generationBefore + 1);
+    CHECK(processor.snapshots.handOff.published->generation == generationBefore + 1);
 
     host.play(1);
 
@@ -408,8 +396,6 @@ TEST_CASE("a patch loaded during playback starts from its own first root, even w
     }
 
     CHECK(pitches == std::vector<int> { otherPitch });
-
-    processor.setPlayHead(nullptr);
 }
 
 TEST_CASE("loading a patch ends a preview and the walk the preview tool paused", "[playback][preview]")
@@ -428,14 +414,11 @@ TEST_CASE("loading a patch ends a preview and the walk the preview tool paused",
 
     processor.getStateInformation(state);
 
-    const NodeInfo::Id rootId = *processor.snapshots.getPublished()->globalNodes->startRootId;
+    const NodeInfo::Id rootId = *processor.snapshots.handOff.published->globalNodes->startRootId;
 
-    host.playHead.position.setBpm(120.0);
-    host.playHead.position.setIsPlaying(true);
-
-    processor.setPlayHead(&host.playHead);
     processor.setNonRealtime(true);
-    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.start(120.0);
 
     host.play(1);
 
@@ -456,8 +439,6 @@ TEST_CASE("loading a patch ends a preview and the walk the preview tool paused",
     CHECK(session.traversals.empty());
     CHECK(session.previewTraversals.empty());
     CHECK(host.noteOffs == host.noteOns);
-
-    processor.setPlayHead(nullptr);
 }
 
 TEST_CASE("a tempo change inside a block does not count as the host moving", "[playback]")
@@ -474,12 +455,9 @@ TEST_CASE("a tempo change inside a block does not count as the host moving", "[p
 
     addPlayedChain(processor);
 
-    host.playHead.position.setBpm(slowBpm);
-    host.playHead.position.setIsPlaying(true);
-
-    processor.setPlayHead(&host.playHead);
     processor.setNonRealtime(true);
-    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.start(slowBpm);
 
     host.play(1);
 
@@ -493,8 +471,6 @@ TEST_CASE("a tempo change inside a block does not count as the host moving", "[p
 
     CHECK(host.noteOns == 1);
     CHECK(host.noteOffs == 0);
-
-    processor.setPlayHead(nullptr);
 }
 
 TEST_CASE("a block of no samples neither ends nor restarts the sounding note", "[playback]")
@@ -512,12 +488,9 @@ TEST_CASE("a block of no samples neither ends nor restarts the sounding note", "
 
     addPlayedChain(processor);
 
-    host.playHead.position.setBpm(bpm);
-    host.playHead.position.setIsPlaying(true);
-
-    processor.setPlayHead(&host.playHead);
     processor.setNonRealtime(true);
-    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    host.start(bpm);
 
     host.play(1);
 
@@ -531,8 +504,6 @@ TEST_CASE("a block of no samples neither ends nor restarts the sounding note", "
 
     CHECK(host.noteOns == 1);
     CHECK(host.noteOffs == 0);
-
-    processor.setPlayHead(nullptr);
 }
 
 TEST_CASE("a host tempo that is not a finite number keeps the tempo the host gave before", "[playback]")
@@ -552,17 +523,11 @@ TEST_CASE("a host tempo that is not a finite number keeps the tempo the host gav
     addPlayedChain(steadyProcessor);
     addPlayedChain(brokenProcessor);
 
-    steadyHost.playHead.position.setBpm(bpm);
-    steadyHost.playHead.position.setIsPlaying(true);
-    brokenHost.playHead.position.setBpm(bpm);
-    brokenHost.playHead.position.setIsPlaying(true);
-
-    steadyProcessor.setPlayHead(&steadyHost.playHead);
     steadyProcessor.setNonRealtime(true);
-    steadyProcessor.prepareToPlay(sampleRate, playedBlockSize);
-    brokenProcessor.setPlayHead(&brokenHost.playHead);
     brokenProcessor.setNonRealtime(true);
-    brokenProcessor.prepareToPlay(sampleRate, playedBlockSize);
+
+    steadyHost.start(bpm);
+    brokenHost.start(bpm);
 
     steadyHost.play(playedBlocks);
     brokenHost.play(1);
@@ -572,9 +537,6 @@ TEST_CASE("a host tempo that is not a finite number keeps the tempo the host gav
     brokenHost.play(blocksAfter);
 
     CHECK(brokenHost.noteOns == steadyHost.noteOns);
-
-    steadyProcessor.setPlayHead(nullptr);
-    brokenProcessor.setPlayHead(nullptr);
 }
 
 TEST_CASE("a host count-in starts the first note at beat zero inside the block", "[playback]")
@@ -611,8 +573,6 @@ TEST_CASE("a host count-in starts the first note at beat zero inside the block",
 
     CHECK(host.noteOns == 1);
     CHECK(host.noteOffs == 0);
-
-    processor.setPlayHead(nullptr);
 }
 
 TEST_CASE("preparing to play again keeps the per-node counts of the walks that carry on through it", "[playback]")
@@ -758,7 +718,7 @@ TEST_CASE("a loop wrap restores its walk and only replays the distance beyond it
 
     processor.prepareToPlay(sampleRate, playedBlockSize);
 
-    const Snapshot* const snapshot = processor.snapshots.getPublished();
+    const Snapshot* const snapshot = processor.snapshots.handOff.published.get();
 
     DispatchContext context { *snapshot->globalNodes, session.traversals, midi, sampleRate };
 
@@ -813,7 +773,7 @@ TEST_CASE("a note preview started while a replay is catching up shows its highli
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    const Snapshot* const snapshot = processor.snapshots.getPublished();
+    const Snapshot* const snapshot = processor.snapshots.handOff.published.get();
 
     const NodeInfo::Id previewedId = snapshot->globalNodes->startRootId.value();
 
@@ -864,7 +824,7 @@ TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes 
 
     processor.prepareToPlay(sampleRate, blockSize);
 
-    const Snapshot* const snapshot = processor.snapshots.getPublished();
+    const Snapshot* const snapshot = processor.snapshots.handOff.published.get();
 
     DispatchContext context { *snapshot->globalNodes, session.traversals, midi, sampleRate };
 
@@ -909,11 +869,11 @@ TEST_CASE("starting the host after a replay made while it was stopped plays on f
     playHead.position.setIsPlaying(false);
     playHead.position.setPpqPosition(0.0);
 
-    playback.processBlock(processor.snapshots.getPublished(), midi, block);
+    playback.processBlock(processor.snapshots.handOff.published.get(), midi, block);
 
     playHead.position.setPpqPosition(jumpedPpq);
 
-    playback.processBlock(processor.snapshots.getPublished(), midi, block);
+    playback.processBlock(processor.snapshots.handOff.published.get(), midi, block);
 
     for (const auto& [runId, instance] : session.traversals.entries()) {
         replayedRunIds.push_back(runId);
@@ -921,7 +881,7 @@ TEST_CASE("starting the host after a replay made while it was stopped plays on f
 
     playHead.position.setIsPlaying(true);
 
-    playback.processBlock(processor.snapshots.getPublished(), midi, block);
+    playback.processBlock(processor.snapshots.handOff.published.get(), midi, block);
 
     for (const auto& [runId, instance] : session.traversals.entries()) {
         resumedRunIds.push_back(runId);
@@ -952,17 +912,13 @@ TEST_CASE("starting the host after it was stopped and moved back to the start pl
 
     addPlayedChain(processor);
 
-    const GraphSnapshot::NodeMap& nodes = *processor.snapshots.getPublished()->globalNodes;
+    const GraphSnapshot::NodeMap& nodes = *processor.snapshots.handOff.published->globalNodes;
 
     const int rootPitch = nodes.find(nodes.startRootId)->notes.front().pitch;
 
     processor.hostSyncParameter.store(syncedToHost);
 
-    host.playHead.position.setIsPlaying(true);
-    host.playHead.position.setBpm(hostBpm);
-
-    processor.setPlayHead(&host.playHead);
-    processor.prepareToPlay(sampleRate, blockSize);
+    host.start(hostBpm);
 
     host.midi.ensureSize(NoteBudget::hostReserveBytes);
 
@@ -1084,7 +1040,7 @@ TEST_CASE("a note whose node is deleted after its first block is ended by the fi
     heldNote.runId              = runId;
     heldNote.nodeId             = childNodeId;
     heldNote.remainingSamples   = noteLengthSamples;
-    playedBlock.graphGeneration = processor.snapshots.getPublished()->generation;
+    playedBlock.graphGeneration = processor.snapshots.handOff.published->generation;
 
     eventManager.scheduler.restoreNote(heldNote);
 
@@ -1092,13 +1048,13 @@ TEST_CASE("a note whose node is deleted after its first block is ended by the fi
 
     REQUIRE(std::ranges::any_of(eventManager.scheduler.notes, isNoteOfDeletedNode));
 
-    graph.removeNode(childId, nullptr);
+    graph.removeNode(childId, JuceKit::Edit::untracked);
 
     const GraphSnapshot::NodeMap& editedNodes = rebuildAndPublish(processor);
 
     DispatchContext editedBlock { editedNodes, pool, midi, sampleRate };
 
-    editedBlock.graphGeneration = processor.snapshots.getPublished()->generation;
+    editedBlock.graphGeneration = processor.snapshots.handOff.published->generation;
 
     eventManager.processEvents(blockSize, editedBlock);
 
@@ -1120,7 +1076,7 @@ TEST_CASE("two notes joined by chord arrows both ways each sound once", "[graph]
     const int firstId  = createChild(graph, rootId, 200, 0);
     const int secondId = createChild(graph, firstId, 200, 100);
 
-    graph.connectNodes(secondId, firstId, nullptr);
+    graph.connectNodes(secondId, firstId, JuceKit::Edit::untracked);
 
     setNodePitch(graph, firstId, firstPitch);
     setNodePitch(graph, secondId, secondPitch);
@@ -1149,7 +1105,7 @@ TEST_CASE("a stop flag ends the traversal it names after its arrow's delay, wher
 
     GraphState& graph = processor.document.graphState;
 
-    NodeFactory factory(graph, nullptr);
+    NodeFactory factory(graph, JuceKit::Edit::untracked);
 
     std::vector<int> startedNotes;
 
@@ -1162,15 +1118,15 @@ TEST_CASE("a stop flag ends the traversal it names after its arrow's delay, wher
     juce::ValueTree startFlag = factory.createTraversalFlagNode(startHostId, NodeInfo::Position { 220, 200, 25 });
     juce::ValueTree stopFlag  = factory.createTraversalFlagNode(stopHostId, NodeInfo::Position { 600, 200, 25 });
 
-    const int startFlagId = startFlag.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int startFlagId = startFlag.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    graph.connectNodes(startFlagId, otherRootId, nullptr);
+    graph.connectNodes(startFlagId, otherRootId, JuceKit::Edit::untracked);
 
     startFlag.setProperty(ValueTreeIdentifiers::TraversalFlagValue, startedType, nullptr);
     stopFlag.setProperty(ValueTreeIdentifiers::TraversalFlagValue, -startedType, nullptr);
     stopFlag.setProperty(ValueTreeIdentifiers::TraversalInstance, startFlag.getProperty(ValueTreeIdentifiers::TraversalInstance), nullptr);
 
-    graph.getNode(rootId).setProperty(ValueTreeIdentifiers::LoopLimit, 1, nullptr);
+    graph.nodeIndex.find(rootId).setProperty(ValueTreeIdentifiers::LoopLimit, 1, nullptr);
 
     setNodePitch(graph, otherRootId, startedPitch);
     setNodePitch(graph, otherStepId, startedPitch);
@@ -1198,7 +1154,7 @@ TEST_CASE("a flag with a probability of 0 never fires", "[graph][playback]")
 
     GraphState& graph = processor.document.graphState;
 
-    NodeFactory factory(graph, nullptr);
+    NodeFactory factory(graph, JuceKit::Edit::untracked);
 
     const int rootId      = createRoot(graph, 0, 0);
     const int hostId      = createChild(graph, rootId, 200, 0);
@@ -1206,9 +1162,9 @@ TEST_CASE("a flag with a probability of 0 never fires", "[graph][playback]")
 
     juce::ValueTree flag = factory.createTraversalFlagNode(hostId, NodeInfo::Position { 220, 200, 25 });
 
-    const int flagId = flag.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int flagId = flag.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    graph.connectNodes(flagId, otherRootId, nullptr);
+    graph.connectNodes(flagId, otherRootId, JuceKit::Edit::untracked);
 
     flag.setProperty(ValueTreeIdentifiers::TraversalFlagValue, startedType, nullptr);
     flag.setProperty(ValueTreeIdentifiers::Probability, 0, nullptr);
@@ -1238,7 +1194,7 @@ TEST_CASE("a delayed flag that finds every waiting place taken starts its traver
     GraphState&    graph         = processor.document.graphState;
     FlagScheduler& flagScheduler = processor.playback.eventManager.dispatcher.flagScheduler;
 
-    NodeFactory factory(graph, nullptr);
+    NodeFactory factory(graph, JuceKit::Edit::untracked);
 
     TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity);
 

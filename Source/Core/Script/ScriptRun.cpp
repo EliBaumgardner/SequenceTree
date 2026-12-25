@@ -1,6 +1,6 @@
 module SequenceTree.Core;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 import "Libraries/Scripting.h";
 
 import :ScriptBindings;
@@ -84,9 +84,7 @@ std::optional<NodeInfo::Id> ScriptRun::call(int ref, std::span<const int> callAr
 
 int ScriptRun::readState(NodeStateSlot slot, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]]
 {
-    for (int index = trial.writeCount; index > 0; --index) {
-        const NodeStateWrite& write = trial.writes[static_cast<std::size_t>(index - 1)];
-
+    for (const NodeStateWrite& write : trial.writes) {
         if (write.slot == slot && write.nodeId == nodeId) {
             return write.value;
         }
@@ -116,9 +114,7 @@ void ScriptRun::writeState(NodeStateSlot slot, NodeInfo::Id nodeId, int value) n
         return;
     }
 
-    for (int index = 0; index < trial.writeCount; ++index) {
-        NodeStateWrite& write = trial.writes[static_cast<std::size_t>(index)];
-
+    for (NodeStateWrite& write : trial.writes) {
         if (write.slot == slot && write.nodeId == nodeId) {
             write.value = value;
 
@@ -126,10 +122,7 @@ void ScriptRun::writeState(NodeStateSlot slot, NodeInfo::Id nodeId, int value) n
         }
     }
 
-    if (trial.writeCount < Trial::writeCapacity) {
-        trial.writes[static_cast<std::size_t>(trial.writeCount++)] = { slot, nodeId, value };
-    }
-    else {
+    if (! trial.writes.push({ slot, nodeId, value })) {
         trial.overflowed = true;
     }
 }
@@ -280,8 +273,9 @@ void ScriptRun::reportFault(lua_State* state, int status) noexcept [[clang::nonb
     fault.nodeId           = context.currentNodeId;
 
     if (status == LUA_ERRMEM) {
-        fault.kind       = ScriptFaultKind::MemoryExceeded;
-        fault.frameCount = 0;
+        fault.kind = ScriptFaultKind::MemoryExceeded;
+
+        fault.frames.clear();
     }
 
     if (safepointsLeft < 0) {
@@ -318,9 +312,9 @@ void ScriptRun::recordFrames(lua_State* state)
 {
     lua_Debug frame {};
 
-    fault.frameCount = 0;
+    fault.frames.clear();
 
-    for (int level = 1; fault.frameCount < ScriptFault::maxFrames && lua_getinfo(state, level, "sln", &frame) != 0; ++level) {
+    for (int level = 1; fault.frames.size() < ScriptFault::maxFrames && lua_getinfo(state, level, "sln", &frame) != 0; ++level) {
         std::string_view name;
 
         if (frame.name != nullptr) {
@@ -332,7 +326,7 @@ void ScriptRun::recordFrames(lua_State* state)
         }
 
         if (frame.currentline >= 0) {
-            ScriptFaultFrame& recorded = fault.frames[static_cast<std::size_t>(fault.frameCount++)];
+            ScriptFaultFrame recorded;
 
             const std::size_t nameLength = std::min(name.size(), recorded.function.size() - 1);
 
@@ -340,6 +334,8 @@ void ScriptRun::recordFrames(lua_State* state)
             recorded.function[nameLength] = '\0';
 
             std::copy_n(name.begin(), nameLength, recorded.function.begin());
+
+            fault.frames.push(recorded);
         }
     }
 }
@@ -395,6 +391,8 @@ void ScriptRun::cloneTrialTables(lua_State* state, int selfIndex, int sharedInde
     const int pendingIndex = lua_gettop(state);
     const int seenIndex    = pendingIndex - 1;
 
+    // A voice's private and shared variables can refer to the same table. The trial must reuse
+    // one copy so a change through either name is visible through both.
     pushTrialClone(state, selfIndex, seenIndex, pendingIndex);
 
     lua_replace(state, selfIndex);

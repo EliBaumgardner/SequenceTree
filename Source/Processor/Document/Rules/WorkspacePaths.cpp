@@ -18,7 +18,7 @@ WrittenRules WorkspacePaths::projectRules() const
     for (const juce::ValueTree& rule : traversalRuleState.rules) {
         const RuleProperties properties(rule);
 
-        const int ruleId = rule.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int ruleId = properties.id;
 
         juce::StringArray segments = traversalRuleState.pathOf(ruleId);
 
@@ -83,9 +83,9 @@ int WorkspacePaths::folderForPath(const juce::String& path)
         std::optional<int> matchedId = folderShownAs(folderOnDisk, parentId);
 
         if (! matchedId.has_value()) {
-            matchedId = static_cast<int>(traversalRuleState.addFolder(parentId, &undoManager).getProperty(ValueTreeIdentifiers::FolderId));
+            matchedId = FolderProperties(traversalRuleState.addFolder(parentId, JuceKit::Edit::join(undoManager))).folderId.get();
 
-            traversalRuleState.setFolderName(*matchedId, folderName, &undoManager);
+            traversalRuleState.setFolderName(*matchedId, folderName, JuceKit::Edit::join(undoManager));
         }
 
         parentId     = *matchedId;

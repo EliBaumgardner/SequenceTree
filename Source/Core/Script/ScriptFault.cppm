@@ -1,17 +1,15 @@
 export module SequenceTree.Core:ScriptFault;
 
+export import "JuceKit/InlineVector.h";
 import std;
 
 import :NodeInfo;
 
 /*
-    ScriptFault records why a traversal script stopped and which functions and source lines led to
-    the error. ScriptRun fills this fixed-size record on the audio thread so ScriptReporter can
-    forward the fault to ErrorLogPane through AudioUIBridge without allocating memory.
-
-    ScriptPrintKind distinguishes the kinds of output a script can send to the console: a line, the
-    note that a call printed too many lines, and the note that a line was dropped because the
-    console's text ring was full.
+    ScriptFault records a Luau playback error for the rule editor. The audio thread captures a
+    message and a short call history without allocating memory. The error identifies the compiled
+    version that failed so the editor can match it to the right rule even after the user switches
+    tabs.
 */
 
 export enum class ScriptFaultKind
@@ -47,10 +45,9 @@ export struct ScriptFault
 
     std::uint64_t scriptGeneration = 0;
 
-    std::array<ScriptFaultFrame, maxFrames> frames {};
-    std::array<char, messageCapacity>       message {};
+    JuceKit::InlineVector<ScriptFaultFrame, maxFrames> frames;
+
+    std::array<char, messageCapacity> message {};
 
     std::optional<NodeInfo::Id> nodeId {};
-
-    int frameCount = 0;
 };

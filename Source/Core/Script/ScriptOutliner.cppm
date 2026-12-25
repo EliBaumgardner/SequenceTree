@@ -6,11 +6,9 @@ import std;
 import :ScriptCompiler;
 
 /*
-    outlineScript lists the functions of a parsed traversal rule and the variables that its init
-    and initShared functions set, in the order they appear in the source. checkTraversalScript
-    returns the list as a ScriptOutline, which the rule editor shows beside the rule.
-
-    outlineScript runs on the thread that compiles the rule, never on the audio thread.
+    ScriptOutliner builds the rule editor's navigation list from the declarations Luau can parse.
+    A user can still jump to an earlier function while an unfinished line prevents the script from
+    compiling.
 */
 
 ScriptOutline outlineScript(const Luau::AstStatBlock& root);

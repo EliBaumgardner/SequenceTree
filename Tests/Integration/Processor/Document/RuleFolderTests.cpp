@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -8,46 +9,46 @@ TEST_CASE("Removing a rule folder removes the folders and rules inside it but ke
 {
     TraversalRuleState state;
 
-    const int outerId = state.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int innerId = state.addFolder(outerId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int keptId  = state.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
-    const int liveId  = state.addRule(innerId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
-    const int goneId  = state.addRule(outerId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int outerId = state.addFolder(0, JuceKit::Edit::untracked).getProperty(ValueTreeIdentifiers::FolderId);
+    const int innerId = state.addFolder(outerId, JuceKit::Edit::untracked).getProperty(ValueTreeIdentifiers::FolderId);
+    const int keptId  = state.addRule(0, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
+    const int liveId  = state.addRule(innerId, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
+    const int goneId  = state.addRule(outerId, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
 
     state.rules.setProperty(ValueTreeIdentifiers::ActiveRuleId, liveId, nullptr);
 
-    state.removeFolder(outerId, nullptr);
+    state.removeFolder(outerId, JuceKit::Edit::untracked);
 
-    REQUIRE(state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, liveId).isValid());
+    REQUIRE(state.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, liveId).isValid());
 
-    CHECK_FALSE(state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, goneId).isValid());
+    CHECK_FALSE(state.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, goneId).isValid());
 
     CHECK(state.folders.getNumChildren() == 0);
-    CHECK(state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, keptId).isValid());
-    CHECK(static_cast<int>(state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, liveId).getProperty(ValueTreeIdentifiers::RuleFolderId)) == 0);
+    CHECK(state.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, keptId).isValid());
+    CHECK(static_cast<int>(state.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, liveId).getProperty(ValueTreeIdentifiers::RuleFolderId)) == 0);
 }
 
 TEST_CASE("Moving rules and folders keeps their order and never puts a folder inside itself", "[rules]")
 {
     TraversalRuleState state;
 
-    const int folderId = state.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int childId  = state.addFolder(folderId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int firstId  = state.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
-    const int movedId  = state.addRule(0, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int folderId = state.addFolder(0, JuceKit::Edit::untracked).getProperty(ValueTreeIdentifiers::FolderId);
+    const int childId  = state.addFolder(folderId, JuceKit::Edit::untracked).getProperty(ValueTreeIdentifiers::FolderId);
+    const int firstId  = state.addRule(0, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
+    const int movedId  = state.addRule(0, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    state.addRule(0, nullptr);
-    state.moveRule(movedId, folderId, firstId, nullptr);
+    state.addRule(0, JuceKit::Edit::untracked);
+    state.moveRule(movedId, folderId, firstId, JuceKit::Edit::untracked);
 
-    CHECK(static_cast<int>(state.rules.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id)) == movedId);
+    CHECK(static_cast<int>(state.rules.getChild(0).getProperty(JuceKit::CanvasIdentifiers::Id)) == movedId);
     CHECK(static_cast<int>(state.rules.getChild(0).getProperty(ValueTreeIdentifiers::RuleFolderId)) == folderId);
 
-    state.moveRule(movedId, 0, std::nullopt, nullptr);
+    state.moveRule(movedId, 0, std::nullopt, JuceKit::Edit::untracked);
 
-    CHECK(static_cast<int>(state.rules.getChild(2).getProperty(KitUI::CanvasIdentifiers::Id)) == movedId);
+    CHECK(static_cast<int>(state.rules.getChild(2).getProperty(JuceKit::CanvasIdentifiers::Id)) == movedId);
     CHECK(static_cast<int>(state.rules.getChild(2).getProperty(ValueTreeIdentifiers::RuleFolderId)) == 0);
 
-    state.moveFolder(folderId, childId, std::nullopt, nullptr);
+    state.moveFolder(folderId, childId, std::nullopt, JuceKit::Edit::untracked);
 
     CHECK(static_cast<int>(state.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, folderId).getProperty(ValueTreeIdentifiers::FolderParentId)) == 0);
     CHECK(state.isInsideFolder(childId, folderId));
@@ -60,15 +61,15 @@ TEST_CASE("A rule's folder, its path and a folder's rule count follow the folder
 {
     TraversalRuleState state;
 
-    const int outerId  = state.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int innerId  = state.addFolder(outerId, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int nestedId = state.addRule(innerId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
-    const int strayId  = state.addRule(99, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int outerId  = state.addFolder(0, JuceKit::Edit::untracked).getProperty(ValueTreeIdentifiers::FolderId);
+    const int innerId  = state.addFolder(outerId, JuceKit::Edit::untracked).getProperty(ValueTreeIdentifiers::FolderId);
+    const int nestedId = state.addRule(innerId, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
+    const int strayId  = state.addRule(99, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    state.addRule(outerId, nullptr);
-    state.setFolderName(outerId, "outer", nullptr);
-    state.setFolderName(innerId, "inner", nullptr);
-    state.setRuleName(nestedId, "nested", nullptr);
+    state.addRule(outerId, JuceKit::Edit::untracked);
+    state.setFolderName(outerId, "outer", JuceKit::Edit::untracked);
+    state.setFolderName(innerId, "inner", JuceKit::Edit::untracked);
+    state.setRuleName(nestedId, "nested", JuceKit::Edit::untracked);
 
     CHECK(state.folderOfRule(nestedId) == innerId);
     CHECK(state.folderOfRule(strayId) == 0);
@@ -87,10 +88,10 @@ TEST_CASE("Rule folders are saved with the plugin state and restored", "[rules]"
 
     juce::MemoryBlock savedState;
 
-    const int folderId = original.document.traversalRuleState.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId);
-    const int ruleId   = original.document.traversalRuleState.addRule(folderId, nullptr).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int folderId = original.document.traversalRuleState.addFolder(0, JuceKit::Edit::untracked).getProperty(ValueTreeIdentifiers::FolderId);
+    const int ruleId   = original.document.traversalRuleState.addRule(folderId, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    original.document.traversalRuleState.setFolderName(folderId, "Walks", nullptr);
+    original.document.traversalRuleState.setFolderName(folderId, "Walks", JuceKit::Edit::untracked);
 
     original.getStateInformation(savedState);
 
@@ -101,6 +102,6 @@ TEST_CASE("Rule folders are saved with the plugin state and restored", "[rules]"
     REQUIRE(restored.document.traversalRuleState.folders.getNumChildren() == 1);
 
     CHECK(restored.document.traversalRuleState.folders.getChild(0).getProperty(ValueTreeIdentifiers::FolderName).toString() == "Walks");
-    CHECK(static_cast<int>(restored.document.traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId).getProperty(ValueTreeIdentifiers::RuleFolderId)) == folderId);
-    CHECK(static_cast<int>(restored.document.traversalRuleState.addFolder(0, nullptr).getProperty(ValueTreeIdentifiers::FolderId)) == folderId + 1);
+    CHECK(static_cast<int>(restored.document.traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId).getProperty(ValueTreeIdentifiers::RuleFolderId)) == folderId);
+    CHECK(static_cast<int>(restored.document.traversalRuleState.addFolder(0, JuceKit::Edit::untracked).getProperty(ValueTreeIdentifiers::FolderId)) == folderId + 1);
 }

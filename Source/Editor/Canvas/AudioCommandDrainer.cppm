@@ -1,17 +1,14 @@
 export module SequenceTree.Editor:AudioCommandDrainer;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Processor;
 import std;
 
 /*
-    AudioCommandDrainer applies playback updates to NodeCanvas on the message thread. Each display
-    frame, AudioCommandDrainer::drainAll reads the node highlights, arrow progress and visit
-    counts that the audio thread placed in AudioUIBridge. PlaybackOverlay makes the changes that
-    concern every node or arrow.
-
-    After a queue overflows, the remaining commands can describe an incomplete picture. The
-    drainer clears stale playback indicators so the canvas can display subsequent updates.
+    AudioCommandDrainer reads updates from the audio thread and shows each voice's progress on the
+    graph. If the editor misses a node highlight or an arrow movement, it clears both animations
+    so a stopped voice cannot appear to keep playing. A missing branch count affects only the
+    number displayed.
 */
 
 export class NodeCanvas;

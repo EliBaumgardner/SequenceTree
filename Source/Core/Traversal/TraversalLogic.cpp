@@ -212,6 +212,9 @@ ScriptRunContext TraversalLogic::makeScriptContext(const GraphSnapshot::NodeMap&
 
     ScriptRunContext initialContext = context;
 
+    // The first call to a new rule may only predict the next branch. Initialise the voice's
+    // private and shared tables before the trial copies them, or discarding the trial also
+    // discards the initial values.
     initialContext.writes = ScriptWrites::Commit;
     initialContext.host   = reportHost;
 
@@ -699,7 +702,7 @@ void TraversalLogic::seedVisitCounts(const GraphSnapshot::Node& node) noexcept [
     const int seededCount = previewVisitCount - 1;
 
     childSelector.nodeState.set(NodeStateSlot::ModulatorCount, node.nodeID, seededCount);
-    childSelector.nodeState.set(NodeStateSlot::Chord, node.nodeID, seededCount);
+    childSelector.nodeState.set(NodeStateSlot::Chord,          node.nodeID, seededCount);
 
     if (node.nodeType != NodeInfo::Kind::Alternative) {
         childSelector.nodeState.set(NodeStateSlot::Count, node.nodeID, seededCount);

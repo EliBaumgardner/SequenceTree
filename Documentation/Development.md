@@ -1,6 +1,6 @@
 # SequenceTree development guide
 
-Build the standalone app to check a change in the editor. Run the processor cases in `SequenceTree_GraphTests` to check the MIDI a graph produces. The [architecture guide](Architecture.md) follows the same graph from an edit to the receiving instrument.
+Build the standalone app to check a change in the editor. Run the processor cases in `SequenceTree_ProcessorTests` to check the MIDI a graph produces. The [architecture guide](Architecture.md) follows the same graph from dragging a note to sending its MIDI messages to an instrument.
 
 ## Build Commands
 
@@ -53,7 +53,7 @@ build/SequenceTree_Tests
 
 ### Working with JuceKit
 
-CMake reads `JUCEKIT_PATH` to locate JuceKit, the shared library that holds the KitUI components and the build tooling. The default is the pinned [JuceKit submodule](../External/JuceKit). Its `Tools/` folder holds the toolchain file (`Toolchain.cmake`), the build functions (`JuceKit.cmake` includes them all; the root `CMakeLists.txt` calls `jucekit_project`, which reads `JuceKit.json`) and the layer and header checks; its `UI/` folder holds the KitUI components. The two are taken separately: `add_subdirectory(${JUCEKIT_PATH}/UI)` adds the KitUI target, and `include(${JUCEKIT_PATH}/Tools/JuceKit.cmake)` loads the tooling. SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
+CMake reads `JUCEKIT_PATH` to locate JuceKit, which holds what this plugin shares with Kit-Cat and the build tooling. The default is the pinned [JuceKit submodule](../External/JuceKit). Its `Tools/` folder holds the toolchain file (`Toolchain.cmake`), the build functions (`JuceKit.cmake` includes them all; the root `CMakeLists.txt` calls `jucekit_plugin`, `jucekit_project`, which reads `JuceKit.json`, and `jucekit_test`) and the layer and header checks. Its `Core/` folder is the module `JuceKit.Core`, which a file takes with `import JuceKit.Core;`. `JuceKit.json` names that module without a folder, so `jucekit_project` builds it from JuceKit's with this project's settings. The namespace says which side of the plugin a part is for: `KitUI` holds the components a window is built from, and `JuceKit` holds what the processor uses without a window, such as the queues between threads, patch files and the undo history. SequenceTree supplies JUCE, so initializing the submodule's own JUCE checkout is unnecessary.
 
 Make library changes in the JuceKit repository. To try a sibling checkout with the existing Debug configuration, set the path explicitly. The toolchain file is read only when a build directory is first configured, so a directory that already exists keeps the toolchain it was configured with.
 
@@ -66,39 +66,40 @@ To return to the submodule, run `cmake -S . -B cmake-build-debug -U JUCEKIT_PATH
 
 ### Header units: libraries and macros
 
-The project's modules never include a library header. They import a header as a header unit, a header the build compiles once on its own. JUCE and KitUI come from two headers in `Source/Libraries/`:
+The project's modules never include a library header. They import a header as a header unit, a header the build compiles once on its own. JUCE comes from two headers JuceKit provides:
 
 | Header | Import it in | Holds |
 |---|---|---|
-| `JuceProcessor.h` | the processor and its tests | the JUCE modules the processor uses (core, events, data structures, graphics, audio basics, audio devices, audio processors) and the three KitUI identifier headers |
-| `JuceInterface.h` | the editor, the plugin and the tests that open a window | everything in `JuceProcessor.h`, which it imports, plus `juce_gui_basics`, `juce_gui_extra` and every KitUI header |
+| `JuceKit/JuceProcessor.h` | the processor and its tests | the JUCE modules a processor uses (core, events, data structures, graphics and the audio modules) |
+| `JuceKit/JuceInterface.h` | the editor, the plugin and the tests that open a window | everything in `JuceProcessor.h`, which it imports, plus `juce_gui_basics` and `juce_gui_extra` |
 
-A header unit is a header compiled on its own, once, and imported with `import "Libraries/JuceProcessor.h";`. The import gives the unit JUCE's declarations and also its macros (`jassert`, `JUCE_WINDOWS`, `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR`) and its constants with internal linkage (`juce::Colours`), which a named module cannot carry. Nothing is generated: when the processor or the editor needs another JUCE module, such as `juce_dsp`, or JuceKit gains a header, add its `#include` to the header that should hold it.
+The import gives the unit JUCE's declarations and also its macros (`jassert`, `JUCE_WINDOWS`, `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR`) and its constants with internal linkage (`juce::Colours`), which a named module cannot carry. KitUI is not in either header: it is part of the module `JuceKit.Core`. When the processor or the editor needs another JUCE module, such as `juce_dsp`, add its `#include` to the header that should hold it, in JuceKit's `Core/Include/JuceKit/`.
 
 The other headers imported this way are:
 
 | Header | Holds | Imported by |
 |---|---|---|
 | `Libraries/Scripting.h` | Luau's C interface, compiler and type checker, and the TLSF allocator | the script compiler and runtime, `ScriptMemoryPool`, their tests |
-| `Libraries/System.h` | the POSIX calls and, on macOS, CoreFoundation and the C locale calls made directly | `ScriptMemoryPool`, `HostTestPort`, the text formatter, the terminal and virtual MIDI tests |
 | `Libraries/JuceStandalone.h` | `JuceInterface.h` plus JUCE's standalone window | the standalone application |
-| `Libraries/EmbeddedDocs.h` | the scripting guide's text, which the build generates | `ProjectWorkspaceSync` |
-| `Core/TrustedNonblocking.h` | the macro that marks a call the compiler cannot prove safe on the audio thread | the audio-thread code |
-| `Tests/Support/Catch2.h` | Catch2's macros, generators and session | every test file |
+| `SequenceTreeDocs.h` | the scripting guide's text; the build writes this header from `Documentation/ScriptingLanguage.md` | `WorkspaceFiles` |
+| `JuceKit/System.h` | the operating system's own calls: POSIX and, on macOS, CoreFoundation and the C locale calls | `ScriptMemoryPool`, the text formatter, the terminal and virtual MIDI tests |
+| `JuceKit/TrustedNonblocking.h` | the macro that marks a call the compiler cannot prove safe on the audio thread | the audio-thread code |
+| `JuceKit/InlineVector.h` | a vector with a fixed capacity and no allocation | the script runtime and the display queues |
+| `JuceKit/Catch2.h` | Catch2's macros, generators and session | every test file |
 | `JuceKit/StandardMacros.h` | the standard library's macros (`assert`, `errno`, `INT_MAX`, `LC_NUMERIC`), which `import std;` cannot carry | any file that uses one |
 
 Using a header this way is writing its import. JuceKit reads the files' imports when CMake runs, finds each header as the compiler would (beside the file, then on the target's include path), and compiles it once with the settings of the lowest target that imports it, so `Scripting.h` finds Luau through what `SequenceTreeCore` links. Nothing in `CMakeLists.txt` names a header unit. The first import of a header that no file imported before is found when CMake runs again.
 
-A header is imported only where the layer may use it. The layer check holds a file to the library headers that the headers it imports reach: a processor file that imports `JuceInterface.h` fails `SourceLayers`, because `JuceInterface.h` includes `juce_gui_basics` and KitUI, which the `"layers"` section of `JuceKit.json` denies the processor. A file names JUCE only after its import: a condition such as `#if JUCE_MAC` above the imports is never true, so a platform test there uses the compiler's own macro (`__APPLE__`). The same happens in a file that never imports the header: no module import carries a macro, and the compiler leaves the code out without a word. The `JuceConditions` test fails on any file under `Source/` or `Tests/` that tests a `JUCE_` macro with no JUCE import above it.
+A header is imported only where the layer may use it. The layer check holds a file to the library headers that the headers it imports reach: a processor file that imports `JuceInterface.h` fails `SourceLayers`, which the `"layers"` section of `JuceKit.json` denies the processor. The same section denies the processor every `KitUI::` name: what the processor shares with the window (`CanvasIdentifiers`, `InterfaceIdentifiers`, `SymbolStroke`) is in namespace `JuceKit`. A file names JUCE only after its import: a condition such as `#if JUCE_MAC` above the imports is never true, so a platform test there uses the compiler's own macro (`__APPLE__`). The same happens in a file that never imports the header: no module import carries a macro, and the compiler leaves the code out without a word. The `JuceConditions` test fails on any file under `Source/` or `Tests/` that tests a `JUCE_` macro with no JUCE import above it.
 
-Each of these headers imports `std` before its includes. Without that, clang keeps the header unit's own copy of `std::string` and the rest of the standard library, and a file that imports `std` but reaches the unit only through another module is refused their definitions.
+A header in `Source/Libraries/` declares nothing itself, but the two there cannot be replaced by importing the library's own headers. A header that includes the standard library must import `std` before its includes, which Luau's and JUCE's headers do not do. Without that, clang keeps the header unit's own copy of `std::string` and the rest of the standard library, and a file that imports `std` but reaches the unit only through another module is refused their definitions.
 
 ## Tests
 
 Build the unit and integration test executables before asking CTest to discover and run them.
 
 ```bash
-cmake --build cmake-build-debug --target SequenceTree_Tests SequenceTree_GraphTests
+cmake --build cmake-build-debug --target SequenceTree_Tests SequenceTree_ProcessorTests SequenceTree_GraphTests
 ctest --test-dir cmake-build-debug --parallel --output-on-failure
 ```
 
@@ -107,8 +108,8 @@ ctest --test-dir cmake-build-debug --parallel --output-on-failure
 | If the change affects | Target | Where to look |
 |---|---|---|
 | Traversal choices, counts or Luau behavior | `SequenceTree_Tests` | [Unit tests](../Tests/Unit) construct graphs directly and run Core without JUCE. |
-| Converting a document to playback data, saving a patch or scheduling MIDI | `SequenceTree_GraphTests` | [Processor integration tests](../Tests/Integration/Processor) build a document through the processor and inspect playback. |
-| Canvas gestures, menus, windows or interactions with the processor | `SequenceTree_GraphTests` | [Editor integration tests](../Tests/Integration/Editor) create the plugin and editor. `CanvasSettingsTests.cpp` exercises the editor's graph adapter. |
+| Converting a document to playback data, saving a patch or scheduling MIDI | `SequenceTree_ProcessorTests` | [Processor integration tests](../Tests/Integration/Processor) build a document through the processor and inspect playback. |
+| Canvas gestures, menus, windows or interactions with the processor | `SequenceTree_GraphTests` | [Editor integration tests](../Tests/Integration/Editor) create the plugin and editor. |
 
 For example, if a count limit of four selects the wrong branch, start with [`WalkTests.cpp`](../Tests/Unit/Traversal/WalkTests.cpp). If the same shape should behave identically as a modulator, check `ModulatorWalkTests.cpp` too. If the choice is right but the sound comes late, check [`PlaybackTests.cpp`](../Tests/Integration/Processor/Playback/PlaybackTests.cpp) for the MIDI sample positions.
 
@@ -127,7 +128,7 @@ python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source Tests
 python3 External/JuceKit/Tools/CheckLayers.py --check
 ```
 
-CTest runs both checks and their fixture tests. For a dependency cycle, `python3 External/JuceKit/Tools/CheckLayers.py --json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
+The layer check scans the test folders in the same tree as the source folders (`testRoots` in `JuceKit.json`), so two test folders that depend on each other fail it. Test files may use `testOnly` names. CTest runs both checks and their fixture tests. For a dependency cycle, `python3 External/JuceKit/Tools/CheckLayers.py --json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
 
 ### RealtimeSanitizer
 
@@ -140,7 +141,7 @@ cmake --build "$rt_build" --target SequenceTree_RealtimeTests
 "$rt_build/SequenceTree_RealtimeTests"
 ```
 
-This configuration disables plugin copying and assertions. It checks calls reached from `processBlock` while a simulated host plays, edits, retimes, seeks and stops. A report identifies a potentially blocking operation such as a system allocation or lock. Keep the call stack with the failing scenario.
+This configuration disables plugin copying and assertions. A simulated host plays a sequence, moves notes, changes tempo, jumps to a new song position and stops. A report identifies a potentially blocking operation such as a system allocation or lock. Keep the call stack with the failing scenario.
 
 ### Check in a host
 
@@ -150,45 +151,51 @@ Load the intended format in a DAW and [connect the virtual port](../README.md#ge
 
 ### Directory Responsibilities
 
-Each folder under `Source/` is a C++20 named module with its own static library. [JuceKit.json](../JuceKit.json) lists each module with its folder and the libraries it links, and `jucekit_project` in the root `CMakeLists.txt` declares them. A module is named by its folder, not its files: JuceKit collects every `.cppm` and `.cpp` under the folder whose module line names the module, so a new file is in the next build and a file whose first module line names another module, or no module, is left out.
+Choose the owner by asking what must still work with the editor closed. [Modules](Modules.md) explains the boundaries. [JuceKit.json](../JuceKit.json) pairs each module with a source folder. Inside that folder the module declaration determines which files belong to the target. A file with the wrong declaration can be left out of the build even if it sits beside the right class.
 
-| Directory | What belongs here |
-|---|---|
-| `Source/Core` | `SequenceTree.Core` holds the graph model, traversal decisions and Luau runtime. It runs without JUCE. |
-| `Source/Processor` | `SequenceTree.Processor` owns the document, builds snapshots, schedules MIDI events and communicates with the editor. `PluginProcessor.cppm` declares the processor. |
-| `Source/Editor` | `SequenceTree.Editor` draws the graph and translates gestures into document edits. `PluginEditor.cppm` declares the editor window. |
-| `Source/Plugin` | `SequenceTree.Plugin` holds `SequenceTreePlugin`, the processor that creates the editor, and `createPluginFilter`. `Standalone/` is the module `SequenceTree.Standalone`, the standalone application and its window, which only the standalone program links. |
-| `Source/Libraries` | the headers the build compiles as header units to give the modules JUCE, KitUI, Luau, the operating system's calls and the generated scripting guide: see [Header units: libraries and macros](#header-units-libraries-and-macros). |
+`Source/Libraries/` contains the headers for Luau and JUCE's standalone window. JuceKit supplies the system header. CMake generates the scripting guide header. See [Header units](#header-units-libraries-and-macros).
 
 ### Add a class
 
-A class is two files in the folder of the system it serves. `GraphState.cppm` is the interface: it declares `export module SequenceTree.Processor:GraphState;`, imports what it needs (`import "Libraries/JuceProcessor.h";` for JUCE, `import std;` for the standard library) and then carries the overview block. `GraphState.cpp` starts with `module SequenceTree.Processor;` and defines the functions. That line gives the `.cpp` everything the module's `.cppm` files import, so it repeats none of those imports and most `.cpp` files have none. It imports only what they do not supply: a header whose macros it uses (`import "Libraries/JuceProcessor.h";` for `jassert` or `JUCE_WINDOWS`), an internal partition, or a module no interface imports. `SourceLayers` reports a module import that repeats. Nothing else names the files: the next build finds them, and the module's primary interface (`Processor.cppm`) re-exports every interface partition through `export import :Exports;`, a partition the build writes from the module lines it finds. A file whose module line changes to another module, or from an internal partition to an exported one, is picked up when CMake runs again.
+Put the interface and implementation beside the system they serve. For example, `GraphState.cppm` declares `export module SequenceTree.Processor:GraphState;`, imports its dependencies and carries the overview. The next build discovers the partition and generates the primary module interface. Declaring the primary interface by hand stops configuration.
 
-Mark a declaration `export` only when another module names it. Inside the module every declaration is visible to any unit that imports its partition (`import :GraphState;`). Another module imports the whole module (`import SequenceTree.Processor;`) and sees only the exported declarations. A declaration exported only so tests can reach it is listed under `testOnly` in the `"layers"` section of `JuceKit.json`, and the layer check refuses it to every other module.
+`GraphState.cpp` starts with `module SequenceTree.Processor;`. It already sees the imports of the module's interface partitions. Repeat a header-unit import when the implementation needs a macro such as `jassert`. Import an internal partition or another module if the interface does not supply it. The layer check reports redundant module imports. Rerun CMake when changing a file's module declaration or switching a partition from internal to exported.
+
+Mark a declaration `export` only when another module names it. Inside the module every declaration is visible to any unit that imports its partition (`import :GraphState;`). Another module imports the primary interface (`import SequenceTree.Processor;`) and sees only the exported declarations. A declaration exported only so tests can reach it is listed under `testOnly` in the `"layers"` section of `JuceKit.json`, and the layer check refuses it to every other module.
 
 A partition that only the module's own `.cpp` files use is internal: it declares `module SequenceTree.Processor:Detail;`, without `export`, and is not re-exported. Each implementation unit that needs it imports it by name (`import :Detail;`).
 
 The standard library comes from `import std;`, the module the C++ library itself provides, never from `#include <vector>` in the unit. A unit sees only the names its own `module;` section includes, never those a module it imports includes, so without the module every unit would repeat its own standard includes. A unit that uses a standard macro imports `"JuceKit/StandardMacros.h"`, which holds `assert`, `LC_NUMERIC` and the rest. `jucekit_standard_library` builds the module from the source the C++ library ships, which it finds through `CMAKE_CXX_STDLIB_MODULES_JSON`: JuceKit's `Toolchain.cmake` sets that on macOS and Linux, and a build with another toolchain passes the path of its `libc++.modules.json`.
 
-No two directories may depend on each other, directly or through other directories. The order a reader sees in the folders follows from that: `Editor/Canvas/Gestures` can use `Editor/Canvas`, so `Editor/Canvas` cannot use it back, and a canvas that needs to call the active tool uses the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. `python3 External/JuceKit/Tools/CheckLayers.py --check` reports a cycle with the include sites that close it. The `"layers"` section of `JuceKit.json` names the folders to scan, the library headers each folder may not include and the declarations exported only for tests.
+No two directories may depend on each other, directly or through other directories. The order a reader sees in the folders follows from that: `Editor/Canvas/Gestures` can use `Editor/Canvas`, so `Editor/Canvas` cannot use it back, and a canvas that needs to call the active tool uses the `CanvasToolHandler` interface in `Editor/Canvas/Tools`. `python3 External/JuceKit/Tools/CheckLayers.py --check` reports a cycle with the include sites that close it. The `"layers"` section of `JuceKit.json` names the folders to scan, the libraries each folder may not use, the calls only certain folders may make and the declarations exported only for tests.
 
 ### Find the code that makes a decision
 
-- **Creating a node.** `GraphDocument` translates a gesture into a document edit. `NodeFactory` supplies starting values and inheritance. `GraphState` writes the graph. Look in `Processor/Document/Schema` for property names, typed access and the defaults used when loading old patches.
-- **Changing timing.** `ArrowInfo::Settings` defines how distance becomes time. `RTGraphConverter` applies that calculation to a connection. `NotePlan` separates step time from sounding time. `NoteScheduler` writes the resulting MIDI events. See [one playback step](Architecture.md#23-playback).
-- **Changing a rule.** `ScriptDeclarations.h` defines the names and types the checker sees. `ScriptBindings.cpp` implements them at runtime. Update both, [the language reference](ScriptingLanguage.md) and `ScriptTypeCheckTests.cpp` together when adding a property. `SequenceTreeDocs` embeds the reference in the binary. `ProjectWorkspaceSync::writeGuide` copies it into the workspace, so keep its links usable outside the repository.
-- **Changing the Luau runtime.** [CMakeLists.txt](../CMakeLists.txt) configures number parsing and formatting for Luau. `ScriptTextFormat` avoids locale locks during playback. Check `ScriptTextFormatTests.cpp` and the sanitizer target when changing those calls.
-- **Saving a patch.** `PluginDocument::createState` collects the saved trees. `StateJson` handles the file representation. `SequenceTreeAudioProcessor::checkRestoredTree` checks the schema before restore. Test older files as well as a round trip through the current writer.
+**A node has the wrong value.** First establish whether the problem appears on creation, reload or playback. [NodeFactory](../Source/Processor/Document/Graph/NodeFactory.cppm) applies inherited values. The types in [TypedProperties](../Source/Processor/Document/Schema/TypedProperties.cppm) supply defaults for missing fields in older patches. A freshly drawn node and an older one with a missing field can legitimately start differently.
+
+**A new setting saves but the music stays the same.** A saved value has several independent obligations.
+
+1. Keep its on-disk name stable in `ValueTreeIdentifiers`. Bind the typed value and its fallback in `TypedProperties`. Put its musical limits in `Core/Model`.
+2. For a new node setting, decide whether to initialise it and whether a child should inherit it. Those decisions live in `DocumentSchema::nodeRows`.
+3. Check which properties need to reach the audio thread. `DocumentSchema::playbackRows` tells the builder how each property affects playback. Changing the interval on an arrow can reuse the notes. Changing a pitch requires fresh node data. [PublishedGraphTests](../Tests/Integration/Processor/AudioModel/PublishedGraphTests.cpp) checks each property independently because a later rebuild could conceal a missed update.
+
+**Undo takes two presses.** Start the transaction at the user action. A helper that is part of that action joins the caller's `JuceKit::Edit`. A paste may create many notes but the user expects to undo it in one step.
+
+**A note ends early.** Compare the next start and the current release separately. If the next start is wrong, check the arrow's time binding and any explicit interval. If only the release moved, check the sounding fraction in [NotePlan](../Source/Processor/Playback/Dispatch/NotePlan.cppm). [DurationRatioPlaybackTests](../Tests/Integration/Processor/Playback/DurationRatioPlaybackTests.cpp) checks both times.
+
+**A rule checks but fails in playback.** The type checker reads `ScriptDeclarations.cpp` and the interpreter uses `ScriptBindings.cpp`. When adding a property, change both, [the reference](ScriptingLanguage.md) and [the agreement tests](../Tests/Unit/Script/ScriptTypeCheckTests.cpp). CMake embeds the reference in the binary. `WorkspaceFiles` writes it into the patch workspace, so its links must work outside the repository.
+
+**Changing the Luau runtime.** [CMakeLists.txt](../CMakeLists.txt) redirects numeric parsing and text formatting to avoid locale locks during playback. Check `ScriptTextFormatTests.cpp` and the sanitizer target when changing those calls.
+
+**An older patch fails to load.** Check the file representation in `StateJson`, the processor's validation and the conversion in `LegacySpaces`. Test the older input directly. A round trip through the current writer cannot reveal a field that only an older writer omitted.
 
 ### Editor components
 
-Start in `Source/Editor/`. The window, keyboard commands and warnings live at this level. `Bars/` holds the title bar, the bottom bar, the canvas frame and the panes and controls they show (`BindPane`, `OrnamentPane`, `PaintSettingsPane`, `PatchControls`, `TransportControls`). `Menus/` holds the side `MenuBar`, the `MenuArea` panel it opens and the menus shown there (`NodeMenu` with `NodePropertyEditors`, `TraversalMenu`).
+Window-wide commands and warnings live directly under `Source/Editor/`. Put a control in `Bars/` or `Menus/` according to where the user sees it.
 
-`Canvas/` contains the graph view and its document adapter. `Canvas/Gestures/` contains `NodeController`, `SelectionGestures` and `NotePreviewGestures`. The interface in `Canvas/Tools/CanvasToolHandler.h` defines how each tool handles activation and mouse events.
+For a new gesture, separate the decision about which action owns the press from the action itself. The mouse controller lives in `Canvas/Gestures/`. A Control-drag on a duration arrow belongs in `Arrows/`, while selecting the ends of a group belongs in `Encapsulation/`. A tool that needs to intercept mouse events implements the interface in `Canvas/Tools/`.
 
-A system folder holds what lives on or acts on the canvas for that system. For example, `Nodes/` contains the node, modulator, root and traversal flag components, and `Arrows/` contains the arrow, its right-click menu and duration gestures. `Encapsulation/` owns the grouping gestures and view. `Paint/` holds the field and its settings.
-
-In `Ornaments/`, look in `Library/` for selecting a figure and the toolbar beside the list, `Builder/` for editing one and `Marks/` for applying the figure to the graph. `Rules/` holds the script editor and `Rules/Console/` holds the console, error log and project terminal.
+In the ornament window, `Ornaments/Library/` handles the list of phrases. Drawing notes and symbols belongs in `Ornaments/Builder/`. Attaching an ornament to a note on the main graph belongs in `Ornaments/Marks/`. The rules editor lives in `Rules/` and its console, error log and terminal live in `Rules/Console/`.
 
 ### How components get what they need
 
@@ -196,7 +203,7 @@ Pass the narrowest object a component uses by reference. A component that only r
 
 Put a window with the object that can supply its dependencies. The editor opens the rules window through `MenuArea::onRulesOpened`. The menu only needs to signal the request. `ArrowMenu` already has the graph and undo manager, so it can open `ArrowTraversalGate` itself.
 
-Write library types with their namespace, such as `KitUI::Theme`. Include the defining header. Avoid forward declarations of library types and `using namespace` directives.
+Write library types with their namespace, such as `KitUI::Theme`. Import the module that declares it. Avoid forward declarations of library types and `using namespace` directives.
 
 The editor installs `KitUI::CustomLookAndFeel` and JUCE passes it to child components. Call `CustomLookAndFeel::get` only after the component has a parent with the right look and feel or has set its own. A popup root needs an explicit look and feel. A component that needs colors during construction can take a theme reference.
 

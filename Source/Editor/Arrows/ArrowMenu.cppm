@@ -1,13 +1,13 @@
 export module SequenceTree.Editor:ArrowMenu;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 
 /*
-    ArrowMenu opens when the user right-clicks an arrow on the graph canvas. NodeController passes
-    the selected arrow to ArrowMenu::showArrowContextMenu. The menu opens ArrowTraversalGate to
-    choose which traversals can follow the arrow and offers synchronization for arrows leading to
-    a modulator root.
+    ArrowMenu lets the user restrict which voices may follow one arrow. A blocked voice can still
+    reach the same note by another route. If the arrow leads to a pattern that changes pitch or
+    timing, the user can also choose whether returning to the pattern restarts it.
 */
 
 export class Arrow;

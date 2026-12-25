@@ -1,17 +1,15 @@
 export module SequenceTree.ProcessorTestSupport:ProcessorHarness;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    HostedPlayback lets a test drive SequenceTreeAudioProcessor as a plugin host would.
-    HostPlayHead supplies the tempo and position. A test can move the playhead or edit the graph
-    between calls to HostedPlayback::play and inspect how many MIDI notes started and stopped.
-
-    For tests that compare exact timing, playProcessor returns each note's pitch, velocity and
-    starting sample.
+    ProcessorHarness lets tests run the processor against a simulated host one audio block at a
+    time. Tests can publish a graph before the first block, move the playhead and compare MIDI
+    note starts at exact sample positions. This catches late notes even when the note count is
+    correct.
 */
 
 export constexpr int playedBlockSize  = 512;
@@ -29,8 +27,10 @@ export class HostedPlayback
 public:
 
     HostedPlayback(SequenceTreeAudioProcessor& processor, double sampleRate, int blockSize);
+    ~HostedPlayback();
 
-    void play(int blockCount);
+    void start(double bpm);
+    void play (int blockCount);
 
     enum class StoppedPosition
     {

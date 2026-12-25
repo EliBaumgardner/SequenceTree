@@ -1,18 +1,17 @@
 export module SequenceTree.Processor:NodeFactory;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
 import :GraphState;
 
 /*
-    NodeFactory creates nodes and arrows in GraphState for canvas gestures and paste operations.
-    NodeFactory::createRootNode gives a new root its initial note and traversal. A new child can
-    inherit its parent's notes and limits.
-
-    The selected creation mode and the parent determine what a drag creates. The caller groups the
-    resulting graph changes into an undo step.
+    NodeFactory creates nodes and connections in the patch with the musical settings appropriate
+    to their role. A new melody node inherits its parent's notes and repeat pattern. Its trigger
+    limit starts independently so a cap on how often a voice enters the parent need not restrict
+    the new branch.
 */
 
 export enum class NodeCreationMode { Node, Modulator, TraversalFlag };
@@ -21,7 +20,7 @@ export class NodeFactory
 {
 public:
 
-    NodeFactory(GraphState& state, juce::UndoManager* undoManager);
+    NodeFactory(GraphState& state, JuceKit::Edit edit);
 
     void createRootNode(const NodeInfo::Position& nodePosition);
 
@@ -49,5 +48,5 @@ private:
 
     GraphState& state;
 
-    juce::UndoManager* undoManager;
+    JuceKit::Edit edit;
 };

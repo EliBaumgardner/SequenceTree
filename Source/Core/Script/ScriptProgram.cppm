@@ -7,18 +7,10 @@ import :ScriptCallAllowance;
 import :ScriptMemoryPool;
 
 /*
-    ScriptProgram holds a compiled Luau traversal rule and the variables that survive between
-    calls. Each traversal has private variables and can also share variables with other traversals
-    in the same TraversalPool.
-
-    After AudioSnapshotPublisher publishes the program, ScriptRun executes the rule on the audio
-    thread. The message thread releases the program after the last snapshot that holds the program
-    is retired.
-
-    ScriptProgram::checkpointTables saves a copy of those variables and puts it back later, so
-    TraversalSession can replay from a point it has already passed. compileTraversalScript calls
-    prepareCheckpoints only for a rule that keeps everything in self and shared. For any other rule
-    checkpointTables returns false.
+    ScriptProgram owns the interpreter and persistent state of one compiled Luau rule. Each voice
+    has a table of private variables and can also use a table shared with other voices. Playback
+    can save simple counters from these tables for a loop. Nested tables prevent reuse because
+    later changes could also alter the saved copy.
 */
 
 export class ScriptProgram

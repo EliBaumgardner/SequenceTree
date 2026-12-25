@@ -6,15 +6,10 @@ import :NodeInfo;
 import :TraversalInfo;
 
 /*
-    StepRandom makes the random choices of one traversal. The root, the traversal and its instance
-    determine the sequence, so the same patch plays the same way every time and a replay after a
-    change in host position repeats the choices the listener heard.
-
-    TraversalLogic moves StepRandom on once per step. StepRandom::stepDraw gives the number that
-    chooses the next child and that a script reads as traversal.random. Every other choice made in
-    the same step asks StepRandom::drawFor, which mixes in the node and the kind of choice.
-    Without that, an alternative with a probability of 30 percent would depend on the draw that
-    had just chosen its host.
+    StepRandom gives a voice a repeatable sequence of random choices so a rewind can reproduce the
+    same passage. Choosing a branch and substituting a different pitch on that branch use separate
+    draws. Reusing the first draw could make the substitution inevitable whenever that branch
+    wins.
 */
 
 export class StepRandom

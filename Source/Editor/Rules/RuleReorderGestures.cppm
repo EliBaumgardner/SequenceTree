@@ -1,18 +1,13 @@
 export module SequenceTree.Editor:RuleReorderGestures;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Processor;
 import std;
 
 /*
-    RuleReorderGestures moves rules and folders in RuleTreeView. Each RuleTreeItem records a
-    visible row and its depth in the folder hierarchy.
-
-    RuleReorderGestures::press starts a possible drag on the row under the mouse.
-    RuleReorderGestures::updateDrop uses the rows to determine the destination and rejects moves
-    into the dragged folder or its descendants. When the mouse is released, RuleTreeView calls
-    RuleReorderGestures::moveDraggedItem, which applies the move as one undoable change to
-    TraversalRuleState and ends the drag. RuleTreeView reads drag to draw the drop marker.
+    RuleReorderGestures decides where a script or folder belongs after a drag in the rule browser.
+    Dropping beside a folder changes the order. Dropping inside it changes the parent. A folder
+    cannot move into one of its own descendants.
 */
 
 enum class RuleItemKind { Folder, Rule };

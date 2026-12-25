@@ -1,19 +1,15 @@
 export module SequenceTree.Processor:OrnamentLibraries;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import std;
 
 import :ValueTreeIdentifiers;
 
 /*
-    OrnamentLibraries stores the patch's editable copies of ornaments and records which ornament
-    the user has selected. OrnamentWindow edits these copies and RTGraphConverter turns completed
-    figures into playback data.
-
-    OrnamentLibraries::addPublished can refresh a library from disk while keeping changes made in
-    the patch. Removing an ornament from the patch leaves the published file in place.
-
-    PluginDocument owns the OrnamentLibraries. They are read and changed on the message thread.
+    OrnamentLibraries keeps a copy of each imported ornament in the patch so the music can play
+    without the original library files. Reimporting a collection updates phrases that still match
+    the previous import and keeps any versions the user has changed locally.
 */
 
 export class OrnamentLibraries : public juce::ValueTree::Listener
@@ -21,18 +17,17 @@ export class OrnamentLibraries : public juce::ValueTree::Listener
 public:
 
     OrnamentLibraries();
-    ~OrnamentLibraries() override;
 
     void replaceState(const juce::ValueTree& restoredLibraries);
-    void addPublished(const juce::ValueTree& publishedLibrary, const juce::ValueTree& publishedOrnament, juce::UndoManager* undoManager);
+    void addPublished(const juce::ValueTree& publishedLibrary, const juce::ValueTree& publishedOrnament, JuceKit::Edit edit);
 
-    void removeLibrary (const juce::String& libraryUid, juce::UndoManager* undoManager);
-    void removeOrnament(const juce::String& uid, juce::UndoManager* undoManager);
+    void removeLibrary (const juce::String& libraryUid, JuceKit::Edit edit);
+    void removeOrnament(const juce::String& uid, JuceKit::Edit edit);
 
-    juce::ValueTree addLibrary(const juce::String& name, juce::UndoManager* undoManager);
+    juce::ValueTree addLibrary(const juce::String& name, JuceKit::Edit edit);
 
-    juce::ValueTree addOrnament      (juce::ValueTree library, juce::UndoManager* undoManager);
-    juce::ValueTree duplicateOrnament(const juce::String& uid, juce::UndoManager* undoManager);
+    juce::ValueTree addOrnament      (juce::ValueTree library, JuceKit::Edit edit);
+    juce::ValueTree duplicateOrnament(const juce::String& uid, JuceKit::Edit edit);
     juce::ValueTree findOrnament     (const juce::String& uid) const;
 
     juce::ValueTree libraries { ValueTreeIdentifiers::OrnamentLibraries };
@@ -43,5 +38,7 @@ private:
 
     void valueTreeChildAdded  (juce::ValueTree& parent, juce::ValueTree& child) override;
     void valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int index) override;
-    void mergePublishedOrnaments(std::vector<juce::ValueTree>& takenOrnaments, juce::UndoManager* undoManager, juce::ValueTree& library);
+    void mergePublishedOrnaments(std::vector<juce::ValueTree>& takenOrnaments, JuceKit::Edit edit, juce::ValueTree& library);
+
+    JuceKit::TreeWatcher librariesWatcher { *this, libraries };
 };

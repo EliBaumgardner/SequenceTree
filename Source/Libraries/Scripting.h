@@ -24,10 +24,7 @@ import std;
 #include "tlsf.h"
 
 /*
-    Scripting is the libraries SequenceTree's traversal scripts run on: Luau's C interface (lua.h,
-    whose stack operations such as lua_pop are macros), its compiler and type checker, and TLSF,
-    the allocator through which ScriptMemoryPool gives each script's Luau state memory reserved
-    before playback. The build compiles it once as a header unit, and a file takes it with
-    `import "Libraries/Scripting.h";`. SequenceTree.Core is given it, so the modules built on Core
-    and their tests may import it too.
+    Scripting.h supplies the Luau compiler and interpreter interfaces used to check and run
+    traversal rules, along with the allocator for script memory. Importing this header as a unit
+    makes Luau's C macros available to the C++ modules that need them.
 */

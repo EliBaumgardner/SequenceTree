@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 
 SequenceTreeAudioProcessor::SequenceTreeAudioProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
@@ -14,18 +14,16 @@ SequenceTreeAudioProcessor::SequenceTreeAudioProcessor()
 
     document.stateCopy.handleAsyncUpdate();
 
-    valueTreeState.state.addListener(&document.unsavedChanges);
+    parameterWatcher.emplace(document.patchFiles.unsavedChanges, valueTreeState.state);
 
-    document.unsavedChanges.addChangeListener(this);
+    document.patchFiles.unsavedChanges.addChangeListener(this);
 
     activeRule.publishActiveTraversalRule();
 }
 
 SequenceTreeAudioProcessor::~SequenceTreeAudioProcessor()
 {
-    document.unsavedChanges.removeChangeListener(this);
-
-    valueTreeState.state.removeListener(&document.unsavedChanges);
+    document.patchFiles.unsavedChanges.removeChangeListener(this);
 }
 
 void SequenceTreeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -57,7 +55,7 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 {
     TRUSTED_NONBLOCKING(juce::ScopedNoDenormals noDenormals);
 
-    const BlockScope blockScope { snapshots };
+    const JuceKit::SnapshotPublisher<Snapshot>::BlockScope blockScope { snapshots.handOff };
 
     const Snapshot*            snap     = blockScope.snapshot;
     juce::AudioPlayHead* const playHead = getPlayHead();
@@ -260,7 +258,7 @@ void SequenceTreeAudioProcessor::applyRestoredState()
         onStateRestored();
     }
 
-    document.unsavedChanges.setHasChanges(false);
+    document.patchFiles.unsavedChanges.setHasChanges(false);
 }
 
 juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
@@ -276,30 +274,26 @@ juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& 
 
 bool SequenceTreeAudioProcessor::savePatchFile()
 {
-    const PatchProperties patchProperties(document.patch);
-
-    const juce::String storedPatchFile = patchProperties.patchFile;
-
-    const juce::File patchFile(storedPatchFile);
-
     juce::MemoryBlock patchState;
 
     getStateInformation(patchState);
 
-    if (!patchFile.hasFileExtension(StateJson::patchExtension) || patchFile.isSymbolicLink()
-        || patchFile.getParentDirectory().createDirectory().failed()) {
-        return false;
-    }
-
-    const bool written = patchFile.replaceWithData(patchState.getData(), patchState.getSize());
+    const bool written = document.patchFiles.write(patchState);
 
     if (written) {
-        document.unsavedChanges.setHasChanges(false);
-        document.recentPatches.record(patchFile);
         document.workspaceSync.relocate();
     }
 
     return written;
+}
+
+void SequenceTreeAudioProcessor::clearState()
+{
+    for (juce::AudioProcessorParameter* parameter : getParameters()) {
+        parameter->setValueNotifyingHost(parameter->getDefaultValue());
+    }
+
+    setStateInformation(nullptr, 0);
 }
 
 std::optional<juce::MemoryBlock> SequenceTreeAudioProcessor::lastSavedState(juce::AudioProcessor& audioProcessor)
@@ -310,13 +304,11 @@ std::optional<juce::MemoryBlock> SequenceTreeAudioProcessor::lastSavedState(juce
         return std::nullopt;
     }
 
-    const PatchProperties patchProperties(processor->document.patch);
-
-    const juce::File patchFile(patchProperties.patchFile.get());
+    const juce::File patchFile = processor->document.patchFiles.currentFile();
 
     juce::MemoryBlock state;
 
-    if (! processor->document.unsavedChanges.hasChanges.load()) {
+    if (! processor->document.patchFiles.unsavedChanges.hasChanges.load()) {
         processor->getStateInformation(state);
 
         return state;
@@ -331,7 +323,7 @@ std::optional<juce::MemoryBlock> SequenceTreeAudioProcessor::lastSavedState(juce
 
 void SequenceTreeAudioProcessor::changeListenerCallback(juce::ChangeBroadcaster*)
 {
-    if (document.unsavedChanges.hasChanges.load()) {
+    if (document.patchFiles.unsavedChanges.hasChanges.load()) {
         const ChangeDetails stateChanged = ChangeDetails().withNonParameterStateChanged(true);
 
         updateHostDisplay(stateChanged);
@@ -356,7 +348,7 @@ juce::ValueTree SequenceTreeAudioProcessor::stateForOtherThreads()
     juce::ValueTree state           = document.stateCopy.copyForOtherThread();
     juce::ValueTree staleParameters = state.getChildWithName(parameters.getType());
 
-    staleParameters.copyPropertiesAndChildrenFrom(parameters, nullptr);
+    staleParameters.copyPropertiesAndChildrenFrom(parameters, JuceKit::Edit::untracked);
 
     return state;
 }
@@ -438,7 +430,9 @@ juce::Result SequenceTreeAudioProcessor::readSavedState(const void* data, int si
 
 juce::Result SequenceTreeAudioProcessor::checkRestoredTree(const juce::ValueTree& restoredTree)
 {
-    const int savedSchemaVersion = restoredTree.getProperty(ValueTreeIdentifiers::SchemaVersion, 0);
+    const StateProperties state(restoredTree);
+
+    const int savedSchemaVersion = state.schemaVersion;
 
     if (savedSchemaVersion > PluginDocument::schemaVersion) {
         return juce::Result::fail("The saved state was made by a newer version of SequenceTree.");

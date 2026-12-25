@@ -1,22 +1,20 @@
 module SequenceTree.Editor;
 
-Titlebar::Titlebar(NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, PatchControls& patchControls,
-                   PlaybackEngine& playback, juce::AsyncUpdater& graphPublishing, juce::AudioProcessorValueTreeState& parameters, bool standalone)
+Titlebar::Titlebar(NodeCanvas& nodeCanvas, NodeController& nodeController, GraphDocument& graphDocument, NotePreviewGestures& notePreviewGestures, KitUI::PatchControls& patchControls,
+                   TransportControls& transportControls)
     : KitUI::Bar         (nodeCanvas, Orientation::Horizontal, 0.0f),
-      transportControls  (graphDocument.undoManager, parameters, standalone),
       nodeCanvas         (nodeCanvas),
       nodeController     (nodeController),
       graphDocument      (graphDocument),
       notePreviewGestures(notePreviewGestures),
       patchControls      (patchControls),
-      playback           (playback),
-      graphPublishing    (graphPublishing),
-      undoManager        (graphDocument.undoManager),
-      displaySelector    (undoManager),
-      countField         (undoManager)
+      transportControls  (transportControls),
+      undoRedoPane       (graphDocument.undoManager),
+      displaySelector    (graphDocument.undoManager),
+      countField         (graphDocument.undoManager)
 {
     buttonPane.look      = KitUI::ButtonPane::Look::Flat;
-    undoRedoPane.look    = KitUI::ButtonPane::Look::Flat;
+
     quaverPane.look      = KitUI::ButtonPane::Look::Flat;
     displaySelector.look = KitUI::ItemSelector::Look::Flat;
 
@@ -27,27 +25,10 @@ Titlebar::Titlebar(NodeCanvas& nodeCanvas, NodeController& nodeController, Graph
     addAndMakeVisible(undoRedoPane);
     addAndMakeVisible(patchControls);
 
-    transportControls.onPlayRequested = [this]() {
-        const bool shouldPlay = ! this->playback.standalonePlayRequested.load();
-
-        this->playback.standalonePlayRequested.store(shouldPlay);
-
-        applyPlaybackState(shouldPlay);
-    };
-
-    transportControls.onResetRequested = [this]() { resetTraversals(); };
-
-    transportControls.playButton->setSelected(playback.isPlaying.load());
-
     configureModePane();
-    configureUndoRedoPane();
+
     configureQuaverPane();
     configureDisplaySelector();
-}
-
-Titlebar::~Titlebar()
-{
-    undoManager.removeChangeListener(this);
 }
 
 void Titlebar::resized()
@@ -61,20 +42,12 @@ void Titlebar::resized()
     placeLayout(layout);
 }
 
-void Titlebar::applyPlaybackState(bool shouldPlay)
-{
-    transportControls.playButton->setSelected(shouldPlay);
-
-    nodeCanvas.playbackOverlay.setPlaybackActive(shouldPlay);
-
-    graphPublishing.handleUpdateNowIfNeeded();
-}
 
 int Titlebar::narrowestWidth()
 {
     const KitUI::Bar::Layout layout = makeLayout();
 
-    return layoutWidth(layout);
+    return layoutLength(layout);
 }
 
 KitUI::Bar::Layout Titlebar::makeLayout()
@@ -120,22 +93,9 @@ void Titlebar::configureModePane()
     buttonPane.setSelectedButton(&nodeButton);
 }
 
-void Titlebar::configureUndoRedoPane()
-{
-    undoButton = &undoRedoPane.addButton(KitUI::IconLibrary::get().undo, "Undo",
-        [this]() { undoManager.undo(); });
-
-    redoButton = &undoRedoPane.addButton(KitUI::IconLibrary::get().redo, "Redo",
-        [this]() { undoManager.redo(); });
-
-    undoManager.addChangeListener(this);
-
-    changeListenerCallback(&undoManager);
-}
-
 void Titlebar::configureQuaverPane()
 {
-    auto countFormat = std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit);
+    const KitUI::NumberRange countRange { .minimum = NodeInfo::minimumCountLimit, .maximum = NodeInfo::maximumCountLimit, .suffix = "x" };
 
     quaverTool = &quaverPane.addButton(KitUI::IconLibrary::get().quaver, "Note",
         [this]() { nodeCanvas.tools.toggle(CanvasTool::NotePreview); });
@@ -143,11 +103,9 @@ void Titlebar::configureQuaverPane()
     quaverTool->state.look   = KitUI::ButtonState::Look::Raised;
     quaverTool->onRightClick = [this]() { showQuaverMenu(); };
 
-    countFormat->suffix = "x";
-
     countField.label.setText("count", juce::dontSendNotification);
 
-    countField.editor.setFormat(std::move(countFormat));
+    countField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(countRange));
     countField.editor.setTooltip("Preview count");
 
     countField.editor.boundValue.referTo(notePreviewGestures.count);
@@ -168,6 +126,8 @@ void Titlebar::configureDisplaySelector()
     displaySelector.labelEditor.autoFitText = false;
     displaySelector.leadingIcon             = &KitUI::IconLibrary::get().eye;
 
+    displaySelector.button.setTooltip("Display Options");
+
     addDisplayMode(1, "pitch",       Node::DisplayMode::Pitch);
     addDisplayMode(2, "velocity",    Node::DisplayMode::Velocity);
     addDisplayMode(3, "countLimit",  Node::DisplayMode::CountLimit);
@@ -178,12 +138,6 @@ void Titlebar::configureDisplaySelector()
     displaySelector.setSelectedItem(1);
 }
 
-void Titlebar::resetTraversals()
-{
-    playback.resetRequested.store(true);
-
-    nodeCanvas.playbackOverlay.resetAllProgress();
-}
 
 void Titlebar::showQuaverMenu()
 {
@@ -195,8 +149,3 @@ void Titlebar::showQuaverMenu()
     menu.show(*quaverTool);
 }
 
-void Titlebar::changeListenerCallback(juce::ChangeBroadcaster*)
-{
-    undoButton->setEnabled(undoManager.canUndo());
-    redoButton->setEnabled(undoManager.canRedo());
-}

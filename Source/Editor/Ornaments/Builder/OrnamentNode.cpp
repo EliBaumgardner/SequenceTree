@@ -6,13 +6,11 @@ OrnamentNode::OrnamentNode(juce::UndoManager& undoManager)
     : Node          (undoManager),
       velocityEditor(undoManager)
 {
-    auto velocityFormat = std::make_unique<KitUI::NumberFormat>(1, OrnamentFigure::maximumVelocityPercent);
-
-    velocityFormat->suffix = "%";
+    const KitUI::NumberRange velocityRange { .minimum = 1, .maximum = OrnamentFigure::maximumVelocityPercent, .suffix = "%" };
 
     velocityEditor.backdrop = KitUI::ValueEditor::Backdrop::Badge;
 
-    velocityEditor.setFormat(std::move(velocityFormat));
+    velocityEditor.setFormat(std::make_unique<KitUI::NumberFormat>(velocityRange));
     velocityEditor.setTooltip("Velocity");
     velocityEditor.setInterceptsMouseClicks(false, true);
 
@@ -39,13 +37,11 @@ void OrnamentNode::bindToTree()
 
 void OrnamentNode::bindValueEditorForMode()
 {
-    auto offsetFormat = std::make_unique<KitUI::NumberFormat>(-OrnamentFigure::maximumOffset, OrnamentFigure::maximumOffset);
-
-    offsetFormat->showsPositiveSign = true;
+    const KitUI::NumberRange offsetRange { .minimum = -OrnamentFigure::maximumOffset, .maximum = OrnamentFigure::maximumOffset, .showsPositiveSign = true };
 
     nodeValueEditor.editable = true;
 
-    nodeValueEditor.setFormat(std::move(offsetFormat));
+    nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(offsetRange));
     nodeValueEditor.bindEditor(nodeValueTree, ValueTreeIdentifiers::OrnamentOffset);
     nodeValueEditor.setTooltip("Pitch Offset");
 }

@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:EditorWorkspace;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -13,18 +14,16 @@ import :NodeCanvas;
 import :NodeController;
 import :NodeMenu;
 import :NotePreviewGestures;
-import :PatchControls;
+
 import :Titlebar;
+import :TransportControls;
 import :TraversalMenu;
 
 /*
-    EditorWorkspace assembles the graph editor inside SequenceTreeAudioProcessorEditor.
-    EditorWorkspace::layout positions the canvas, bars and menus and applies the current pan and
-    zoom. EditorWorkspace also owns PatchControls, which Titlebar places in its row and the
-    standalone application asks before it quits.
-
-    EditorWorkspace owns NodeCanvas and NotePreviewGestures for as long as NodeController can use
-    them, including when the controller leaves the active tool as the window closes.
+    EditorWorkspace connects the main graph and its mouse controller to the controls around the
+    canvas. Both bars follow the active tool. Starting a preview by keyboard while painting
+    selects the preview button in the title bar and closes the brush settings above the bottom
+    bar.
 */
 
 export class EditorWorkspace : public juce::Component
@@ -33,7 +32,8 @@ public:
 
     EditorWorkspace(SequenceTreeAudioProcessor& processor, KitUI::CustomLookAndFeel& lookAndFeel);
 
-    void layout();
+    void layout            ();
+    void applyPlaybackState(bool shouldPlay);
 
     GraphDocument       graphDocument;
     NodeCanvas          nodeCanvas;
@@ -44,20 +44,22 @@ public:
     TraversalMenu traversalMenu;
     NodeMenu      nodeMenu;
 
-    PatchControls patchControls;
+    KitUI::PatchControls patchControls;
 
     const bool standalone;
 
-    MenuArea    menuArea { nodeCanvas, traversalMenu, nodeMenu };
-    Titlebar    titleBar;
-    BottomBar   bottomBar;
-    CanvasFrame canvasFrame { nodeCanvas, menuArea, titleBar, bottomBar };
-
-    int menuWidth = 0;
-
-    const int minimumMenuWidth = juce::roundToInt(KitUI::Theme::barHeight * (MenuArea::menuBarWidthRatio + MenuArea::resizerWidthRatio));
+    TransportControls transportControls;
+    MenuArea          menuArea { nodeCanvas, traversalMenu, nodeMenu };
+    Titlebar          titleBar;
+    BottomBar         bottomBar;
+    CanvasFrame       canvasFrame { nodeCanvas, menuArea, titleBar, bottomBar };
 
 private:
 
+    void wireParts();
+
     static constexpr int barCanvasGap = KitUI::Theme::windowGutter;
+
+    PlaybackEngine&     playback;
+    juce::AsyncUpdater& graphPublishing;
 };

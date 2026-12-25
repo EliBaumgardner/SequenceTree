@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 
 NoteScheduler::NoteScheduler(NoteBudget& budget) : budget(budget)
 {

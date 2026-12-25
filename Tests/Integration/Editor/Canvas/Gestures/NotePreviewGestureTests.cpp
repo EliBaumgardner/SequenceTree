@@ -1,9 +1,11 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 import std;
 
 TEST_CASE("the note preview tool marks the session as previewing from entering it until leaving it for any other tool", "[gestures][preview]")
@@ -51,6 +53,41 @@ TEST_CASE("closing the editor while the note preview tool is selected leaves the
     REQUIRE_FALSE(requestKinds.empty());
 
     CHECK(requestKinds.back() == EditorCommands::Preview::Kind::Stop);
+}
+
+TEST_CASE("leaving the note preview tool ends the preview even when the request queue is full", "[gestures][preview]")
+{
+    constexpr double sampleRate = 48000.0;
+
+    GestureCanvas fixture;
+
+    HostedPlayback host { fixture.processor, sampleRate, playedBlockSize };
+
+    TraversalSession& session = fixture.processor.playback.traversalSession;
+
+    const int rootId = fixture.addRoot(100);
+
+    rebuildAndPublish(fixture.processor);
+
+    host.start(120.0);
+
+    fixture.canvas.tools.select(CanvasTool::NotePreview);
+
+    session.previewRequests.push({ .kind = EditorCommands::Preview::Kind::Start, .nodeId = NodeInfo::Id { rootId }, .traversal = {}, .repeat = true });
+
+    host.play(1);
+
+    REQUIRE_FALSE(session.previewTraversals.empty());
+    REQUIRE(host.noteOns == 1);
+
+    while (session.previewRequests.push({ .kind = EditorCommands::Preview::Kind::SetRepeat, .repeat = true })) {}
+
+    fixture.canvas.tools.select(CanvasTool::None);
+
+    host.play(1);
+
+    CHECK(session.previewTraversals.empty());
+    CHECK(host.noteOffs == 1);
 }
 
 TEST_CASE("the note preview tool repeats by default", "[gestures][preview]")

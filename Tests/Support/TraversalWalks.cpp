@@ -1,8 +1,5 @@
 module SequenceTree.CoreTestSupport;
 
-import SequenceTree.Core;
-import std;
-
 std::optional<int> visitedId(std::optional<NodeInfo::Id> nodeId)
 {
     if (! nodeId.has_value()) {

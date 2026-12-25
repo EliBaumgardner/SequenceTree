@@ -1,21 +1,16 @@
 export module SequenceTree.Plugin:SequenceTreePlugin;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    SequenceTreePlugin is the object the host creates through createPluginFilter: the processor
-    with its editor attached. The processor never names the editor, so it builds and links on its
-    own, and only this class joins the two.
-
-    The plugin declares no MIDI output, because the notes leave through VirtualMidiOutput, and a
-    host that also forwarded them would play every note twice. SequenceTreePlugin::processBlock
-    therefore empties the host's buffer once the processor has mirrored the block to the port.
-
-    The plugin also owns the project terminal. The shell keeps running while the editor is closed
-    and stops when the host deletes the plugin.
+    SequenceTreePlugin connects the processor to the host and creates the editor on request. The
+    plugin keeps the rules terminal alive between editor windows. When the plugin declares no MIDI
+    output to the host, it clears the host buffer after the processor has sent live notes to the
+    virtual port.
 */
 
 export class SequenceTreePlugin : public SequenceTreeAudioProcessor

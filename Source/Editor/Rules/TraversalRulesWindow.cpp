@@ -7,7 +7,7 @@ TraversalRulesWindow::TraversalRulesWindow(KitUI::CustomLookAndFeel& lookAndFeel
       traversalRuleState(document.traversalRuleState),
       undoManager       (document.undoManager),
       activeRule        (activeRule),
-      pageCompiler      (activeRule.compiler)
+      pageCheck         (activeRule.compiler)
 {
     configureWindowComponents(lookAndFeel);
 
@@ -22,9 +22,6 @@ TraversalRulesWindow::TraversalRulesWindow(KitUI::CustomLookAndFeel& lookAndFeel
 
     setLookAndFeel(&lookAndFeel);
 
-    traversalRuleState.rules.  addListener(this);
-    traversalRuleState.folders.addListener(this);
-
     syncWithRuleState();
 
     openRule(traversalRuleState.activeRuleId);
@@ -33,9 +30,6 @@ TraversalRulesWindow::TraversalRulesWindow(KitUI::CustomLookAndFeel& lookAndFeel
 TraversalRulesWindow::~TraversalRulesWindow()
 {
     cancelPendingUpdate();
-
-    traversalRuleState.rules.removeListener(this);
-    traversalRuleState.folders.removeListener(this);
 }
 
 void TraversalRulesWindow::paint(juce::Graphics& graphics)
@@ -71,8 +65,13 @@ void TraversalRulesWindow::paintOverChildren(juce::Graphics& graphics)
 
 void TraversalRulesWindow::resized()
 {
-    const int resizerWidth      = juce::roundToInt(KitUI::Theme::barHeight * resizerWidthRatio);
-    const int shownPanelWidth   = clampPanelWidth(panelWidth);
+    const int resizerWidth   = KitUI::PanelResizer::thickness;
+    const int availableWidth = getWidth() - minContentWidth;
+    const int maxPanelWidth  = juce::jmax(resizerWidth, availableWidth);
+
+    resizer.limits = { resizerWidth, maxPanelWidth };
+
+    const int shownPanelWidth   = resizer.shownSize();
     const int panelContentWidth = juce::jmax(shownPanelWidth, minPanelWidth);
     const int drawerHeight      = bottomPanel.drawer.heightFor(getHeight());
 
@@ -106,7 +105,7 @@ void TraversalRulesWindow::resized()
 
 void TraversalRulesWindow::openRule(int ruleId)
 {
-    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
+    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId);
 
     const bool isOpen = std::ranges::find(tabBar.tabStrip.tabs, ruleId, &KitUI::TabBar::Tab::id) != tabBar.tabStrip.tabs.end();
 
@@ -125,9 +124,10 @@ void TraversalRulesWindow::openRule(int ruleId)
 
 void TraversalRulesWindow::configureWindowComponents(KitUI::CustomLookAndFeel& lookAndFeel)
 {
-    resizer.onWidthDragged                        = [this](int newWidth) { setPanelWidth(newWidth); };
-    pageCompiler.onStarted                        = [this] { showCheckStarted(); };
-    pageCompiler.onCompiled                       = [this](const RuleCompiler::Compilation& completed) { showCompilation(completed); };
+    resizer.panelSize                             = defaultPanelWidth;
+    resizer.onResized                             = [this] { resized(); };
+    pageCheck.onStarted                           = [this] { showCheckStarted(); };
+    pageCheck.onFinished                          = [this](const auto& finished) { showCompilation(finished->input, finished->output); };
     bottomPanel.onScriptPublished                 = [this] { showPlayingRule(); };
     bottomPanel.drawer.onLayoutChanged            = [this] { resized(); };
     bottomPanel.errorLogPane.onNavigateToLocation = [this](ErrorLogPane::Location location) { goToLocation(location); };
@@ -160,11 +160,11 @@ void TraversalRulesWindow::configureWindowComponents(KitUI::CustomLookAndFeel& l
 
 void TraversalRulesWindow::addRule(int folderId)
 {
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    const juce::ValueTree rule = traversalRuleState.addRule(folderId, &undoManager);
+    const juce::ValueTree rule = traversalRuleState.addRule(folderId, edit);
 
-    const int ruleId = rule.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int ruleId = RuleProperties(rule).id;
 
     syncWithRuleState();
 
@@ -177,18 +177,18 @@ void TraversalRulesWindow::addRule(int folderId)
 
 void TraversalRulesWindow::removeRule(int ruleId)
 {
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    traversalRuleState.removeRule(ruleId, &undoManager);
+    traversalRuleState.removeRule(ruleId, edit);
 
     syncWithRuleState();
 }
 
 void TraversalRulesWindow::removeFolder(int folderId)
 {
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    traversalRuleState.removeFolder(folderId, &undoManager);
+    traversalRuleState.removeFolder(folderId, edit);
 
     syncWithRuleState();
 }
@@ -199,7 +199,7 @@ void TraversalRulesWindow::makeRuleLive(int ruleId)
         return;
     }
 
-    traversalRuleState.activeRuleId.setValue(ruleId, nullptr);
+    traversalRuleState.activeRuleId.setValue(ruleId, JuceKit::Edit::untracked);
 
     if (playingRuleId() != ruleId) {
         openRule(ruleId);
@@ -262,7 +262,7 @@ void TraversalRulesWindow::refreshTabs()
     const int liveRuleId = playingRuleId();
 
     for (KitUI::TabBar::Tab& tab : tabBar.tabStrip.tabs) {
-        const RuleProperties rule(traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, tab.id));
+        const RuleProperties rule(traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, tab.id));
 
         tab.name   = rule.ruleName;
         tab.marked = tab.id == liveRuleId;
@@ -280,7 +280,7 @@ void TraversalRulesWindow::syncRulePages(TraversalRuleState& state)
 
         const RuleProperties properties(rule);
 
-        const int ruleId = rule.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int ruleId = RuleProperties(rule).id;
 
         const juce::String source = properties.ruleSource;
 
@@ -383,7 +383,7 @@ void TraversalRulesWindow::createPage(int ruleId, const juce::String& source)
     page->onTextChanged = [this, ruleId, createdPage] {
         const juce::String source = createdPage->getDocument().getAllContent();
 
-        traversalRuleState.setRuleSource(ruleId, source, nullptr);
+        traversalRuleState.setRuleSource(ruleId, source, JuceKit::Edit::untracked);
     };
 
     page->onCaretMoved = [this, createdPage] {
@@ -398,7 +398,7 @@ void TraversalRulesWindow::createPage(int ruleId, const juce::String& source)
 void TraversalRulesWindow::compileViewedPage()
 {
     if (viewed.page == nullptr || viewed.ruleId < 0) {
-        pageCompiler.cancel();
+        pageCheck.cancel();
 
         bottomPanel.showStatus({}, KitUI::BottomDrawer::StatusTone::Neutral);
 
@@ -409,7 +409,7 @@ void TraversalRulesWindow::compileViewedPage()
         return;
     }
 
-    pageCompiler.compile(viewed.ruleId, viewed.page->getDocument().getAllContent());
+    pageCheck.run({ viewed.ruleId, viewed.page->getDocument().getAllContent() });
 }
 
 void TraversalRulesWindow::showCheckStarted()
@@ -427,11 +427,9 @@ void TraversalRulesWindow::showCheckStarted()
     showCaretPosition();
 }
 
-void TraversalRulesWindow::showCompilation(const RuleCompiler::Compilation& completed)
+void TraversalRulesWindow::showCompilation(const RuleText& rule, const ScriptCompileResult& result)
 {
-    const ScriptCompileResult& result = completed.result;
-
-    if (viewed.page == nullptr || viewed.ruleId != completed.ruleId || viewed.page->getDocument().getAllContent() != completed.source) {
+    if (viewed.page == nullptr || viewed.ruleId != rule.ruleId || viewed.page->getDocument().getAllContent() != rule.source) {
         return;
     }
 
@@ -456,7 +454,7 @@ void TraversalRulesWindow::showCompilation(const RuleCompiler::Compilation& comp
 
 void TraversalRulesWindow::showCompileStatus(const ScriptCompileResult& result)
 {
-    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, viewed.ruleId));
+    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, viewed.ruleId));
 
     const bool isLiveRule      = traversalRuleState.activeRuleId == viewed.ruleId;
     const bool anotherIsPlayed = isLiveRule && playingRuleId() != viewed.ruleId;
@@ -528,19 +526,6 @@ void TraversalRulesWindow::showCaretPosition()
     bottomPanel.drawer.repaint();
 }
 
-void TraversalRulesWindow::setPanelWidth(int newWidth)
-{
-    const int clamped = clampPanelWidth(newWidth);
-
-    if (clamped == panelWidth) {
-        return;
-    }
-
-    panelWidth = clamped;
-
-    resized();
-}
-
 void TraversalRulesWindow::goToLocation(ErrorLogPane::Location location)
 {
     const int lineIndex   = location.line - 1;
@@ -585,9 +570,11 @@ void TraversalRulesWindow::valueTreeChildOrderChanged(juce::ValueTree& parent, i
 
 void TraversalRulesWindow::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
-    const int ruleId = tree.getProperty(KitUI::CanvasIdentifiers::Id);
+    const RuleProperties rule(tree);
 
-    const juce::String source = tree.getProperty(ValueTreeIdentifiers::RuleSource).toString();
+    const int ruleId = rule.id;
+
+    const juce::String source = rule.ruleSource;
 
     const auto match = filePages.find(ruleId);
 
@@ -604,25 +591,16 @@ void TraversalRulesWindow::valueTreePropertyChanged(juce::ValueTree& tree, const
     }
 
     if (ruleId == viewed.ruleId) {
-        pageCompiler.compileAfterPause(ruleId, source);
+        pageCheck.runAfterPause({ ruleId, source });
     }
-}
-
-int TraversalRulesWindow::clampPanelWidth(int newWidth) const
-{
-    const int resizerWidth = juce::roundToInt(KitUI::Theme::barHeight * resizerWidthRatio);
-    const int available    = getWidth() - minContentWidth;
-    const int maxWidth     = juce::jmax(resizerWidth, available);
-
-    return juce::jlimit(resizerWidth, maxWidth, newWidth);
 }
 
 int TraversalRulesWindow::playingRuleId() const
 {
-    const Snapshot* const published = activeRule.snapshots.getPublished();
+    const Snapshot* const published = activeRule.snapshots.handOff.published.get();
 
     if (published == nullptr) {
-        return TraversalRuleState::noActiveRuleId;
+        return TraversalInfo::noActiveRuleId;
     }
 
     return published->scriptRuleId;
@@ -648,7 +626,7 @@ bool TraversalRulesWindow::removeStalePages(TraversalRuleState& state)
     for (auto page = filePages.begin(); page != filePages.end(); ) {
         const int ruleId = page->first;
 
-        if (state.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId).isValid()) {
+        if (state.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId).isValid()) {
             ++page;
 
             continue;

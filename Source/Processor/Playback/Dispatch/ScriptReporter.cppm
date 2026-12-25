@@ -1,22 +1,15 @@
 export module SequenceTree.Processor:ScriptReporter;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
 import :BridgeWriter;
 
 /*
-    ScriptReporter sends a traversal script's printed text and faults through AudioUIBridge to the
-    Console and Errors panes of the rules window. Each report identifies the traversal that ran
-    the script.
-
-    TraversalSession uses ScriptReporter for calls that may report results but cannot advance
-    playback or play a note. TraversalStepper provides those additional operations while running a
-    script's main function. ScriptReporter's advance answers AdvanceRefused, so a global advance()
-    inside Traversal.advance or Traversal.init returns nil and leaves current where it is.
-
-    ScriptReporter runs on the audio thread, inside the script call it reports on.
+    ScriptReporter sends a running rule's printed lines and errors to the editor. During branch
+    selection a script can report its choice but cannot move the voice or play a note. Moving the
+    voice would ask the rule to choose again before it had returned its first answer.
 */
 
 export class ScriptReporter : public ScriptHost

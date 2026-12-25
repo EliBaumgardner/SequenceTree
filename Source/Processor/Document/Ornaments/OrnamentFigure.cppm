@@ -1,17 +1,14 @@
 export module SequenceTree.Processor:OrnamentFigure;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
 /*
-    OrnamentFigure edits the chain of notes that replaces a decorated note. One step, called the
-    host, represents the decorated note itself. The arrows divide the available duration among the
-    steps.
-
-    OrnamentFigure::isComplete checks that a figure has a host, more than one note and a positive
-    total duration. OrnamentFigure::steps converts the figure to the relative pitches, velocities
-    and durations used by playback.
+    OrnamentFigure turns a chain drawn in the ornament editor into a phrase that fits within a
+    single note. Arrow lengths divide the available time among the steps. The last step inherits
+    the previous length unless the user gives it an arrow with a free end.
 */
 
 export enum class OrnamentStatus { Draft, Published, ChangesPending };
@@ -20,15 +17,15 @@ export class OrnamentFigure
 {
 public:
 
-    static void setNodePosition(juce::ValueTree ornament, int nodeId, juce::Point<int> position, juce::UndoManager* undoManager);
-    static void removeNode     (juce::ValueTree ornament, int nodeId, juce::UndoManager* undoManager);
-    static void toggleHost     (juce::ValueTree ornament, int nodeId, juce::UndoManager* undoManager);
+    static void setNodePosition(juce::ValueTree ornament, int nodeId, juce::Point<int> position, JuceKit::Edit edit);
+    static void removeNode     (juce::ValueTree ornament, int nodeId, JuceKit::Edit edit);
+    static void toggleHost     (juce::ValueTree ornament, int nodeId, JuceKit::Edit edit);
 
-    static void addDanglingArrow   (juce::ValueTree ornament, int nodeId, juce::Point<int> tipOffset, juce::UndoManager* undoManager);
-    static void removeDanglingArrow(juce::ValueTree ornament, juce::UndoManager* undoManager);
-    static void setLastNodeLength  (juce::ValueTree ornament, juce::Point<int> tipOffset, juce::UndoManager* undoManager);
+    static void addDanglingArrow   (juce::ValueTree ornament, int nodeId, juce::Point<int> tipOffset, JuceKit::Edit edit);
+    static void removeDanglingArrow(juce::ValueTree ornament, JuceKit::Edit edit);
+    static void setLastNodeLength  (juce::ValueTree ornament, juce::Point<int> tipOffset, JuceKit::Edit edit);
 
-    static juce::ValueTree addNode(juce::ValueTree ornament, std::optional<int> parentNodeId, juce::Point<int> position, juce::UndoManager* undoManager);
+    static juce::ValueTree addNode(juce::ValueTree ornament, std::optional<int> parentNodeId, juce::Point<int> position, JuceKit::Edit edit);
 
     static bool isComplete(const juce::ValueTree& ornament);
 
@@ -39,7 +36,6 @@ public:
     static constexpr int maximumOffset          = 48;
     static constexpr int defaultVelocityPercent = 100;
     static constexpr int maximumVelocityPercent = 200;
-    static constexpr int noHostId               = -1;
 
 private:
 

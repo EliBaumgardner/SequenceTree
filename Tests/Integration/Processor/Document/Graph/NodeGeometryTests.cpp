@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -22,11 +23,11 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes 
 
     CHECK(built.find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 250);
 
-    graph.setNodePosition(graph.getNode(childId), NodeInfo::Position { 200, 0, 25 }, nullptr);
+    graph.setNodePosition(graph.nodeIndex.find(childId), NodeInfo::Position { 200, 0, 25 }, JuceKit::Edit::untracked);
 
     processor.rtGraphBuilder.updateDurationMaps(movedIds);
 
-    const GraphSnapshot::NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
+    const GraphSnapshot::NodeMap& moved = *processor.snapshots.handOff.published->globalNodes;
 
     CHECK(moved.find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 500);
 }
@@ -42,11 +43,11 @@ TEST_CASE("a node the build reaches through its second parent first still takes 
     const int secondParentId = createChild(graph, rootId, 100, 200);
     const int sharedChildId  = createChild(graph, firstParentId, 200, 0);
 
-    graph.connectNodes(secondParentId, sharedChildId, nullptr);
+    graph.connectNodes(secondParentId, sharedChildId, JuceKit::Edit::untracked);
 
     const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
-    const int expectedParentId = graph.getNodeParent(sharedChildId).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int expectedParentId = graph.getNodeParent(sharedChildId).getProperty(JuceKit::CanvasIdentifiers::Id);
 
     REQUIRE(expectedParentId == firstParentId);
     REQUIRE(built.find(NodeInfo::Id { sharedChildId }) != nullptr);
@@ -62,7 +63,7 @@ TEST_CASE("moving a node retimes the arrow to its alternative", "[graph]")
 
     const int rootId        = createRoot(graph, 0, 0);
     const int hostId        = createChild(graph, rootId, 100, 0);
-    const int alternativeId = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 100, 150, 25 }).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int alternativeId = NodeFactory(graph, JuceKit::Edit::untracked).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 100, 150, 25 }).getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const std::vector<int> movedIds { hostId };
 
@@ -71,15 +72,15 @@ TEST_CASE("moving a node retimes the arrow to its alternative", "[graph]")
     alternativeArrow.xBinding    = ArrowInfo::Binding::NoBind;
     alternativeArrow.yBinding    = ArrowInfo::Binding::DurationBind;
 
-    ArrowBindingOps::setArrowInfo(graph.getConnection(hostId, alternativeId), alternativeArrow, nullptr);
+    ArrowBindingOps::setArrowInfo(graph.getConnection(hostId, alternativeId), alternativeArrow, JuceKit::Edit::untracked);
 
     const std::optional<double> builtDuration = rebuildAndPublish(processor).find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
 
-    graph.setNodePosition(graph.getNode(hostId), NodeInfo::Position { 100, -150, 25 }, nullptr);
+    graph.setNodePosition(graph.nodeIndex.find(hostId), NodeInfo::Position { 100, -150, 25 }, JuceKit::Edit::untracked);
 
     processor.rtGraphBuilder.updateDurationMaps(movedIds);
 
-    const std::optional<double> movedDuration   = processor.snapshots.getPublished()->globalNodes->find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
+    const std::optional<double> movedDuration   = processor.snapshots.handOff.published->globalNodes->find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
     const std::optional<double> rebuiltDuration = rebuildAndPublish(processor).find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
 
     REQUIRE(rebuiltDuration != builtDuration);
@@ -100,7 +101,7 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
 
     const std::vector<int> movedIds { sharedChildId };
 
-    graph.connectNodes(secondParentId, sharedChildId, nullptr);
+    graph.connectNodes(secondParentId, sharedChildId, JuceKit::Edit::untracked);
 
     const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
 
@@ -109,11 +110,11 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
     CHECK(built.find(NodeInfo::Id { firstParentId }) ->findConnection(NodeInfo::Id { sharedChildId })->duration == 250);
     CHECK(built.find(NodeInfo::Id { secondParentId })->findConnection(NodeInfo::Id { sharedChildId })->duration == 250);
 
-    graph.setNodePosition(graph.getNode(sharedChildId), NodeInfo::Position { 300, 0, 25 }, nullptr);
+    graph.setNodePosition(graph.nodeIndex.find(sharedChildId), NodeInfo::Position { 300, 0, 25 }, JuceKit::Edit::untracked);
 
     processor.rtGraphBuilder.updateDurationMaps(movedIds);
 
-    const GraphSnapshot::NodeMap& moved = *processor.snapshots.getPublished()->globalNodes;
+    const GraphSnapshot::NodeMap& moved = *processor.snapshots.handOff.published->globalNodes;
 
     CHECK(moved.find(NodeInfo::Id { firstParentId }) ->findConnection(NodeInfo::Id { sharedChildId })->duration == 500);
     CHECK(moved.find(NodeInfo::Id { secondParentId })->findConnection(NodeInfo::Id { sharedChildId })->duration == 500);
@@ -158,7 +159,7 @@ TEST_CASE("a created child inherits its parent's limits", "[graph]")
     const int rootId   = createRoot(graph, 0, 0);
     const int parentId = createChild(graph, rootId, 100, 0);
 
-    juce::ValueTree parent = graph.getNode(parentId);
+    juce::ValueTree parent = graph.nodeIndex.find(parentId);
 
     parent.setProperty(ValueTreeIdentifiers::CountLimit,       3, nullptr);
     parent.setProperty(ValueTreeIdentifiers::SwitchCountLimit, 2, nullptr);
@@ -177,30 +178,28 @@ TEST_CASE("every node property in the table is set on creation or inherited exac
 
     const int rootId = createRoot(graph, 0, 0);
 
-    for (const NodePropertyTable::Row& row : NodePropertyTable::rows) {
-        if (row.isSetOnCreation) {
-            CHECK(graph.getNode(rootId).hasProperty(row.identifier));
-            CHECK(static_cast<int>(graph.getNode(rootId).getProperty(row.identifier)) == row.initialValue);
-        }
+    for (const DocumentSchema::NodeRow& row : DocumentSchema::nodeRows) {
+        CHECK(graph.nodeIndex.find(rootId).hasProperty(row.identifier));
+        CHECK(static_cast<int>(graph.nodeIndex.find(rootId).getProperty(row.identifier)) == row.initialValue);
     }
 
-    for (const NodePropertyTable::Row& row : NodePropertyTable::rows) {
-        const int changedValue = row.initialValue + 3;
-
+    for (const DocumentSchema::NodeRow& row : DocumentSchema::nodeRows) {
         if (row.isInheritedByChild) {
-            graph.getNode(rootId).setProperty(row.identifier, changedValue, nullptr);
+            const int changedValue = row.initialValue + 3;
+
+            graph.nodeIndex.find(rootId).setProperty(row.identifier, changedValue, nullptr);
         }
     }
 
     const int childId = createChild(graph, rootId, 100, 0);
 
-    for (const NodePropertyTable::Row& row : NodePropertyTable::rows) {
-        const int childValue = graph.getNode(childId).getProperty(row.identifier, -999);
+    for (const DocumentSchema::NodeRow& row : DocumentSchema::nodeRows) {
+        const int childValue = graph.nodeIndex.find(childId).getProperty(row.identifier, -999);
 
         if (row.isInheritedByChild) {
             CHECK(childValue == row.initialValue + 3);
         }
-        else if (row.isSetOnCreation) {
+        else {
             CHECK(childValue == row.initialValue);
         }
     }
@@ -216,17 +215,17 @@ TEST_CASE("only a note node's arrow into another tree's root is a root connectio
     const int nodeId        = createChild(graph, rootId, 100, 0);
     const int foreignRootId = createRoot(graph, 0, 400);
 
-    const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, nodeId, NodeInfo::Position { 100, 200, 25 });
+    const juce::ValueTree modulatorRoot = NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::ModulatorRoot, nodeId, NodeInfo::Position { 100, 200, 25 });
 
-    const int modulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int modulatorRootId = modulatorRoot.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    const juce::ValueTree modulator = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 200, 200, 25 });
+    const juce::ValueTree modulator = NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::Modulator, modulatorRootId, NodeInfo::Position { 200, 200, 25 });
 
-    const int modulatorId = modulator.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int modulatorId = modulator.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    const juce::ValueTree alternativeModulator = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::AlternativeModulator, modulatorId, NodeInfo::Position { 200, 300, 25 });
+    const juce::ValueTree alternativeModulator = NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::AlternativeModulator, modulatorId, NodeInfo::Position { 200, 300, 25 });
 
-    const int alternativeModulatorId = alternativeModulator.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int alternativeModulatorId = alternativeModulator.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     CHECK(graph.connectsToOtherTreeRoot(nodeId, foreignRootId));
 
@@ -251,13 +250,13 @@ TEST_CASE("moving a pitch-bound node transposes around the pitch last typed", "[
 
     const int startPitch = childNote.getProperty(ValueTreeIdentifiers::MidiPitch);
 
-    graph.setNodePosition(graph.getNode(childId), NodeInfo::Position { 100, -100, 25 }, nullptr);
+    graph.setNodePosition(graph.nodeIndex.find(childId), NodeInfo::Position { 100, -100, 25 }, JuceKit::Edit::untracked);
 
     CHECK(static_cast<int>(childNote.getProperty(ValueTreeIdentifiers::MidiPitch)) == startPitch + 1);
 
     childNote.setProperty(ValueTreeIdentifiers::MidiPitch, 70, nullptr);
 
-    graph.setNodePosition(graph.getNode(childId), NodeInfo::Position { 100, 0, 25 }, nullptr);
+    graph.setNodePosition(graph.nodeIndex.find(childId), NodeInfo::Position { 100, 0, 25 }, JuceKit::Edit::untracked);
 
     CHECK(static_cast<int>(childNote.getProperty(ValueTreeIdentifiers::MidiPitch)) == 69);
 
@@ -277,17 +276,17 @@ TEST_CASE("a node's parent is found through a chain of traversal flags", "[graph
     const int rootId = createRoot(graph, 0, 0);
     const int noteId = createChild(graph, rootId, 100, 0);
 
-    const juce::ValueTree firstFlag = NodeFactory(graph, nullptr).createTraversalFlagNode(noteId, NodeInfo::Position { 200, 0, 25 });
+    const juce::ValueTree firstFlag = NodeFactory(graph, JuceKit::Edit::untracked).createTraversalFlagNode(noteId, NodeInfo::Position { 200, 0, 25 });
 
-    const int firstFlagId = firstFlag.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int firstFlagId = firstFlag.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    const juce::ValueTree secondFlag = NodeFactory(graph, nullptr).createTraversalFlagNode(firstFlagId, NodeInfo::Position { 300, 0, 25 });
+    const juce::ValueTree secondFlag = NodeFactory(graph, JuceKit::Edit::untracked).createTraversalFlagNode(firstFlagId, NodeInfo::Position { 300, 0, 25 });
 
-    const int secondFlagId = secondFlag.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int secondFlagId = secondFlag.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    CHECK(static_cast<int>(graph.getNodeParent(secondFlagId).getProperty(KitUI::CanvasIdentifiers::Id)) == noteId);
-    CHECK(static_cast<int>(graph.getNodeParent(firstFlagId).getProperty(KitUI::CanvasIdentifiers::Id))      == noteId);
-    CHECK(static_cast<int>(graph.getNodeParent(noteId).getProperty(KitUI::CanvasIdentifiers::Id))           == rootId);
+    CHECK(static_cast<int>(graph.getNodeParent(secondFlagId).getProperty(JuceKit::CanvasIdentifiers::Id)) == noteId);
+    CHECK(static_cast<int>(graph.getNodeParent(firstFlagId).getProperty(JuceKit::CanvasIdentifiers::Id))      == noteId);
+    CHECK(static_cast<int>(graph.getNodeParent(noteId).getProperty(JuceKit::CanvasIdentifiers::Id))           == rootId);
 
     CHECK_FALSE(graph.getNodeParent(rootId).isValid());
 }

@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -30,7 +31,7 @@ TEST_CASE("restored patches cannot claim an external file or another open instan
     SECTION("the saved path refers outside the patch folder") {
         const auto path = external.getFile().getFullPathName();
 
-        original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, path, nullptr);
+        original.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, path, nullptr);
     }
 
     SECTION("an existing document owns the path") {
@@ -43,11 +44,11 @@ TEST_CASE("restored patches cannot claim an external file or another open instan
 
     restored.setStateInformation(bytes.getData(), size);
 
-    const auto path = restored.document.patch.getProperty(ValueTreeIdentifiers::PatchFile).toString();
+    const auto path = restored.document.patchFiles.patch.getProperty(JuceKit::PatchIdentifiers::PatchFile).toString();
 
     CHECK(restored.loadError.isEmpty());
-    CHECK(juce::File(path).getParentDirectory() == restored.document.patchFolder);
-    CHECK(path != original.document.patch.getProperty(ValueTreeIdentifiers::PatchFile).toString());
+    CHECK(juce::File(path).getParentDirectory() == restored.document.patchFiles.patchFolder);
+    CHECK(path != original.document.patchFiles.patch.getProperty(JuceKit::PatchIdentifiers::PatchFile).toString());
     CHECK_FALSE(juce::File(path).exists());
 }
 
@@ -59,7 +60,7 @@ TEST_CASE("the plugin state is saved as JSON text", "[graph]")
 
     juce::TemporaryFile patchFile { StateJson::patchExtension };
 
-    original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    original.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
     original.document.canvasSettings.setProperty(ValueTreeIdentifiers::GraphGridMultiplier, 3.5, nullptr);
 
     original.getStateInformation(savedState);
@@ -109,7 +110,7 @@ TEST_CASE("a state saved in the old binary format still restores", "[graph]")
 
     juce::TemporaryFile patchFile { StateJson::patchExtension };
 
-    original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    original.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
     original.document.canvasSettings.setProperty(ValueTreeIdentifiers::GraphGridMultiplier, 3.5, nullptr);
     original.document.canvasSettings.setProperty(ValueTreeIdentifiers::OrnamentGridMultiplier, 1.5, nullptr);
 
@@ -143,7 +144,7 @@ TEST_CASE("a restored grid multiplier outside 1 to 4 is held to that range", "[g
     const double tooLarge = 100.0;
     const double tooSmall = 0.0;
 
-    original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    original.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
     original.document.canvasSettings.setProperty(ValueTreeIdentifiers::GraphGridMultiplier,    tooLarge, nullptr);
     original.document.canvasSettings.setProperty(ValueTreeIdentifiers::OrnamentGridMultiplier, tooSmall, nullptr);
 
@@ -204,7 +205,7 @@ TEST_CASE("a session saved before the schema version existed still restores and 
 
     REQUIRE(processor.document.graphState.nodeMap.getNumChildren() == 1);
 
-    CHECK(processor.document.graphState.getNode(1).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff993300");
+    CHECK(processor.document.graphState.nodeIndex.find(1).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff993300");
     CHECK(static_cast<double>(processor.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier)) == 1.75);
 
     processor.getStateInformation(resavedState);
@@ -347,7 +348,7 @@ TEST_CASE("traversal and arrow values outside their ranges, or not a number, pla
     const int childId = createChild(graph, rootId, 100, 0);
 
     juce::ValueTree arrow     = graph.getConnection(rootId, childId);
-    juce::ValueTree traversal = graph.traversals.addTraversalData(1, nullptr);
+    juce::ValueTree traversal = graph.traversals.addTraversalData(1, JuceKit::Edit::untracked);
 
     arrow    .setProperty(ValueTreeIdentifiers::ArrowDurationRatio, "nan",         nullptr);
     traversal.setProperty(ValueTreeIdentifiers::TraversalChannel,   99,            nullptr);
@@ -359,7 +360,7 @@ TEST_CASE("traversal and arrow values outside their ranges, or not a number, pla
     CHECK(ArrowBindingOps::getArrowInfo(arrow).durationRatio == ArrowInfo::defaultDurationRatio);
     CHECK(settings.channel                                   == NodeInfo::maximumMidiChannel);
     CHECK(settings.transpose                                 == TraversalInfo::Settings::maximumTranspose);
-    CHECK(settings.velocityMultiplier                        == TraversalState::defaultVelocity);
+    CHECK(settings.velocityMultiplier                        == TraversalInfo::Settings {}.velocityMultiplier);
 }
 
 TEST_CASE("a state with a node type that does not exist is not loaded", "[graph][state]")
@@ -452,7 +453,7 @@ TEST_CASE("a file that is not a SequenceTree patch is refused and leaves the ope
 
     CHECK(processor.loadError.contains("not a SequenceTree patch"));
     CHECK(processor.document.graphState.nodeMap.getNumChildren() == 1);
-    CHECK(processor.document.graphState.getNode(rootId).isValid());
+    CHECK(processor.document.graphState.nodeIndex.find(rootId).isValid());
 }
 
 TEST_CASE("a saved patch cut off partway is refused and leaves the open patch as it was", "[graph][state]")
@@ -469,7 +470,7 @@ TEST_CASE("a saved patch cut off partway is refused and leaves the open patch as
 
     createChild(original.document.graphState, originalRootId, 100, 0);
 
-    original.document.patch.setProperty(ValueTreeIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    original.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
     original.getStateInformation(savedState);
 
@@ -479,7 +480,7 @@ TEST_CASE("a saved patch cut off partway is refused and leaves the open patch as
 
     CHECK(processor.loadError.isNotEmpty());
     CHECK(processor.document.graphState.nodeMap.getNumChildren() == 1);
-    CHECK(processor.document.graphState.getNode(rootId).isValid());
+    CHECK(processor.document.graphState.nodeIndex.find(rootId).isValid());
 }
 
 TEST_CASE("a patch saved with arrow multipliers keeps each arrow's duration and pitch per grid square, its new arrows start from 250 ms and 1 semitone, and its grid looks as it did", "[graph][state]")
@@ -618,7 +619,7 @@ TEST_CASE("a save on another thread while the message thread is free carries an 
     std::atomic<bool> saved { false };
 
     GraphState& graph = processor.document.graphState;
-    StateCopy&  copy  = processor.document.stateCopy;
+    JuceKit::StateCopy& copy = processor.document.stateCopy;
 
     const int rootId = createRoot(graph, 0, 0);
 
@@ -646,7 +647,7 @@ TEST_CASE("a save on another thread while the message thread is free carries an 
 TEST_CASE("once editing pauses, a save on another thread carries the edits without the message thread's help", "[graph][state]")
 {
     constexpr int childOffset   = 100;
-    constexpr int pollMs        = 50;
+
     constexpr int settleLimitMs = 5000;
 
     SequenceTreeAudioProcessor processor;
@@ -654,20 +655,14 @@ TEST_CASE("once editing pauses, a save on another thread carries the edits witho
     juce::MemoryBlock otherThreadState;
     juce::MemoryBlock messageThreadState;
 
-    GraphState& graph = processor.document.graphState;
-    StateCopy&  copy  = processor.document.stateCopy;
+    GraphState&         graph = processor.document.graphState;
+    JuceKit::StateCopy& copy  = processor.document.stateCopy;
 
     const int rootId = createRoot(graph, 0, 0);
 
     createChild(graph, rootId, childOffset, 0);
 
-    const juce::uint32 settleDeadlineMs = juce::Time::getMillisecondCounter() + settleLimitMs;
-
-    while (copy.copiedChanges.load() != copy.changes.load() && juce::Time::getMillisecondCounter() < settleDeadlineMs) {
-        juce::Thread::sleep(pollMs);
-
-        juce::Timer::callPendingTimersSynchronously();
-    }
+    REQUIRE(JuceKit::MessageLoop::pumpUntil([&copy] { return copy.copiedChanges.load() == copy.changes.load(); }, settleLimitMs));
 
     std::thread hostThread([&processor, &otherThreadState] { processor.getStateInformation(otherThreadState); });
 

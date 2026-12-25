@@ -1,13 +1,15 @@
 export module SequenceTree.Editor:OrnamentSymbolEditor;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    OrnamentSymbolEditor lets the user draw the symbol that identifies an ornament above a graph
-    node. The editor stores strokes relative to the drawing area so the symbol scales to the size
-    of an OrnamentMarkView. OrnamentBuildPanel switches between the symbol and the musical figure.
+    OrnamentSymbolEditor lets the user draw and erase the symbol that appears above decorated
+    notes. The eraser follows the path between successive pointer positions so a fast drag still
+    removes strokes it crosses. The pointer shows the chosen tool, with its tip where a click
+    takes effect.
 */
 
 class OrnamentSymbolEditor : public juce::Component
@@ -44,6 +46,12 @@ public:
     static constexpr double minBrushPercent = 1.0;
     static constexpr double maxBrushPercent = 20.0;
 
+    static constexpr float cursorScale     = 2.0f;
+    static constexpr float cursorHaloWidth = 4.25f;
+
+    static constexpr juce::Point<int> pencilHotSpot { 2, 22 };
+    static constexpr juce::Point<int> eraserHotSpot { 5, 19 };
+
     static constexpr int brushDecimalPlaces = 1;
     static constexpr int sizeLabelWidth     = 30;
     static constexpr int sizeEditorWidth    = 44;
@@ -75,4 +83,7 @@ private:
     juce::Point<float> lastPoint;
 
     std::optional<juce::Point<float>> cursorPosition;
+
+    juce::MouseCursor pencilCursor;
+    juce::MouseCursor eraserCursor;
 };

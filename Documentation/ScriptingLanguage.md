@@ -9,7 +9,7 @@ A traversal is one voice moving through a graph of notes. A traversal rule is a 
 3. Click **Make this the live traversal rule** in the rules window. Start playback in the standalone app or your DAW.
 4. Change `node.pitch` in the call to `playNote` to `node.pitch + 12`. After the live rule compiles, listen for the same path an octave higher. Use a note near the middle of the keyboard so the result stays in MIDI range.
 
-Opening another rule lets you edit it while the live rule keeps playing. The editor checks the text after a short pause in typing. If an edit fails to compile, the last successfully published program keeps playing.
+Opening another tab lets you write a new rule while the current one keeps playing. The editor checks the script after a short pause in typing. If the new text fails to compile, the last working version keeps playing.
 
 [Script structure](#script-structure) | [Language](#language) | [Built-ins](#built-ins) | [Node properties](#node-properties) | [Limits and errors](#limits-and-errors) | [Examples](#examples)
 
@@ -51,9 +51,15 @@ Use `local` for a value you need during one call. Use `self` for a value that on
 
 SequenceTree sometimes calls `Traversal.advance` to find the interval before the next note. It tries the choice before the voice actually moves. During this trial, the function sees its own counter changes, and `children()` leaves out a child whose trigger count the trial raised to its limit. SequenceTree discards the counter changes, console output and fault reports when the trial ends.
 
-The trial works on **copies** of `self` and `shared`, including every table inside them. Assigning `self.steps += 1` or appending to `self.history` changes only the copy, so a visit is recorded once, when the voice actually moves.
+During look-ahead the script uses **copies** of `self` and `shared`, including nested tables. If `Traversal.advance` increments `self.steps`, predicting the next note changes only the copy. The increment persists when the traversal actually moves.
 
 Local variables at the top level of your script are not copied, so a change that `advance` makes to them survives the trial, also inside a table they hold. The editor warns about direct assignments to those variables. Store a counter directly on `self` or `shared` when its updates should take effect only on an actual move.
+
+### Returning to a loop
+
+With playhead sync on, the host can jump back to a point where a rule has already counted three notes. A rule that accents every fourth note needs that count back to accent the next one. SequenceTree can save the count at the end of a jump and reuse it on the next pass.
+
+For a simple counter, use `self.steps`. A nested table such as `self.history` is safe to change during look-ahead, but it prevents SequenceTree from saving that playback position. A rule function that captures a variable from outside its body can also prevent saving. In those cases SequenceTree replays the earlier steps silently from the start, which can take longer. A captured counter can survive the jump, so keep musical state on `self` or `shared`.
 
 ## Language
 
@@ -81,11 +87,15 @@ When the host moves to another point in a song, SequenceTree may replay earlier 
 
 `children` filters out connections disabled for this traversal, exhausted trigger limits and children whose count limit is zero. It also skips ordinary zero-time chord connections by returning `nil` for them.
 
-If you replace the built-in choice, you decide when a positive count limit qualifies. For example, increment `current.count` once and test `current.count % child.countLimit == 0` for each non-nil child. The built-in rule chooses the highest qualifying limit and uses probability weights to break ties. A custom choice must implement any switch holds and sub-loops it needs.
+The built-in rule keeps a branch counter for each traversal at each parent node. When the traversal needs a new choice, the rule increments the parent's `count`. A child with `countLimit` set to 4 qualifies on choices 4, 8, 12 and so on. The highest qualifying limit wins. Probability weights apply to ties.
+
+A child with a `switchLimit` of 3 keeps the traversal on the same branch for three passes. On the two returns after the initial choice, the parent's `switchCount` advances while `count` stays put. On the next return the rule resets `switchCount` and chooses again.
+
+If you supply `Traversal.advance`, your script decides how to update these counters. For example, increment `current.count` once for a new choice and test `current.count % child.countLimit == 0` for each non-nil child. Implement any repeated choices or sub-loops you want the script to follow.
 
 ## Node properties
 
-Read a property with a dot, as in `current.pitch` or `child.parent.id`. Only the four counts can be changed, with `=`, `+=` or `-=`. `repeat` is a word of the language, so that property is read as `node["repeat"]`.
+Read a property with a dot, as in `current.pitch` or `child.parent.id`. Each traversal has its own counters for each node, even when several traversals play the same notes. You can change the four counters marked **Yes** with `=`, `+=` or `-=`. The table describes how the built-in rule uses them. The word `repeat` is reserved in Luau, so read that property as `node["repeat"]`.
 
 | Property | Can change | Meaning |
 | --- | --- | --- |
@@ -93,20 +103,20 @@ Read a property with a dot, as in `current.pitch` or `child.parent.id`. Only the
 | `pitch` | No | The node's MIDI pitch |
 | `velocity` | No | The node's MIDI velocity |
 | `duration` | No | The interval in milliseconds that the graph supplies for this step. The duration arrow can change when the note stops sounding. |
-| `count` | Yes | How many times the walk has left this node |
-| `switchCount` | Yes | Visits held on this node by its switch count |
-| `triggerCount` | Yes | How many times this node has triggered |
-| `subLoopCount` | Yes | How many sub-loops this node has run |
-| `limit` (or `countLimit`) | No | The node's count limit |
-| `triggerLimit` | No | The node's trigger limit |
-| `switchLimit` | No | The node's switch count |
-| `subLoopLimit` | No | The node's sub-loop limit |
-| `["repeat"]` | No | The node's repeat value |
-| `probability` | No | The node's probability setting |
+| `count` | Yes | This traversal's counter at this node. At a fork it advances when the traversal makes a new branch choice. |
+| `switchCount` | Yes | At a fork, how many times this traversal has reused the previous branch since choosing it. Resets when the traversal chooses again. |
+| `triggerCount` | Yes | How many times this traversal has triggered this node towards a positive trigger limit. |
+| `subLoopCount` | Yes | Completed passes through the phrase that repeats from this node. Resets when the traversal leaves that repeat. |
+| `limit` (or `countLimit`) | No | How often this node qualifies when the traversal chooses a branch at its parent. A limit of 2 means every second choice. |
+| `triggerLimit` | No | Maximum triggers of this node per traversal. Zero removes the cap. |
+| `switchLimit` | No | How many consecutive times the traversal takes this branch, including the initial choice. |
+| `subLoopLimit` | No | How many times the traversal plays the phrase starting here. Zero repeats indefinitely. |
+| `["repeat"]` | No | How many times to play this note before advancing to another node. |
+| `probability` | No | The weight of this child among branches tied for the highest qualifying count limit. |
 | `childCount` | No | Number of connections, including ones that yield `nil` in `children` |
 | `eligible` | No | Always 1 on a node. Check for `nil` before reading a child. |
-| `lastChild` | No | The child the walk last chose from this node, or `nil` |
-| `parent` | No | The node this one hangs from, or `nil` for a root |
+| `lastChild` | No | The child this traversal last chose at this node, or `nil` if none was chosen. |
+| `parent` | No | The node's parent in the graph, or `nil` when it has none. Incoming arrows can give a node more than one route of arrival. |
 | `traversalId` | No | The running traversal’s ID, equal to `traversal.id` |
 
 Reading a property that does not exist is an error. Nodes can be compared with `==` and used as table keys.
@@ -120,7 +130,7 @@ SequenceTree runs a rule's top-level code when it compiles the rule. That code m
 |---|---|
 | Execution checks per outer call | 8,192 |
 | Memory growth during an outer playback call and its nested calls | 256 KiB |
-| Memory pool for the whole program | 4 MiB |
+| Memory pool shared by the voices running one compiled rule | 4 MiB |
 | Lines printed per call | 16 |
 
 An execution check is a point where Luau can interrupt a script, such as a loop iteration. Comparisons in `table.sort` also count, and library functions that go through text or tables, such as `string.find` and `table.concat`, use more checks the longer their input is. One line of code can therefore use many checks. A look-ahead that a function causes, such as reading a node's `duration` in `main`, uses the checks of that call but has a memory allowance of its own.
@@ -131,9 +141,9 @@ An execution check is a point where Luau can interrupt a script, such as a loop 
 
 ## Editing rule files
 
-Open the terminal in the rules window to create the patch's workspace. Edit the `.luau` files under `rules/` in an external editor. Saving a file updates the patch as an undoable edit. Save the patch to keep the change with the rest of the graph.
+Open the terminal in the rules window to create the patch's workspace. Save a `.luau` file under `rules/` in an external text editor. Wait for the new text to appear in the rules window before saving the patch. SequenceTree delays import while a file is still being written. It also waits for you to release the mouse so you can undo a drag and a script change separately.
 
-Read `manifest.json` to identify the active file, `.sequencetree/diagnostics.json` for errors and warnings, and `.sequencetree/console.log` for recent output. SequenceTree regenerates these files. Make changes in the rule files themselves.
+`manifest.json` identifies the rule selected for playback. If the new text contains a syntax error, you can still hear the previous program. Open the rule to check its status. The compiler messages in `.sequencetree/diagnostics.json` can belong to another tab or an earlier version of the script. Recent console output appears in `.sequencetree/console.log`. SequenceTree regenerates all three files.
 
 ## Examples
 

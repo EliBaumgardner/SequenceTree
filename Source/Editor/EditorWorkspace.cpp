@@ -7,21 +7,15 @@ EditorWorkspace::EditorWorkspace(SequenceTreeAudioProcessor& processor, KitUI::C
       nodeController     (nodeCanvas, graphDocument, notePreviewGestures, processor.document.ornamentLibraries, processor.document.clipboard),
       traversalMenu      (notePreviewGestures, graphDocument.graphState, processor.document.colourPresets, graphDocument.undoManager),
       nodeMenu           (nodeCanvas.nodeManager, graphDocument.graphState, processor.document.colourPresets, graphDocument.undoManager),
-      patchControls      (processor, processor.document.patch, processor.document.patchFolder),
+      patchControls      (processor, processor.document.patchFiles),
       standalone         (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone),
-      titleBar           (nodeCanvas, nodeController, graphDocument, notePreviewGestures, patchControls, processor.playback, processor.rtGraphBuilder, processor.valueTreeState, standalone),
-      bottomBar          (nodeCanvas, graphDocument, processor.document.colourPresets, processor.document.ornamentLibraries)
+      transportControls  (graphDocument.undoManager, processor.valueTreeState, standalone),
+      titleBar           (nodeCanvas, nodeController, graphDocument, notePreviewGestures, patchControls, transportControls),
+      bottomBar          (nodeCanvas, graphDocument, processor.document.colourPresets, processor.document.ornamentLibraries),
+      playback           (processor.playback),
+      graphPublishing    (processor.rtGraphBuilder)
 {
-    titleBar.onDisplayModeChanged = [this](Node::DisplayMode mode) { bottomBar.applyDisplayMode(mode); };
-    port.onTransformChanged       = [this](const juce::AffineTransform& transform, float zoom) { nodeCanvas.applyViewTransform(transform, zoom); };
-
-    nodeCanvas.tools.onToolChanged = [this](CanvasTool tool) {
-        const bool previewSelected = tool == CanvasTool::NotePreview;
-
-        titleBar.quaverTool->setSelected(previewSelected);
-
-        bottomBar.applyActiveTool(tool);
-    };
+    wireParts();
 
     addAndMakeVisible(port);
     addAndMakeVisible(canvasFrame);
@@ -34,22 +28,12 @@ void EditorWorkspace::layout()
 {
     KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const int barHeight    = KitUI::Theme::barHeight;
-    const int barRowHeight = MenuArea::stripHeight + barCanvasGap;
-
-    const int panelSpacing = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
-    const int menuBarWidth = juce::roundToInt(barHeight * MenuArea::menuBarWidthRatio);
-    const int resizerWidth = juce::roundToInt(barHeight * MenuArea::resizerWidthRatio);
-
-    const int fullMenuWidth = menuBarWidth + resizerWidth + KitUI::Theme::menuContentWidth + panelSpacing * 2;
+    const int barRowHeight    = MenuArea::stripHeight + barCanvasGap;
+    const int menuColumnWidth = menuArea.resizer.shownSize() + KitUI::Theme::windowGutter;
 
     const auto windowArea = getLocalBounds().reduced(KitUI::Theme::windowGutter);
 
     auto bounds = windowArea;
-
-    menuWidth = juce::jlimit(minimumMenuWidth, fullMenuWidth, menuWidth);
-
-    const int menuColumnWidth = menuWidth + KitUI::Theme::windowGutter;
 
     const auto menuAreaBounds = bounds.removeFromLeft(menuColumnWidth).withTrimmedRight(KitUI::Theme::windowGutter);
     const auto titleArea      = bounds.removeFromTop(barRowHeight).withTrimmedBottom(barCanvasGap);
@@ -63,5 +47,42 @@ void EditorWorkspace::layout()
     port       .setBounds(windowArea);
     canvasFrame.setBounds(getLocalBounds());
 
-    lookAndFeel.unfrostedArea = nodeCanvas.getLocalArea(this, bounds);
+    lookAndFeel.frostedGlass.unfrostedArea = nodeCanvas.getLocalArea(this, bounds);
+}
+
+void EditorWorkspace::applyPlaybackState(bool shouldPlay)
+{
+    transportControls.playButton->setSelected(shouldPlay);
+
+    nodeCanvas.playbackOverlay.setPlaybackActive(shouldPlay);
+
+    graphPublishing.handleUpdateNowIfNeeded();
+}
+
+void EditorWorkspace::wireParts()
+{
+    titleBar.onDisplayModeChanged = [this](Node::DisplayMode mode) { bottomBar.applyDisplayMode(mode); };
+    port.onTransformChanged       = [this](const juce::AffineTransform& transform, float zoom) { nodeCanvas.applyViewTransform(transform, zoom); };
+
+    nodeCanvas.tools.onToolChanged = [this](CanvasTool tool) {
+        const bool previewSelected = tool == CanvasTool::NotePreview;
+
+        titleBar.quaverTool->setSelected(previewSelected);
+
+        bottomBar.applyActiveTool(tool);
+    };
+
+    transportControls.onPlayRequested = [this]() {
+        const bool shouldPlay = ! playback.standalonePlayRequested.load();
+
+        playback.standalonePlayRequested.store(shouldPlay);
+
+        applyPlaybackState(shouldPlay);
+    };
+
+    transportControls.onResetRequested = [this]() {
+        playback.resetRequested.store(true);
+
+        nodeCanvas.playbackOverlay.resetAllProgress();
+    };
 }

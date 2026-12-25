@@ -4,9 +4,9 @@ import SequenceTree.Core;
 import std;
 
 /*
-    Traversal tests use walkPrimary, walkModulator and walkPreview to collect the node identifiers
-    visited in a fixed number of steps. Each walk starts with independent counts, so tests can
-    compare paths through the same graph under the built-in rule or a compiled script.
+    TraversalWalks records the sequence of nodes a voice reaches in a melody, modulator or
+    preview. Each test walk starts with fresh counters. Comparing paths can reveal a wrong turn
+    even when the two branches would produce identical MIDI notes.
 */
 
 export constexpr int ownRowCapacity  = 1024;

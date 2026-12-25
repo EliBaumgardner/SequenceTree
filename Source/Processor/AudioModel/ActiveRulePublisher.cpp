@@ -1,36 +1,37 @@
 module SequenceTree.Processor;
 
-ActiveRulePublisher::ActiveRulePublisher(TraversalRuleState& traversalRuleState, AudioSnapshotPublisher& snapshots)
-    : snapshots         (snapshots),
-      traversalRuleState(traversalRuleState)
+static ScriptCompileResult failedCompilation(const juce::String& reason)
 {
-    traversalRuleState.rules  .addListener(this);
-    traversalRuleState.folders.addListener(this);
+    ScriptCompileResult failure;
+
+    failure.diagnostics.push_back({ reason.toStdString() });
+
+    return failure;
 }
 
-ActiveRulePublisher::~ActiveRulePublisher()
+ActiveRulePublisher::ActiveRulePublisher(TraversalRuleState& traversalRuleState, AudioSnapshotPublisher& snapshots)
+    : snapshots         (snapshots),
+      compiler          ([](const RuleText& rule, const auto&) { return compileTraversalScript(rule.source.toStdString()); }, failedCompilation),
+      traversalRuleState(traversalRuleState)
 {
-    stopTimer();
-
-    traversalRuleState.rules  .removeListener(this);
-    traversalRuleState.folders.removeListener(this);
+    editedRule.onFinished = [this](const auto& finished) { publishEditedRule(finished->input, finished->output); };
 }
 
 void ActiveRulePublisher::finishRestore()
 {
     const ScriptCompileResult result = compileActiveRule();
 
-    compiler.recentCompilation.reset();
+    compiler.recentTicket.reset();
     restoredRuleError.clear();
 
     if (! result.succeeded()) {
-        const RuleProperties failedRule(traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, compiledRuleId));
+        const RuleProperties failedRule(traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, compiledRuleId));
 
         const auto error = std::ranges::find(result.diagnostics, ScriptDiagnostic::Severity::Error, &ScriptDiagnostic::severity);
 
         restoredRuleError = "'" + failedRule.ruleName.get() + "', line " + juce::String(error->line) + ": " + juce::String(error->message);
 
-        snapshots.finishRestore(nullptr, TraversalRuleState::noActiveRuleId);
+        snapshots.finishRestore(nullptr, TraversalInfo::noActiveRuleId);
 
         return;
     }
@@ -68,7 +69,7 @@ void ActiveRulePublisher::valueTreeChildOrderChanged(juce::ValueTree&, int, int)
 
 void ActiveRulePublisher::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
-    const int changedRuleId = tree.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int changedRuleId = RuleProperties(tree).id;
     const int liveRuleId    = traversalRuleState.activeRuleId;
 
     if (property != ValueTreeIdentifiers::RuleSource) {
@@ -77,51 +78,35 @@ void ActiveRulePublisher::valueTreePropertyChanged(juce::ValueTree& tree, const 
         return;
     }
 
-    if (changedRuleId == liveRuleId) {
-        pendingPublication.reset();
-
-        startTimer(sourceDebounceMs);
+    if (changedRuleId != liveRuleId) {
+        return;
     }
+
+    const juce::String source = traversalRuleState.activeRuleSource();
+
+    if (compiledRuleId == liveRuleId && compiledRuleSource == source) {
+        editedRule.cancel();
+
+        return;
+    }
+
+    editedRule.runAfterPause({ liveRuleId, source });
 }
 
-void ActiveRulePublisher::timerCallback()
+void ActiveRulePublisher::publishEditedRule(const RuleText& rule, const ScriptCompileResult& result)
 {
     const int liveRuleId = traversalRuleState.activeRuleId;
 
     const juce::String source = traversalRuleState.activeRuleSource();
 
-    stopTimer();
-
-    if (pendingPublication == nullptr) {
-        const bool alreadyCompiled = compiledRuleId == liveRuleId && compiledRuleSource == source;
-
-        if (alreadyCompiled) {
-            return;
-        }
-
-        pendingPublication = compiler.request(liveRuleId, source);
-
-        startTimer(RuleCompiler::resultPollMs);
-
-        return;
-    }
-
-    if (!pendingPublication->ready.load(std::memory_order_acquire)) {
-        startTimer(RuleCompiler::resultPollMs);
-
-        return;
-    }
-
-    auto completed = std::move(pendingPublication);
-
-    if (completed->ruleId != liveRuleId || completed->source != source) {
+    if (rule.ruleId != liveRuleId || rule.source != source) {
         return;
     }
 
     compiledRuleId     = liveRuleId;
-    compiledRuleSource = completed->source;
+    compiledRuleSource = source;
 
-    publishCompiledRule(completed->result);
+    publishCompiledRule(result);
 }
 
 void ActiveRulePublisher::publishCompiledRule(const ScriptCompileResult& result)
@@ -130,7 +115,7 @@ void ActiveRulePublisher::publishCompiledRule(const ScriptCompileResult& result)
         return;
     }
 
-    compiler.recentCompilation.reset();
+    compiler.recentTicket.reset();
 
     snapshots.publishScript(result.program, compiledRuleId);
 
@@ -151,7 +136,7 @@ void ActiveRulePublisher::publishChangedTraversalRule()
 
     const juce::String liveRuleSource = traversalRuleState.activeRuleSource();
 
-    if (liveRuleId == compiledRuleId && isTimerRunning()) {
+    if (liveRuleId == compiledRuleId && editedRule.isPending()) {
         return;
     }
 
@@ -162,9 +147,7 @@ void ActiveRulePublisher::publishChangedTraversalRule()
 
 ScriptCompileResult ActiveRulePublisher::compileActiveRule()
 {
-    stopTimer();
-
-    pendingPublication.reset();
+    editedRule.cancel();
 
     compiledRuleId     = traversalRuleState.activeRuleId;
     compiledRuleSource = traversalRuleState.activeRuleSource();

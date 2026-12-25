@@ -1,16 +1,15 @@
 export module SequenceTree.Editor:Node;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
 /*
-    Node represents an editable graph node on NodeCanvas. Node::setDisplayMode chooses which
-    musical value the user can edit directly on the node. Separate visual indicators show
-    selection, group membership and the traversals currently playing the node.
-
-    RootNode, Modulator, TraversalFlagNode and Encapsulator specialize this component for
-    different roles in the graph.
+    Node is the base component for editable nodes on the graph and ornament canvases. It shows the
+    current musical value and tracks each voice's playback highlight separately. Specialised nodes
+    can change what the value means. An ornament step, for example, displays a pitch offset from
+    the note it decorates.
 */
 
 export class Node : public KitUI::CanvasNode, public juce::SettableTooltipClient
@@ -77,6 +76,9 @@ public:
     bool isOutlined            = false;
     bool hasInnerRim           = false;
     bool isEncapsulationRinged = false;
+
+    bool isCollapsed     = false;
+    bool isCollapsedExit = false;
 
     std::map<int, juce::Colour> activeHighlights;
     std::set<int>               pendingHighlightOffIds;

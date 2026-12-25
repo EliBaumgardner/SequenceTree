@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:DurationArrowGestures;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -8,12 +9,9 @@ import std;
 import :Arrow;
 
 /*
-    DurationArrowGestures lets the user hold Control and drag a second arrow to set how long a
-    note sounds. NodeController routes the drag to DurationArrowGestures::dragTo, which changes
-    the fraction of the arrow's time for which the note sounds.
-
-    The next note starts at the same time as before the drag. Extending the duration past the
-    arrowhead lets the notes overlap.
+    DurationArrowGestures turns a drag on the duration arrow into a change in how long the
+    starting note sounds. The next note still begins at the same time. Measuring from the point
+    the user grabbed prevents the length from jumping at the start of the drag.
 */
 
 export class DurationArrowView;

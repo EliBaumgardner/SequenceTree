@@ -1,12 +1,13 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;
 
 TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries reloaded;
 
@@ -31,8 +32,8 @@ TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[o
 
         juce::ValueTree ornament = buildLowerGrace(libraries, {});
 
-        OrnamentSymbol::addStroke(ornament, firstStroke, 0.05f, nullptr);
-        OrnamentSymbol::addStroke(ornament, secondStroke, 0.1f, nullptr);
+        OrnamentSymbol::addStroke(ornament, firstStroke, 0.05f, JuceKit::Edit::untracked);
+        OrnamentSymbol::addStroke(ornament, secondStroke, 0.1f, JuceKit::Edit::untracked);
 
         REQUIRE(published.publish(ornament));
 
@@ -46,7 +47,7 @@ TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[o
 
     const juce::String storedSymbol = reloaded.libraries.getChild(0).getChildWithProperty(ValueTreeIdentifiers::OrnamentUid, uid).getProperty(ValueTreeIdentifiers::OrnamentSymbol).toString();
 
-    const std::vector<KitUI::SymbolStroke> strokes = OrnamentSymbol::read(storedSymbol);
+    const std::vector<JuceKit::SymbolStroke> strokes = OrnamentSymbol::read(storedSymbol);
 
     REQUIRE(strokes.size() == 2);
 
@@ -59,7 +60,7 @@ TEST_CASE("a symbol's strokes survive publishing and reloading its library", "[o
 
 TEST_CASE("a symbol saved before line widths reads at the default width", "[ornament]")
 {
-    const std::vector<KitUI::SymbolStroke> strokes = OrnamentSymbol::read("m 0.1 0.5 l 0.9 0.5");
+    const std::vector<JuceKit::SymbolStroke> strokes = OrnamentSymbol::read("m 0.1 0.5 l 0.9 0.5");
 
     REQUIRE(strokes.size() == 1);
 
@@ -76,13 +77,13 @@ TEST_CASE("the eraser removes every part of a line's width under its circle, and
     line.startNewSubPath(0.1f, 0.5f);
     line.lineTo(0.9f, 0.5f);
 
-    juce::ValueTree ornament = libraries.addOrnament({}, nullptr);
+    juce::ValueTree ornament = libraries.addOrnament({}, JuceKit::Edit::untracked);
 
-    OrnamentSymbol::addStroke(ornament, line, 0.1f, nullptr);
+    OrnamentSymbol::addStroke(ornament, line, 0.1f, JuceKit::Edit::untracked);
 
-    OrnamentSymbol::erase(ornament, { 0.5f, 0.58f }, 0.05f, nullptr);
+    OrnamentSymbol::erase(ornament, { 0.5f, 0.58f }, 0.05f, JuceKit::Edit::untracked);
 
-    const std::vector<KitUI::SymbolStroke> strokes = OrnamentSymbol::read(ornament.getProperty(ValueTreeIdentifiers::OrnamentSymbol).toString());
+    const std::vector<JuceKit::SymbolStroke> strokes = OrnamentSymbol::read(ornament.getProperty(ValueTreeIdentifiers::OrnamentSymbol).toString());
 
     const juce::Rectangle<float> kept = strokes.at(0).path.getBounds();
 

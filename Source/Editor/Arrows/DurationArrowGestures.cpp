@@ -51,7 +51,7 @@ void DurationArrowGestures::dragTo(juce::Point<float> cursor)
         durationRatio = ArrowInfo::defaultDurationRatio;
     }
 
-    properties.durationRatio.setValue(durationRatio, &undoManager);
+    properties.durationRatio.setValue(durationRatio, JuceKit::Edit::join(undoManager));
 
     view.showFor(*arrow);
 }

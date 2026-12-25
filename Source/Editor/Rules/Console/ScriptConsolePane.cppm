@@ -1,16 +1,15 @@
 export module SequenceTree.Editor:ScriptConsolePane;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    ScriptConsolePane displays messages in the rules window. RulesBottomPanel supplies printed
-    script text, playback events and reports about the editor or the running rule. The user can
-    choose which of these kinds of message to show, or pause the pane so no new ones appear.
-
-    Selecting a fault asks RulesBottomPanel to open the Errors pane for that fault.
+    ScriptConsolePane shows what a rule prints and how a voice moves through the graph, including
+    steps that produce no sound. Pausing the console skips incoming lines while playback
+    continues, keeping the passage under inspection in view.
 */
 
 export class ScriptConsolePane : public juce::Component

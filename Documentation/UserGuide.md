@@ -23,18 +23,20 @@ If the nodes light up but you hear nothing, check that the receiving instrument 
 
 ## How a traversal unfolds
 
-A **traversal** is one voice following a path through the tree. Each time the voice leaves a node, it counts that departure. The built-in rule uses this count to choose the next child. When the voice reaches a node with no next child, it normally returns to the root. Each traversal keeps its own counts across passes.
+A **traversal** is one voice following arrows from note to note. When several arrows leave a note, the traversal has to choose a branch. It keeps a separate counter at each fork. Every time it makes a new choice there, the counter goes up by one. At the end of a branch, the traversal normally returns to the root and keeps its counters for the next pass.
 
 Keep the first child and add two more to the same root. Give the three children different pitches. Call them A, B and C. Choose **countLimit** in the title bar and set their **count limits** to 1, 2 and 4 respectively. Leave probability at 100% and the other controls at their defaults.
 
-| Departure from the root | Which children qualify | What you hear |
+| Branch choice at the root | Which children qualify | What you hear |
 |---|---|---|
 | 1 | A (1) | Root, then A |
 | 2 | A (1) and B (2) | Root, then B |
 | 3 | A (1) | Root, then A |
 | 4 | A (1), B (2) and C (4) | Root, then C |
 
-A child with a limit of 2 qualifies on departures 2, 4, 6 and so on. A limit of 4 qualifies on departures 4, 8, 12 and so on. The highest qualifying limit wins. On the fifth pass the pattern starts again. Add a branch to B and its children count departures from B, so their pattern advances only when the traversal takes that branch.
+B qualifies on choices 2, 4, 6 and so on. C qualifies on choices 4, 8, 12 and so on. The highest qualifying limit wins, so you hear C on the fourth pass. The pattern begins again on the fifth. If B has a fork of its own, the traversal advances the counter at B only when choosing a branch there.
+
+Each traversal keeps its own counters. If traversal 1a has already chosen three branches at the root and traversal 2a is just starting, their next choices are C and A respectively.
 
 ## Drawing a graph
 
@@ -61,19 +63,23 @@ On macOS, use Command-Z to undo and Shift-Command-Z to redo. Command-A selects a
 
 ### Timing and pitch
 
-With the default note bindings, horizontal distance sets the time until the next note starts. Vertical distance changes pitch. Move a child straight up to raise its pitch without changing the rhythm. Use **X Binding** and **Y Binding** in the bottom bar to choose what each axis controls for new arrows.
+Shift-drag from a root to create a child one column to its right. The dots that appear as you drag help you line up the nodes. At the default settings the child plays 250 ms after the root. Drag the child halfway back to hear a 125 ms interval. Move it straight up one row to raise its pitch by a semitone without changing the timing. Pitch changes halfway between rows.
 
-The second arrow controls when the first note **stops**. Shorten it to leave a gap. Extend it past the main arrowhead to overlap the next note. Both edits leave the next note's start time in place.
+Changing **Grid spacing** to 2x in Settings moves the snap points farther apart. The notes you already drew stay put and sound the same. Snap the child to the next column to the right of the root now and the interval grows to 500 ms.
 
-An arrow with a free end is a **dangling arrow**. Use one to set the length of the last note in a branch. Give a short dangling arrow a count limit of 1 and a longer one a limit of 4. The final note lasts longer every fourth visit.
+**X Binding** and **Y Binding** in the bottom bar determine how new arrows turn horizontal and vertical distance into timing or pitch. For example, turn off vertical pitch control to draw one branch above another without transposing it. Existing arrows keep the settings you drew them with.
+
+Hold Control over a connection to see a second arrow. It shows when the first note **stops**. Shorten it to leave a gap or extend it past the main arrowhead to overlap the next note. The next note still starts at the same time.
+
+An arrow with a free end is a **dangling arrow**. Use one to set the length of the last note in a branch. Give a short dangling arrow a count limit of 1 and a longer one a limit of 4. Every fourth time the traversal reaches that last note, it uses the longer interval.
 
 ## Node types
 
 ### Note nodes
 
-A root has a note and a traversal assignment. A new note child inherits notes from its parent. Choose **pitch** or **velocity** in the display selector to edit those values across the graph.
+A root is the starting note of a tree. The field beside it names the voices that start there. A new child copies its parent's notes. Choose **pitch** or **velocity** in the title bar to change the number displayed on each note.
 
-An **alternative** changes the note you hear at one position in the sequence. For example, give a note an alternative an octave higher. The traversal can alternate between the two pitches on successive visits while continuing along the same branch.
+An **alternative** lets a traversal play a different pitch at the same point in a phrase. Give a note an alternative an octave higher. Each time the traversal comes back to that note it can switch between the two pitches without changing the branch it follows.
 
 ### Modulators
 
@@ -83,15 +89,17 @@ Right-click the arrow to the modulator root to change **sync**. A synced modulat
 
 ### Traversal flags
 
-A **flag** starts or stops a traversal. Select **Flag** and Shift-drag from a note to create one. Connect a start flag to the node where the new voice should enter. Enter `+2a` to start instance `a` of traversal 2 or `-2a` to stop it. A stop flag ends every voice of that traversal, wherever it is in the graph, when the voice's current note ends. The flag's count limit controls how often it fires. The arrow leading to the flag sets the delay.
+A **flag** starts or stops a voice. Select **Flag** and Shift-drag from a note to create one. The flag's count limit controls how often it fires. The arrow leading to the flag sets the delay.
+
+Enter `+2a` and connect the flag to the note where voice 2a should start. To stop it, enter `-2a` on a second flag. When that flag fires, every running copy of 2a stops at the end of its current step, wherever it is in the graph. Voice 2b keeps going even though it shares the same settings.
 
 ## Node values
 
 | Setting | Effect on playback |
 |---|---|
-| Count limit | A positive limit makes this child eligible on every multiple of that number. Zero excludes it from the built-in choice. |
+| Count limit | A child with a limit of 4 qualifies every fourth time the traversal makes a new branch choice at its parent. |
 | Trigger limit | The second number in the count editor caps how many times the traversal can choose the node. Zero removes the cap. |
-| Switch count | A value of 3 holds the same choice for three visits before the parent chooses again. |
+| Switch count | Set a child's switch count to 3. Once a traversal chooses that child, it takes the same branch on the next two returns to the parent. Those returns do not advance the parent's branch counter. |
 | Sub-loop count | The traversal repeats the branch from this node. One plays it once and zero repeats indefinitely. A sub-loop inside another plays all its repeats on each pass of the outer one. |
 | Loop limit | Limits the number of passes through a root's tree. Zero allows unlimited passes. Sub-loop repeats inside the tree do not count as passes. |
 | Repeat | Plays the note this many times before the traversal moves on. |
@@ -115,18 +123,20 @@ Playback starts at one root. SequenceTree chooses the lowest-ID root with no inc
 An **ornament** divides a note's time among several notes, such as a trill or a group of grace notes.
 
 1. Right-click **Ornaments** in the bottom bar. Use **Add a library or ornament** to create a figure or choose an existing one.
-2. Draw the notes and choose **Host node** to mark the original pitch. Set the other notes in semitones relative to that pitch. The arrows divide the available time among the notes.
+2. Draw the notes in order. Choose **Host node** and click one note to mark it with a ring. The mark leaves the pitch and velocity you entered intact. To hear the original note unchanged at that step, set its pitch offset to 0 and its velocity to 100%. The arrows divide the available time among the notes.
 3. Use **Draw symbol** to give the figure a mark. Select the ornament, click **Ornaments** in the bottom bar and click a note to apply it. Right-click the mark to remove it.
 
-The patch saves its own ornaments. You can hear edits to a complete figure as you work. **Publish** writes the selected ornament to a library in `~/Music/SequenceTree/Ornament Libraries` so you can reuse it in another patch.
+A phrase needs at least two notes, a marked host and a positive total duration before you can apply it. Drawing a symbol is optional. Lowering a grace note changes what this patch plays without changing the library on disk.
+
+**Publish** saves the selected ornament to `~/Music/SequenceTree/Ornament Libraries`. Another patch keeps its own version until you add the library again. Adding it again updates untouched ornaments and preserves any you have customised in that patch.
 
 ## Editing and playback
 
-- **Preview a branch.** Option-click a node to hear the sequence from there. Right-click **Note** in the title bar to set the preview count or repeat the preview. A count of 4 lets you hear the fourth visit. Click **Note** to leave preview mode.
+- **Preview a branch.** Option-click a note to hear the sequence from there. Right-click **Note** in the title bar to set the preview count or repeat the preview. With the example above, set the count to 4 and preview the root to hear the traversal choose C without playing the first three passes. Click **Note** to leave preview mode.
 - **Brush** paints values such as pitch or velocity across several nodes. **Node Span** groups nodes: click two nodes of one tree, in either order. The group starts at the earlier node and holds the path to the other one and the branches that leave that path. Right-click a group to expand or collapse it.
 - **Traversal rules** opens the script editor. A rule can change the notes along the built-in path or choose the path itself. The [scripting guide](ScriptingLanguage.md) includes complete Luau examples.
 - **Patches** store a graph, rules and ornaments in a `.sqtree` file. The default folder is `~/Music/SequenceTree/Patches`. The plugin also saves its state with the DAW project. Opening another patch during playback ends the notes still sounding and starts the new patch from its first root. When you quit the standalone app and choose **Don't save**, the next launch opens the patch as it was last saved, or a new patch if it was never saved.
-- **Sync to host playhead** lets SequenceTree reconstruct the traversal counts when you jump within a song. Turn it off to continue from the traversal's current position after a jump.
+- **Sync to host playhead** reconstructs each traversal's position and previous branch choices when you jump within a song. Turn it off to let the traversal keep following its current path after a jump.
 
 ## MIDI output and compatibility
 

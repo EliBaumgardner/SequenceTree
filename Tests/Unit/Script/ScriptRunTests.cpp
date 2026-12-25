@@ -1,5 +1,5 @@
 import "JuceKit/StandardMacros.h";
-import "Support/Catch2.h";
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
 import std;

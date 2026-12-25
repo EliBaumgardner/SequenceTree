@@ -110,7 +110,7 @@ void ArrowTraversalGate::setTraversalEnabled(const TraversalInfo::Key& key, bool
         return;
     }
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
     if (enabled) {
         if (!disabled.isValid()) {
@@ -120,7 +120,7 @@ void ArrowTraversalGate::setTraversalEnabled(const TraversalInfo::Key& key, bool
         const juce::ValueTree entry = TraversalState::findReference(disabled, key);
 
         if (entry.isValid()) {
-            disabled.removeChild(entry, &undoManager);
+            disabled.removeChild(entry, edit);
         }
     }
     else {
@@ -133,7 +133,7 @@ void ArrowTraversalGate::disableTraversal(juce::ValueTree& disabled, const Trave
     if (! disabled.isValid()) {
         disabled = juce::ValueTree(ValueTreeIdentifiers::DisabledTraversalIds);
 
-        connection.addChild(disabled, -1, &undoManager);
+        connection.addChild(disabled, -1, JuceKit::Edit::join(undoManager));
     }
 
     if (! TraversalState::findReference(disabled, key).isValid()) {
@@ -141,9 +141,9 @@ void ArrowTraversalGate::disableTraversal(juce::ValueTree& disabled, const Trave
 
         TraversalReferenceProperties reference(entry);
 
-        reference.traversalId      .setValue(key.typeId,   &undoManager);
-        reference.traversalInstance.setValue(key.instance, &undoManager);
+        reference.traversalId      .setValue(key.typeId,   JuceKit::Edit::join(undoManager));
+        reference.traversalInstance.setValue(key.instance, JuceKit::Edit::join(undoManager));
 
-        disabled.addChild(entry, -1, &undoManager);
+        disabled.addChild(entry, -1, JuceKit::Edit::join(undoManager));
     }
 }

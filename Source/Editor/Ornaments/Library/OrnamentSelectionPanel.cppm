@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:OrnamentSelectionPanel;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import std;
 
@@ -8,13 +9,9 @@ import :OrnamentLibrarySection;
 import :OrnamentToolBar;
 
 /*
-    OrnamentSelectionPanel displays the patch's libraries in OrnamentWindow. Each
-    OrnamentLibrarySection contains the tiles used to select an ornament to edit or attach to a
-    node.
-
-    OrnamentSelectionPanel::showAddMenu reads the published libraries from disk so the user can
-    add a whole library or an individual ornament. Collapsing the list keeps OrnamentToolBar
-    available.
+    OrnamentSelectionPanel lets the user browse the patch's ornament collections and import
+    others. It checks for published libraries when the user opens the add menu, so a collection
+    published by another plugin instance becomes available without reopening the window.
 */
 
 class OrnamentSelectionPanel : public juce::Component,
@@ -24,16 +21,13 @@ class OrnamentSelectionPanel : public juce::Component,
 public:
 
     OrnamentSelectionPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::UndoManager& undoManager);
-    ~OrnamentSelectionPanel() override;
 
     void paint  (juce::Graphics& graphics) override;
     void resized() override;
 
-    int retractedWidth() const;
+    juce::Point<int> narrowestSize();
 
-    juce::Point<int> narrowestSize() const;
-
-    static constexpr float resizerWidthRatio = 0.167f;
+    static constexpr int retractedWidth = KitUI::Theme::windowGutter * 2 + KitUI::PanelResizer::thickness + OrnamentToolBar::barWidth;
 
     KitUI::PanelResizer resizer;
     OrnamentToolBar     toolBar;
@@ -64,4 +58,6 @@ private:
     std::vector<std::unique_ptr<OrnamentLibrarySection>> sections;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
+
+    JuceKit::TreeWatcher librariesWatcher { *this, ornamentLibraries.libraries };
 };

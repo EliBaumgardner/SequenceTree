@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -17,46 +18,46 @@ TEST_CASE("undo and redo keep the node index, parent links and published graph i
 
     undoManager.beginNewTransaction();
 
-    const juce::ValueTree child = NodeFactory(graph, &undoManager).createNode(rootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 100, 0, 25 });
+    const juce::ValueTree child = NodeFactory(graph, JuceKit::Edit::join(undoManager)).createNode(rootId, ValueTreeIdentifiers::NodeData, NodeInfo::Position { 100, 0, 25 });
 
-    const int childId = child.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int childId = child.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const std::vector<int> rootOnly { rootId };
 
     undoManager.beginNewTransaction();
 
-    graph.removeNode(childId, &undoManager);
+    graph.removeNode(childId, JuceKit::Edit::join(undoManager));
 
-    CHECK_FALSE(graph.getNode(childId).isValid());
+    CHECK_FALSE(graph.nodeIndex.find(childId).isValid());
     CHECK_FALSE(graph.getConnection(rootId, childId).isValid());
 
-    CHECK(graph.parentIdsOf.count(childId) == 0);
+    CHECK(graph.nodeIndex.parentIdsOf.count(childId) == 0);
     CHECK(rebuildAndPublish(processor).find(NodeInfo::Id { childId }) == nullptr);
 
     undoManager.undo();
 
-    REQUIRE(graph.getNode(childId).isValid());
+    REQUIRE(graph.nodeIndex.find(childId).isValid());
 
     CHECK(graph.getConnection(rootId, childId).isValid());
-    CHECK(graph.parentIdsOf[childId] == rootOnly);
+    CHECK(graph.nodeIndex.parentIdsOf[childId] == rootOnly);
     CHECK(rebuildAndPublish(processor).find(NodeInfo::Id { childId }) != nullptr);
 
     undoManager.undo();
 
-    CHECK_FALSE(graph.getNode(childId).isValid());
+    CHECK_FALSE(graph.nodeIndex.find(childId).isValid());
 
-    CHECK(graph.parentIdsOf.count(childId) == 0);
-
-    undoManager.redo();
-
-    CHECK(graph.getNode(childId).isValid());
-    CHECK(graph.parentIdsOf[childId] == rootOnly);
+    CHECK(graph.nodeIndex.parentIdsOf.count(childId) == 0);
 
     undoManager.redo();
 
-    CHECK_FALSE(graph.getNode(childId).isValid());
+    CHECK(graph.nodeIndex.find(childId).isValid());
+    CHECK(graph.nodeIndex.parentIdsOf[childId] == rootOnly);
 
-    CHECK(graph.parentIdsOf.count(childId) == 0);
+    undoManager.redo();
+
+    CHECK_FALSE(graph.nodeIndex.find(childId).isValid());
+
+    CHECK(graph.nodeIndex.parentIdsOf.count(childId) == 0);
 }
 
 TEST_CASE("undoing a move restores the arrow's duration and keeps the move redoable", "[graph][undo]")
@@ -77,7 +78,7 @@ TEST_CASE("undoing a move restores the arrow's duration and keeps the move redoa
 
     undoManager.beginNewTransaction();
 
-    graph.setNodePosition(graph.getNode(childId), NodeInfo::Position { 200, 0, 25 }, &undoManager);
+    graph.setNodePosition(graph.nodeIndex.find(childId), NodeInfo::Position { 200, 0, 25 }, JuceKit::Edit::join(undoManager));
 
     CHECK(static_cast<int>(connection.getProperty(ValueTreeIdentifiers::ArrowDuration)) == ArrowInfo::noDurationOverride);
 
@@ -91,7 +92,7 @@ TEST_CASE("undoing a move restores the arrow's duration and keeps the move redoa
 
     CHECK(graph.getNodePosition(childId).xPosition == 100);
     CHECK(static_cast<int>(connection.getProperty(ValueTreeIdentifiers::ArrowDuration)) == 700);
-    CHECK(processor.snapshots.getPublished()->globalNodes->find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 700);
+    CHECK(processor.snapshots.handOff.published->globalNodes->find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 700);
 
     undoManager.redo();
 
@@ -99,5 +100,5 @@ TEST_CASE("undoing a move restores the arrow's duration and keeps the move redoa
 
     CHECK(graph.getNodePosition(childId).xPosition == 200);
     CHECK(static_cast<int>(connection.getProperty(ValueTreeIdentifiers::ArrowDuration)) == ArrowInfo::noDurationOverride);
-    CHECK(processor.snapshots.getPublished()->globalNodes->find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 500);
+    CHECK(processor.snapshots.handOff.published->globalNodes->find(NodeInfo::Id { rootId })->findConnection(NodeInfo::Id { childId })->duration == 500);
 }

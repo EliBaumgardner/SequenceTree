@@ -1,12 +1,11 @@
 export module SequenceTree.Core:OrnamentInfo;
 
-/*
-    OrnamentInfo::Step describes one note in a sequence that replaces a decorated note during
-    playback. Each step identifies the original note or a note in the ornament and expresses
-    pitch, velocity and duration relative to the decorated note.
+import std;
 
-    OrnamentFigure converts the drawing into steps. NoteScheduler applies the steps to the note
-    being played.
+/*
+    OrnamentInfo describes a short phrase that replaces a single note during playback. Each step
+    specifies a pitch offset, a percentage of the original velocity and a share of the available
+    time. The same ornament can follow the melody as its pitch and rhythm change.
 */
 
 export namespace OrnamentInfo
@@ -16,6 +15,10 @@ enum class NodeKind { Note, Host };
 
 inline constexpr float pixelsPerRow = 50.0f;
 
+inline constexpr int noHostId          = -1;
+inline constexpr int firstFigureNodeId = 1;
+inline constexpr int unlistedIndex     = std::numeric_limits<int>::max();
+
 struct Step
 {
     NodeKind kind;
@@ -24,5 +27,4 @@ struct Step
     int velocityPercent;
     double durationWeight;
 };
-
 }

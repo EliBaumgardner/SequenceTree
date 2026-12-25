@@ -1,6 +1,7 @@
 export module SequenceTree.Processor:ProjectWorkspaceSync;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import std;
 
 import :TraversalRuleState;
@@ -10,44 +11,9 @@ import :WorkspaceManifest;
 import :WorkspacePaths;
 
 /*
-    ProjectWorkspaceSync lets the user edit a patch's traversal rules as .luau files. When the
-    rules window first opens a terminal, ProjectWorkspaceSync::open creates a working folder for
-    the patch. WorkspaceDirectory selects and claims that folder for this instance, WorkspaceFiles
-    reads and writes the files in it, WorkspaceManifest keeps the record of what was written, and
-    WorkspacePaths matches file and folder names with the patch's rules. ProjectWorkspaceSync
-    decides when each of them runs and turns what they find into document edits.
-
-    ProjectWorkspaceSync::writeRules copies changes from TraversalRuleState to disk.
-    ProjectWorkspaceSync::readRules applies external edits to the document as undoable changes. If
-    the entire rules folder disappears, the synchronizer recreates the files from the patch so the
-    rules survive.
-
-    ProjectWorkspaceSync::relocate reads the folder before moving it, so an edit saved just
-    before the patch is saved elsewhere moves with it, and so do files SequenceTree did not write.
-    Opening another patch or restoring a state replaces the rules instead: PluginDocument::restore
-    brackets that with ProjectWorkspaceSync::beginDocumentReplace, which reads the last edits into
-    the patch being replaced, and ProjectWorkspaceSync::endDocumentReplace, which writes the new
-    patch's rules. The old workspace's files therefore never reach the new patch.
-
-    A temporary folder that is no longer needed loses only what the synchronizer wrote. It stays
-    when it still holds a file of the user's own or an edit that was never read.
-
-    The timer and SequenceTreeAudioProcessor::getStateInformation call readRules with
-    ReadTiming::WhenSettled. It then leaves the folder alone while a mouse button is down, because
-    reading an edit starts an undo step and would split the drag in two. It also applies nothing
-    until every rule file has been unchanged for writeDelayMs, because another program may still
-    be writing one. The timer reads the edit later, and a state saved before that does not hold it.
-
-    A rule file that cannot be written is tried again every failedWriteRetryMs, and the folder is
-    still read in the meantime, so one unwritable file never stops external edits coming in.
-
-    The synchronizer never overwrites or deletes a rule file whose text it did not write. The
-    manifest records a hash of each text it wrote, so a file edited or added while the patch was
-    closed is read in when the workspace opens, and an edit saved while the same rule changes in
-    SequenceTree is kept on disk and read in as a step the user can undo.
-
-    PluginDocument owns the ProjectWorkspaceSync, whose timer and file work run on the message
-    thread.
+    ProjectWorkspaceSync keeps the patch's traversal rules and the script files in its workspace
+    in sync. It imports changes saved in an external editor as separate undo steps. Automatic
+    imports wait until a canvas drag finishes so undoing a script change cannot also move a node.
 */
 
 export class ProjectWorkspaceSync : private juce::ValueTree::Listener,
@@ -139,4 +105,8 @@ private:
     bool writePending      = false;
     bool writeFailed       = false;
     bool replacingDocument = false;
+
+    JuceKit::TreeWatcher rulesWatcher   { *this, traversalRuleState.rules };
+    JuceKit::TreeWatcher foldersWatcher { *this, traversalRuleState.folders };
+    JuceKit::TreeWatcher patchWatcher   { *this, patch };
 };

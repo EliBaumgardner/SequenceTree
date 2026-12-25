@@ -1,9 +1,20 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;
+
+struct LoadedValue
+{
+    juce::Identifier property;
+
+    int GraphSnapshot::Node::* published = nullptr;
+
+    int nodeId = 0;
+    int value  = 0;
+};
 
 TEST_CASE("a snapshot retired during an audio block survives until the next collection", "[graph][publisher]")
 {
@@ -21,16 +32,16 @@ TEST_CASE("a snapshot retired during an audio block survives until the next coll
     bool stable = false;
 
     std::thread audio([&]() {
-        const Snapshot* const held = publisher.beginBlock();
+        const Snapshot* const held = publisher.handOff.beginBlock();
 
         const auto generation = held->generation;
 
         reading.count_down();
         replaced.wait();
 
-        stable = !lifetime.expired() && held->generation == generation && held != publisher.getPublished();
+        stable = !lifetime.expired() && held->generation == generation && held != publisher.handOff.published.get();
 
-        publisher.endBlock();
+        publisher.handOff.endBlock();
     });
 
     reading.wait();
@@ -74,7 +85,7 @@ TEST_CASE("no snapshot is released while a block that reads it is still running,
 
     std::thread audio([&]() {
         while (publishing.load()) {
-            const Snapshot* const held = publisher.beginBlock();
+            const Snapshot* const held = publisher.handOff.beginBlock();
 
             std::this_thread::yield();
 
@@ -84,7 +95,7 @@ TEST_CASE("no snapshot is released while a block that reads it is still running,
                 ++releasedWhenRead;
             }
 
-            publisher.endBlock();
+            publisher.handOff.endBlock();
 
             if (blocksRead == 0) {
                 firstBlock.count_down();
@@ -158,17 +169,17 @@ TEST_CASE("a modulator chain built through the graph walks like a node chain", "
     const int storedMiddleId = createChild(graph, storedRootId, 100, 0);
     const int storedLeafId   = createChild(graph, storedMiddleId, 200, 0);
 
-    const juce::ValueTree modulatorRoot = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::ModulatorRoot, storedRootId, NodeInfo::Position { 0, 200, 25 });
+    const juce::ValueTree modulatorRoot = NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::ModulatorRoot, storedRootId, NodeInfo::Position { 0, 200, 25 });
 
-    const int storedModulatorRootId = modulatorRoot.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int storedModulatorRootId = modulatorRoot.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    const juce::ValueTree modulatorMiddle = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, storedModulatorRootId, NodeInfo::Position { 100, 200, 25 });
+    const juce::ValueTree modulatorMiddle = NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::Modulator, storedModulatorRootId, NodeInfo::Position { 100, 200, 25 });
 
-    const int storedModulatorMiddleId = modulatorMiddle.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int storedModulatorMiddleId = modulatorMiddle.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    const juce::ValueTree modulatorLeaf = NodeFactory(graph, nullptr).createModulatorNode(NodeInfo::Kind::Modulator, storedModulatorMiddleId, NodeInfo::Position { 200, 200, 25 });
+    const juce::ValueTree modulatorLeaf = NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::Modulator, storedModulatorMiddleId, NodeInfo::Position { 200, 200, 25 });
 
-    const int storedModulatorLeafId = modulatorLeaf.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int storedModulatorLeafId = modulatorLeaf.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const NodeInfo::Id rootId            { storedRootId };
     const NodeInfo::Id middleId          { storedMiddleId };
@@ -229,15 +240,15 @@ TEST_CASE("the published graph starts from its first unlinked root, or its first
 
     CHECK(rebuildAndPublish(processor).startRootId == firstRoot);
 
-    graph.connectNodes(firstChildId, secondRootId, nullptr);
+    graph.connectNodes(firstChildId, secondRootId, JuceKit::Edit::untracked);
 
     CHECK(rebuildAndPublish(processor).startRootId == firstRoot);
 
-    graph.connectNodes(secondChildId, firstRootId, nullptr);
+    graph.connectNodes(secondChildId, firstRootId, JuceKit::Edit::untracked);
 
     CHECK(rebuildAndPublish(processor).startRootId == firstRoot);
 
-    graph.disconnectNodes(firstChildId, secondRootId, nullptr);
+    graph.disconnectNodes(firstChildId, secondRootId, JuceKit::Edit::untracked);
 
     CHECK(rebuildAndPublish(processor).startRootId == secondRoot);
 }
@@ -270,7 +281,7 @@ TEST_CASE("loading a patch leaves no node of the old one published when a root's
 
     processor.setStateInformation(otherState.getData(), otherStateSize);
 
-    const GraphSnapshot::NodeMap& nodes = *processor.snapshots.getPublished()->globalNodes;
+    const GraphSnapshot::NodeMap& nodes = *processor.snapshots.handOff.published->globalNodes;
 
     CHECK(nodes.find(NodeInfo::Id { oldChild }) == nullptr);
     CHECK(static_cast<int>(nodes.sortedById.size()) == nodesInOther);
@@ -288,13 +299,13 @@ TEST_CASE("a child still reachable from a different tree keeps receiving pitch e
     const int child  = createChild(graph, second, 100, 400);
     const int pitch  = 73;
 
-    graph.connectNodes(first, child, nullptr);
+    graph.connectNodes(first, child, JuceKit::Edit::untracked);
 
     processor.rtGraphBuilder.handleAsyncUpdate();
 
-    CHECK(processor.snapshots.getPublished()->globalNodes->sortedById.size() == 3);
+    CHECK(processor.snapshots.handOff.published->globalNodes->sortedById.size() == 3);
 
-    graph.disconnectNodes(second, child, nullptr);
+    graph.disconnectNodes(second, child, JuceKit::Edit::untracked);
 
     processor.rtGraphBuilder.handleAsyncUpdate();
 
@@ -302,12 +313,91 @@ TEST_CASE("a child still reachable from a different tree keeps receiving pitch e
 
     processor.rtGraphBuilder.handleAsyncUpdate();
 
-    const auto* published = processor.snapshots.getPublished()->globalNodes->find(NodeInfo::Id { child });
+    const auto* published = processor.snapshots.handOff.published->globalNodes->find(NodeInfo::Id { child });
 
     REQUIRE(published != nullptr);
     REQUIRE_FALSE(published->notes.empty());
 
     CHECK(published->notes.front().pitch == pitch);
+}
+
+TEST_CASE("changing only the instance letter of a traversal flag reaches the published graph", "[graph][traversal]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    juce::ValueTree flag = NodeFactory(graph, JuceKit::Edit::untracked).createTraversalFlagNode(rootId, NodeInfo::Position { 100, 0, 25 });
+
+    const int flagId = flag.getProperty(JuceKit::CanvasIdentifiers::Id);
+
+    flag.setProperty(ValueTreeIdentifiers::TraversalFlagValue, 2, nullptr);
+
+    CHECK(rebuildAndPublish(processor).find(NodeInfo::Id { flagId })->flag.traversal.key == TraversalInfo::Key { 2, 0 });
+
+    flag.setProperty(ValueTreeIdentifiers::TraversalInstance, 1, nullptr);
+
+    CHECK(rebuildAndPublish(processor).find(NodeInfo::Id { flagId })->flag.traversal.key == TraversalInfo::Key { 2, 1 });
+}
+
+TEST_CASE("a node saved without a count limit, or with one of zero, is published with a limit of one, so playback never divides by zero", "[graph]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    const int rootId    = createRoot(graph, 0, 0);
+    const int missingId = createChild(graph, rootId, 100, 0);
+    const int zeroId    = createChild(graph, rootId, 0, 100);
+
+    graph.nodeIndex.find(missingId).removeProperty(ValueTreeIdentifiers::CountLimit, nullptr);
+    graph.nodeIndex.find(zeroId).setProperty(ValueTreeIdentifiers::CountLimit, 0, nullptr);
+
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+
+    CHECK(nodes.find(NodeInfo::Id { missingId })->countLimit == 1);
+    CHECK(nodes.find(NodeInfo::Id { zeroId })->countLimit    == 1);
+}
+
+TEST_CASE("an edit to each value playback loads from a node reaches the published graph on its own", "[graph]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    const int rootId  = createRoot(graph, 0, 0);
+    const int childId = createChild(graph, rootId, 100, 0);
+
+    const juce::ValueTree modulator = NodeFactory(graph, JuceKit::Edit::untracked).createModulatorNode(NodeInfo::Kind::ModulatorRoot, rootId, NodeInfo::Position { 0, 400, nodeRadius });
+
+    const int modulatorId = modulator.getProperty(JuceKit::CanvasIdentifiers::Id);
+
+    const std::array<LoadedValue, 8> loadedValues { {
+        { ValueTreeIdentifiers::CountLimit,        &GraphSnapshot::Node::countLimit,           childId,     7 },
+        { ValueTreeIdentifiers::TriggerLimit,      &GraphSnapshot::Node::triggerLimit,         childId,     3 },
+        { ValueTreeIdentifiers::SwitchCountLimit,  &GraphSnapshot::Node::switchCountLimit,     childId,     4 },
+        { ValueTreeIdentifiers::SubLoopCountLimit, &GraphSnapshot::Node::subLoopCountLimit,    childId,     5 },
+        { ValueTreeIdentifiers::RepeatValue,       &GraphSnapshot::Node::repeatValue,          childId,     6 },
+        { ValueTreeIdentifiers::Probability,       &GraphSnapshot::Node::probability,          childId,     40 },
+        { ValueTreeIdentifiers::LoopLimit,         &GraphSnapshot::Node::graphLoopLimit,       rootId,      8 },
+        { ValueTreeIdentifiers::ModAmount,         &GraphSnapshot::Node::modulatorPitchOffset, modulatorId, 12 },
+    } };
+
+    rebuildAndPublish(processor);
+
+    for (const LoadedValue& loaded : loadedValues) {
+        graph.nodeIndex.find(loaded.nodeId).setProperty(loaded.property, loaded.value, nullptr);
+
+        const GraphSnapshot::Node* const published = rebuildAndPublish(processor).find(NodeInfo::Id { loaded.nodeId });
+
+        INFO(loaded.property.toString());
+
+        REQUIRE(published != nullptr);
+
+        CHECK(published->*loaded.published == loaded.value);
+    }
 }
 
 TEST_CASE("a cross root arrow keeps each root's nodes in the published graph once, and the arrow still reaches the other root", "[graph]")
@@ -323,7 +413,7 @@ TEST_CASE("a cross root arrow keeps each root's nodes in the published graph onc
 
     auto sameNodeId = [](const auto& left, const auto& right) { return left->nodeID == right->nodeID; };
 
-    graph.connectNodes(firstChildId, secondRootId, nullptr);
+    graph.connectNodes(firstChildId, secondRootId, JuceKit::Edit::untracked);
 
     const GraphSnapshot::NodeMap& published = rebuildAndPublish(processor);
 
@@ -351,13 +441,13 @@ TEST_CASE("a restored graph indexes, numbers and walks like the one it was saved
     const NodeInfo::Id everyId  { storedEveryId };
     const NodeInfo::Id secondId { storedSecondId };
 
-    original.document.graphState.getNode(storedSecondId).setProperty(ValueTreeIdentifiers::CountLimit, 2, nullptr);
+    original.document.graphState.nodeIndex.find(storedSecondId).setProperty(ValueTreeIdentifiers::CountLimit, 2, nullptr);
 
     restored.document.graphState.replaceState(original.document.graphState.nodeMap, original.document.graphState.traversals.map);
 
-    CHECK(restored.document.graphState.allocateNodeId() == original.document.graphState.allocateNodeId());
-    CHECK(restored.document.graphState.parentIdsOf      == original.document.graphState.parentIdsOf);
-    CHECK(restored.document.graphState.getNode(storedEveryId).isValid());
+    CHECK(restored.document.graphState.nodeIndex.allocateId() == original.document.graphState.nodeIndex.allocateId());
+    CHECK(restored.document.graphState.nodeIndex.parentIdsOf      == original.document.graphState.nodeIndex.parentIdsOf);
+    CHECK(restored.document.graphState.nodeIndex.find(storedEveryId).isValid());
 
     for (SequenceTreeAudioProcessor* processor : { &original, &restored }) {
         const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(*processor);

@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -31,8 +32,9 @@ TEST_CASE("the host is told its project has something to save after every edit, 
 
     juce::MemoryBlock savedState;
 
-    GraphState&     graph          = processor.document.graphState;
-    UnsavedChanges& unsavedChanges = processor.document.unsavedChanges;
+    GraphState& graph = processor.document.graphState;
+
+    JuceKit::UnsavedChanges& unsavedChanges = processor.document.patchFiles.unsavedChanges;
 
     processor.addListener(&host);
 

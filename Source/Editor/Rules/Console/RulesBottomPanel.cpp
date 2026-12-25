@@ -9,7 +9,7 @@ RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, ActiveRulePubl
       workspaceSync     (workspace),
       playing           (isPlaying)
 {
-    const Snapshot* const published = activeRule.snapshots.getPublished();
+    const Snapshot* const published = activeRule.snapshots.handOff.published.get();
 
     wasPlaying = playing.load();
 
@@ -19,12 +19,15 @@ RulesBottomPanel::RulesBottomPanel(TraversalRuleState& ruleState, ActiveRulePubl
     configureCallbacks();
     wireWorkspace();
 
-    bridge.console.overflowed.store(false);
-    bridge.faults.overflowed.store(false);
+    bridge.console.takeDroppedCount();
+    bridge.faults .takeDroppedCount();
+
     bridge.consoleNotesDropped.store(false);
     bridge.consoleEventsDeferred.store(false);
     bridge.consoleFlagStartsRushed.store(false);
 
+    // Discarding old console messages alone leaves their text in the separate buffer. Reading
+    // each line releases its space for new output.
     bridge.console.drain([this](const BridgeCommands::ConsoleCommand& command) { readConsoleText(command); });
     bridge.faults.drain([](const BridgeCommands::RuntimeFaultCommand&) {});
 
@@ -84,8 +87,8 @@ void RulesBottomPanel::showStatus(const juce::String& text, KitUI::BottomDrawer:
 
 void RulesBottomPanel::drainBridge()
 {
-    const bool consoleDropped = bridge.console.overflowed.exchange(false);
-    const bool faultsDropped  = bridge.faults.overflowed.exchange(false);
+    const bool consoleDropped = bridge.console.takeDroppedCount() > 0;
+    const bool faultsDropped  = bridge.faults .takeDroppedCount() > 0;
 
     if (consoleDropped) {
         consolePane.addReport({ KitUI::LogConsoleView::Severity::Warning, "console", "some lines were dropped because the console fell behind" });
@@ -366,7 +369,7 @@ void RulesBottomPanel::refreshStatus()
 
 juce::String RulesBottomPanel::ruleName(int ruleId) const
 {
-    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
+    const juce::ValueTree rule = JuceKit::CanvasTree::withId(traversalRuleState.rules, ruleId);
 
     const RuleProperties properties(rule);
 

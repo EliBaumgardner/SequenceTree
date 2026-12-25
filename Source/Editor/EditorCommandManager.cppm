@@ -1,27 +1,22 @@
 export module SequenceTree.Editor:EditorCommandManager;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Processor;
 
 /*
-    EditorCommandManager routes keyboard shortcuts to the focused editor or component.
-    EditorCommandManager::perform applies graph commands when the graph window has focus. The
-    ornament window can handle its own undo and redo without changing the graph.
-
-    For a paste, pastePositionOnCanvas chooses the pointer position over the canvas or the middle
-    of the visible area when the pointer is elsewhere.
+    EditorCommandManager routes keyboard commands to the window with focus. A command that the
+    ornament editor leaves unhandled must stay in that window. Otherwise pressing Delete while
+    drawing a symbol could remove selected nodes in the graph behind it.
 */
 
-export class Titlebar;
-export class NodeCanvas;
-class SelectionGestures;
+export class EditorWorkspace;
 
 export class EditorCommandManager : public juce::ApplicationCommandManager,
                              public juce::ApplicationCommandTarget
 {
 public:
 
-    EditorCommandManager(SequenceTreeAudioProcessor& processor, Titlebar& titleBar, NodeCanvas& nodeCanvas, KitUI::DynamicPort& port, SelectionGestures& selectionGestures);
+    EditorCommandManager(SequenceTreeAudioProcessor& processor, EditorWorkspace& workspace);
 
     void getAllCommands(juce::Array<juce::CommandID>& commands) override;
     void getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& info) override;
@@ -32,13 +27,13 @@ public:
     ApplicationCommandTarget* getNextCommandTarget () override;
 
 private:
+
+    bool performGraphEdit(juce::CommandID commandID);
+
     juce::Point<int> pastePositionOnCanvas();
 
     SequenceTreeAudioProcessor& processor;
-    Titlebar&                   titleBar;
-    NodeCanvas&                 nodeCanvas;
-    KitUI::DynamicPort&         port;
-    SelectionGestures&          selectionGestures;
+    EditorWorkspace&            workspace;
 
     static constexpr juce::CommandID togglePlaybackCommand    = 1;
     static constexpr juce::CommandID toggleNotePreviewCommand = 2;

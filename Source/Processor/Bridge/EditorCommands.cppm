@@ -4,10 +4,9 @@ import SequenceTree.Core;
 import std;
 
 /*
-    EditorCommands::Preview describes a request to start or stop a note preview or change whether
-    the preview repeats. NotePreviewGestures writes the request to
-    TraversalSession::previewRequests on the message thread. TraversalSession reads the queue on
-    the audio thread and applies the request to the preview traversal.
+    EditorCommands describes how the editor asks playback to start, repeat or stop a preview. A
+    start request includes the chosen node, voice settings and pass to hear. Playback can prepare
+    the counters for that pass without making the user listen through the earlier ones.
 */
 
 export namespace EditorCommands

@@ -21,10 +21,10 @@ void Encapsulator::bindToTree()
 
     firstMemberValueTree = {};
 
-    memberNodeIds = graphState.encapsulation.memberIds(nodeValueTree.getProperty(KitUI::CanvasIdentifiers::Id));
+    memberNodeIds = graphState.encapsulation.memberIds(JuceKit::CanvasTree::idOf(nodeValueTree));
 
     if (! memberNodeIds.empty()) {
-        firstMemberValueTree = graphState.getNode(memberNodeIds.front());
+        firstMemberValueTree = graphState.nodeIndex.find(memberNodeIds.front());
     }
 
     const bool hasFirstMember = firstMemberValueTree.isValid();

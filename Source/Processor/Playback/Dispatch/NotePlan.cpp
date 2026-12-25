@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
 NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& context, TraversalPool::Instance& instance,
                    const TraversalLogic::ModulatorStep& modulatorStep) noexcept [[clang::nonblocking]]

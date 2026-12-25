@@ -9,18 +9,10 @@ import :ModulatorWalk;
 import :ScriptRun;
 
 /*
-    TraversalLogic tracks one traversal, a walk from a root node through the graph.
-    TraversalLogic::advance uses the active script or the built-in TraversalRule to decide where
-    the walk goes next. TraversalDispatcher turns the resulting step into playback and canvas
-    updates.
-
-    TraversalLogic::peekNextTarget lets playback ask where a step would lead without moving the
-    traversal. TraversalLogic::decideNextModulator settles the modulator that shapes the current
-    note and the one after it, before the length of that note is worked out.
-
-    A note preview can start as if its nodes had been visited many times. Working out which
-    alternative each node would have reached takes time, so TraversalLogic::continueSeeding does it
-    in parts and TraversalDispatcher holds the preview's first note until the last part is done.
+    TraversalLogic follows one voice from its starting node through branches, loops and jumps to
+    other trees. Since different paths can take different amounts of time, playback needs the next
+    destination to time the current note. It can ask where the voice will go without advancing the
+    voice or counting the choice twice.
 */
 
 export class TraversalLogic {
@@ -155,9 +147,9 @@ private:
 
     TraversalState state = TraversalState::End;
 
-    std::optional<NodeInfo::Id> referenceTargetId {};
+    std::optional<NodeInfo::Id> referenceTargetId   {};
     std::optional<NodeInfo::Id> pendingJumpTargetId {};
-    std::optional<NodeInfo::Id> startAlternativeId {};
+    std::optional<NodeInfo::Id> startAlternativeId  {};
 
     std::uint64_t membersGeneration = 0;
 };

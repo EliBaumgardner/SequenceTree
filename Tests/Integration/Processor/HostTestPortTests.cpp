@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -49,6 +50,10 @@ TEST_CASE("the test port's status counts the blocks the host has played", "[grap
     constexpr double sampleRate = 48000.0;
     constexpr int    blockSize  = 256;
     constexpr int    blocks     = 3;
+
+    if constexpr (! JuceKit::HostTestPort::listensInThisBuild) {
+        SKIP("this build has no test port");
+    }
 
     SequenceTreeAudioProcessor processor;
 

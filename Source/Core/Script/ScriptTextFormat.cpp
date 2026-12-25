@@ -1,5 +1,5 @@
 import "Core/Script/ScriptTextFormat.h";
-import "Libraries/System.h";
+import "JuceKit/System.h";
 import std;
 
 static void putText(FormatOutput& output, std::string_view text)
@@ -33,13 +33,13 @@ static void putField(FormatOutput& output, const FormatSpec& spec, std::string_v
         padding = width - fieldLength;
     }
 
-    if (! spec.leftAlign && ! spec.zeroPad) {
+    if (!spec.leftAlign && ! spec.zeroPad) {
         putRepeated(output, ' ', padding);
     }
 
     putText(output, prefix);
 
-    if (! spec.leftAlign && spec.zeroPad) {
+    if (!spec.leftAlign && spec.zeroPad) {
         putRepeated(output, '0', padding);
     }
 

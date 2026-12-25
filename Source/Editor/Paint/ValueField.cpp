@@ -70,16 +70,12 @@ void ValueField::updateBrushCursor()
 
     const int brushDiameter = static_cast<int>(brushRadius * viewZoom * 2.0f);
     const int cursorSize    = juce::jmax(1, brushDiameter);
-    const int hotspot       = cursorSize / 2;
 
-    juce::Image cursorImage(juce::Image::ARGB, cursorSize, cursorSize, true);
+    const juce::MouseCursor brushOutline = KitUI::drawnCursor(cursorSize, [](juce::Graphics& graphics, juce::Rectangle<int> area) {
+        graphics.drawEllipse(area.toFloat().reduced(1.0f), 1.0f);
+    });
 
-    juce::Graphics cursorGraphics(cursorImage);
-
-    cursorGraphics.setColour(juce::Colours::black);
-    cursorGraphics.drawEllipse(cursorImage.getBounds().toFloat().reduced(1.0f), 1.0f);
-
-    nodeCanvas.setMouseCursor(juce::MouseCursor(cursorImage, hotspot, hotspot));
+    nodeCanvas.setMouseCursor(brushOutline);
 }
 
 void ValueField::refreshAround(int nodeId)
@@ -312,8 +308,10 @@ void ValueField::applyPaintToNodes(juce::Point<float> from, juce::Point<float> t
             continue;
         }
 
-        if (static_cast<int>(note.getProperty(valueId)) != paintedValue) {
-            note.setProperty(valueId, paintedValue, &nodeCanvas.document.undoManager);
+        juce::CachedValue<int> storedValue(note, valueId, nullptr);
+
+        if (storedValue != paintedValue) {
+            storedValue.setValue(paintedValue, JuceKit::Edit::join(nodeCanvas.document.undoManager));
         }
     }
 }
@@ -387,13 +385,13 @@ void ValueField::seedStrokeDensityFromNodes()
             continue;
         }
 
-        const juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
+        juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
 
         if (!note.isValid()) {
             continue;
         }
 
-        const int noteValue = note.getProperty(valueId);
+        const int noteValue = juce::CachedValue<int>(note, valueId, nullptr);
 
         const auto nodeCentre = node->getNodeCentre().toFloat().transformedBy(nodeCanvas.viewTransform);
 

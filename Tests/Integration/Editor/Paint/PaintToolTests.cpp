@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -43,21 +44,6 @@ TEST_CASE("leaving Paint or closing its controller stops a held brush", "[editor
     CHECK_FALSE(canvas.valueField.renderer.image.isValid());
 }
 
-static PaintSettingsPane* findPaintSettingsPane(juce::Component& root)
-{
-    if (PaintSettingsPane* const pane = dynamic_cast<PaintSettingsPane*>(&root)) {
-        return pane;
-    }
-
-    for (juce::Component* const child : root.getChildren()) {
-        if (PaintSettingsPane* const found = findPaintSettingsPane(*child)) {
-            return found;
-        }
-    }
-
-    return nullptr;
-}
-
 TEST_CASE("the brush settings stay open over the canvas only while the paint tool is active", "[editor][paint]")
 {
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
@@ -67,7 +53,7 @@ TEST_CASE("the brush settings stay open over the canvas only while the paint too
 
     SequenceTreeAudioProcessorEditor& sequenceTreeEditor = static_cast<SequenceTreeAudioProcessorEditor&>(*editor);
 
-    PaintSettingsPane* const pane = findPaintSettingsPane(*editor);
+    PaintSettingsPane* const pane = KitUI::findComponent<PaintSettingsPane>(*editor);
 
     REQUIRE(pane != nullptr);
 
@@ -143,12 +129,12 @@ TEST_CASE("a brush stroke over a collapsed group leaves the pitches of its hidde
     setNodePitch(fixture.graph, firstId, lowPitch);
     setNodePitch(fixture.graph, lastId,  lowPitch);
 
-    NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
+    NodeFactory(fixture.graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
 
     fixture.canvas.handleAsyncUpdate();
     fixture.canvas.tools.select(CanvasTool::Paint);
 
-    const juce::Point<float> groupOnScreen = fixture.canvas.drawnPosition(fixture.graph.getNode(firstId)).toFloat().transformedBy(fixture.canvas.viewTransform);
+    const juce::Point<float> groupOnScreen = fixture.canvas.drawnPosition(fixture.graph.nodeIndex.find(firstId)).toFloat().transformedBy(fixture.canvas.viewTransform);
 
     REQUIRE_FALSE(fixture.nodeComponent(firstId).isVisible());
     REQUIRE_FALSE(fixture.nodeComponent(lastId).isVisible());

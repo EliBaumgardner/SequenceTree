@@ -3,15 +3,18 @@ export module SequenceTree.Core:TraversalInfo;
 import std;
 
 /*
-    TraversalInfo::Key identifies both a traversal and one running instance of that traversal. Two
-    instances can follow different paths through the graph while using the same musical settings.
-
-    TraversalState reads the shared tempo, pitch, velocity and MIDI channel from the document into
-    TraversalInfo::Settings for playback and note previews.
+    TraversalInfo identifies a voice following a path through the graph and describes how it plays
+    the notes it encounters. Voices with the same number share musical settings such as tempo and
+    transposition. A letter distinguishes individual voices so a flag can stop 3a and leave 3b
+    playing.
 */
 
 export namespace TraversalInfo
 {
+
+inline constexpr int noActiveRuleId = -1;
+
+inline constexpr const char* defaultColour = "ffffffff";
 
 struct Key {
 
@@ -44,5 +47,4 @@ struct Settings {
     int channel   = 1;
     int transpose = 0;
 };
-
 }

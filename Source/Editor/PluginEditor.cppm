@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:PluginEditor;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -10,15 +11,10 @@ import :EditorWorkspace;
 import :PlaybackWarnings;
 
 /*
-    SequenceTreeAudioProcessorEditor is the plugin window. It shows the graph editor and opens the
-    traversal rules, settings and ornament windows.
-    EditorWorkspace contains the canvas and editing controls. SequenceTreeAudioProcessor calls
-    onStateRestored after loading a document so the editor can rebuild the graph.
-    SequenceTreePlugin creates the editor and lends it the project terminal it owns, which the
-    rules window shows.
-
-    Closing the editor releases the workspace and auxiliary windows. The processor retains the
-    document and playback state so the sequence can continue with the window closed.
+    SequenceTreeAudioProcessorEditor owns the graph workspace and the windows for editing the
+    processor's patch. The host can load a patch while the editor is closed. Each new editor
+    builds its views from the current document, listens for later restores and disconnects before
+    those views disappear.
 */
 
 export class SequenceTreeAudioProcessorEditor  : public juce::AudioProcessorEditor
@@ -77,6 +73,8 @@ private:
     static constexpr float openingScale = 2.0f;
 
     juce::VBlankAttachment audioCommandFrames;
+
+    std::optional<JuceKit::TreeWatcher> nodeMapWatcher;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SequenceTreeAudioProcessorEditor)
 };

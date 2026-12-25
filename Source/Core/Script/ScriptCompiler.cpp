@@ -101,8 +101,8 @@ ScriptCompileResult compileTraversalScript(const std::string& source)
 const char* defaultTraversalScriptSource()
 {
     return
-        "-- main runs each time a note ends. It moves the walk\n"
-        "-- one node and plays that node as it is written.\n"
+        "-- Moving to a note and sounding it are separate choices.\n"
+        "-- Leave out playNote to turn this step into a rest.\n"
         "\n"
         "local Traversal = {}\n"
         "\n"

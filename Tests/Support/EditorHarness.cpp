@@ -1,11 +1,7 @@
 module SequenceTree.EditorTestSupport;
 
-import "Libraries/JuceInterface.h";
-import SequenceTree.Core;
-import SequenceTree.Editor;
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Plugin;
-import SequenceTree.Processor;
-import std;
 
 const std::array<EditorFormat, 3> editorFormats { {
     { "Standalone", juce::AudioProcessor::wrapperType_Standalone },

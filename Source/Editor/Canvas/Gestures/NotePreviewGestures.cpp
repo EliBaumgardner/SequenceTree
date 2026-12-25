@@ -37,7 +37,7 @@ void NotePreviewGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwi
     traversalSession.previewToolActive.store(selected);
 
     if (selected) {
-        canvas.setMouseCursor(previewCursor());
+        canvas.setMouseCursor(KitUI::drawnCursor(previewCursorSize, drawQuaver));
 
         nodeCanvas.playbackOverlay.pauseAllProgress();
         nodeCanvas.playbackOverlay.hideLiveTrails(true);
@@ -45,7 +45,9 @@ void NotePreviewGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwi
         return;
     }
 
-    traversalSession.previewRequests.push({ EditorCommands::Preview::Kind::Stop });
+    if (! traversalSession.previewRequests.push({ .kind = EditorCommands::Preview::Kind::Stop })) {
+        traversalSession.previewStopOwed.store(true);
+    }
 
     canvas.setMouseCursor(juce::MouseCursor::NormalCursor);
 
@@ -63,13 +65,9 @@ void NotePreviewGestures::toggleRepeat()
     traversalSession.previewRequests.push({ .kind = EditorCommands::Preview::Kind::SetRepeat, .repeat = repeat });
 }
 
-juce::MouseCursor NotePreviewGestures::previewCursor() const
+void NotePreviewGestures::drawQuaver(juce::Graphics& graphics, juce::Rectangle<int> area)
 {
-    juce::Image cursorImage(juce::Image::ARGB, previewCursorSize, previewCursorSize, true);
-
-    juce::Graphics cursorGraphics(cursorImage);
-
-    const auto square = cursorImage.getBounds().toFloat().reduced(1.0f);
+    const juce::Rectangle<float> square = area.toFloat().reduced(1.0f);
 
     const float side          = square.getWidth();
 
@@ -84,8 +82,6 @@ juce::MouseCursor NotePreviewGestures::previewCursor() const
     const float stemTopY      = square.getY() + side * 0.04f;
     const float stemBottomY   = headY - side * 0.04f;
     const float stemThickness = juce::jmax(1.0f, side * 0.08f);
-
-    const int hotspot = previewCursorSize / 2;
 
     const juce::Point<float> flagStart          { stemX, stemTopY };
     const juce::Point<float> flagOuterControl   { stemX + side * 0.08f, stemTopY + side * 0.18f };
@@ -103,23 +99,19 @@ juce::MouseCursor NotePreviewGestures::previewCursor() const
     juce::Path stem;
     juce::Path flag;
 
-    cursorGraphics.setColour(juce::Colours::black);
-
     head.addEllipse(headBounds);
     head.applyTransform(juce::AffineTransform::rotation(headTilt, headX, headY));
 
-    cursorGraphics.fillPath(head);
+    graphics.fillPath(head);
 
     stem.addLineSegment(stemLine, stemThickness);
 
-    cursorGraphics.fillPath(stem);
+    graphics.fillPath(stem);
 
     flag.startNewSubPath(flagStart);
     flag.cubicTo(flagOuterControl, flagOuterBulge, flagTip);
     flag.cubicTo(flagInnerControl, flagInnerBulge, flagJoin);
     flag.closeSubPath();
 
-    cursorGraphics.fillPath(flag);
-
-    return juce::MouseCursor(cursorImage, hotspot, hotspot);
+    graphics.fillPath(flag);
 }

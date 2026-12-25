@@ -186,13 +186,13 @@ void ValueFieldRenderer::blendNodes(juce::Rectangle<int> area, const juce::Ident
             continue;
         }
 
-        const juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
+        juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
 
         if (!note.isValid()) {
             continue;
         }
 
-        const int noteValue = note.getProperty(valueId);
+        const int noteValue = juce::CachedValue<int>(note, valueId, nullptr);
 
         const float valueFactor = juce::jlimit(0.0f, 1.0f, noteValue / maximumMidiValue);
 

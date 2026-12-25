@@ -1,15 +1,13 @@
 export module SequenceTree.Processor:ConsoleTextRing;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    ConsoleTextRing carries text printed by traversal scripts from ScriptReporter on the audio
-    thread to RulesBottomPanel on the message thread. Each console command identifies the start
-    and length of a line in this reusable buffer.
-
-    ConsoleTextRing::read releases space after copying the text. If a new line will not fit, the
-    audio thread reports omitted text instead of waiting for the editor.
+    ConsoleTextRing holds the text of lines printed by Luau rules during playback. The audio
+    thread queues the location of each line for the rule editor. Reading a line releases all text
+    through its end, so the editor must read in order. When space runs out the buffer refuses new
+    text to protect unread lines.
 */
 
 export class ConsoleTextRing

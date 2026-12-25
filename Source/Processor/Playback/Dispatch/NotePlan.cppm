@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:NotePlan;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -8,16 +8,10 @@ import :DispatchContext;
 import :NoteScheduler;
 
 /*
-    NotePlan calculates the pitch, velocity and timing of a note before TraversalDispatcher plays
-    it. The selected node supplies the starting values. An alternative node, a script or a
-    modulator can change the result. TraversalDispatcher moves the modulator on first and passes
-    the outcome in, so building a NotePlan changes no part of the walk.
-
-    The time until the next step and the time the note sounds can differ.
-    NotePlan::resolveDuration uses the arrow's timing so a short or overlapping note can leave the
-    traversal's pace unchanged.
-
-    A NotePlan is built on the audio thread for one note and is not kept.
+    NotePlan combines a node's musical values with the voice's settings and any changes requested
+    by a script or modulator. It calculates the interval before the voice moves on, then uses the
+    note's share of that interval to determine when the note ends. A change of tempo preserves the
+    relative gap or overlap.
 */
 
 class NotePlan

@@ -1,20 +1,14 @@
 export module SequenceTree.Editor:PlaybackWarnings;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Processor;
 import std;
 
 /*
-    PlaybackWarnings tells the user when playback differs from what the graph asks for.
-
-    The audio thread raises a flag in AudioUIBridge when it leaves out or delays notes, cannot
-    start a traversal, or runs out of room for loop counts. PlaybackWarnings::timerCallback reads
-    the flags on the message thread and shows at most one dialog per playback run. When several
-    flags are raised at once, the first one in the warnings table is shown.
-
-    When an opened patch's active traversal rule does not compile, playback uses the built-in walk.
-    ActiveRulePublisher keeps the error in restoredRuleError, and
-    PlaybackWarnings::showRestoredRuleError shows it once.
+    PlaybackWarnings alerts the user when playback exceeds a limit or a restored rule cannot run.
+    The editor checks for reports from the audio thread so playback never waits for a dialog. It
+    shows only the first overload warning each time playback starts, so a repeating chord cannot
+    open a dialog on every pass.
 */
 
 class PlaybackWarnings : private juce::Timer

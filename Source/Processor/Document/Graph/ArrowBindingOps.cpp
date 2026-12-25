@@ -1,127 +1,87 @@
 module SequenceTree.Processor;
 
-void ArrowBindingOps::syncPitchBindings(int nodeId, juce::UndoManager* undoManager)
+void ArrowBindingOps::syncPitchBindings(int nodeId, JuceKit::Edit edit)
 {
-    juce::ValueTree node = graphState.getNode(nodeId);
+    const juce::ValueTree node = graphState.nodeIndex.find(nodeId);
+
+    const juce::Point<int> position = JuceKit::CanvasTree::positionOf(node);
 
     if (! node.isValid()) {
         return;
     }
 
-    const int centreX = node.getProperty(KitUI::CanvasIdentifiers::XPosition);
-    const int centreY = node.getProperty(KitUI::CanvasIdentifiers::YPosition);
+    for (const int parentId : graphState.nodeIndex.parentsOf(nodeId)) {
+        const juce::ValueTree parent      = graphState.nodeIndex.find(parentId);
+        const juce::ValueTree parentArrow = JuceKit::CanvasTree::arrowTo(parent, nodeId);
 
-    const auto parents = graphState.parentIdsOf.find(nodeId);
+        const juce::Point<int> offset = position - JuceKit::CanvasTree::positionOf(parent);
 
-    if (parents != graphState.parentIdsOf.end()) {
-        for (const int parentId : parents->second) {
-            const juce::ValueTree parent = graphState.getNode(parentId);
-
-            if (! parent.isValid()) {
-                continue;
-            }
-
-            const int parentX = parent.getProperty(KitUI::CanvasIdentifiers::XPosition);
-            const int parentY = parent.getProperty(KitUI::CanvasIdentifiers::YPosition);
-            const int offsetX = centreX - parentX;
-            const int offsetY = centreY - parentY;
-
-            const juce::ValueTree parentArrow = graphState.getConnection(parentId, nodeId);
-
-            applyArrowPitchOffset(parentArrow, nodeId, offsetX, offsetY, undoManager);
+        if (parent.isValid()) {
+            applyArrowPitchOffset(parentArrow, nodeId, offset, edit);
         }
     }
 
-    const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
+    for (const juce::ValueTree& arrow : JuceKit::CanvasTree::arrowsOf(node)) {
+        const int childId = JuceKit::CanvasTree::idOf(arrow);
 
-    for (int i = 0; i < childIds.getNumChildren(); ++i) {
-        juce::ValueTree arrowTree = childIds.getChild(i);
+        const juce::ValueTree child = graphState.nodeIndex.find(childId);
 
-        const int childId = arrowTree.getProperty(KitUI::CanvasIdentifiers::Id);
+        const juce::Point<int> offset = JuceKit::CanvasTree::positionOf(child) - position;
 
-        const juce::ValueTree child = graphState.getNode(childId);
-
-        if (! child.isValid()) {
-            continue;
-        }
-
-        const int childX  = child.getProperty(KitUI::CanvasIdentifiers::XPosition);
-        const int childY  = child.getProperty(KitUI::CanvasIdentifiers::YPosition);
-        const int offsetX = childX - centreX;
-        const int offsetY = childY - centreY;
-
-        applyArrowPitchOffset(arrowTree, childId, offsetX, offsetY, undoManager);
-    }
-}
-
-void ArrowBindingOps::clearArrowDurations(int nodeId, const std::unordered_set<int>& movedIds, juce::UndoManager* undoManager)
-{
-    const juce::ValueTree node = graphState.getNode(nodeId);
-
-    if (! node.isValid()) {
-        return;
-    }
-
-    auto clearOverride = [undoManager](juce::ValueTree arrowTree) {
-        if (! arrowTree.isValid()) {
-            return;
-        }
-
-        ArrowProperties properties(arrowTree);
-
-        const int durationOverride = properties.durationOverride;
-
-        if (durationOverride != ArrowInfo::noDurationOverride) {
-            properties.durationOverride.setValue(ArrowInfo::noDurationOverride, undoManager);
-        }
-    };
-
-    const auto parents = graphState.parentIdsOf.find(nodeId);
-
-    if (parents != graphState.parentIdsOf.end()) {
-        for (const int parentId : parents->second) {
-            if (! movedIds.contains(parentId)) {
-                clearOverride(graphState.getConnection(parentId, nodeId));
-            }
-        }
-    }
-
-    const juce::ValueTree childIds = node.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
-
-    for (int i = 0; i < childIds.getNumChildren(); ++i) {
-        const int childId = childIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
-
-        if (! movedIds.contains(childId)) {
-            clearOverride(childIds.getChild(i));
+        if (child.isValid()) {
+            applyArrowPitchOffset(arrow, childId, offset, edit);
         }
     }
 }
 
-void ArrowBindingOps::setArrowInfo(juce::ValueTree arrowTree, const ArrowInfo::Settings& arrowInfo,
-                                   juce::UndoManager* undoManager)
+void ArrowBindingOps::clearArrowDurations(int nodeId, const std::unordered_set<int>& movedIds, JuceKit::Edit edit)
 {
+    for (const int parentId : graphState.nodeIndex.parentsOf(nodeId)) {
+        if (! movedIds.contains(parentId)) {
+            clearDurationOverride(graphState.getConnection(parentId, nodeId), edit);
+        }
+    }
+
+    for (const juce::ValueTree& arrow : JuceKit::CanvasTree::arrowsOf(graphState.nodeIndex.find(nodeId))) {
+        if (! movedIds.contains(JuceKit::CanvasTree::idOf(arrow))) {
+            clearDurationOverride(arrow, edit);
+        }
+    }
+}
+
+void ArrowBindingOps::clearDurationOverride(juce::ValueTree arrowTree, JuceKit::Edit edit)
+{
+    ArrowProperties properties(arrowTree);
+
+    if (properties.durationOverride != ArrowInfo::noDurationOverride) {
+        properties.durationOverride.setValue(ArrowInfo::noDurationOverride, edit);
+    }
+}
+
+void ArrowBindingOps::setArrowInfo(juce::ValueTree arrowTree, const ArrowInfo::Settings& arrowInfo, JuceKit::Edit edit)
+{
+    const int storedType     = std::to_underlying(arrowInfo.type);
+    const int storedXBinding = std::to_underlying(arrowInfo.xBinding);
+    const int storedYBinding = std::to_underlying(arrowInfo.yBinding);
+
+    const int storedDurationOverride = arrowInfo.durationOverride.value_or(ArrowInfo::noDurationOverride);
+
+    ArrowProperties properties(arrowTree);
+
     if (! arrowTree.isValid()) {
         return;
     }
 
-    const int typeValue     = static_cast<int>(arrowInfo.type);
-    const int xBindingValue = static_cast<int>(arrowInfo.xBinding);
-    const int yBindingValue = static_cast<int>(arrowInfo.yBinding);
-
-    const int durationOverrideValue = arrowInfo.durationOverride.value_or(ArrowInfo::noDurationOverride);
-
-    ArrowProperties properties(arrowTree);
-
-    properties.arrowType       .setValue(typeValue,                  undoManager);
-    properties.xBinding        .setValue(xBindingValue,              undoManager);
-    properties.yBinding        .setValue(yBindingValue,              undoManager);
-    properties.xMillisecondsPerSpace.setValue(arrowInfo.xMillisecondsPerSpace, undoManager);
-    properties.yMillisecondsPerSpace.setValue(arrowInfo.yMillisecondsPerSpace, undoManager);
-    properties.xSemitonesPerSpace   .setValue(arrowInfo.xSemitonesPerSpace,    undoManager);
-    properties.ySemitonesPerSpace   .setValue(arrowInfo.ySemitonesPerSpace,    undoManager);
-    properties.isSynced        .setValue(arrowInfo.isSynced,         undoManager);
-    properties.durationOverride.setValue(durationOverrideValue,      undoManager);
-    properties.durationRatio   .setValue(arrowInfo.durationRatio,    undoManager);
+    properties.type                 .setValue(storedType,                      edit);
+    properties.xBinding             .setValue(storedXBinding,                  edit);
+    properties.yBinding             .setValue(storedYBinding,                  edit);
+    properties.xMillisecondsPerSpace.setValue(arrowInfo.xMillisecondsPerSpace, edit);
+    properties.yMillisecondsPerSpace.setValue(arrowInfo.yMillisecondsPerSpace, edit);
+    properties.xSemitonesPerSpace   .setValue(arrowInfo.xSemitonesPerSpace,    edit);
+    properties.ySemitonesPerSpace   .setValue(arrowInfo.ySemitonesPerSpace,    edit);
+    properties.isSynced             .setValue(arrowInfo.isSynced,              edit);
+    properties.durationOverride     .setValue(storedDurationOverride,          edit);
+    properties.durationRatio        .setValue(arrowInfo.durationRatio,         edit);
 }
 
 ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTree)
@@ -130,60 +90,31 @@ ArrowInfo::Settings ArrowBindingOps::getArrowInfo(const juce::ValueTree& arrowTr
 
     const ArrowProperties properties(arrowTree);
 
-    if (! arrowTree.isValid()) {
-        return arrowInfo;
+    constexpr double maximumDurationRatio = std::numeric_limits<double>::max();
+
+    if (properties.type != ArrowInfo::retiredType) {
+        DocumentSchema::loadChoice(properties.type, ArrowInfo::Type::StepIntoTree, arrowInfo.type);
     }
 
-    const int storedType     = properties.arrowType;
-    const int storedXBinding = properties.xBinding;
-    const int storedYBinding = properties.yBinding;
+    DocumentSchema::loadChoice(properties.xBinding, ArrowInfo::Binding::DurationBind, arrowInfo.xBinding);
+    DocumentSchema::loadChoice(properties.yBinding, ArrowInfo::Binding::DurationBind, arrowInfo.yBinding);
 
-    const int storedDurationOverride = properties.durationOverride;
+    DocumentSchema::loadNumber(properties.xMillisecondsPerSpace, ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace, arrowInfo.xMillisecondsPerSpace);
+    DocumentSchema::loadNumber(properties.yMillisecondsPerSpace, ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace, arrowInfo.yMillisecondsPerSpace);
+    DocumentSchema::loadNumber(properties.xSemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace,    arrowInfo.xSemitonesPerSpace);
+    DocumentSchema::loadNumber(properties.ySemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace,    arrowInfo.ySemitonesPerSpace);
+    DocumentSchema::loadNumber(properties.durationRatio,         ArrowInfo::minimumDurationRatio,        maximumDurationRatio,                   arrowInfo.durationRatio);
 
-    const double storedDurationRatio = properties.durationRatio;
+    arrowInfo.isSynced = properties.isSynced;
 
-    const int nodeType       = static_cast<int>(ArrowInfo::Type::Node);
-    const int traversalType  = static_cast<int>(ArrowInfo::Type::Traversal);
-    const int crossRootType  = static_cast<int>(ArrowInfo::Type::CrossRootTree);
-    const int stepIntoType   = static_cast<int>(ArrowInfo::Type::StepIntoTree);
-    const int firstBinding   = static_cast<int>(ArrowInfo::Binding::NoBind);
-    const int lastBinding    = static_cast<int>(ArrowInfo::Binding::DurationBind);
-
-    const bool typeIsKnown     = storedType == nodeType || storedType == traversalType || storedType == crossRootType || storedType == stepIntoType;
-    const bool xBindingIsKnown = storedXBinding >= firstBinding && storedXBinding <= lastBinding;
-    const bool yBindingIsKnown = storedYBinding >= firstBinding && storedYBinding <= lastBinding;
-
-    if (typeIsKnown) {
-        arrowInfo.type = static_cast<ArrowInfo::Type>(storedType);
-    }
-
-    if (xBindingIsKnown) {
-        arrowInfo.xBinding = static_cast<ArrowInfo::Binding>(storedXBinding);
-    }
-
-    if (yBindingIsKnown) {
-        arrowInfo.yBinding = static_cast<ArrowInfo::Binding>(storedYBinding);
-    }
-
-    arrowInfo.xMillisecondsPerSpace = std::clamp<int>(properties.xMillisecondsPerSpace, ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace);
-    arrowInfo.yMillisecondsPerSpace = std::clamp<int>(properties.yMillisecondsPerSpace, ArrowInfo::minimumMillisecondsPerSpace, ArrowInfo::maximumMillisecondsPerSpace);
-    arrowInfo.xSemitonesPerSpace    = std::clamp<int>(properties.xSemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
-    arrowInfo.ySemitonesPerSpace    = std::clamp<int>(properties.ySemitonesPerSpace,    ArrowInfo::minimumSemitonesPerSpace,    ArrowInfo::maximumSemitonesPerSpace);
-    arrowInfo.isSynced              = properties.isSynced;
-
-    if (std::isfinite(storedDurationRatio)) {
-        arrowInfo.durationRatio = std::max(storedDurationRatio, ArrowInfo::minimumDurationRatio);
-    }
-
-    if (storedDurationOverride != ArrowInfo::noDurationOverride) {
-        arrowInfo.durationOverride = storedDurationOverride;
+    if (properties.durationOverride != ArrowInfo::noDurationOverride) {
+        arrowInfo.durationOverride = properties.durationOverride;
     }
 
     return arrowInfo;
 }
 
-void ArrowBindingOps::applyArrowPitchOffset(juce::ValueTree arrowTree, int targetNodeId,
-                                            int deltaX, int deltaY, juce::UndoManager* undoManager)
+void ArrowBindingOps::applyArrowPitchOffset(juce::ValueTree arrowTree, int targetNodeId, juce::Point<int> length, JuceKit::Edit edit)
 {
     const ArrowInfo::Settings arrowInfo = getArrowInfo(arrowTree);
 
@@ -191,12 +122,12 @@ void ArrowBindingOps::applyArrowPitchOffset(juce::ValueTree arrowTree, int targe
         return;
     }
 
-    const int offset = ArrowInfo::Settings::pitchOffsetFromDelta(arrowInfo, deltaX, deltaY);
+    const int offset = ArrowInfo::Settings::pitchOffsetFromDelta(arrowInfo, length.x, length.y);
 
     ArrowProperties properties(arrowTree);
 
     if (properties.pitchOffset.isUsingDefault()) {
-        properties.pitchOffset.setValue(offset, undoManager);
+        properties.pitchOffset.setValue(offset, edit);
 
         return;
     }
@@ -226,6 +157,6 @@ void ArrowBindingOps::applyArrowPitchOffset(juce::ValueTree arrowTree, int targe
     const int newPitch    = std::clamp(wantedPitch, NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch);
     const int keptOffset  = offset - (wantedPitch - newPitch);
 
-    properties.pitchOffset  .setValue(keptOffset, undoManager);
-    noteProperties.midiPitch.setValue(newPitch,   undoManager);
+    properties.pitchOffset  .setValue(keptOffset, edit);
+    noteProperties.midiPitch.setValue(newPitch,   edit);
 }

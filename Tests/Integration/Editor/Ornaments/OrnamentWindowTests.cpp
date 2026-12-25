@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -17,7 +18,7 @@ TEST_CASE("the ornament window keeps undo and redo without forwarding edits to t
 
     KitUI::CustomLookAndFeel lookAndFeel;
 
-    EditorCommandManager commandManager(*processor, workspace.titleBar, workspace.nodeCanvas, workspace.port, workspace.nodeController.selectionGestures);
+    EditorCommandManager commandManager(*processor, workspace);
 
     OrnamentWindow window(lookAndFeel, processor->document.ornamentLibraries, processor->document.publishedLibraries, processor->document.canvasSettings, processor->document.ornamentUndoManager,
                           commandManager);

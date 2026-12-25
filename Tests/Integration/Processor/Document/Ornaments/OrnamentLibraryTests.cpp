@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -7,7 +8,7 @@ import std;
 
 TEST_CASE("an ornament is a draft until published, publishing writes it to its library on disk, and an edit leaves changes to publish", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     OrnamentLibraries libraries;
 
@@ -15,13 +16,13 @@ TEST_CASE("an ornament is a draft until published, publishing writes it to its l
 
     published.load(temporary.folder);
 
-    juce::ValueTree hostOnly    = libraries.addOrnament({}, nullptr);
-    juce::ValueTree withoutHost = libraries.addOrnament({}, nullptr);
+    juce::ValueTree hostOnly    = libraries.addOrnament({}, JuceKit::Edit::untracked);
+    juce::ValueTree withoutHost = libraries.addOrnament({}, JuceKit::Edit::untracked);
 
-    OrnamentFigure::addNode(hostOnly,    std::nullopt, { 0, 0 }, nullptr);
-    OrnamentFigure::addNode(withoutHost, std::nullopt, { 0, 0 }, nullptr);
+    OrnamentFigure::addNode(hostOnly,    std::nullopt, { 0, 0 }, JuceKit::Edit::untracked);
+    OrnamentFigure::addNode(withoutHost, std::nullopt, { 0, 0 }, JuceKit::Edit::untracked);
 
-    OrnamentFigure::toggleHost(hostOnly, hostOnly.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).getProperty(KitUI::CanvasIdentifiers::Id), nullptr);
+    OrnamentFigure::toggleHost(hostOnly, hostOnly.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).getProperty(JuceKit::CanvasIdentifiers::Id), JuceKit::Edit::untracked);
 
     CHECK(libraries.libraries.getNumChildren() == 1);
     CHECK(! OrnamentFigure::isComplete(hostOnly));
@@ -34,8 +35,8 @@ TEST_CASE("an ornament is a draft until published, publishing writes it to its l
 
     const juce::String uid = ornament.getProperty(ValueTreeIdentifiers::OrnamentUid);
 
-    const int noteId = figure.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id);
-    const int hostId = figure.getChild(1).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int noteId = figure.getChild(0).getProperty(JuceKit::CanvasIdentifiers::Id);
+    const int hostId = figure.getChild(1).getProperty(JuceKit::CanvasIdentifiers::Id);
 
     REQUIRE(OrnamentFigure::isComplete(ornament));
 
@@ -64,17 +65,17 @@ TEST_CASE("an ornament is a draft until published, publishing writes it to its l
 
     CHECK(OrnamentFigure::statusOf(ornament) == OrnamentStatus::ChangesPending);
 
-    OrnamentFigure::removeNode(ornament, hostId, nullptr);
+    OrnamentFigure::removeNode(ornament, hostId, JuceKit::Edit::untracked);
 
     CHECK(! OrnamentFigure::isComplete(ornament));
     CHECK(! published.publish(ornament));
 
     const juce::ValueTree storedAfterRefusal = published.libraries.getChild(0).getChildWithProperty(ValueTreeIdentifiers::OrnamentUid, uid);
-    const juce::ValueTree newHost            = OrnamentFigure::addNode(ornament, noteId, { 100, 0 }, nullptr);
+    const juce::ValueTree newHost            = OrnamentFigure::addNode(ornament, noteId, { 100, 0 }, JuceKit::Edit::untracked);
 
     CHECK(OrnamentFigure::steps(storedAfterRefusal.getChildWithName(ValueTreeIdentifiers::OrnamentFigure)).size() == 2);
 
-    OrnamentFigure::toggleHost(ornament, newHost.getProperty(KitUI::CanvasIdentifiers::Id), nullptr);
+    OrnamentFigure::toggleHost(ornament, newHost.getProperty(JuceKit::CanvasIdentifiers::Id), JuceKit::Edit::untracked);
 
     REQUIRE(published.publish(ornament));
 
@@ -84,7 +85,7 @@ TEST_CASE("an ornament is a draft until published, publishing writes it to its l
 
 TEST_CASE("another patch sees a published change only when it adds the library again, which keeps the ornaments that patch edited", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries firstPublished;
     PublishedLibraries secondPublished;
@@ -97,7 +98,7 @@ TEST_CASE("another patch sees a published change only when it adds the library a
     firstPublished.load(temporary.folder);
     secondPublished.load(temporary.folder);
 
-    const juce::ValueTree library = firstPatch.addLibrary("Graces", nullptr);
+    const juce::ValueTree library = firstPatch.addLibrary("Graces", JuceKit::Edit::untracked);
 
     const juce::String libraryUid = library.getProperty(ValueTreeIdentifiers::LibraryUid);
 
@@ -114,7 +115,7 @@ TEST_CASE("another patch sees a published change only when it adds the library a
 
     REQUIRE(secondPublished.libraries.getNumChildren() == 1);
 
-    secondPatch.addPublished(secondPublished.libraries.getChild(0), {}, nullptr);
+    secondPatch.addPublished(secondPublished.libraries.getChild(0), {}, JuceKit::Edit::untracked);
 
     juce::ValueTree secondLower = secondPatch.findOrnament(lowerUid);
     juce::ValueTree secondUpper = secondPatch.findOrnament(upperUid);
@@ -146,7 +147,7 @@ TEST_CASE("another patch sees a published change only when it adds the library a
 
     secondPublished.rescan();
 
-    secondPatch.addPublished(secondPublished.libraries.getChild(0), {}, nullptr);
+    secondPatch.addPublished(secondPublished.libraries.getChild(0), {}, JuceKit::Edit::untracked);
 
     const juce::ValueTree readdedLower = secondPatch.findOrnament(lowerUid);
     const juce::ValueTree readdedUpper = secondPatch.findOrnament(upperUid);
@@ -162,7 +163,7 @@ TEST_CASE("another patch sees a published change only when it adds the library a
 
 TEST_CASE("adding one ornament brings its library holding only that ornament, and removing from the patch leaves the disk alone", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries published;
 
@@ -171,7 +172,7 @@ TEST_CASE("adding one ornament brings its library holding only that ornament, an
 
     published.load(temporary.folder);
 
-    const juce::ValueTree library = source.addLibrary("Graces", nullptr);
+    const juce::ValueTree library = source.addLibrary("Graces", JuceKit::Edit::untracked);
 
     const juce::String libraryUid = library.getProperty(ValueTreeIdentifiers::LibraryUid);
 
@@ -186,7 +187,7 @@ TEST_CASE("adding one ornament brings its library holding only that ornament, an
 
     const juce::ValueTree storedUpper = published.libraries.getChild(0).getChildWithProperty(ValueTreeIdentifiers::OrnamentUid, upperUid);
 
-    patch.addPublished(published.libraries.getChild(0), storedUpper, nullptr);
+    patch.addPublished(published.libraries.getChild(0), storedUpper, JuceKit::Edit::untracked);
 
     REQUIRE(patch.libraries.getNumChildren() == 1);
 
@@ -197,8 +198,8 @@ TEST_CASE("adding one ornament brings its library holding only that ornament, an
     CHECK(! patch.findOrnament(lowerUid).isValid());
     CHECK(patch.activeOrnamentUid.get() == upperUid);
 
-    patch.removeOrnament(upperUid, nullptr);
-    patch.removeLibrary(libraryUid, nullptr);
+    patch.removeOrnament(upperUid, JuceKit::Edit::untracked);
+    patch.removeLibrary(libraryUid, JuceKit::Edit::untracked);
 
     CHECK(patch.libraries.getNumChildren() == 0);
     CHECK(patch.activeOrnamentUid.get().isEmpty());
@@ -211,12 +212,12 @@ TEST_CASE("replacing the patch's libraries keeps the chosen ornament when it sit
     OrnamentLibraries patch;
     OrnamentLibraries restored;
 
-    const juce::ValueTree first  = patch.addLibrary("First", nullptr);
-    const juce::ValueTree second = patch.addLibrary("Second", nullptr);
+    const juce::ValueTree first  = patch.addLibrary("First", JuceKit::Edit::untracked);
+    const juce::ValueTree second = patch.addLibrary("Second", JuceKit::Edit::untracked);
 
-    patch.addOrnament(first, nullptr);
+    patch.addOrnament(first, JuceKit::Edit::untracked);
 
-    const juce::ValueTree chosen = patch.addOrnament(second, nullptr);
+    const juce::ValueTree chosen = patch.addOrnament(second, JuceKit::Edit::untracked);
 
     const juce::String chosenUid = chosen.getProperty(ValueTreeIdentifiers::OrnamentUid);
 
@@ -235,7 +236,7 @@ TEST_CASE("replacing the patch's libraries keeps the chosen ornament when it sit
 
 TEST_CASE("duplicating an ornament gives it a new uid, an equal figure and makes it a draft", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     OrnamentLibraries libraries;
 
@@ -249,7 +250,7 @@ TEST_CASE("duplicating an ornament gives it a new uid, an equal figure and makes
 
     REQUIRE(published.publish(ornament));
 
-    const juce::ValueTree duplicate = libraries.duplicateOrnament(uid, nullptr);
+    const juce::ValueTree duplicate = libraries.duplicateOrnament(uid, JuceKit::Edit::untracked);
 
     REQUIRE(duplicate.isValid());
 
@@ -261,7 +262,7 @@ TEST_CASE("duplicating an ornament gives it a new uid, an equal figure and makes
 
 TEST_CASE("a rescan picks up libraries another instance published, changed or removed", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries first;
     PublishedLibraries second;
@@ -271,7 +272,7 @@ TEST_CASE("a rescan picks up libraries another instance published, changed or re
     first.load(temporary.folder);
     second.load(temporary.folder);
 
-    juce::ValueTree library = patch.addLibrary("Shared", nullptr);
+    juce::ValueTree library = patch.addLibrary("Shared", JuceKit::Edit::untracked);
 
     const juce::String uid = library.getProperty(ValueTreeIdentifiers::LibraryUid).toString();
 
@@ -308,7 +309,7 @@ TEST_CASE("a rescan picks up libraries another instance published, changed or re
 
 TEST_CASE("every library in the folder loads, a loaded library is never imported twice, and a published library reloads equal", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries reloaded;
 
@@ -322,8 +323,8 @@ TEST_CASE("every library in the folder loads, a loaded library is never imported
 
         published.load(temporary.folder);
 
-        const juce::ValueTree first  = patch.addLibrary("First", nullptr);
-        const juce::ValueTree second = patch.addLibrary("Second", nullptr);
+        const juce::ValueTree first  = patch.addLibrary("First", JuceKit::Edit::untracked);
+        const juce::ValueTree second = patch.addLibrary("Second", JuceKit::Edit::untracked);
 
         REQUIRE(published.publish(buildLowerGrace(patch, first)));
         REQUIRE(published.publish(buildLowerGrace(patch, second)));
@@ -354,7 +355,7 @@ TEST_CASE("every library in the folder loads, a loaded library is never imported
 
 TEST_CASE("a library is a folder holding one file per ornament, and publishing a renamed ornament renames its file", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries published;
 
@@ -362,7 +363,7 @@ TEST_CASE("a library is a folder holding one file per ornament, and publishing a
 
     published.load(temporary.folder);
 
-    const juce::ValueTree library = patch.addLibrary("Graces", nullptr);
+    const juce::ValueTree library = patch.addLibrary("Graces", JuceKit::Edit::untracked);
 
     juce::ValueTree lower = buildLowerGrace(patch, library);
     juce::ValueTree upper = buildLowerGrace(patch, library);
@@ -390,7 +391,7 @@ TEST_CASE("a library is a folder holding one file per ornament, and publishing a
 
 TEST_CASE("a library saved as one .ornaments file converts to a folder once, and is not converted again", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries reloaded;
 
@@ -436,7 +437,7 @@ TEST_CASE("a library file nested deeper than a saved patch may be is skipped ins
 {
     constexpr int nestingDepth = 200000;
 
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries published;
 
@@ -464,7 +465,7 @@ TEST_CASE("a library file nested deeper than a saved patch may be is skipped ins
 
 TEST_CASE("an ornament file kept with a separate published figure reads that figure as the library's", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     PublishedLibraries published;
 
@@ -503,7 +504,7 @@ TEST_CASE("an ornament file kept with a separate published figure reads that fig
 
 TEST_CASE("an ornament file that could not be written keeps its old file as the one to replace, so no stale copy is left behind", "[ornament]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     OrnamentLibraries libraries;
 

@@ -1,13 +1,43 @@
 module SequenceTree.Editor;
 
+static juce::MouseCursor makeToolCursor(const juce::Path& glyph, juce::Point<int> hotSpot)
+{
+    const KitUI::Theme baseTheme;
+
+    const int cursorPixels = static_cast<int>(KitUI::Theme::glyphGridSize * OrnamentSymbolEditor::cursorScale);
+
+    const float inkWidth = KitUI::Theme::glyphGridSize * KitUI::Theme::glyphStrokeRatio;
+
+    const juce::PathStrokeType ink (inkWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+    const juce::PathStrokeType halo(OrnamentSymbolEditor::cursorHaloWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+
+    juce::Image image(juce::Image::ARGB, cursorPixels, cursorPixels, true, juce::SoftwareImageType());
+
+    juce::Graphics graphics(image);
+
+    graphics.addTransform(juce::AffineTransform::scale(OrnamentSymbolEditor::cursorScale));
+    graphics.setColour(baseTheme.windowColour);
+    graphics.strokePath(glyph, halo);
+    graphics.setColour(baseTheme.textColour);
+    graphics.strokePath(glyph, ink);
+
+    return juce::MouseCursor(image, hotSpot.x, hotSpot.y, OrnamentSymbolEditor::cursorScale);
+}
+
 OrnamentSymbolEditor::OrnamentSymbolEditor(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
     : sizeField        (undoManager),
       ornamentLibraries(ornamentLibraries),
       undoManager      (undoManager)
 {
+    const juce::Path& pencilGlyph = KitUI::IconLibrary::get().pencil.layers.front().path;
+    const juce::Path& eraserGlyph = KitUI::IconLibrary::get().eraser.layers.front().path;
+
     configureToolButtons();
 
     configureSizeField();
+
+    pencilCursor = makeToolCursor(pencilGlyph, pencilHotSpot);
+    eraserCursor = makeToolCursor(eraserGlyph, eraserHotSpot);
 
     addAndMakeVisible(toolPane);
     addAndMakeVisible(clearButton);
@@ -35,7 +65,7 @@ void OrnamentSymbolEditor::paint(juce::Graphics& graphics)
 
     const juce::String storedSymbol = properties.symbol;
 
-    const std::vector<KitUI::SymbolStroke> symbolStrokes = OrnamentSymbol::read(storedSymbol);
+    const std::vector<JuceKit::SymbolStroke> symbolStrokes = OrnamentSymbol::read(storedSymbol);
 
     lookAndFeel.drawStrokeSymbol(graphics, drawingArea, symbolStrokes);
 
@@ -129,9 +159,9 @@ void OrnamentSymbolEditor::mouseUp(const juce::MouseEvent& event)
 
     normalised.applyTransform(juce::AffineTransform::translation(-drawingArea.getX(), -drawingArea.getY()).scaled(unitScale));
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    OrnamentSymbol::addStroke(ornament, normalised, brushWidth, &undoManager);
+    OrnamentSymbol::addStroke(ornament, normalised, brushWidth, edit);
 }
 
 void OrnamentSymbolEditor::mouseMove(const juce::MouseEvent& event)
@@ -150,13 +180,11 @@ void OrnamentSymbolEditor::mouseExit(const juce::MouseEvent& event)
 
 juce::MouseCursor OrnamentSymbolEditor::getMouseCursor()
 {
-    const KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
-
     if (tool == SymbolTool::Eraser) {
-        return lookAndFeel.eraserCursor;
+        return eraserCursor;
     }
 
-    return lookAndFeel.pencilCursor;
+    return pencilCursor;
 }
 
 void OrnamentSymbolEditor::configureToolButtons()
@@ -174,9 +202,9 @@ void OrnamentSymbolEditor::configureToolButtons()
     clearButton.onClick = [this]() {
         OrnamentProperties properties(ornament);
 
-        this->undoManager.beginNewTransaction();
+        const JuceKit::Edit edit = JuceKit::Edit::begin(this->undoManager);
 
-        properties.symbol.setValue({}, &this->undoManager);
+        properties.symbol.setValue({}, edit);
     };
 }
 
@@ -221,7 +249,7 @@ void OrnamentSymbolEditor::eraseAlong(juce::Point<float> target)
     for (int step = 1; step <= steps; ++step) {
         const auto centre = (lastPoint + (target - lastPoint) * (static_cast<float>(step) / steps) - drawingArea.getPosition()) * scale;
 
-        OrnamentSymbol::erase(ornament, centre, eraseRadius, &undoManager);
+        OrnamentSymbol::erase(ornament, centre, eraseRadius, JuceKit::Edit::join(undoManager));
     }
 
     lastPoint = target;

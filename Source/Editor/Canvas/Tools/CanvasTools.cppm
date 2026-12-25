@@ -1,20 +1,17 @@
 export module SequenceTree.Editor:CanvasTools;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
 import :CanvasToolHandler;
 
 /*
-    CanvasTools remembers which editing tool is selected on NodeCanvas, for example the brush or
-    the note preview. Each tool's behavior is a CanvasToolHandler, which NodeController enters in
-    handlers when it is built and takes out again when it is destroyed.
-
-    The bars and keyboard commands call CanvasTools::select or CanvasTools::toggle. The tool being
-    left is told first, then the new one, and onToolChanged lets EditorWorkspace mark the selected
-    button. mouseTargets says whether nodes and the editors on them receive clicks while the tool
-    is selected.
+    CanvasTools selects the active graph tool and determines which parts of a node still receive
+    mouse input. It tells the previous tool to finish before activating the next one, so switching
+    from preview to paint releases the pause on the main sequence even when a shortcut changes
+    tools.
 */
 
 export enum class CanvasTool : std::size_t { None, Paint, Span, NotePreview, Ornament };

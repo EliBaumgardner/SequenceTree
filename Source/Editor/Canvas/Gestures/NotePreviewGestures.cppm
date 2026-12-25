@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:NotePreviewGestures;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -8,13 +8,10 @@ import std;
 import :CanvasToolHandler;
 
 /*
-    NotePreviewGestures lets the user hear a sequence starting at a chosen node while editing the
-    graph. On an Option-click, NotePreviewGestures::respondToToolMouse places the node identifier,
-    traversal settings, visit count and repeat choice in TraversalSession::previewRequests.
-
-    TraversalSession::playPreview reads the requests on the audio thread and runs the preview
-    while normal playback is paused. Leaving the tool requests a stop so normal playback can
-    resume.
+    NotePreviewGestures lets the user Option-click a node to hear the branch from there while the
+    main sequence pauses. Leaving the tool must stop a repeating preview, even when the editor
+    closes. If the audio thread's request queue is full, the tool sets a separate stop flag that
+    playback checks before reading the queue.
 */
 
 export class NodeCanvas;
@@ -38,7 +35,7 @@ public:
 
 private:
 
-    juce::MouseCursor previewCursor () const;
+    static void drawQuaver(juce::Graphics& graphics, juce::Rectangle<int> area);
 
     NodeCanvas&       nodeCanvas;
     TraversalSession& traversalSession;

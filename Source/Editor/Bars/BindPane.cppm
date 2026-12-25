@@ -1,15 +1,15 @@
 export module SequenceTree.Editor:BindPane;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
+import SequenceTree.Processor;
 import std;
 
 /*
-    BindPane sets how new arrows translate horizontal and vertical distance into music. The X and
-    Y buttons on BottomBar control the two directions independently.
-
-    BindPane::showAxisMenu lets the user assign milliseconds or semitones to one grid space. The
-    patch retains both values when the user switches between duration and pitch.
+    BindPane sets how horizontal and vertical distance affect pitch and timing for newly drawn
+    arrows. Each axis can control pitch, control time or have no musical effect. Existing
+    connections keep the settings they were drawn with.
 */
 
 class BindPane : public KitUI::ButtonPane, private juce::ValueTree::Listener
@@ -18,15 +18,13 @@ public:
 
     BindPane(juce::ValueTree canvasSettings, juce::UndoManager& undoManager);
 
-    ~BindPane() override;
-
 private:
 
     struct BindAxis;
     struct FieldSpec;
 
     void configureAxis (BindAxis& axis, const juce::String& text);
-    void configureField(KitUI::MenuFieldRow& field, const juce::Identifier& property, const FieldSpec& spec);
+    void configureField(KitUI::MenuFieldRow& field, juce::CachedValue<int>& property, const FieldSpec& spec);
     void toggleAxis    (BindAxis& axis);
     void showAxisMenu  (BindAxis& axis);
 
@@ -45,10 +43,10 @@ private:
 
     struct AxisProperties
     {
-        juce::Identifier binding;
-        juce::Identifier milliseconds;
-        juce::Identifier semitones;
-        juce::Identifier target;
+        juce::CachedValue<int>& binding;
+        juce::CachedValue<int>& milliseconds;
+        juce::CachedValue<int>& semitones;
+        juce::CachedValue<int>& target;
     };
 
     struct BindAxis
@@ -57,7 +55,7 @@ private:
 
         SpaceRow spaceRow;
 
-        AxisProperties properties {};
+        AxisProperties properties;
     };
 
     struct FieldSpec
@@ -65,8 +63,8 @@ private:
         const char* label;
         const char* tooltip;
 
-        int lowest;
-        int highest;
+        int minimum;
+        int maximum;
     };
 
     struct BindTarget
@@ -86,6 +84,10 @@ private:
 
     juce::ValueTree canvasSettings;
 
+    CanvasSettingsProperties settings { canvasSettings };
+
     BindAxis xAxis;
     BindAxis yAxis;
+
+    JuceKit::TreeWatcher settingsWatcher { *this, canvasSettings };
 };

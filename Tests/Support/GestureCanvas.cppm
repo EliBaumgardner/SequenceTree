@@ -1,15 +1,16 @@
 export module SequenceTree.EditorTestSupport:GestureCanvas;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
 import std;
 
 /*
-    GestureCanvas connects NodeCanvas and NodeController to a real processor document without
-    opening the full editor. A test uses GestureCanvas::mouseEventOn to reproduce a pointer action
-    and can inspect both the displayed components and the saved graph after the gesture.
+    GestureCanvas gives editor tests a working graph, mouse controller and patch without opening
+    the entire window. Tests can simulate a gesture and check both the visible result and the
+    underlying document, catching changes that would disappear when the graph reopens.
 */
 
 export struct GestureCanvas

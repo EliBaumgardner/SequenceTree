@@ -1,42 +1,14 @@
 module SequenceTree.Processor;
 
-AudioSnapshotPublisher::~AudioSnapshotPublisher()
-{
-    stopTimer();
-}
-
 void AudioSnapshotPublisher::publish(std::shared_ptr<Snapshot> snapshot)
 {
-    static_assert(std::atomic<Snapshot*>::is_always_lock_free, "the audio thread must be able to read the snapshot without a lock");
-
     if (restoring) {
         heldSnapshot = std::move(snapshot);
 
         return;
     }
 
-    snapshot->generation = ++snapshotGeneration;
-
-    Snapshot* raw = snapshot.get();
-
-    auto retired      = std::move(publishedSnapshot);
-    publishedSnapshot = std::move(snapshot);
-
-    currentSnapshot.store(raw, std::memory_order_seq_cst);
-
-    const std::uint64_t retiredAtEpoch = blockEpoch.load(std::memory_order_seq_cst);
-
-    const bool audioThreadInsideBlock = retiredAtEpoch % 2 != 0;
-
-    if (retired != nullptr && audioThreadInsideBlock) {
-        retiredSnapshots.push_back({ std::move(retired), retiredAtEpoch });
-    }
-
-    collectRetiredSnapshots();
-
-    if (! retiredSnapshots.empty() && ! isTimerRunning()) {
-        startTimer(retiredCheckMs);
-    }
+    handOff.publish(std::move(snapshot));
 }
 
 void AudioSnapshotPublisher::publishScript(std::shared_ptr<ScriptProgram> script, int ruleId)
@@ -51,8 +23,7 @@ void AudioSnapshotPublisher::publishScript(std::shared_ptr<ScriptProgram> script
 
 void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
 {
-    auto edit = beginEdit();
-
+    auto edit   = beginEdit();
     auto merged = std::make_shared<GraphSnapshot::NodeMap>();
 
     std::unordered_set<NodeInfo::Id> replacedGraphIds;
@@ -74,8 +45,7 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
     mergeReplacementNodes(*edit, *merged, replacementNodes, replacedGraphIds);
 
     merged->startRootId = findStartRootId(*merged);
-
-    edit->globalNodes = std::move(merged);
+    edit->globalNodes   = std::move(merged);
 
     publish(std::move(edit));
 }
@@ -106,31 +76,11 @@ std::shared_ptr<Snapshot> AudioSnapshotPublisher::beginEdit() const
         return std::make_shared<Snapshot>(*heldSnapshot);
     }
 
-    if (publishedSnapshot != nullptr) {
-        return std::make_shared<Snapshot>(*publishedSnapshot);
+    if (handOff.published != nullptr) {
+        return std::make_shared<Snapshot>(*handOff.published);
     }
 
     return std::make_shared<Snapshot>();
-}
-
-void AudioSnapshotPublisher::timerCallback()
-{
-    collectRetiredSnapshots();
-
-    if (retiredSnapshots.empty()) {
-        stopTimer();
-    }
-}
-
-void AudioSnapshotPublisher::collectRetiredSnapshots()
-{
-    const std::uint64_t epoch = blockEpoch.load(std::memory_order_seq_cst);
-
-    auto isUnreachableByAudioThread = [epoch](const RetiredSnapshot& entry) {
-        return epoch > entry.retiredAtEpoch;
-    };
-
-    std::erase_if(retiredSnapshots, isUnreachableByAudioThread);
 }
 
 std::optional<NodeInfo::Id> AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)

@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:TraversalDisplay;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -9,11 +9,10 @@ import :NoteDispatch;
 import :NotePlan;
 
 /*
-    TraversalDisplay translates traversal steps into commands for the editor. As playback moves
-    between nodes, TraversalDisplay::showStep updates which nodes should be highlighted. Arrow
-    commands describe the progress of the note and its modulator.
-
-    AudioCommandDrainer reads those commands on the message thread and applies them to NodeCanvas.
+    TraversalDisplay tells the editor which nodes to highlight and how far each voice has
+    travelled along an arrow. It follows the voice even during rests. The count shown on a branch
+    measures the voice's choices at the preceding fork, so it can advance before the voice ever
+    plays that branch.
 */
 
 class TraversalDisplay

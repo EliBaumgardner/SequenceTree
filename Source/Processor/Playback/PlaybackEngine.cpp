@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 import "Libraries/Scripting.h";
 
 PlaybackEngine::PlaybackEngine(AudioUIBridge& bridge)
@@ -206,6 +206,8 @@ void PlaybackEngine::cleanScriptPool(ScriptProgram& script, const BlockInfo& blo
 
         remaining -= bytes;
 
+        // A manual garbage collection step can turn Luau's automatic collector back on. Stop it
+        // again so the next script allocation cannot trigger cleanup while a note is due.
         TRUSTED_NONBLOCKING(lua_gc(script.state, LUA_GCSTEP, kilobytes));
         TRUSTED_NONBLOCKING(lua_gc(script.state, LUA_GCSTOP, 0));
     } while (remaining > 0 && TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes()) < deadlineMs);
@@ -255,6 +257,8 @@ void PlaybackEngine::followHostPosition(const BlockInfo& block, double hostPpq, 
 
     const double blockMinutes = block.numSamples / tempoInfo.currentSampleRate / TempoInfo::secondsPerMinute;
 
+    // The host can change tempo midway through a block. Accept the range between the positions
+    // predicted at the old and new tempos so a tempo change alone won't restart playback.
     const double steadyPpq   = tempoInfo.expectedPpq.value_or(hostPpq);
     const double newTempoPpq = steadyPpq + tempoInfo.expectedMinutes * (tempoInfo.hostBpm - tempoInfo.expectedBpm);
     const double earliestPpq = juce::jmin(steadyPpq, newTempoPpq) - TempoInfo::relocationToleranceBeats;

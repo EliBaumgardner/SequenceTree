@@ -1,16 +1,14 @@
 export module SequenceTree.Processor:PublishedLibraries;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 import :ValueTreeIdentifiers;
 
 /*
-    PublishedLibraries reads and writes the ornament files shared by plugin instances. Each library
-    occupies a folder on disk. OrnamentLibraries holds the copies edited within one patch.
-
-    PublishedLibraries::publish writes the selected ornament to disk and records which version the
-    patch published. PublishedLibraries::rescan finds changes made by other instances.
+    PublishedLibraries manages the ornament collections on disk that patches can share. Publishing
+    saves the phrase, name and symbol together and records that version in the current patch.
+    Other patches continue to use their own copies until the user imports the library again.
 */
 
 export class PublishedLibraries

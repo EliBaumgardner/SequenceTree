@@ -1,17 +1,16 @@
 export module SequenceTree.Editor:OrnamentCanvas;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import std;
 
 import :NodeArrowCanvas;
 
 /*
-    OrnamentCanvas displays an ornament as a chain of notes connected by arrows. The horizontal
-    line at zero marks the pitch of the note being decorated. An inner ring marks the step that
-    plays the decorated note itself.
-
-    OrnamentFigureController interprets mouse input and FigureDocument applies the edits to the
-    ornament.
+    OrnamentCanvas shows the steps of an ornament relative to the note it decorates. The
+    horizontal line marks the original pitch. A ring identifies the step that represents the
+    original note in the phrase. The user can transpose that step, so the ring can sit above or
+    below the line.
 */
 
 export class FigureDocument;

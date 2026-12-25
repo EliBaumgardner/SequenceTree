@@ -1,5 +1,5 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
@@ -124,11 +124,7 @@ TEST_CASE("a chord wider than a block's MIDI room drops its extra voices, stays 
 
     rebuildAndPublish(processor);
 
-    host.playHead.position.setIsPlaying(true);
-    host.playHead.position.setBpm(120.0);
-
-    processor.setPlayHead(&host.playHead);
-    processor.prepareToPlay(sampleRate, blockSize);
+    host.start(120.0);
 
     host.midi.ensureSize(NoteBudget::hostReserveBytes);
 

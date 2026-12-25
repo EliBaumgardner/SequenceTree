@@ -61,11 +61,9 @@ void OrnamentCanvas::nodeCreated(KitUI::CanvasNode& canvasNode)
 {
     Node& node = static_cast<Node&>(canvasNode);
 
-    juce::ValueTree figure = document.nodes;
+    const FigureProperties figure(document.nodes);
 
-    const juce::CachedValue<int> storedHostId(figure, ValueTreeIdentifiers::OrnamentHostId, nullptr, OrnamentFigure::noHostId);
-
-    const int hostId = storedHostId;
+    const int hostId = figure.hostId;
 
     node.nodeColour  = KitUI::CustomLookAndFeel::get(*this).defaultNodeColour;
     node.hasInnerRim = node.nodeId == hostId;
@@ -81,11 +79,9 @@ void OrnamentCanvas::prepareArrow(KitUI::CanvasArrow& arrow)
 
 void OrnamentCanvas::refreshHost()
 {
-    juce::ValueTree figure = document.nodes;
+    const FigureProperties figure(document.nodes);
 
-    const juce::CachedValue<int> storedHostId(figure, ValueTreeIdentifiers::OrnamentHostId, nullptr, OrnamentFigure::noHostId);
-
-    const int hostId = storedHostId;
+    const int hostId = figure.hostId;
 
     for (const auto& [nodeId, node] : nodeManager.all()) {
         Node* const figureNode = static_cast<Node*>(node.get());

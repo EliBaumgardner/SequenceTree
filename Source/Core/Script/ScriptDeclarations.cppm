@@ -3,14 +3,9 @@ export module SequenceTree.Core:ScriptDeclarations;
 import std;
 
 /*
-    ScriptDeclarations describes the Luau environment available to traversal scripts.
-    ScriptTypeChecker loads the Luau definitions before playback. ScriptBindings matches
-    property names to ScriptName values when a script runs.
-
-    Both use the same lists of disabled libraries and math functions so the checker can
-    flag calls that would be unavailable during playback.
-
-    Its contents never change while the program runs, so any thread may read them.
+    ScriptDeclarations describes the node properties and functions a Luau traversal rule can use.
+    The editor checks scripts against these declarations. The runtime uses the same property names
+    and library restrictions so a rule sees the interface the editor checked.
 */
 
 export enum class ScriptName : std::int16_t

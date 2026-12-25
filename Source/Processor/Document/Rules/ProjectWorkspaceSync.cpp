@@ -9,18 +9,11 @@ ProjectWorkspaceSync::ProjectWorkspaceSync(TraversalRuleState& ruleState, juce::
       files             (directory, paths),
       manifest          (directory, files, ruleState, patch)
 {
-    traversalRuleState.rules.addListener(this);
-    traversalRuleState.folders.addListener(this);
-    patch.addListener(this);
 }
 
 ProjectWorkspaceSync::~ProjectWorkspaceSync()
 {
     stopTimer();
-
-    traversalRuleState.rules.removeListener(this);
-    traversalRuleState.folders.removeListener(this);
-    patch.removeListener(this);
 
     if (opened && workspace.isTemporary(directory)) {
         files.removeWritten(directory, writtenRules);
@@ -177,9 +170,7 @@ juce::String ProjectWorkspaceSync::relativePathOf(int ruleId) const
 
 std::vector<std::pair<std::string, std::string>> ProjectWorkspaceSync::environment() const
 {
-    const PatchProperties properties(patch);
-
-    const juce::String patchName      = properties.patchName;
+    const juce::String patchName      = patch[JuceKit::PatchIdentifiers::PatchName];
     const juce::String activeRulePath = relativePathOf(traversalRuleState.activeRuleId);
     const juce::String workspacePath  = directory.getFullPathName();
 
@@ -192,7 +183,7 @@ std::vector<std::pair<std::string, std::string>> ProjectWorkspaceSync::environme
 
 void ProjectWorkspaceSync::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
-    const bool movesFolder = property == ValueTreeIdentifiers::PatchFile || property == ValueTreeIdentifiers::PatchName;
+    const bool movesFolder = property == JuceKit::PatchIdentifiers::PatchFile || property == JuceKit::PatchIdentifiers::PatchName;
 
     if (tree != patch) {
         writePending = true;
@@ -309,9 +300,9 @@ void ProjectWorkspaceSync::applyEdit(const WorkspaceFiles::FoundRule& found, con
 
     const juce::String message = "reloaded " + found.path + " from the workspace";
 
-    undoManager.beginNewTransaction("External edit: " + ruleName(ruleId));
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager, "External edit: " + ruleName(ruleId));
 
-    traversalRuleState.setRuleSource(ruleId, found.source, &undoManager);
+    traversalRuleState.setRuleSource(ruleId, found.source, edit);
 
     writtenRules[found.path].source = found.source;
 
@@ -326,15 +317,15 @@ void ProjectWorkspaceSync::addFoundRule(const WorkspaceFiles::FoundRule& found)
     const juce::String message = "added " + found.path + " from the workspace";
 
     int folderId = rootFolderId;
-    int ruleId   = TraversalRuleState::noActiveRuleId;
+    int ruleId   = TraversalInfo::noActiveRuleId;
 
-    undoManager.beginNewTransaction("External edit: " + name);
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager, "External edit: " + name);
 
     folderId = paths.folderForPath(found.path);
-    ruleId   = traversalRuleState.addRule(folderId, &undoManager).getProperty(KitUI::CanvasIdentifiers::Id);
+    ruleId   = RuleProperties(traversalRuleState.addRule(folderId, edit)).id;
 
-    traversalRuleState.setRuleName(ruleId, name, &undoManager);
-    traversalRuleState.setRuleSource(ruleId, found.source, &undoManager);
+    traversalRuleState.setRuleName(ruleId, name, edit);
+    traversalRuleState.setRuleSource(ruleId, found.source, edit);
 
     writtenRules[found.path] = { ruleId, found.source };
 
@@ -348,21 +339,21 @@ void ProjectWorkspaceSync::renameFoundRule(const WorkspaceFiles::FoundRule& foun
     const juce::String name    = directory.getChildFile(found.path).getFileNameWithoutExtension();
     const juce::String message = "moved " + lostPath + " to " + found.path + " in the workspace";
 
-    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId));
+    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId));
 
     const int currentFolderId = properties.folderId;
 
     int folderId = rootFolderId;
 
-    undoManager.beginNewTransaction("External edit: move " + ruleName(ruleId));
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager, "External edit: move " + ruleName(ruleId));
 
     folderId = paths.folderForPath(found.path);
 
     if (folderId != currentFolderId) {
-        traversalRuleState.moveRule(ruleId, folderId, std::nullopt, &undoManager);
+        traversalRuleState.moveRule(ruleId, folderId, std::nullopt, edit);
     }
 
-    traversalRuleState.setRuleName(ruleId, name, &undoManager);
+    traversalRuleState.setRuleName(ruleId, name, edit);
 
     writtenRules.erase(lostPath);
 
@@ -386,9 +377,9 @@ void ProjectWorkspaceSync::removeLostRule(const juce::String& path, int ruleId)
         return;
     }
 
-    undoManager.beginNewTransaction("External edit: remove " + ruleName(ruleId));
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager, "External edit: remove " + ruleName(ruleId));
 
-    traversalRuleState.removeRule(ruleId, &undoManager);
+    traversalRuleState.removeRule(ruleId, edit);
 
     writtenRules.erase(path);
 
@@ -423,7 +414,7 @@ bool ProjectWorkspaceSync::project()
 
 juce::String ProjectWorkspaceSync::ruleName(int ruleId) const
 {
-    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
+    const juce::ValueTree rule = traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId);
 
     const RuleProperties properties(rule);
 

@@ -4,12 +4,9 @@
 #include <cstddef>
 
 /*
-    SequenceTree supplies Luau with functions for formatting text and reading numbers during
-    playback. The standard C functions can lock while consulting the system's regional settings.
-    Waiting for that lock could delay the audio thread.
-
-    CMakeLists.txt redirects Luau's calls to sequenceTreeFormat, sequenceTreePrint and
-    sequenceTreeNumber. The number reader always treats a period as the decimal point.
+    ScriptTextFormat supplies Luau with number parsing and text formatting that can run on the
+    audio thread. A fixed decimal point gives rules the same results in every locale and avoids
+    waiting for the system's regional settings lock.
 */
 
 struct FormatSpec

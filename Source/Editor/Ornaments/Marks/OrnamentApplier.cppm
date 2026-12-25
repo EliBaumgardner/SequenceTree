@@ -1,16 +1,15 @@
 export module SequenceTree.Editor:OrnamentApplier;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Processor;
 import std;
 
 import :CanvasToolHandler;
 
 /*
-    OrnamentApplier handles clicks made with the ornament tool on NodeCanvas. A click on a node
-    attaches the selected ornament if its sequence of notes is complete. A right-click on the
-    node's OrnamentMarkView lets the user remove the attachment without deleting the ornament from
-    the library.
+    OrnamentApplier attaches the selected ornament to a note on the main graph. The note refers to
+    a phrase in the patch's library, so several notes can share one phrase. Removing the ornament
+    from one note leaves the others intact.
 */
 
 class OrnamentMarkView;

@@ -3,27 +3,20 @@ module SequenceTree.Processor;
 OrnamentLibraries::OrnamentLibraries()
 {
     activeOrnamentUid.referTo(libraries, ValueTreeIdentifiers::ActiveOrnamentUid, nullptr);
-
-    libraries.addListener(this);
-}
-
-OrnamentLibraries::~OrnamentLibraries()
-{
-    libraries.removeListener(this);
 }
 
 void OrnamentLibraries::replaceState(const juce::ValueTree& restoredLibraries)
 {
-    libraries.removeAllChildren(nullptr);
+    libraries.removeAllChildren(JuceKit::Edit::untracked);
 
-    libraries.copyPropertiesFrom(restoredLibraries, nullptr);
+    libraries.copyPropertiesFrom(restoredLibraries, JuceKit::Edit::untracked);
 
     for (const juce::ValueTree& library : restoredLibraries) {
-        libraries.appendChild(library.createCopy(), nullptr);
+        libraries.appendChild(library.createCopy(), JuceKit::Edit::untracked);
     }
 }
 
-void OrnamentLibraries::addPublished(const juce::ValueTree& publishedLibrary, const juce::ValueTree& publishedOrnament, juce::UndoManager* undoManager)
+void OrnamentLibraries::addPublished(const juce::ValueTree& publishedLibrary, const juce::ValueTree& publishedOrnament, JuceKit::Edit edit)
 {
     const LibraryProperties publishedInfo(publishedLibrary);
 
@@ -43,35 +36,35 @@ void OrnamentLibraries::addPublished(const juce::ValueTree& publishedLibrary, co
     }
 
     if (library.isValid()) {
-        library.copyPropertiesFrom(publishedLibrary, undoManager);
+        library.copyPropertiesFrom(publishedLibrary, edit);
     }
     else {
         library = juce::ValueTree(ValueTreeIdentifiers::OrnamentLibrary);
 
-        library.copyPropertiesFrom(publishedLibrary, nullptr);
+        library.copyPropertiesFrom(publishedLibrary, JuceKit::Edit::untracked);
 
-        libraries.appendChild(library, undoManager);
+        libraries.appendChild(library, edit);
     }
 
-    mergePublishedOrnaments(takenOrnaments, undoManager, library);
+    mergePublishedOrnaments(takenOrnaments, edit, library);
 }
 
-void OrnamentLibraries::removeLibrary(const juce::String& libraryUid, juce::UndoManager* undoManager)
+void OrnamentLibraries::removeLibrary(const juce::String& libraryUid, JuceKit::Edit edit)
 {
     const juce::ValueTree library = libraries.getChildWithProperty(ValueTreeIdentifiers::LibraryUid, libraryUid);
 
-    libraries.removeChild(library, undoManager);
+    libraries.removeChild(library, edit);
 }
 
-void OrnamentLibraries::removeOrnament(const juce::String& uid, juce::UndoManager* undoManager)
+void OrnamentLibraries::removeOrnament(const juce::String& uid, JuceKit::Edit edit)
 {
     const juce::ValueTree ornament = findOrnament(uid);
     juce::ValueTree       library  = ornament.getParent();
 
-    library.removeChild(ornament, undoManager);
+    library.removeChild(ornament, edit);
 }
 
-juce::ValueTree OrnamentLibraries::addLibrary(const juce::String& name, juce::UndoManager* undoManager)
+juce::ValueTree OrnamentLibraries::addLibrary(const juce::String& name, JuceKit::Edit edit)
 {
     juce::ValueTree library {ValueTreeIdentifiers::OrnamentLibrary};
 
@@ -79,15 +72,15 @@ juce::ValueTree OrnamentLibraries::addLibrary(const juce::String& name, juce::Un
 
     const juce::String libraryUid = juce::Uuid().toString();
 
-    properties.libraryUid .setValue(libraryUid, nullptr);
-    properties.libraryName.setValue(name,       nullptr);
+    properties.libraryUid .setValue(libraryUid, JuceKit::Edit::untracked);
+    properties.libraryName.setValue(name,       JuceKit::Edit::untracked);
 
-    libraries.appendChild(library, undoManager);
+    libraries.appendChild(library, edit);
 
     return library;
 }
 
-juce::ValueTree OrnamentLibraries::addOrnament(juce::ValueTree library, juce::UndoManager* undoManager)
+juce::ValueTree OrnamentLibraries::addOrnament(juce::ValueTree library, JuceKit::Edit edit)
 {
     juce::ValueTree ornament {ValueTreeIdentifiers::OrnamentData};
     juce::ValueTree figure   {ValueTreeIdentifiers::OrnamentFigure};
@@ -97,7 +90,7 @@ juce::ValueTree OrnamentLibraries::addOrnament(juce::ValueTree library, juce::Un
     }
 
     if (! library.isValid()) {
-        library = addLibrary("My Ornaments", undoManager);
+        library = addLibrary("My Ornaments", edit);
     }
 
     const int ornamentNumber = library.getNumChildren() + 1;
@@ -107,22 +100,23 @@ juce::ValueTree OrnamentLibraries::addOrnament(juce::ValueTree library, juce::Un
 
     OrnamentProperties properties(ornament);
 
-    juce::CachedValue<int> hostId(figure, ValueTreeIdentifiers::OrnamentHostId, nullptr, OrnamentFigure::noHostId);
+    FigureProperties figureProperties(figure);
 
-    properties.ornamentUid     .setValue(ornamentUid,                           nullptr);
-    properties.ornamentName    .setValue(ornamentName,                          nullptr);
-    properties.symbol          .setValue({},                                    nullptr);
-    properties.nextFigureNodeId.setValue(OrnamentProperties::firstFigureNodeId, nullptr);
-    hostId                     .setValue(OrnamentFigure::noHostId,              nullptr);
+    properties.ornamentUid .setValue(ornamentUid,  JuceKit::Edit::untracked);
+    properties.ornamentName.setValue(ornamentName, JuceKit::Edit::untracked);
 
-    ornament.appendChild(figure, nullptr);
+    DocumentSchema::fillMissing(properties.symbol,           JuceKit::Edit::untracked);
+    DocumentSchema::fillMissing(properties.nextFigureNodeId, JuceKit::Edit::untracked);
+    DocumentSchema::fillMissing(figureProperties.hostId,     JuceKit::Edit::untracked);
 
-    library.appendChild(ornament, undoManager);
+    ornament.appendChild(figure, JuceKit::Edit::untracked);
+
+    library.appendChild(ornament, edit);
 
     return ornament;
 }
 
-juce::ValueTree OrnamentLibraries::duplicateOrnament(const juce::String& uid, juce::UndoManager* undoManager)
+juce::ValueTree OrnamentLibraries::duplicateOrnament(const juce::String& uid, JuceKit::Edit edit)
 {
     const juce::ValueTree source    = findOrnament(uid);
     juce::ValueTree       library   = source.getParent();
@@ -140,14 +134,14 @@ juce::ValueTree OrnamentLibraries::duplicateOrnament(const juce::String& uid, ju
         return {};
     }
 
-    duplicateProperties.ornamentUid .setValue(duplicateUid, nullptr);
-    duplicateProperties.ornamentName.setValue(copyName,     nullptr);
+    duplicateProperties.ornamentUid .setValue(duplicateUid, JuceKit::Edit::untracked);
+    duplicateProperties.ornamentName.setValue(copyName,     JuceKit::Edit::untracked);
 
-    duplicate.removeChild(duplicate.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), nullptr);
+    duplicate.removeChild(duplicate.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), JuceKit::Edit::untracked);
 
     const int duplicateIndex = library.indexOf(source) + 1;
 
-    library.addChild(duplicate, duplicateIndex, undoManager);
+    library.addChild(duplicate, duplicateIndex, edit);
 
     return duplicate;
 }
@@ -185,7 +179,7 @@ void OrnamentLibraries::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree& c
 
     const OrnamentProperties added(addedOrnament);
 
-    activeOrnamentUid.setValue(added.ornamentUid, nullptr);
+    activeOrnamentUid.setValue(added.ornamentUid, JuceKit::Edit::untracked);
 }
 
 void OrnamentLibraries::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, int)
@@ -208,10 +202,10 @@ void OrnamentLibraries::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&
         }
     }
 
-    activeOrnamentUid.setValue(activeUid, nullptr);
+    activeOrnamentUid.setValue(activeUid, JuceKit::Edit::untracked);
 }
 
-void OrnamentLibraries::mergePublishedOrnaments(std::vector<juce::ValueTree>& takenOrnaments, juce::UndoManager* undoManager, juce::ValueTree& library)
+void OrnamentLibraries::mergePublishedOrnaments(std::vector<juce::ValueTree>& takenOrnaments, JuceKit::Edit edit, juce::ValueTree& library)
 {
     for (const juce::ValueTree& published : takenOrnaments) {
         const OrnamentProperties ornamentInfo(published);
@@ -226,24 +220,24 @@ void OrnamentLibraries::mergePublishedOrnaments(std::vector<juce::ValueTree>& ta
 
         const bool edited = ornament.isValid() && OrnamentFigure::statusOf(ornament) != OrnamentStatus::Published;
 
-        record.copyPropertiesAndChildrenFrom(published, nullptr);
+        record.copyPropertiesAndChildrenFrom(published, JuceKit::Edit::untracked);
 
         if (edited && ! previousRecord.isEquivalentTo(record)) {
-            ornament.removeChild(previousRecord, undoManager);
-            ornament.appendChild(record, undoManager);
+            ornament.removeChild(previousRecord, edit);
+            ornament.appendChild(record, edit);
         }
 
         if (edited) {
             continue;
         }
 
-        taken.appendChild(record, nullptr);
+        taken.appendChild(record, JuceKit::Edit::untracked);
 
         if (! ornament.isValid()) {
-            library.appendChild(taken, undoManager);
+            library.appendChild(taken, edit);
         }
         else if (! ornament.isEquivalentTo(taken)) {
-            ornament.copyPropertiesAndChildrenFrom(taken, undoManager);
+            ornament.copyPropertiesAndChildrenFrom(taken, edit);
         }
     }
 }

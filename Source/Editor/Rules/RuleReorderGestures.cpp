@@ -74,13 +74,13 @@ void RuleReorderGestures::moveDraggedItem(std::span<const RuleTreeItem> items)
         beforeId = followingItemId(items, dragged, finished);
     }
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
     if (dragged.kind == RuleItemKind::Rule) {
-        traversalRuleState.moveRule(dragged.id, parentId, beforeId, &undoManager);
+        traversalRuleState.moveRule(dragged.id, parentId, beforeId, edit);
     }
     else {
-        traversalRuleState.moveFolder(dragged.id, parentId, beforeId, &undoManager);
+        traversalRuleState.moveFolder(dragged.id, parentId, beforeId, edit);
     }
 }
 

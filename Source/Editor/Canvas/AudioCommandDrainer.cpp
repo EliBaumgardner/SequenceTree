@@ -8,15 +8,15 @@ AudioCommandDrainer::AudioCommandDrainer(NodeCanvas& nodeCanvas, AudioUIBridge& 
     bridge.highlights.drain([](const BridgeCommands::HighlightCommand&) {});
     bridge.arrows    .drain([](const BridgeCommands::ArrowCommand&)     {});
 
-    bridge.highlights.overflowed.store(false);
-    bridge.arrows.overflowed.store(false);
+    bridge.highlights.takeDroppedCount();
+    bridge.arrows    .takeDroppedCount();
 }
 
 void AudioCommandDrainer::drainAll()
 {
-    const bool droppedHighlights = bridge.highlights.overflowed.exchange(false);
-    const bool droppedArrows     = bridge.arrows.overflowed    .exchange(false);
-    const bool droppedCounts     = bridge.counts.overflowed    .exchange(false);
+    const bool droppedHighlights = bridge.highlights.takeDroppedCount() > 0;
+    const bool droppedArrows     = bridge.arrows    .takeDroppedCount() > 0;
+    const bool droppedCounts     = bridge.counts    .takeDroppedCount() > 0;
 
     const bool streamBroken      = droppedHighlights || droppedArrows;
 

@@ -6,7 +6,7 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
       audioProcessor        (p),
       projectTerminal       (projectTerminal),
       playbackWarnings      (p.bridge, p.activeRule, p.playback.isPlaying, workspace),
-      commandManager        (p, workspace.titleBar, workspace.nodeCanvas, workspace.port, workspace.nodeController.selectionGestures),
+      commandManager        (p, workspace),
       traversalRulesLauncher("Traversal Rules", [this]() { return makeRulesWindow   (); }),
       settingsLauncher      ("Settings",        [this]() { return makeSettingsMenu  (); }),
       ornamentLauncher      ("Ornaments",       [this]() { return makeOrnamentWindow(); })
@@ -27,22 +27,23 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
         workspace.nodeCanvas.rebuildFromNodeMap(audioProcessor.document.graphState.nodeMap);
     };
 
-    workspace.titleBar.applyPlaybackState(audioProcessor.playback.isPlaying.load());
+    workspace.applyPlaybackState(audioProcessor.playback.isPlaying.load());
 
     workspace.nodeCanvas.addMouseListener(&workspace.nodeController, true);
-    audioProcessor.document.graphState.nodeMap.addListener(&workspace.nodeCanvas.treeListener);
+
+    nodeMapWatcher.emplace(workspace.nodeCanvas.treeListener, audioProcessor.document.graphState.nodeMap);
 
     addAndMakeVisible(*scaledView);
 
     configureWindowSize();
 
     audioCommandFrames = juce::VBlankAttachment(this, [this](double) {
-        lookAndFeel.frostedBackdropStale = true;
+        lookAndFeel.frostedGlass.backdropStale = true;
 
-        workspace.titleBar.transportControls.showParameters();
+        workspace.transportControls.showParameters();
 
         if (audioProcessor.playback.playbackStateChanged.exchange(false)) {
-            workspace.titleBar.applyPlaybackState(audioProcessor.playback.isPlaying.load());
+            workspace.applyPlaybackState(audioProcessor.playback.isPlaying.load());
         }
 
         if (audioProcessor.bridge.hasPendingCommands() || !workspace.nodeCanvas.asyncUpdates.empty()) {
@@ -64,8 +65,6 @@ SequenceTreeAudioProcessorEditor::~SequenceTreeAudioProcessorEditor()
     }
 
     workspace.nodeCanvas.removeMouseListener(&workspace.nodeController);
-
-    audioProcessor.document.graphState.nodeMap.removeListener(&workspace.nodeCanvas.treeListener);
 
     setLookAndFeel(nullptr);
 }
@@ -131,7 +130,9 @@ void SequenceTreeAudioProcessorEditor::configureWindowSize()
 
         const juce::Displays::Display* const display = displays.getDisplayForRect(screenBounds);
 
-        workspace.menuWidth = juce::roundToInt(workspace.menuWidth * zoomRatio);
+        KitUI::PanelResizer& menuResizer = workspace.menuArea.resizer;
+
+        menuResizer.panelSize = juce::roundToInt(menuResizer.shownSize() * zoomRatio);
 
         workspace.port.setZoom(rescaledZoom, zoomOrigin);
 
@@ -149,7 +150,7 @@ void SequenceTreeAudioProcessorEditor::configureWindowSize()
 
     const int barsWidth = juce::jmax(workspace.titleBar.narrowestWidth(), workspace.bottomBar.narrowestWidth());
 
-    const int minimumContentWidth  = KitUI::Theme::windowGutter * horizontalGutterCount + workspace.minimumMenuWidth + barsWidth;
+    const int minimumContentWidth  = KitUI::Theme::windowGutter * horizontalGutterCount + MenuArea::narrowestWidth + barsWidth;
     const int minimumContentHeight = KitUI::Theme::windowGutter * verticalGutterCount + workspace.menuArea.narrowestHeight();
 
     scaledView->minimumContentSize = { minimumContentWidth, minimumContentHeight };
@@ -164,10 +165,9 @@ void SequenceTreeAudioProcessorEditor::configureWindowSize()
 
 void SequenceTreeAudioProcessorEditor::updateResizeLimits()
 {
-    const int barsWidth       = juce::jmax(workspace.titleBar.narrowestWidth(), workspace.bottomBar.narrowestWidth());
-    const int menuColumnWidth = juce::jmax(workspace.menuWidth, workspace.minimumMenuWidth);
+    const int barsWidth = juce::jmax(workspace.titleBar.narrowestWidth(), workspace.bottomBar.narrowestWidth());
 
-    scaledView->minimumContentSize.x = KitUI::Theme::windowGutter * horizontalGutterCount + menuColumnWidth + barsWidth;
+    scaledView->minimumContentSize.x = KitUI::Theme::windowGutter * horizontalGutterCount + workspace.menuArea.resizer.shownSize() + barsWidth;
 
     const juce::Point<int> minimumWindowSize = scaledView->scaledMinimumSize();
 
@@ -197,9 +197,7 @@ void SequenceTreeAudioProcessorEditor::wireCallbacks()
 
     workspace.bottomBar.ornamentPane.onWindowRequested = [this]() { KitUI::OwnedWindows::show(ornamentLauncher, workspace.bottomBar); };
 
-    workspace.menuArea.resizer.onWidthDragged = [this](int newWidth) {
-        workspace.menuWidth = newWidth;
-
+    workspace.menuArea.resizer.onResized = [this]() {
         resized();
 
         updateResizeLimits();
@@ -217,12 +215,12 @@ void SequenceTreeAudioProcessorEditor::loadInterfaceSettings()
     interfaceSettingsOptions.folderName          = JucePlugin_Name;
     interfaceSettingsOptions.osxLibrarySubFolder = "Application Support";
 
-    const auto settingsFile = PluginDocument::applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Interface.settings");
+    const auto settingsFile = audioProcessor.document.patchFiles.settingsFolder.getChildFile("Interface.settings");
 
     interfaceSettings = std::make_unique<juce::PropertiesFile>(settingsFile, interfaceSettingsOptions);
 
-    if (interfaceSettings->containsKey(KitUI::InterfaceIdentifiers::ThemeColour.toString())) {
-        const juce::String savedThemeColour = interfaceSettings->getValue(KitUI::InterfaceIdentifiers::ThemeColour.toString());
+    if (interfaceSettings->containsKey(JuceKit::InterfaceIdentifiers::ThemeColour.toString())) {
+        const juce::String savedThemeColour = interfaceSettings->getValue(JuceKit::InterfaceIdentifiers::ThemeColour.toString());
 
         lookAndFeel.applyThemeColour(juce::Colour::fromString(savedThemeColour));
     }
@@ -244,14 +242,11 @@ std::unique_ptr<juce::Component> SequenceTreeAudioProcessorEditor::makeSettingsM
     std::unique_ptr<KitUI::SettingsMenu> menu = std::make_unique<KitUI::SettingsMenu>(lookAndFeel, *scaledView,
                                                                                           audioProcessor.document.colourPresets, graphDocument.undoManager);
 
-    std::unique_ptr<KitUI::NumberFormat> graphGridFormat        = std::make_unique<KitUI::NumberFormat>(KitUI::GridMultiplier::minimumMultiplier, KitUI::GridMultiplier::maximumMultiplier, KitUI::ValueFormat::editableDecimalPlaces);
-    std::unique_ptr<KitUI::NumberFormat> ornamentGridFormat = std::make_unique<KitUI::NumberFormat>(KitUI::GridMultiplier::minimumMultiplier, KitUI::GridMultiplier::maximumMultiplier, KitUI::ValueFormat::editableDecimalPlaces);
+    const KitUI::NumberRange gridRange { .minimum = CanvasSettingsProperties::minimumGridMultiplier, .maximum = CanvasSettingsProperties::maximumGridMultiplier,
+                                         .decimalPlaces = KitUI::ValueFormat::editableDecimalPlaces, .suffix = "x" };
 
-    graphGridFormat->suffix    = "x";
-    ornamentGridFormat->suffix = "x";
-
-    KitUI::ValueEditor& graphGridEditor        = menu->addEditorRow("Grid spacing", std::move(graphGridFormat));
-    KitUI::ValueEditor& ornamentGridEditor = menu->addEditorRow("Ornament grid spacing", std::move(ornamentGridFormat));
+    KitUI::ValueEditor& graphGridEditor    = menu->addNumberRow("Grid spacing", gridRange);
+    KitUI::ValueEditor& ornamentGridEditor = menu->addNumberRow("Ornament grid spacing", gridRange);
 
     graphGridEditor.bindEditor(graphDocument.canvasSettings, ValueTreeIdentifiers::GraphGridMultiplier);
     ornamentGridEditor.bindEditor(graphDocument.canvasSettings, ValueTreeIdentifiers::OrnamentGridMultiplier);

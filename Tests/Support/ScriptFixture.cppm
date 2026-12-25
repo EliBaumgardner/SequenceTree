@@ -4,10 +4,9 @@ import SequenceTree.Core;
 import std;
 
 /*
-    ScriptFixture supplies a small graph and the traversal state needed to call a compiled Luau
-    rule directly. The scriptWith function wraps the functions under test in a traversal rule.
-    ScriptFixture::context supplies the state that ScriptRun would normally receive during
-    playback.
+    ScriptFixture gives each Luau rule test a small playback graph and independent branch
+    counters. Tests can run a compiled rule directly, then inspect which changes to the voice's
+    history survived a real or predicted step.
 */
 
 export constexpr int testRowCapacity = 1024;

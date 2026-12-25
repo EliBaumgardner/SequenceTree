@@ -41,8 +41,6 @@ void PlaybackWarnings::timerCallback()
 
     const Warning* firstRaised = nullptr;
 
-    KitUI::Dialog dialog;
-
     wasPlaying = playing;
 
     if (startedPlaying) {
@@ -65,26 +63,18 @@ void PlaybackWarnings::timerCallback()
 
     hasWarned = true;
 
-    dialog.title   = firstRaised->title;
-    dialog.message = firstRaised->message;
-
-    dialog.addButton("OK", nullptr);
-    dialog.show(target);
+    KitUI::Dialog::showNotice(target, firstRaised->title, firstRaised->message);
 }
 
 void PlaybackWarnings::showRestoredRuleError()
 {
     const juce::String error = std::exchange(activeRule.restoredRuleError, {});
 
-    KitUI::Dialog dialog;
+    const juce::String message = "Playback uses the built-in walk until the rule is fixed in the Traversal Rules window.\n\n" + error;
 
     if (error.isEmpty()) {
         return;
     }
 
-    dialog.title   = "This patch's traversal rule does not compile";
-    dialog.message = "Playback uses the built-in walk until the rule is fixed in the Traversal Rules window.\n\n" + error;
-
-    dialog.addButton("OK", nullptr);
-    dialog.show(target);
+    KitUI::Dialog::showNotice(target, "This patch's traversal rule does not compile", message);
 }

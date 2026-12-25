@@ -1,18 +1,16 @@
 export module SequenceTree.Editor:EncapsulationView;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import std;
 
 import :CanvasToolHandler;
 
 /*
-    EncapsulationView changes how a group appears on NodeCanvas. Collapsing the group hides the
-    member nodes and their internal arrows behind one Encapsulator. Expanding the group reveals
-    the members and outlines them in the group colour.
-
-    EncapsulationView::syncHighlights shows playback on the collapsed group when a member is
-    playing. The saved connections remain unchanged.
+    EncapsulationView switches a phrase between its individual nodes and a single group symbol.
+    When the phrase collapses, it shifts the following nodes on screen to close the gap. Playback
+    still uses the original distances saved in the patch.
 */
 
 export class Encapsulator;
@@ -38,7 +36,9 @@ public:
 private:
 
     bool applyCollapsedState(int encapsulatorId) const;
-    void repositionAll() const;
+
+    void repositionAll         () const;
+    void refreshCollapsedArrows() const;
 
     KitUI::EditCanvas& nodeCanvas;
     GraphState&        graphState;

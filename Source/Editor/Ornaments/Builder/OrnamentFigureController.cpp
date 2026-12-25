@@ -25,9 +25,9 @@ void OrnamentFigureController::mouseDown(const juce::MouseEvent& event)
         pressPickedHost = true;
 
         if (node != nullptr && ! event.mods.isRightButtonDown()) {
-            undoManager.beginNewTransaction();
+            const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-            OrnamentFigure::toggleHost(figureDocument.ornament, node->nodeId, &undoManager);
+            OrnamentFigure::toggleHost(figureDocument.ornament, node->nodeId, edit);
         }
 
         switchClickMode(ClickMode::Build);
@@ -59,23 +59,18 @@ void OrnamentFigureController::mouseUp(const juce::MouseEvent& event)
 
 void OrnamentFigureController::switchClickMode(ClickMode mode)
 {
-    juce::Image cursorImage(juce::Image::ARGB, hostCursorSize, hostCursorSize, true);
-
-    juce::Graphics cursorGraphics(cursorImage);
-
     clickMode = mode;
 
     if (mode == ClickMode::PickHost) {
-        const float ringThickness = 1.5f;
+        const juce::MouseCursor hostRing = KitUI::drawnCursor(hostCursorSize, [](juce::Graphics& graphics, juce::Rectangle<int> area) {
+            const float ringThickness = 1.5f;
 
-        const int hotspot = hostCursorSize / 2;
+            graphics.drawEllipse(area.toFloat().reduced(1.0f), ringThickness);
+        });
 
         arrowGestures.setArrowMode(false);
 
-        cursorGraphics.setColour(juce::Colours::black);
-        cursorGraphics.drawEllipse(cursorImage.getBounds().toFloat().reduced(1.0f), ringThickness);
-
-        ornamentCanvas.setMouseCursor(juce::MouseCursor(cursorImage, hotspot, hotspot));
+        ornamentCanvas.setMouseCursor(hostRing);
     }
     else {
         ornamentCanvas.setMouseCursor(juce::MouseCursor::NormalCursor);

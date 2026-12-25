@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:EventManager;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -10,16 +10,10 @@ import :NoteScheduler;
 import :TraversalDispatcher;
 
 /*
-    EventManager processes the notes and delayed traversal flags due during one audio block, the
-    interval covered by a call to PlaybackEngine::processBlock. EventManager::processEvents works
-    in time order so a note can end and the next note can begin at the same sample.
-
-    Playback limits the number of events processed in one block. When the limit leaves events
-    pending, EventManager carries them into the next block and reports the delay through
-    AudioUIBridge. Its BridgeWriter shows what the notes and walks do on the canvas.
-
-    PlaybackEngine owns one EventManager for playback and one for previews and uses both on the
-    audio thread only.
+    EventManager processes note endings and delayed instructions in time order within an audio
+    block. A stop due before a voice's next step must take effect first or an extra note could
+    sound. If a playing note disappears from the graph, the manager ends it and checks whether its
+    voice can restart at the root.
 */
 
 export class EventManager

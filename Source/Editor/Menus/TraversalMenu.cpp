@@ -2,10 +2,10 @@ module SequenceTree.Editor;
 
 TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphState& graphState, juce::ValueTree colourPresets, juce::UndoManager& undoManager)
     : displayMenu        (undoManager),
-      multiplierField    (undoManager),
-      channelField       (undoManager),
-      transposeField     (undoManager),
-      velocityField      (undoManager),
+      multiplierEditor   (undoManager),
+      channelEditor      (undoManager),
+      transposeEditor    (undoManager),
+      velocityEditor     (undoManager),
       colourSelector     (colourPresets, undoManager),
       notePreviewGestures(notePreviewGestures),
       graphState         (graphState),
@@ -13,122 +13,51 @@ TraversalMenu::TraversalMenu(NotePreviewGestures& notePreviewGestures, GraphStat
 {
     const juce::ValueTree traversalMap = graphState.traversals.map;
 
-    configureFields();
+    addSettingRows();
 
     wireControls();
 
     addChildComponent(displayMenu);
-    addChildComponent(multiplierField);
-    addChildComponent(channelField);
-    addChildComponent(transposeField);
-    addChildComponent(velocityField);
-    addChildComponent(colourLabel);
-    addChildComponent(colourSelector);
-
-    graphState.traversals.map.addListener(this);
+    addChildComponent(panel);
 
     populateTraversalItems(traversalMap);
-}
-
-TraversalMenu::~TraversalMenu()
-{
-    graphState.traversals.map.removeListener(this);
 }
 
 void TraversalMenu::paint(juce::Graphics& graphics)
 {
     KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const int barHeight = KitUI::Theme::barHeight;
-    const int spacing   = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
+    const float dividerTop   = static_cast<float>(KitUI::Theme::barHeight);
+    const float dividerWidth = static_cast<float>(getWidth());
 
     if (! currentTraversalData.isValid()) {
         graphics.setColour(lookAndFeel.mutedTextColour);
         graphics.setFont(lookAndFeel.font(KitUI::Theme::FontStyle::Regular, KitUI::Theme::textHeight));
-        graphics.drawFittedText("Shift + click the canvas to create a node", getLocalBounds().reduced(spacing), juce::Justification::centred, 2);
+        graphics.drawFittedText("Shift + click the canvas to create a node", getLocalBounds().reduced(KitUI::PropertyPanel::rowInset), juce::Justification::centred, 2);
 
         return;
     }
 
     lookAndFeel.drawPane(graphics, getLocalBounds().toFloat());
 
-    const float dividerTop   = static_cast<float>(barHeight);
-    const float dividerWidth = static_cast<float>(getWidth());
-
     graphics.setColour(lookAndFeel.borderColour);
     graphics.fillRect(0.0f, dividerTop, dividerWidth, KitUI::Theme::borderThickness);
-
-    for (const KitUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
-        const juce::Rectangle<float> fieldBounds = field->getBounds().toFloat();
-
-        const float rowDividerY = fieldBounds.getBottom() + spacing * 0.5f;
-
-        const juce::Rectangle<float> rowDivider = fieldBounds.withY(rowDividerY).withHeight(KitUI::Theme::borderThickness);
-
-        graphics.fillRect(rowDivider);
-    }
 }
 
 void TraversalMenu::resized()
 {
-    const float textHeight = KitUI::Theme::textHeight;
+    juce::Rectangle<int> bounds = getLocalBounds();
 
-    const juce::Font textFont = KitUI::CustomLookAndFeel::get(*this).font(KitUI::Theme::FontStyle::Regular, textHeight);
+    displayMenu.labelEditor.setFontHeight(KitUI::Theme::textHeight);
 
-    const juce::String widestValue = juce::String(NodeInfo::maximumMidiPitch);
+    displayMenu.setBounds(bounds.removeFromTop(KitUI::Theme::barHeight));
 
-    const int barHeight      = KitUI::Theme::barHeight;
-    const int spacing        = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
-    const int rowHeight      = juce::roundToInt(barHeight * KitUI::Theme::menuRowHeightRatio);
+    bounds.reduce(KitUI::PropertyPanel::rowInset, KitUI::PropertyPanel::rowInset);
 
-    const int valueWidth     = juce::GlyphArrangement::getStringWidthInt(textFont, widestValue) + juce::roundToInt(KitUI::Theme::fieldTextInset) * 2;
-    const int availableWidth = getWidth() - spacing * 2;
+    const int contentWidth = panel.contentWidthFor(bounds.getWidth());
 
-    int labelTextWidth = juce::GlyphArrangement::getStringWidthInt(textFont, colourLabel.getText());
-
-    auto bounds  = getLocalBounds();
-    auto barArea = bounds.removeFromTop(barHeight);
-
-    for (KitUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
-        const int fieldLabelWidth = juce::GlyphArrangement::getStringWidthInt(textFont, field->label.getText());
-
-        labelTextWidth = juce::jmax(labelTextWidth, fieldLabelWidth);
-    }
-
-    const int narrowestContent = labelTextWidth + valueWidth;
-    const int contentWidth     = juce::jlimit(narrowestContent, KitUI::Theme::menuContentWidth, availableWidth);
-    const int labelWidth       = juce::jmax(labelTextWidth, contentWidth / 2);
-
-    displayMenu.labelEditor.setFontHeight(textHeight);
-    multiplierField.editor.setFontHeight(textHeight);
-    channelField.editor.setFontHeight(textHeight);
-    transposeField.editor.setFontHeight(textHeight);
-    velocityField.editor.setFontHeight(textHeight);
-
-    displayMenu.setBounds(barArea);
-
-    bounds = bounds.reduced(spacing).withWidth(contentWidth);
-
-    for (KitUI::LabeledEditor* field : { &multiplierField, &channelField, &transposeField, &velocityField }) {
-        auto rowArea = bounds.removeFromTop(rowHeight);
-
-        field->label.setFont(textFont);
-
-        field->labelWidth = labelWidth;
-
-        field->setBounds(rowArea);
-
-        bounds.removeFromTop(spacing);
-    }
-
-    auto colourRow = bounds.removeFromTop(rowHeight);
-
-    colourLabel.setFont(textFont);
-
-    colourLabel.setBounds(colourRow.removeFromLeft(labelWidth));
-    colourSelector.setBounds(colourRow);
+    panel.setBounds(bounds.withWidth(contentWidth));
 }
-
 void TraversalMenu::selectTraversal(int traversalId)
 {
     juce::ValueTree traversalData = graphState.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, traversalId);
@@ -150,10 +79,10 @@ void TraversalMenu::selectTraversal(int traversalId)
 
     repaint();
 
-    multiplierField.editor.bindEditor(traversalData, ValueTreeIdentifiers::TempoMultiplier);
-    channelField.editor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalChannel);
-    transposeField.editor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalTranspose);
-    velocityField.editor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalVelocity);
+    multiplierEditor.bindEditor(traversalData, ValueTreeIdentifiers::TempoMultiplier);
+    channelEditor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalChannel);
+    transposeEditor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalTranspose);
+    velocityEditor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalVelocity);
 
     if (colourString.isNotEmpty()) {
         colourSelector.colour = juce::Colour::fromString(colourString);
@@ -169,13 +98,7 @@ void TraversalMenu::selectTraversal(int traversalId)
 
 int TraversalMenu::narrowestHeight() const
 {
-    const int barHeight     = KitUI::Theme::barHeight;
-    const int spacing       = juce::roundToInt(barHeight * KitUI::Theme::menuSpacingRatio);
-    const int rowHeight     = juce::roundToInt(barHeight * KitUI::Theme::menuRowHeightRatio);
-
-    const int fieldRowCount = 4;
-
-    return barHeight + spacing * 2 + fieldRowCount * (rowHeight + spacing) + rowHeight;
+    return KitUI::Theme::barHeight + KitUI::PropertyPanel::rowInset * 2 + panel.fullHeight();
 }
 
 void TraversalMenu::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree& child)
@@ -259,35 +182,30 @@ void TraversalMenu::wireControls()
     colourSelector.onColourPicked = [this](juce::Colour pickedColour) {
         TraversalProperties traversal(currentTraversalData);
 
-        traversal.colour.setValue(pickedColour.toString(), &this->undoManager);
+        traversal.colour.setValue(pickedColour.toString(), JuceKit::Edit::join(this->undoManager));
     };
 
-    displayMenu.onItemSelected = [this](int traversalId) { selectTraversal(traversalId); };
+    displayMenu.look                    = KitUI::ItemSelector::Look::Header;
+    displayMenu.labelEditor.autoFitText = false;
+    displayMenu.onItemSelected          = [this](int traversalId) { selectTraversal(traversalId); };
+
+    displayMenu.button.setTooltip("Display Options");
 }
 
-void TraversalMenu::configureFields()
+void TraversalMenu::addSettingRows()
 {
-    auto transposeFormat = std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumTranspose, TraversalInfo::Settings::maximumTranspose);
+    const KitUI::NumberRange multiplierRange { .minimum = TraversalInfo::Settings::minimumEditableTempoMultiplier, .maximum = TraversalInfo::Settings::maximumTempoMultiplier,
+                                               .decimalPlaces = KitUI::ValueFormat::editableDecimalPlaces };
 
-    displayMenu.labelEditor.autoFitText = false;
-    displayMenu.look                    = KitUI::ItemSelector::Look::Header;
-    transposeFormat->showsPositiveSign  = true;
+    const KitUI::NumberRange transposeRange { .minimum = TraversalInfo::Settings::minimumTranspose, .maximum = TraversalInfo::Settings::maximumTranspose, .showsPositiveSign = true };
 
-    multiplierField.label.setText("Multiplier", juce::dontSendNotification);
-    channelField.label.setText("Channel", juce::dontSendNotification);
-    transposeField.label.setText("Transpose", juce::dontSendNotification);
-    velocityField.label.setText("Velocity", juce::dontSendNotification);
-    colourLabel.setText("Colour", juce::dontSendNotification);
+    const KitUI::NumberRange velocityRange { .minimum = TraversalInfo::Settings::minimumVelocityMultiplier, .maximum = TraversalInfo::Settings::maximumVelocityMultiplier,
+                                             .decimalPlaces = KitUI::ValueFormat::editableDecimalPlaces };
 
-    multiplierField.editor.backdrop = KitUI::ValueEditor::Backdrop::None;
-    channelField.editor.backdrop    = KitUI::ValueEditor::Backdrop::None;
-    transposeField.editor.backdrop  = KitUI::ValueEditor::Backdrop::None;
-    velocityField.editor.backdrop   = KitUI::ValueEditor::Backdrop::None;
+    panel.addNumberRow("Multiplier", multiplierEditor, multiplierRange);
+    panel.addNumberRow("Channel", channelEditor, FieldRanges::midiChannel);
+    panel.addNumberRow("Transpose", transposeEditor, transposeRange);
+    panel.addNumberRow("Velocity", velocityEditor, velocityRange);
 
-    multiplierField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumEditableTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
-                                                                               KitUI::ValueFormat::editableDecimalPlaces));
-    channelField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
-    transposeField.editor.setFormat(std::move(transposeFormat));
-    velocityField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumVelocityMultiplier, TraversalInfo::Settings::maximumVelocityMultiplier,
-                                                                             KitUI::ValueFormat::editableDecimalPlaces));
+    panel.addRow("Colour", colourSelector);
 }

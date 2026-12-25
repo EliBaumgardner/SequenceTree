@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:ChordScheduler;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -11,14 +11,9 @@ import :NoteDispatch;
 import :NoteScheduler;
 
 /*
-    ChordScheduler plays notes connected by arrows of zero duration at the same time as the note
-    that started the chord. TraversalDispatcher calls ChordScheduler::scheduleChord to follow
-    those connections through successive levels of the graph.
-
-    NodeRowMap records the starting node and the nodes already reached, so that neither a second
-    path to a note nor an arrow back to the start can sound a note twice in one chord.
-
-    TraversalDispatcher owns the ChordScheduler, which runs on the audio thread.
+    ChordScheduler plays notes together when their connecting arrows have zero delay. It remembers
+    which nodes it has already scheduled for the chord so a second path to the same node cannot
+    sound the note twice.
 */
 
 class ChordScheduler

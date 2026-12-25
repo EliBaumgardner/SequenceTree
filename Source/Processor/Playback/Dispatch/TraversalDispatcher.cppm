@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:TraversalDispatcher;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -16,22 +16,9 @@ import :TraversalDisplay;
 import :TraversalStepper;
 
 /*
-    TraversalDispatcher turns the node chosen by a traversal into notes and visual updates.
-    TraversalDispatcher::pushNote starts the note and coordinates the chord, traversal flags and
-    connections to other trees triggered by the same node.
-
-    Every traversal of playback begins in TraversalDispatcher::startRun, whether a root, a
-    traversal flag or an arrow from another tree starts it. A flag or an arrow leaves a run alone
-    that is still walking and restarts one that has ended.
-
-    When the note's step ends, EventManager calls TraversalDispatcher::handleExpiredNote to repeat
-    the node, advance the traversal or end a traversal that a stop flag has marked.
-
-    A preview at a high visit count first works out how its nodes stood after that many visits.
-    TraversalSession grants seedVisitsLeft for each block. A run that needs more waits, and
-    TraversalDispatcher::startSeededRuns plays its first note in the block that finishes the work.
-
-    EventManager owns the TraversalDispatcher, which runs on the audio thread.
+    TraversalDispatcher turns a voice's arrival at a node into scheduled notes, actions on other
+    voices and the voice's next step. It schedules the next step separately from the note release
+    so shortening a note leaves a gap without speeding up the phrase.
 */
 
 class TraversalDispatcher

@@ -1,15 +1,15 @@
 module SequenceTree.Editor:Modulator;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Core;
 import std;
 
 import :Node;
 
 /*
-    Modulator draws and edits a modulation node on NodeCanvas. In pitch mode the field shows a
-    signed change to a note's pitch. The square outline distinguishes a modulator from a note and
-    determines where connecting arrows end.
+    Modulator draws a square node for one step of a pattern that transposes a melody. In pitch
+    mode the user edits a signed interval in semitones. Playback adds that interval to the melody
+    note, so the same step can raise or lower notes of different pitches.
 */
 
 class Modulator : public Node

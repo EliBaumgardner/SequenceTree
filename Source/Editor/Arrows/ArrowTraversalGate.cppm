@@ -1,15 +1,15 @@
 export module SequenceTree.Editor:ArrowTraversalGate;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    ArrowTraversalGate lets the user choose which traversals can follow one arrow. ArrowMenu opens
-    the list of switches for that connection. Turning a switch off adds the traversal to the
-    connection's disabled list in the saved graph. Playback treats an unlisted traversal as
-    enabled.
+    ArrowTraversalGate displays a switch for each voice that could follow an arrow. The patch
+    records only the voices the user excludes, so newly added voices can follow existing paths by
+    default.
 */
 
 export class ArrowTraversalGate : public juce::Component

@@ -1,17 +1,14 @@
 export module SequenceTree.Processor:TraversalRuleState;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import std;
 
 /*
-    TraversalRuleState stores the patch's Luau rules and their folder hierarchy.
-    TraversalRulesWindow edits the rules. ActiveRulePublisher compiles the rule identified by
-    activeRuleId for playback.
-
-    Removing the active rule selects a replacement. Removing a folder preserves the active rule by
-    moving it outside the folder.
-
-    PluginDocument owns the TraversalRuleState. It is read and changed on the message thread.
+    TraversalRuleState stores the patch's Luau scripts and their folder hierarchy. It tracks the
+    rule selected for playback by its identity so a rename or move leaves the same rule in
+    control. If the user deletes a folder containing that rule, the rule moves to the parent
+    folder before the other contents are removed.
 */
 
 export class TraversalRuleState {
@@ -20,18 +17,18 @@ public:
 
     TraversalRuleState();
 
-    juce::ValueTree addRule  (int folderId, juce::UndoManager* undoManager);
-    juce::ValueTree addFolder(int parentFolderId, juce::UndoManager* undoManager);
+    juce::ValueTree addRule  (int folderId, JuceKit::Edit edit);
+    juce::ValueTree addFolder(int parentFolderId, JuceKit::Edit edit);
 
-    void removeRule  (int ruleId, juce::UndoManager* undoManager);
-    void removeFolder(int folderId, juce::UndoManager* undoManager);
+    void removeRule  (int ruleId, JuceKit::Edit edit);
+    void removeFolder(int folderId, JuceKit::Edit edit);
 
-    void setRuleSource(int ruleId, const juce::String& source, juce::UndoManager* undoManager);
-    void setRuleName  (int ruleId, const juce::String& name, juce::UndoManager* undoManager);
-    void setFolderName(int folderId, const juce::String& name, juce::UndoManager* undoManager);
+    void setRuleSource(int ruleId, const juce::String& source, JuceKit::Edit edit);
+    void setRuleName  (int ruleId, const juce::String& name, JuceKit::Edit edit);
+    void setFolderName(int folderId, const juce::String& name, JuceKit::Edit edit);
 
-    void moveRule  (int ruleId, int folderId, std::optional<int> beforeRuleId, juce::UndoManager* undoManager);
-    void moveFolder(int folderId, int parentFolderId, std::optional<int> beforeFolderId, juce::UndoManager* undoManager);
+    void moveRule  (int ruleId, int folderId, std::optional<int> beforeRuleId, JuceKit::Edit edit);
+    void moveFolder(int folderId, int parentFolderId, std::optional<int> beforeFolderId, JuceKit::Edit edit);
 
     void ensureDefaultRule ();
     void replaceState(const juce::ValueTree& restoredRules, const juce::ValueTree& restoredFolders);
@@ -45,8 +42,6 @@ public:
     juce::String activeRuleSource() const;
 
     juce::StringArray pathOf(int ruleId) const;
-
-    static constexpr int noActiveRuleId = -1;
 
     juce::ValueTree rules;
     juce::ValueTree folders;

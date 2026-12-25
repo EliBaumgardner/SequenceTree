@@ -1,15 +1,13 @@
 export module SequenceTree.Editor:FigureDocument;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 
 /*
-    FigureDocument applies edits from OrnamentCanvas to the sequence of notes that defines an
-    ornament. The notes form a single chain. Only the last note can gain a successor or an arrow
-    with a free end that sets the last note's duration.
-
-    FigureDocument::moveNode moves the following notes with the selected note and converts
-    vertical movement into a pitch change.
+    FigureDocument translates drawing gestures into changes to the notes of an ornament. An
+    ornament plays in a single sequence, so the user can extend it only from its last note. An
+    arrow with a free end sets that note's length without adding another pitch.
 */
 
 export class FigureDocument : public KitUI::CanvasDocument

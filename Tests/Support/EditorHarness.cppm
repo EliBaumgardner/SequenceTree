@@ -1,18 +1,15 @@
 export module SequenceTree.EditorTestSupport:EditorHarness;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.Processor;
 import std;
 
 /*
-    Editor tests use EditorFormat to choose the plugin format and visibleWorldOrigin to place test
-    nodes within the visible part of NodeCanvas. The drawEditor function renders the open editor
-    into a juce::Image so the test can inspect the result.
-
-    makeProcessor builds the processor the way a host does, as a SequenceTreePlugin with the given
-    plugin format, so createEditor opens the full editor on it.
+    EditorHarness lets tests create the plugin as a standalone app, VST3 or Audio Unit and capture
+    what its editor draws. The tests can place notes relative to the visible canvas so the same
+    graph stays in view after panning or zooming.
 */
 
 export struct EditorFormat

@@ -1,8 +1,8 @@
 module SequenceTree.Processor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
-juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juce::UndoManager* undoManager)
+juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, JuceKit::Edit edit)
 {
     std::unordered_set<int> members;
 
@@ -11,18 +11,18 @@ juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juc
     }
 
     for (const int id : memberNodeIds) {
-        const auto node = graphState.getNode(id);
+        const auto node = graphState.nodeIndex.find(id);
 
         if (!node.isValid() || !members.insert(id).second || !NodeProperties(node).encapsulatorId.isUsingDefault()) {
             return {};
         }
     }
 
-    const juce::ValueTree firstMember = graphState.getNode(memberNodeIds.front());
+    const juce::ValueTree firstMember = graphState.nodeIndex.find(memberNodeIds.front());
 
     jassert(firstMember.isValid());
 
-    const int encapsulatorId = graphState.allocateNodeId();
+    const int encapsulatorId = graphState.nodeIndex.allocateId();
 
     juce::ValueTree encapsulator    {ValueTreeIdentifiers::EncapsulatorData};
     juce::ValueTree encapsulatedIds {ValueTreeIdentifiers::EncapsulatedIds};
@@ -34,118 +34,111 @@ juce::ValueTree EncapsulationOps::create(std::span<const int> memberNodeIds, juc
     for (const int memberNodeId : memberNodeIds) {
         juce::ValueTree memberId {ValueTreeIdentifiers::NodeId};
 
-        NodeProperties memberProperties(graphState.getNode(memberNodeId));
+        NodeProperties memberProperties(graphState.nodeIndex.find(memberNodeId));
 
-        memberId.setProperty(KitUI::CanvasIdentifiers::Id, memberNodeId, undoManager);
+        JuceKit::CanvasTree::setId(memberId, memberNodeId, edit);
 
-        encapsulatedIds.addChild(memberId, -1, undoManager);
+        encapsulatedIds.addChild(memberId, -1, edit);
 
-        memberProperties.encapsulatorId.setValue(encapsulatorId, undoManager);
+        memberProperties.encapsulatorId.setValue(encapsulatorId, edit);
     }
 
-    encapsulator.addChild(encapsulatedIds, -1, undoManager);
+    encapsulator.addChild(encapsulatedIds, -1, edit);
 
-    encapsulatorProperties.rootNodeId.setValue(firstMemberProperties.rootNodeId, undoManager);
+    encapsulatorProperties.rootNodeId.setValue(firstMemberProperties.rootNodeId, edit);
 
-    encapsulator.setProperty(KitUI::CanvasIdentifiers::Id, encapsulatorId, undoManager);
+    JuceKit::CanvasTree::setId(encapsulator, encapsulatorId, edit);
 
-    graphState.nodeMap.addChild(encapsulator, -1, undoManager);
+    graphState.nodeMap.addChild(encapsulator, -1, edit);
 
     return encapsulator;
 }
 
-void EncapsulationOps::dissolve(int encapsulatorId, juce::UndoManager* undoManager)
+void EncapsulationOps::dissolve(int encapsulatorId, JuceKit::Edit edit)
 {
-    juce::ValueTree encapsulator = graphState.getNode(encapsulatorId);
+    juce::ValueTree encapsulator = graphState.nodeIndex.find(encapsulatorId);
 
     if (! encapsulator.isValid()) {
         return;
     }
 
     for (const int memberNodeId : memberIds(encapsulatorId)) {
-        juce::ValueTree member = graphState.getNode(memberNodeId);
+        juce::ValueTree member = graphState.nodeIndex.find(memberNodeId);
 
         NodeProperties memberProperties(member);
 
         if (member.isValid()) {
-            memberProperties.encapsulatorId.resetToDefault(undoManager);
+            memberProperties.encapsulatorId.resetToDefault(edit);
         }
     }
 
-    graphState.nodeMap.removeChild(encapsulator, undoManager);
+    graphState.nodeMap.removeChild(encapsulator, edit);
 }
 
-void EncapsulationOps::removeGroup(int encapsulatorId, juce::UndoManager* undoManager)
+void EncapsulationOps::removeGroup(int encapsulatorId, JuceKit::Edit edit)
 {
     for (const int memberNodeId : memberIds(encapsulatorId)) {
-        if (graphState.getNode(memberNodeId).isValid()) {
-            graphState.removeNode(memberNodeId, undoManager);
+        if (graphState.nodeIndex.find(memberNodeId).isValid()) {
+            graphState.removeNode(memberNodeId, edit);
         }
     }
 
-    dissolve(encapsulatorId, undoManager);
+    dissolve(encapsulatorId, edit);
 }
 
-void EncapsulationOps::insertNodeAfter(int nodeId, int siblingNodeId, juce::UndoManager* undoManager)
+void EncapsulationOps::insertNodeAfter(int nodeId, int siblingNodeId, JuceKit::Edit edit)
 {
-    juce::ValueTree node = graphState.getNode(nodeId);
+    juce::ValueTree node = graphState.nodeIndex.find(nodeId);
 
     NodeProperties properties(node);
 
-    const NodeProperties siblingProperties(graphState.getNode(siblingNodeId));
+    const NodeProperties siblingProperties(graphState.nodeIndex.find(siblingNodeId));
 
     const int encapsulatorId = siblingProperties.encapsulatorId;
 
     juce::ValueTree encapsulatedIds =
-        graphState.getNode(encapsulatorId).getChildWithName(ValueTreeIdentifiers::EncapsulatedIds);
+        graphState.nodeIndex.find(encapsulatorId).getChildWithName(ValueTreeIdentifiers::EncapsulatedIds);
 
     if (!node.isValid() || !encapsulatedIds.isValid() || !properties.encapsulatorId.isUsingDefault()) {
         return;
     }
 
-    const juce::ValueTree siblingId = encapsulatedIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, siblingNodeId);
+    const juce::ValueTree siblingId = JuceKit::CanvasTree::withId(encapsulatedIds, siblingNodeId);
 
-    if (! siblingId.isValid() || encapsulatedIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId).isValid()) {
+    if (! siblingId.isValid() || JuceKit::CanvasTree::withId(encapsulatedIds, nodeId).isValid()) {
         return;
     }
 
     juce::ValueTree memberId {ValueTreeIdentifiers::NodeId};
-    memberId.setProperty(KitUI::CanvasIdentifiers::Id, nodeId, undoManager);
+    JuceKit::CanvasTree::setId(memberId, nodeId, edit);
 
     const int memberIndex = encapsulatedIds.indexOf(siblingId) + 1;
 
-    encapsulatedIds.addChild(memberId, memberIndex, undoManager);
+    encapsulatedIds.addChild(memberId, memberIndex, edit);
 
-    properties.encapsulatorId.setValue(encapsulatorId, undoManager);
+    properties.encapsulatorId.setValue(encapsulatorId, edit);
 }
 
-void EncapsulationOps::removeMember(int nodeId, int encapsulatorId, juce::UndoManager* undoManager)
+void EncapsulationOps::removeMember(int nodeId, int encapsulatorId, JuceKit::Edit edit)
 {
-    juce::ValueTree encapsulatedIds = graphState.getNode(encapsulatorId).getChildWithName(ValueTreeIdentifiers::EncapsulatedIds);
+    juce::ValueTree encapsulatedIds = graphState.nodeIndex.find(encapsulatorId).getChildWithName(ValueTreeIdentifiers::EncapsulatedIds);
 
     if (! encapsulatedIds.isValid()) {
         return;
     }
 
-    encapsulatedIds.removeChild(encapsulatedIds.getChildWithProperty(KitUI::CanvasIdentifiers::Id, nodeId), undoManager);
+    encapsulatedIds.removeChild(JuceKit::CanvasTree::withId(encapsulatedIds, nodeId), edit);
 
     if (encapsulatedIds.getNumChildren() == 0) {
-        dissolve(encapsulatorId, undoManager);
+        dissolve(encapsulatorId, edit);
     }
 }
 
 std::vector<int> EncapsulationOps::memberIds(int encapsulatorId) const
 {
-    const juce::ValueTree encapsulatedIds =
-        graphState.getNode(encapsulatorId).getChildWithName(ValueTreeIdentifiers::EncapsulatedIds);
+    const juce::ValueTree encapsulator = graphState.nodeIndex.find(encapsulatorId);
 
-    std::vector<int> memberNodeIds;
-
-    for (int i = 0; i < encapsulatedIds.getNumChildren(); ++i) {
-        memberNodeIds.push_back(encapsulatedIds.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id));
-    }
-
-    return memberNodeIds;
+    return JuceKit::CanvasTree::idsIn(encapsulator.getChildWithName(ValueTreeIdentifiers::EncapsulatedIds));
 }
 
 int EncapsulationOps::unusedLabel() const

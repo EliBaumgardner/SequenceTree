@@ -29,8 +29,8 @@ void Node::configureEditors()
 
     nodeValueEditor   .setFormat(std::make_unique<KitUI::PitchFormat>());
     countEditor       .setFormat(std::make_unique<KitUI::DualIntFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit, ValueTreeIdentifiers::TriggerLimit));
-    subLoopLimitEditor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumSubLoopLimit, NodeInfo::maximumSubLoopLimit));
-    switchCountEditor .setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit));
+    subLoopLimitEditor.setFormat(std::make_unique<KitUI::NumberFormat>(FieldRanges::subLoopCountLimit));
+    switchCountEditor .setFormat(std::make_unique<KitUI::NumberFormat>(FieldRanges::switchCountLimit));
 
     nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiPitch);
 }
@@ -246,7 +246,7 @@ void Node::bindValueEditorForMode()
             break;
 
         case Node::DisplayMode::Velocity:
-            nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumMidiVelocity, NodeInfo::maximumMidiVelocity));
+            nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(FieldRanges::midiVelocity));
             nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiVelocity);
             nodeValueEditor.setTooltip("Velocity");
             break;
@@ -258,32 +258,22 @@ void Node::bindValueEditorForMode()
             break;
 
         case Node::DisplayMode::Channel:
-            nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel));
+            nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(FieldRanges::midiChannel));
             nodeValueEditor.bindEditor(midiNoteData, ValueTreeIdentifiers::MidiChannel);
             nodeValueEditor.setTooltip("MIDI Channel");
             break;
 
-        case Node::DisplayMode::RepeatValue: {
-            auto repeatFormat = std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumRepeatValue, NodeInfo::maximumRepeatValue);
-
-            repeatFormat->prefix = "x";
-
-            nodeValueEditor.setFormat(std::move(repeatFormat));
+        case Node::DisplayMode::RepeatValue:
+            nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(FieldRanges::repeatValue));
             nodeValueEditor.bindEditor(nodeValueTree, ValueTreeIdentifiers::RepeatValue);
             nodeValueEditor.setTooltip("Repeat");
             break;
-        }
 
-        case Node::DisplayMode::Probability: {
-            auto probabilityFormat = std::make_unique<KitUI::NumberFormat>(NodeInfo::minimumProbability, NodeInfo::maximumProbability);
-
-            probabilityFormat->suffix = "%";
-
-            nodeValueEditor.setFormat(std::move(probabilityFormat));
+        case Node::DisplayMode::Probability:
+            nodeValueEditor.setFormat(std::make_unique<KitUI::NumberFormat>(FieldRanges::probability));
             nodeValueEditor.bindEditor(nodeValueTree, ValueTreeIdentifiers::Probability);
             nodeValueEditor.setTooltip("Probability");
             break;
-        }
     }
 }
 

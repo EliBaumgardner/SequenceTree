@@ -4,10 +4,9 @@ import SequenceTree.Core;
 import std;
 
 /*
-    NodeRowMap lets ChordScheduler record which nodes a chord has already reached.
-    NodeRowMap::claim gives the same row number to repeated visits to one node until the map is
-    cleared. A full map refuses new identifiers so the audio thread never needs to grow the
-    storage.
+    NodeRowMap records which nodes the chord scheduler has already reached. It assigns consecutive
+    rows even when node identifiers are far apart, so the scheduler can clear just the rows used
+    for the last chord.
 */
 
 class NodeRowMap

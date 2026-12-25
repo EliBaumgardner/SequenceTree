@@ -1,17 +1,14 @@
 export module SequenceTree.Editor:TransportControls;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import std;
 
 /*
-    TransportControls shows playback state in Titlebar. In the standalone app the play button
-    requests a change from Titlebar. In a plug-in the host controls playback and the sync button
-    lets the user follow the host playhead. Reset asks Titlebar to restart the traversals.
-
-    A right click on play opens the tempo multiplier. The host can change tempo and host sync from
-    any thread, so SequenceTreeAudioProcessorEditor calls TransportControls::showParameters once
-    per display frame, and the controls read both parameters there on the message thread. Only an
-    edit the user makes in the controls is sent to the host.
+    TransportControls lets the user set the tempo and see whether the sequence is playing. In the
+    standalone app the Play button starts or pauses the sequence. In the plugin the host controls
+    playback, so the button shows the host's state and the sync switch determines whether the
+    sequence follows jumps in the host's playhead.
 */
 
 class TransportControls : public KitUI::ButtonPane

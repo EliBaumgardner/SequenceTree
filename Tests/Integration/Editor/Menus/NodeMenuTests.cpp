@@ -1,28 +1,12 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;
-
-static KitUI::LabeledEditor* findField(juce::Component& component, const juce::String& caption)
-{
-    for (juce::Component* child : component.getChildren()) {
-        auto* const field = dynamic_cast<KitUI::LabeledEditor*>(child);
-
-        if (field != nullptr && field->label.getText() == caption) {
-            return field;
-        }
-
-        if (KitUI::LabeledEditor* const nested = findField(*child, caption); nested != nullptr) {
-            return nested;
-        }
-    }
-
-    return nullptr;
-}
 
 TEST_CASE("the SUB field edits the loop limit of a root and the sub-loop count of any other node", "[editor][menu]")
 {
@@ -40,25 +24,27 @@ TEST_CASE("the SUB field edits the loop limit of a root and the sub-loop count o
     const int rootId  = createRoot(graph, 0, 0);
     const int childId = createChild(graph, rootId, 100, 0);
 
-    graph.getNode(rootId).setProperty(ValueTreeIdentifiers::LoopLimit, rootPasses, nullptr);
-    graph.getNode(childId).setProperty(ValueTreeIdentifiers::SubLoopCountLimit, branchPasses, nullptr);
+    graph.nodeIndex.find(rootId).setProperty(ValueTreeIdentifiers::LoopLimit, rootPasses, nullptr);
+    graph.nodeIndex.find(childId).setProperty(ValueTreeIdentifiers::SubLoopCountLimit, branchPasses, nullptr);
 
     workspace.nodeCanvas.handleAsyncUpdate();
 
     KitUI::CanvasNode* const root  = workspace.nodeCanvas.nodeManager.find(rootId);
     KitUI::CanvasNode* const child = workspace.nodeCanvas.nodeManager.find(childId);
 
-    KitUI::LabeledEditor* const subLoops = findField(workspace.nodeMenu, "SUB");
+    const auto isSubLoopField = [](KitUI::ValueEditor& editor) { return editor.getTitle() == "SUB"; };
+
+    KitUI::ValueEditor* const subLoops = KitUI::findComponent<KitUI::ValueEditor>(workspace.nodeMenu, isSubLoopField);
 
     REQUIRE(subLoops != nullptr);
 
     root->onSelected(root, true);
 
-    CHECK(static_cast<int>(subLoops->editor.boundValue.getValue()) == rootPasses);
+    CHECK(static_cast<int>(subLoops->boundValue.getValue()) == rootPasses);
 
     child->onSelected(child, true);
 
-    CHECK(static_cast<int>(subLoops->editor.boundValue.getValue()) == branchPasses);
+    CHECK(static_cast<int>(subLoops->boundValue.getValue()) == branchPasses);
 }
 
 TEST_CASE("a node menu stops listening for node selection when it is destroyed", "[editor][menu]")

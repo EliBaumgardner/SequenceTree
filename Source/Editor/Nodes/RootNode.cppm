@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:RootNode;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -9,9 +10,9 @@ import :Node;
 import :RootRectangle;
 
 /*
-    RootNode marks the starting point of a tree on NodeCanvas. The field to the left of the node
-    names the traversals that start there. RootNode::equipTraversals applies the edited list to
-    the graph and creates settings for newly named traversals.
+    RootNode marks the start of a tree on the canvas and lets the user assign the voices that
+    begin there. It records those assignments in the patch as the user enters them, so they can be
+    saved or undone before the first note plays.
 */
 
 export class RootNode : public Node, private juce::ValueTree::Listener, private juce::AsyncUpdater
@@ -19,7 +20,6 @@ export class RootNode : public Node, private juce::ValueTree::Listener, private 
 public:
 
     RootNode(juce::UndoManager& undoManager, GraphState& graphState);
-    ~RootNode() override;
 
     void paint(juce::Graphics& graphics) override;
     void resized() override;
@@ -48,4 +48,6 @@ private:
     GraphState& graphState;
 
     juce::ValueTree equippedTraversals;
+
+    JuceKit::TreeWatcher traversalsWatcher { *this, equippedTraversals };
 };

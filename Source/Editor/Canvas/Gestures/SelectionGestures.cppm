@@ -1,16 +1,13 @@
 export module SequenceTree.Editor:SelectionGestures;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Processor;
 import std;
 
 /*
-    SelectionGestures applies graph editing commands to the nodes selected on NodeCanvas.
-    NodeController opens the selection menu and EditorCommandManager routes keyboard shortcuts to
-    the same operations.
-
-    The document owns the Clipboard, so copied nodes survive closing the editor.
-    SelectionGestures::pasteAt selects the newly created nodes.
+    SelectionGestures applies clipboard and deletion commands to the nodes selected on the graph.
+    Pasting creates nodes in the patch before their drawings appear. The canvas selects the new
+    copies as they appear so the next drag moves the copies and leaves the originals in place.
 */
 
 export class NodeCanvas;

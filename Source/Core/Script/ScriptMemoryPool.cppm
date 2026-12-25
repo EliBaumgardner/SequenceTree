@@ -4,14 +4,9 @@ import "Libraries/Scripting.h";
 import std;
 
 /*
-    ScriptMemoryPool supplies the memory for one ScriptProgram. The compiler reserves the storage
-    before playback so the Luau interpreter can create tables and strings without asking the
-    operating system for memory on the audio thread.
-
-    While a ScriptCallAllowance exists, one call may request at most callCapBytes.
-
-    Exhausting either the call allowance or the pool makes the Luau call fail with a memory error,
-    which ScriptRun reports as a fault of that call and the compiler reports as a diagnostic.
+    ScriptMemoryPool reserves memory for one Luau program before playback so running the rule
+    never needs the system allocator on the audio thread. A separate limit on memory growth per
+    call prevents a single step from consuming the entire reserve.
 */
 
 export class ScriptMemoryPool

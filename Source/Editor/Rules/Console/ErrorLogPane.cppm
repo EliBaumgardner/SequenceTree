@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:ErrorLogPane;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -8,12 +9,9 @@ import std;
 import :RulesDebugSession;
 
 /*
-    ErrorLogPane shows problems in traversal rules. RulesBottomPanel supplies compiler errors and
-    warnings for the current edit and faults from scripts that ran during playback.
-    RulesDebugSession identifies the rule and source lines responsible for each fault.
-
-    Selecting an entry asks TraversalRulesWindow::goToLocation to show the relevant line in the
-    rule editor.
+    ErrorLogPane shows where a rule failed to compile or run and lets the user navigate to the
+    affected line. Repeated playback failures of the same kind on the same line of one compiled
+    version share a count so earlier errors remain visible.
 */
 
 export class ErrorLogPane : public juce::Component

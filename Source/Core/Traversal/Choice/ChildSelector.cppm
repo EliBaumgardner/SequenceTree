@@ -8,17 +8,10 @@ import :StepRandom;
 import :TraversalRule;
 
 /*
-    ChildSelector decides which node a traversal visits next. The Walker records the current
-    position. NodeStateTable supplies the counts that determine whether the traversal repeats a
-    choice, returns to part of the graph or selects another child.
-
-    A walker's sub-loops nest: SubLoopStack holds every sub-loop node the walk has entered and not
-    finished, innermost last, so a sub-loop, a group loop or a stepped into tree inside another
-    repeats on its own. A dead end repeats the innermost one, and an exhausted one gives way to the
-    one around it.
-
-    TraversalLogic and ModulatorWalk use ChildSelector to apply these rules as they move through
-    the graph.
+    ChildSelector uses a voice's previous choices at a fork to decide whether to select a new
+    branch or repeat the last one. The switch count sets how many times to follow that branch
+    before choosing again. Repeats leave the choice counter unchanged so they do not shift the
+    pattern of later branches.
 */
 
 export struct SubLoopStack

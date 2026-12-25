@@ -1,15 +1,16 @@
 export module SequenceTree.Editor:PaintToolSettings;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
 import :ValueField;
 
 /*
-    PaintToolSettings controls the size, rate and colour of the brush that edits values on
-    NodeCanvas. Each value the user can paint has its own colour. PaintToolSettings::setPaintMode
-    selects the colour for the current pitch or velocity layer.
+    PaintToolSettings lets the user adjust the brush that changes pitch or velocity across a group
+    of notes. The controls remember a colour for each property, helping the user tell which one
+    the brush will change.
 */
 
 class PaintToolSettings : public juce::Component

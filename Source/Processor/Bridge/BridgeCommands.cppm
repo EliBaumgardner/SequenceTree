@@ -4,15 +4,10 @@ import SequenceTree.Core;
 import std;
 
 /*
-    BridgeCommands defines the messages that playback sends through AudioUIBridge.
-    AudioCommandDrainer uses the node and arrow messages to display progress on NodeCanvas. The
-    source of each trail distinguishes normal playback from a note preview.
-
-    RulesBottomPanel receives script output and faults. A ConsoleCommand identifies where to read
-    the text of a printed line in ConsoleTextRing.
-
-    The audio thread writes these messages into fixed-size queues and the message thread reads
-    them, so each one is a plain value that holds no memory of its own.
+    BridgeCommands defines the messages that let the graph and script console follow playback
+    without reading a running voice's state. For example, progress along an arrow distinguishes
+    the main sequence from a preview. The canvas can then hide the paused sequence while a preview
+    follows the same path.
 */
 
 export namespace BridgeCommands
@@ -36,9 +31,9 @@ struct DanglingArrow
 
 using ArrowTarget = std::variant<NodeInfo::Id, DanglingArrow>;
 
-enum class HighlightKind { Show, Hide, ClearEveryNode                         };
-enum class ArrowKind     { Progress, Connection, TrailReset, EveryTrailReset  };
-enum class TrailSource   { Live, Preview                               };
+enum class HighlightKind { Show, Hide, ClearEveryNode };
+enum class ArrowKind     { Progress, Connection, TrailReset, EveryTrailReset };
+enum class TrailSource   { Live, Preview };
 enum class ConsoleKind   { Print, RunStarted, StepAdvanced, NotePlayed, TreeJumped, RunEnded };
 
 struct HighlightCommand

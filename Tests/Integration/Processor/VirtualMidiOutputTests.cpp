@@ -1,6 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Libraries/System.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/System.h";
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -94,8 +94,6 @@ TEST_CASE("a note sent after the port has gone quiet still reaches the port", "[
 
     const juce::MidiMessage noteOn = juce::MidiMessage::noteOn(channel, pitch, velocity);
 
-
-
     const juce::Array<juce::MidiDeviceInfo> portsBefore = juce::MidiInput::getAvailableDevices();
 
     VirtualMidiOutput output;
@@ -150,7 +148,6 @@ TEST_CASE("a block that starts late never sends its note before the previous blo
 
     const juce::MidiMessage noteOn  = juce::MidiMessage::noteOn(channel, pitch, velocity);
     const juce::MidiMessage noteOff = juce::MidiMessage::noteOff(channel, pitch);
-
 
     const juce::Array<juce::MidiDeviceInfo> portsBefore = juce::MidiInput::getAvailableDevices();
 

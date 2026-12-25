@@ -4,18 +4,10 @@ import "Libraries/Scripting.h";
 import std;
 
 /*
-    A Luau library function can do a great deal of work in one call, such as searching a long text.
-    ScriptLibraryCosts::install replaces the library functions whose work grows with their input.
-    Each replacement first charges that work to the step budget of the running call, through
-    ScriptRun::chargeWork, and then calls the original. A call that cannot afford the work stops
-    with the same fault as an endless loop, before the audio thread has done any of it.
-
-    The Luau compiler runs some library functions through a shortcut that would skip the charge.
-    checkTraversalScript passes ScriptLibraryCosts::disabledShortcuts to the compiler to turn those
-    shortcuts off.
-
-    ScriptBindings::install calls ScriptLibraryCosts::install on the message thread while a script
-    is compiled. The replacements then run on whichever thread runs the script.
+    ScriptLibraryCosts charges Luau library operations against a playback rule's execution limit.
+    Searching a string or sorting a table can take much longer than a single interpreter
+    instruction. The charge reflects the size of the input so one large operation cannot bypass
+    the limit.
 */
 
 namespace ScriptLibraryCosts

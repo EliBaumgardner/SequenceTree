@@ -19,16 +19,16 @@ void SelectionGestures::deleteSelection()
         return;
     }
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
     for (const int nodeId : ids) {
-        const juce::ValueTree node = graphState.getNode(nodeId);
+        const juce::ValueTree node = graphState.nodeIndex.find(nodeId);
 
         if (!node.isValid()) {
             continue;
         }
 
-        graphState.removeNode(nodeId, &undoManager);
+        graphState.removeNode(nodeId, edit);
     }
 }
 

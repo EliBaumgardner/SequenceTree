@@ -1,4 +1,4 @@
-import "Support/Catch2.h";
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
 import std;
@@ -109,7 +109,7 @@ TEST_CASE("a fault reports its message and the function and line of each call ou
 
     const std::string message(fault.message.data());
 
-    REQUIRE(fault.frameCount == 3);
+    REQUIRE(fault.frames.size() == 3);
 
     CHECK(fault.kind == ScriptFaultKind::RuntimeError);
     CHECK(fault.scriptGeneration == program->generation);
@@ -224,7 +224,7 @@ TEST_CASE("an error in a table.sort comparator is reported on the comparator's l
 
     const ScriptFault& fault = host.faults.front();
 
-    REQUIRE(fault.frameCount == 2);
+    REQUIRE(fault.frames.size() == 2);
 
     CHECK(std::string(fault.frames[0].function.data()) == "comesBefore");
     CHECK(std::string(fault.frames[1].function.data()) == "main");
@@ -249,7 +249,7 @@ TEST_CASE("a call stopped by its budget reports the line it stopped on", "[scrip
     ScriptRun(fixture.context(*program, ScriptWrites::Commit, &host)).call(program->mainRef, {});
 
     REQUIRE(host.faults.size() == 1);
-    REQUIRE(host.faults.front().frameCount >= 1);
+    REQUIRE(! host.faults.front().frames.empty());
 
     CHECK(host.faults.front().kind == ScriptFaultKind::StepBudgetExceeded);
     CHECK(host.faults.front().frames[0].line >= 4);

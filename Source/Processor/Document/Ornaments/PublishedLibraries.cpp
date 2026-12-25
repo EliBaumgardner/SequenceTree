@@ -16,7 +16,7 @@ void PublishedLibraries::load(const juce::File& libraryFolder)
 
     directories.sort();
 
-    libraries.removeAllChildren(nullptr);
+    libraries.removeAllChildren(JuceKit::Edit::untracked);
 
     libraryFolders.clear();
 
@@ -35,7 +35,7 @@ void PublishedLibraries::load(const juce::File& libraryFolder)
 
         libraryFolders[libraryUid] = loadedFolder;
 
-        libraries.appendChild(library, nullptr);
+        libraries.appendChild(library, JuceKit::Edit::untracked);
     }
 }
 
@@ -69,7 +69,7 @@ void PublishedLibraries::rescan()
             continue;
         }
 
-        libraries.removeChild(libraries.getChildWithProperty(ValueTreeIdentifiers::LibraryUid, libraryFolder->first), nullptr);
+        libraries.removeChild(libraries.getChildWithProperty(ValueTreeIdentifiers::LibraryUid, libraryFolder->first), JuceKit::Edit::untracked);
 
         libraryFolder = libraryFolders.erase(libraryFolder);
     }
@@ -95,8 +95,8 @@ void PublishedLibraries::rescan()
             continue;
         }
 
-        libraries.addChild(library, libraries.indexOf(loaded), nullptr);
-        libraries.removeChild(loaded, nullptr);
+        libraries.addChild(library, libraries.indexOf(loaded), JuceKit::Edit::untracked);
+        libraries.removeChild(loaded, JuceKit::Edit::untracked);
 
         libraryFolders[libraryUid] = loadedFolder;
     }
@@ -127,19 +127,19 @@ bool PublishedLibraries::publish(juce::ValueTree ornament)
     if (! library.isValid()) {
         library = juce::ValueTree(ValueTreeIdentifiers::OrnamentLibrary);
 
-        libraries.appendChild(library, nullptr);
+        libraries.appendChild(library, JuceKit::Edit::untracked);
     }
 
-    published.removeChild(published.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), nullptr);
+    published.removeChild(published.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), JuceKit::Edit::untracked);
 
-    library.copyPropertiesFrom(patchLibrary, nullptr);
+    library.copyPropertiesFrom(patchLibrary, JuceKit::Edit::untracked);
 
     const juce::ValueTree previous = library.getChildWithProperty(ValueTreeIdentifiers::OrnamentUid, ornamentUid);
 
     const int previousIndex = library.indexOf(previous);
 
-    library.removeChild(previous, nullptr);
-    library.addChild(published, previousIndex, nullptr);
+    library.removeChild(previous, JuceKit::Edit::untracked);
+    library.addChild(published, previousIndex, JuceKit::Edit::untracked);
 
     const int publishedIndex = library.indexOf(published);
 
@@ -155,10 +155,10 @@ bool PublishedLibraries::publish(juce::ValueTree ornament)
 
     libraryFolder.savedAt = newestChange(libraryFolder.folder);
 
-    record.copyPropertiesAndChildrenFrom(published, nullptr);
+    record.copyPropertiesAndChildrenFrom(published, JuceKit::Edit::untracked);
 
-    ornament.removeChild(ornament.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), nullptr);
-    ornament.appendChild(record, nullptr);
+    ornament.removeChild(ornament.getChildWithName(ValueTreeIdentifiers::PublishedOrnament), JuceKit::Edit::untracked);
+    ornament.appendChild(record, JuceKit::Edit::untracked);
 
     return true;
 }
@@ -189,7 +189,7 @@ juce::ValueTree PublishedLibraries::importLibrary(const juce::File& source)
     if (! source.isDirectory()) {
         LibraryFolder& libraryFolder = libraryFolders[libraryUid];
 
-        libraries.appendChild(library, nullptr);
+        libraries.appendChild(library, JuceKit::Edit::untracked);
 
         saveLibraryInfo(library, libraryFolder);
 
@@ -212,7 +212,7 @@ juce::ValueTree PublishedLibraries::importLibrary(const juce::File& source)
     importedFolder.savedAt     = newestChange(target);
     libraryFolders[libraryUid] = importedFolder;
 
-    libraries.appendChild(library, nullptr);
+    libraries.appendChild(library, JuceKit::Edit::untracked);
 
     return library;
 }
@@ -255,7 +255,7 @@ bool PublishedLibraries::saveLibraryInfo(const juce::ValueTree& library, Library
         return false;
     }
 
-    libraryInfo.copyPropertiesFrom(library, nullptr);
+    libraryInfo.copyPropertiesFrom(library, JuceKit::Edit::untracked);
 
     const juce::TemporaryFile infoFile(libraryFolder.folder.getChildFile(libraryInfoFileName));
 
@@ -319,9 +319,9 @@ void PublishedLibraries::takePublishedFigures(const juce::ValueTree& library)
             continue;
         }
 
-        figure.copyPropertiesAndChildrenFrom(legacyFigure, nullptr);
+        figure.copyPropertiesAndChildrenFrom(legacyFigure, JuceKit::Edit::untracked);
 
-        ornament.removeChild(legacyFigure, nullptr);
+        ornament.removeChild(legacyFigure, JuceKit::Edit::untracked);
     }
 }
 
@@ -358,7 +358,7 @@ juce::ValueTree PublishedLibraries::readLibraryFolder(const juce::File& director
         return {};
     }
 
-    library.removeAllChildren(nullptr);
+    library.removeAllChildren(JuceKit::Edit::untracked);
 
     fileList.sort();
 
@@ -374,9 +374,9 @@ juce::ValueTree PublishedLibraries::readLibraryFolder(const juce::File& director
     for (juce::ValueTree& ornament : ornaments) {
         OrnamentProperties ornamentInfo(ornament);
 
-        ornamentInfo.listIndex.resetToDefault(nullptr);
+        ornamentInfo.listIndex.resetToDefault(JuceKit::Edit::untracked);
 
-        library.appendChild(ornament, nullptr);
+        library.appendChild(ornament, JuceKit::Edit::untracked);
     }
 
     takePublishedFigures(library);
@@ -418,7 +418,7 @@ juce::ValueTree PublishedLibraries::readLibraryFile(const juce::File& file)
         if (ornament.getType() != ValueTreeIdentifiers::OrnamentData
             || ornamentUid.isEmpty()
             || ! ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).isValid()) {
-            library.removeChild(index, nullptr);
+            library.removeChild(index, JuceKit::Edit::untracked);
         }
     }
 

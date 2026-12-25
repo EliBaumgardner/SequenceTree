@@ -106,7 +106,7 @@ int BottomBar::narrowestWidth()
 {
     const KitUI::Bar::Layout layout = makeLayout();
 
-    return layoutWidth(layout);
+    return layoutLength(layout);
 }
 
 KitUI::Bar::Layout BottomBar::makeLayout()

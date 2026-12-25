@@ -5,16 +5,10 @@ import std;
 import :TraversalLogic;
 
 /*
-    TraversalPool holds a fixed number of traversals so playback can start a walk without
-    allocating memory. A run identifier distinguishes each walk, including walks started by a
-    traversal flag or a jump from another tree.
-
-    A walk that ended stays in the pool until a flag or an arrow starts it again or the pool is
-    cleared. TraversalRuntime::stopRequested marks a walk that a stop flag has ended or will end
-    with its current note, so a later change of the loop limit does not wake it.
-
-    TraversalSession keeps separate pools for playback and note previews. Restoring a saved
-    playback position copies the walks into the destination pool's own storage.
+    TraversalPool keeps the position and history of each voice running in a sequence or preview.
+    Different trees can start voices with the same name. A separate identifier for each run lets a
+    scheduled event advance the voice that created it. Previews use their own pool so they leave
+    the main sequence's choices intact.
 */
 
 export struct TraversalRuntime
@@ -61,7 +55,7 @@ public:
     [[nodiscard]] Instance* acquire(int runId, NodeInfo::Id rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
 
     [[nodiscard]] bool empty() const noexcept [[clang::nonblocking]];
-    [[nodiscard]] bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode)       const noexcept [[clang::nonblocking]];
+    [[nodiscard]] bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode) const noexcept [[clang::nonblocking]];
 
     [[nodiscard]] std::optional<int> findRunFor(NodeInfo::Id rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
 

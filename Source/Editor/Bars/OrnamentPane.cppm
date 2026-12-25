@@ -1,13 +1,14 @@
 export module SequenceTree.Editor:OrnamentPane;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    OrnamentPane is the ornament button on BottomBar. The button displays the active ornament's
-    symbol. A click toggles the tool that applies the ornament to graph nodes. A right-click opens
-    OrnamentWindow to choose or edit an ornament.
+    OrnamentPane shows the symbol of the phrase selected in the ornament library. Its button lets
+    the user open the library or turn on the tool that applies the phrase to notes. Selecting a
+    phrase alone leaves the graph unchanged.
 */
 
 class OrnamentPane : public KitUI::ButtonPane, private juce::ValueTree::Listener
@@ -15,8 +16,6 @@ class OrnamentPane : public KitUI::ButtonPane, private juce::ValueTree::Listener
 public:
 
     explicit OrnamentPane(OrnamentLibraries& ornamentLibraries);
-
-    ~OrnamentPane() override;
 
     std::function<void()> onToolRequested;
     std::function<void()> onWindowRequested;
@@ -33,4 +32,6 @@ private:
     static constexpr float gridCellsPerHeight = 5.0f;
 
     OrnamentLibraries& ornamentLibraries;
+
+    JuceKit::TreeWatcher librariesWatcher { *this, ornamentLibraries.libraries };
 };

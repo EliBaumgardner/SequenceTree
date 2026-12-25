@@ -1,14 +1,14 @@
 export module SequenceTree.ProcessorTestSupport:GraphBuilders;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    Graph integration tests use createRoot and createChild to build nodes through the same
-    NodeFactory as the graph editor. The coordinates determine arrow lengths, so the positions a
-    test chooses also affect playback timing when an arrow controls duration.
+    The GraphBuilders helpers create test graphs with the same defaults and inheritance as nodes
+    drawn in the editor. With the default timing, placing a child directly below its parent forms
+    a chord, while a horizontal gap makes the notes play in sequence.
 */
 
 export constexpr int nodeRadius = 25;

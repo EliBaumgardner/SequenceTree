@@ -1,5 +1,8 @@
 {
   "modules": {
+    "JuceKit.Core": {
+      "privateUses": ["SequenceTreePluginDefinitions"]
+    },
     "SequenceTree.Core": {
       "folder": "Source/Core",
       "uses": ["Luau.VM", "Luau.Compiler", "Luau.Ast", "tlsf"],
@@ -7,9 +10,8 @@
     },
     "SequenceTree.Processor": {
       "folder": "Source/Processor",
-      "uses": ["SequenceTree.Core", "SequenceTreeLibraryHeaders"],
-      "privateUses": ["SequenceTreeDocs", "SequenceTreePluginDefinitions"],
-      "exclude": ["Source/Processor/HostTestPort.cpp"]
+      "uses": ["SequenceTree.Core", "JuceKit.Core"],
+      "privateUses": ["SequenceTreeDocs", "SequenceTreePluginDefinitions"]
     },
     "SequenceTree.Editor": {
       "folder": "Source/Editor",
@@ -43,9 +45,10 @@
   },
   "layers": {
     "roots": ["Source"],
+    "testRoots": ["Tests"],
     "external": {
       "Core": {
-        "deny": ["juce_", "UI/"]
+        "deny": ["juce_", "JuceKit/Juce", "JuceKit.Core"]
       },
       "Processor": {
         "deny": [
@@ -54,14 +57,16 @@
           "juce_audio_utils/",
           "juce_opengl/",
           "juce_audio_plugin_client/",
-          "UI/"
-        ],
-        "allow": [
-          "UI/Canvas/CanvasIdentifiers.h",
-          "UI/Theme/InterfaceIdentifiers.h",
-          "UI/Theme/Visuals.h"
+          "JuceKit/JuceInterface.h",
+          "KitUI::"
         ]
       }
+    },
+    "confined": {
+      ".getProperty(": ["Processor/Document/Schema"],
+      ".setProperty(": ["Processor/Document/Schema"],
+      ".hasProperty(": ["Processor/Document/Schema"],
+      ".removeProperty(": ["Processor/Document/Schema"]
     },
     "testOnly": {
       "Processor": [
@@ -73,10 +78,7 @@
         "NoteDispatch",
         "NoteScheduler",
         "RTGraphBuilder",
-        "RecentPatches",
         "ScriptReporter",
-        "StateCopy",
-        "UnsavedChanges",
         "VirtualMidiOutput"
       ],
       "Editor": ["DurationArrowView", "EditorCommandManager", "EditorWorkspace", "OrnamentFigureController", "ScriptConsolePane"]

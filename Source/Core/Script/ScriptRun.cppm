@@ -1,5 +1,6 @@
 export module SequenceTree.Core:ScriptRun;
 
+import "JuceKit/InlineVector.h";
 import "Libraries/Scripting.h";
 import std;
 
@@ -8,23 +9,10 @@ import :ScriptProgram;
 import :TraversalRule;
 
 /*
-    ScriptRun executes one function of a compiled traversal rule. The script sees the current
-    traversal's variables as self and the traversal pool's variables as shared. ScriptHost handles
-    requests such as advancing the traversal or playing a note.
-
-    TraversalLogic can also try a choice without committing the traversal's count changes. A trial
-    call suppresses console output and fault reports. It runs on copies of self and shared that
-    include every table inside them, so the script finds its tables as they were afterwards.
-    Tables held in a script's own top-level local variables are not copied.
-
-    A rule can cause a trial from inside its main function by reading a node's duration. The trial
-    has its own memory allowance and shares the step budget of the call that caused it. When a
-    trial runs out of memory, the ScriptRun that caused it raises an error, so the rule never works
-    with a wrong duration.
-
-    TraversalLogic creates a ScriptRun on the audio thread for one step and discards it.
-    ScriptRun::countSafepoint counts the steps of Luau code, and ScriptRun::chargeWork takes steps
-    for library functions that do much work in one call.
+    ScriptRun executes a Luau rule for one voice. To time the current note, playback can run the
+    rule once to predict the next branch and again to take it. The prediction discards changes to
+    node counters and to the script's private and shared tables. A counter captured from outside
+    the function can still advance twice.
 */
 
 export enum class ScriptWrites { Commit, Trial };
@@ -137,9 +125,7 @@ public:
     {
         static constexpr int writeCapacity = 64;
 
-        std::array<NodeStateWrite, writeCapacity> writes {};
-
-        int writeCount = 0;
+        JuceKit::InlineVector<NodeStateWrite, writeCapacity> writes;
 
         bool overflowed = false;
     };

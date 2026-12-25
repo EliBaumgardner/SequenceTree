@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 
 TraversalSession::TraversalSession(EventManager& eventManager, EventManager& previewEventManager)
     : traversals         (maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity),
@@ -56,6 +56,8 @@ void TraversalSession::silenceAllNotes(juce::MidiBuffer& midiMessages) noexcept 
 void TraversalSession::discardPreviews(juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
 {
     const auto discardRequest = [](const EditorCommands::Preview&) noexcept [[clang::nonblocking]] {};
+
+    previewStopOwed.store(false);
 
     stopPreview(midiMessages);
 
@@ -147,6 +149,10 @@ void TraversalSession::playPreview(const DispatchContext& context, int numSample
     const auto takeRequest = [this](const EditorCommands::Preview& request) noexcept [[clang::nonblocking]] { return takenPreviewRequests.push(request); };
 
     previewEventManager.dispatcher.seedVisitsLeft = numSamples * seedVisitsPerSample;
+
+    if (previewStopOwed.load()) {
+        discardPreviews(context.midiMessages);
+    }
 
     takenPreviewRequests.clear();
 
@@ -564,6 +570,8 @@ void TraversalSession::processReplayChunks(const DispatchContext& replayContext,
 
         double distance = replayRemainingSamples;
 
+        // The host keeps moving while playback catches up. Save the voices at the original jump
+        // destination so the next loop can start there without retracing the song.
         if (untilTarget >= 1.0 && untilTarget < distance) {
             distance = untilTarget;
         }

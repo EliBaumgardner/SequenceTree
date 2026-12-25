@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:OrnamentMarks;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -9,9 +10,9 @@ import :Node;
 import :OrnamentMarkView;
 
 /*
-    OrnamentMarks keeps an OrnamentMarkView aligned with each ornamented node on NodeCanvas.
-    OrnamentMarks::refresh looks up the ornament in the patch and shows a missing ornament
-    indicator if the ornament is absent or the sequence of notes is incomplete.
+    OrnamentMarks keeps the symbols above graph nodes aligned with both the drawing and the
+    patch's library. Moving one node moves its mark. Redrawing a shared symbol updates every note
+    that uses it.
 */
 
 class OrnamentMarks : private juce::ValueTree::Listener, private juce::ComponentListener
@@ -42,4 +43,6 @@ private:
     OrnamentLibraries& ornamentLibraries;
 
     std::map<juce::Component*, std::unique_ptr<OrnamentMarkView>> views;
+
+    JuceKit::TreeWatcher librariesWatcher { *this, ornamentLibraries.libraries };
 };

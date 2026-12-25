@@ -5,14 +5,9 @@ import std;
 import :ScriptMemoryPool;
 
 /*
-    ScriptCallAllowance limits how much memory one script call may request from a
-    ScriptMemoryPool. The limit (ScriptMemoryPool::callCapBytes) applies for as long as the
-    ScriptCallAllowance exists. ScriptRun::call holds one during playback, and loadRule holds one
-    while the top level of the script runs.
-
-    A call made inside another call shares the enclosing allowance. A look-ahead takes an
-    allowance of its own (Scope::Own), so what it copies is not charged to the call that asked
-    for it. When the allowance ends, the enclosing call continues with the amount it had used.
+    ScriptCallAllowance accounts for the memory a playback rule allocates during one call. Nested
+    calls share the limit. Predicting a branch gets a separate allowance so copying the rule's
+    state for the prediction leaves the original budget available for the actual move.
 */
 
 export class ScriptCallAllowance

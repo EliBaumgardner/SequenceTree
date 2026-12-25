@@ -1,27 +1,16 @@
 export module SequenceTree.Processor:NoteScheduler;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
 import :DispatchContext;
 
 /*
-    NoteScheduler tracks sounding notes and writes MIDI note-on and note-off messages into the
-    host's buffer. TraversalDispatcher schedules notes and EventManager asks NoteScheduler to
-    finish each note when its time expires.
-
-    A note can stop sounding before or after the traversal advances. NoteScheduler tracks the
-    sounding voice separately in that case. A muted ornament step still consumes time so later
-    steps start in the right place.
-
-    NoteScheduler reserves room for outstanding note-off messages before allowing another note to
-    sound. If a note cannot fit, playback can report the omission through AudioUIBridge.
-
-    Only the audio thread uses a NoteScheduler while audio runs. Playback and note previews each
-    have one, owned by their EventManager, and both count their sounding notes in one NoteBudget.
-    Other classes read the scheduled notes through NoteScheduler::notes and change them only
-    through NoteScheduler's functions, which keep the count and the order of expiry right.
+    NoteScheduler starts and releases MIDI notes and keeps track of notes that span audio blocks.
+    When voices share a pitch and channel, one voice finishing must leave the others sounding.
+    Normal playback and previews share the available MIDI space, so the scheduler can skip a new
+    note to leave room for releases.
 */
 
 export struct NoteBudget;

@@ -5,10 +5,10 @@ TraversalRuleState::TraversalRuleState()
     rules   = juce::ValueTree(ValueTreeIdentifiers::TraversalRules);
     folders = juce::ValueTree(ValueTreeIdentifiers::TraversalRuleFolders);
 
-    activeRuleId.referTo(rules, ValueTreeIdentifiers::ActiveRuleId, nullptr, noActiveRuleId);
+    activeRuleId.referTo(rules, ValueTreeIdentifiers::ActiveRuleId, nullptr, TraversalInfo::noActiveRuleId);
 }
 
-juce::ValueTree TraversalRuleState::addRule(int folderId, juce::UndoManager* undoManager)
+juce::ValueTree TraversalRuleState::addRule(int folderId, JuceKit::Edit edit)
 {
     juce::ValueTree rule {ValueTreeIdentifiers::TraversalRuleData};
 
@@ -18,18 +18,18 @@ juce::ValueTree TraversalRuleState::addRule(int folderId, juce::UndoManager* und
 
     const juce::String ruleName = "rule " + juce::String(ruleIdIncrement);
 
-    rule.setProperty(KitUI::CanvasIdentifiers::Id, ruleIdIncrement, undoManager);
+    properties.id.setValue(ruleIdIncrement, edit);
 
-    properties.ruleName  .setValue(ruleName,                       undoManager);
-    properties.ruleSource.setValue(defaultTraversalScriptSource(), undoManager);
-    properties.folderId  .setValue(folderId,                       undoManager);
+    properties.ruleName  .setValue(ruleName,                       edit);
+    properties.ruleSource.setValue(defaultTraversalScriptSource(), edit);
+    properties.folderId  .setValue(folderId,                       edit);
 
-    rules.addChild(rule, -1, undoManager);
+    rules.addChild(rule, -1, edit);
 
     return rule;
 }
 
-juce::ValueTree TraversalRuleState::addFolder(int parentFolderId, juce::UndoManager* undoManager)
+juce::ValueTree TraversalRuleState::addFolder(int parentFolderId, JuceKit::Edit edit)
 {
     juce::ValueTree folder {ValueTreeIdentifiers::TraversalRuleFolder};
 
@@ -39,26 +39,26 @@ juce::ValueTree TraversalRuleState::addFolder(int parentFolderId, juce::UndoMana
 
     const juce::String folderName = "folder " + juce::String(folderIdIncrement);
 
-    properties.folderId      .setValue(folderIdIncrement, undoManager);
-    properties.folderName    .setValue(folderName,        undoManager);
-    properties.parentFolderId.setValue(parentFolderId,    undoManager);
+    properties.folderId      .setValue(folderIdIncrement, edit);
+    properties.folderName    .setValue(folderName,        edit);
+    properties.parentFolderId.setValue(parentFolderId,    edit);
 
-    folders.addChild(folder, -1, undoManager);
+    folders.addChild(folder, -1, edit);
 
     return folder;
 }
 
-void TraversalRuleState::removeRule(int ruleId, juce::UndoManager* undoManager)
+void TraversalRuleState::removeRule(int ruleId, JuceKit::Edit edit)
 {
-    juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree rule = rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId);
 
-    int replacementId = noActiveRuleId;
+    int replacementId = TraversalInfo::noActiveRuleId;
 
     if (! rule.isValid()) {
         return;
     }
 
-    rules.removeChild(rule, undoManager);
+    rules.removeChild(rule, edit);
 
     if (activeRuleId != ruleId) {
         return;
@@ -67,13 +67,13 @@ void TraversalRuleState::removeRule(int ruleId, juce::UndoManager* undoManager)
     const juce::ValueTree replacement = rules.getChild(0);
 
     if (replacement.isValid()) {
-        replacementId = replacement.getProperty(KitUI::CanvasIdentifiers::Id);
+        replacementId = RuleProperties(replacement).id;
     }
 
-    activeRuleId.setValue(replacementId, undoManager);
+    activeRuleId.setValue(replacementId, edit);
 }
 
-void TraversalRuleState::removeFolder(int folderId, juce::UndoManager* undoManager)
+void TraversalRuleState::removeFolder(int folderId, JuceKit::Edit edit)
 {
     const juce::ValueTree folder = folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, folderId);
 
@@ -104,7 +104,7 @@ void TraversalRuleState::removeFolder(int folderId, juce::UndoManager* undoManag
 
         RuleProperties ruleProperties(rule);
 
-        const int ruleId       = rule.getProperty(KitUI::CanvasIdentifiers::Id);
+        const int ruleId       = RuleProperties(rule).id;
         const int ruleFolderId = ruleProperties.folderId;
 
         if (! isInsideFolder(ruleFolderId, folderId)) {
@@ -112,7 +112,7 @@ void TraversalRuleState::removeFolder(int folderId, juce::UndoManager* undoManag
         }
 
         if (ruleId == liveRuleId) {
-            ruleProperties.folderId.setValue(parentId, undoManager);
+            ruleProperties.folderId.setValue(parentId, edit);
 
             continue;
         }
@@ -121,51 +121,51 @@ void TraversalRuleState::removeFolder(int folderId, juce::UndoManager* undoManag
     }
 
     for (int removedId : removedRuleIds) {
-        rules.removeChild(rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, removedId), undoManager);
+        rules.removeChild(rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, removedId), edit);
     }
 
     for (int removedId : removedFolderIds) {
-        folders.removeChild(folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, removedId), undoManager);
+        folders.removeChild(folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, removedId), edit);
     }
 }
 
 void TraversalRuleState::setRuleSource(int ruleId, const juce::String& source,
-                                       juce::UndoManager* undoManager)
+                                       JuceKit::Edit edit)
 {
-    juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree rule = rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId);
 
     RuleProperties properties(rule);
 
     if (rule.isValid()) {
-        properties.ruleSource.setValue(source, undoManager);
+        properties.ruleSource.setValue(source, edit);
     }
 }
 
-void TraversalRuleState::setRuleName(int ruleId, const juce::String& name, juce::UndoManager* undoManager)
+void TraversalRuleState::setRuleName(int ruleId, const juce::String& name, JuceKit::Edit edit)
 {
-    juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree rule = rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId);
 
     RuleProperties properties(rule);
 
     if (rule.isValid()) {
-        properties.ruleName.setValue(name, undoManager);
+        properties.ruleName.setValue(name, edit);
     }
 }
 
-void TraversalRuleState::setFolderName(int folderId, const juce::String& name, juce::UndoManager* undoManager)
+void TraversalRuleState::setFolderName(int folderId, const juce::String& name, JuceKit::Edit edit)
 {
     juce::ValueTree folder = folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, folderId);
 
     FolderProperties properties(folder);
 
     if (folder.isValid()) {
-        properties.folderName.setValue(name, undoManager);
+        properties.folderName.setValue(name, edit);
     }
 }
 
-void TraversalRuleState::moveRule(int ruleId, int folderId, std::optional<int> beforeRuleId, juce::UndoManager* undoManager)
+void TraversalRuleState::moveRule(int ruleId, int folderId, std::optional<int> beforeRuleId, JuceKit::Edit edit)
 {
-    juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
+    juce::ValueTree rule = rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId);
     juce::ValueTree anchor;
 
     RuleProperties properties(rule);
@@ -173,7 +173,7 @@ void TraversalRuleState::moveRule(int ruleId, int folderId, std::optional<int> b
     int targetIndex = rules.getNumChildren() - 1;
 
     if (beforeRuleId.has_value()) {
-        anchor = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, *beforeRuleId);
+        anchor = rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, *beforeRuleId);
     }
 
     if (! rule.isValid() || beforeRuleId == ruleId) {
@@ -188,12 +188,12 @@ void TraversalRuleState::moveRule(int ruleId, int folderId, std::optional<int> b
         }
     }
 
-    properties.folderId.setValue(folderId, undoManager);
+    properties.folderId.setValue(folderId, edit);
 
-    rules.moveChild(rules.indexOf(rule), targetIndex, undoManager);
+    rules.moveChild(rules.indexOf(rule), targetIndex, edit);
 }
 
-void TraversalRuleState::moveFolder(int folderId, int parentFolderId, std::optional<int> beforeFolderId, juce::UndoManager* undoManager)
+void TraversalRuleState::moveFolder(int folderId, int parentFolderId, std::optional<int> beforeFolderId, JuceKit::Edit edit)
 {
     juce::ValueTree folder = folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, folderId);
     juce::ValueTree anchor;
@@ -218,24 +218,24 @@ void TraversalRuleState::moveFolder(int folderId, int parentFolderId, std::optio
         }
     }
 
-    properties.parentFolderId.setValue(parentFolderId, undoManager);
+    properties.parentFolderId.setValue(parentFolderId, edit);
 
-    folders.moveChild(folders.indexOf(folder), targetIndex, undoManager);
+    folders.moveChild(folders.indexOf(folder), targetIndex, edit);
 }
 
 void TraversalRuleState::ensureDefaultRule()
 {
     if (rules.getNumChildren() == 0) {
-        addRule(0, nullptr);
+        addRule(0, JuceKit::Edit::untracked);
     }
 
     const int liveRuleId  = activeRuleId;
-    const int firstRuleId = rules.getChild(0).getProperty(KitUI::CanvasIdentifiers::Id);
+    const int firstRuleId = RuleProperties(rules.getChild(0)).id;
 
-    const juce::ValueTree activeRule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, liveRuleId);
+    const juce::ValueTree activeRule = rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, liveRuleId);
 
     if (! activeRule.isValid()) {
-        activeRuleId.setValue(firstRuleId, nullptr);
+        activeRuleId.setValue(firstRuleId, JuceKit::Edit::untracked);
     }
 }
 
@@ -243,29 +243,29 @@ void TraversalRuleState::replaceState(const juce::ValueTree& restoredRules, cons
 {
     juce::ValueTree restoredRulesTree = restoredRules;
 
-    rules.removeAllChildren(nullptr);
-    rules.removeAllProperties(nullptr);
+    rules.removeAllChildren(JuceKit::Edit::untracked);
+    rules.removeAllProperties(JuceKit::Edit::untracked);
 
-    folders.removeAllChildren(nullptr);
+    folders.removeAllChildren(JuceKit::Edit::untracked);
 
     for (int i = 0; i < restoredFolders.getNumChildren(); ++i) {
-        folders.addChild(restoredFolders.getChild(i).createCopy(), -1, nullptr);
+        folders.addChild(restoredFolders.getChild(i).createCopy(), -1, JuceKit::Edit::untracked);
     }
 
     for (int i = 0; i < restoredRules.getNumChildren(); ++i) {
-        rules.addChild(restoredRules.getChild(i).createCopy(), -1, nullptr);
+        rules.addChild(restoredRules.getChild(i).createCopy(), -1, JuceKit::Edit::untracked);
     }
 
-    const juce::CachedValue<int> restoredActiveRuleId(restoredRulesTree, ValueTreeIdentifiers::ActiveRuleId, nullptr, noActiveRuleId);
+    const RuleListProperties restoredList(restoredRulesTree);
 
-    if (! restoredActiveRuleId.isUsingDefault()) {
-        activeRuleId.setValue(restoredActiveRuleId, nullptr);
+    if (! restoredList.activeRuleId.isUsingDefault()) {
+        activeRuleId.setValue(restoredList.activeRuleId, JuceKit::Edit::untracked);
     }
 
     ruleIdIncrement = 0;
 
     for (int i = 0; i < rules.getNumChildren(); ++i) {
-        const int id = rules.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
+        const int id = RuleProperties(rules.getChild(i)).id;
 
         if (id > ruleIdIncrement) {
             ruleIdIncrement = id;
@@ -304,7 +304,7 @@ bool TraversalRuleState::isInsideFolder(int folderId, int ancestorId) const
 
 int TraversalRuleState::folderOfRule(int ruleId) const
 {
-    const RuleProperties rule(rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId));
+    const RuleProperties rule(rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId));
 
     const int folderId = rule.folderId;
 
@@ -333,7 +333,7 @@ int TraversalRuleState::countRulesInside(int folderId) const
     int count = 0;
 
     for (int i = 0; i < rules.getNumChildren(); ++i) {
-        const int ruleId = rules.getChild(i).getProperty(KitUI::CanvasIdentifiers::Id);
+        const int ruleId = RuleProperties(rules.getChild(i)).id;
 
         if (isInsideFolder(folderOfRule(ruleId), folderId)) {
             ++count;
@@ -347,7 +347,7 @@ juce::String TraversalRuleState::activeRuleSource() const
 {
     const int liveRuleId = activeRuleId;
 
-    const juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, liveRuleId);
+    const juce::ValueTree rule = rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, liveRuleId);
 
     const RuleProperties properties(rule);
 
@@ -360,7 +360,7 @@ juce::String TraversalRuleState::activeRuleSource() const
 
 juce::StringArray TraversalRuleState::pathOf(int ruleId) const
 {
-    const juce::ValueTree rule = rules.getChildWithProperty(KitUI::CanvasIdentifiers::Id, ruleId);
+    const juce::ValueTree rule = rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId);
 
     const RuleProperties properties(rule);
 

@@ -1,25 +1,21 @@
 export module SequenceTree.Processor:RTGraphBuilder;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import std;
 
+import :AudioSnapshotPublisher;
+import :GraphState;
+import :OrnamentLibraries;
 import :RTGraphConverter;
 
 /*
-    RTGraphBuilder listens for edits to GraphState, traversal settings and ornament libraries on
-    the message thread. RTGraphBuilder::handleAsyncUpdate collects the affected trees so
-    RTGraphConverter can rebuild the playback data for those trees together.
-
-    AudioSnapshotPublisher publishes the changes for the audio thread. An edit that affects only
-    arrow timing can update durations without rebuilding every node.
+    RTGraphBuilder keeps the playback graph up to date as the user changes the patch. On the
+    message thread it groups related changes and decides which trees to rebuild. Moving a note can
+    change the delay on every arrow leading to it, so the builder also checks the nodes where
+    those arrows start.
 */
-
-export class AudioSnapshotPublisher;
-export class GraphState;
-export class OrnamentLibraries;
-
-export struct GraphUpdate;
 
 export class RTGraphBuilder : public juce::ValueTree::Listener,
                        public juce::AsyncUpdater
@@ -27,16 +23,11 @@ export class RTGraphBuilder : public juce::ValueTree::Listener,
 public:
 
     RTGraphBuilder(GraphState& graphState, OrnamentLibraries& ornamentLibraries, AudioSnapshotPublisher& snapshots);
-    ~RTGraphBuilder() override;
 
     void rebuildAllGraphs();
 
     void valueTreeChildAdded     (juce::ValueTree& parent, juce::ValueTree& child) override;
     void valueTreeChildRemoved   (juce::ValueTree& parent, juce::ValueTree& child, int childIndex) override;
-
-    void applyValueTreePropertyChange(juce::ValueTree &tree, const juce::Identifier &propertyIdentifier,
-                                      juce::ValueTree &graphOwner, juce::ValueTree &reshapedNode);
-
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& propertyIdentifier) override;
 
     void updateDurationMaps(std::span<const int> nodeIds);
@@ -54,7 +45,7 @@ private:
     void collectDurationRefreshTargets(std::span<const int> nodeIds);
 
     void rememberStructureChange(const juce::ValueTree& parent, const juce::ValueTree& child);
-    void rememberOwners         (juce::ValueTree graphOwner, const juce::ValueTree& reshapedNode);
+    void rememberOwners         (const juce::ValueTree& rebuilt, const juce::ValueTree& reshaped);
 
     bool refreshDurations(GraphSnapshot::NodeMap& globalNodes);
 
@@ -81,4 +72,8 @@ private:
     std::vector<int>         durationRefreshScratch;
 
     PendingChanges pending;
+
+    JuceKit::TreeWatcher nodeMapWatcher    { *this, graphState.nodeMap };
+    JuceKit::TreeWatcher traversalsWatcher { *this, graphState.traversals.map };
+    JuceKit::TreeWatcher librariesWatcher  { *this, ornamentLibraries.libraries };
 };

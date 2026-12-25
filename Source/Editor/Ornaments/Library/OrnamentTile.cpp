@@ -19,13 +19,6 @@ OrnamentTile::OrnamentTile(OrnamentLibraries& ornamentLibraries, juce::ValueTree
     nameTag.setBounds(getLocalBounds().removeFromBottom(nameTagHeight).reduced(nameTagInset, 0));
 
     addAndMakeVisible(nameTag);
-
-    this->ornament.addListener(this);
-}
-
-OrnamentTile::~OrnamentTile()
-{
-    ornament.removeListener(this);
 }
 
 void OrnamentTile::paint(juce::Graphics& graphics)
@@ -79,7 +72,7 @@ void OrnamentTile::mouseDown(const juce::MouseEvent& event)
 
     const OrnamentProperties properties(ornament);
 
-    ornamentLibraries.activeOrnamentUid.setValue(properties.ornamentUid, nullptr);
+    ornamentLibraries.activeOrnamentUid.setValue(properties.ornamentUid, JuceKit::Edit::untracked);
 }
 
 void OrnamentTile::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&)
@@ -132,9 +125,9 @@ void OrnamentTile::confirmRemove()
     KitUI::ContextMenu menu;
 
     menu.addItem("duplicate", KitUI::ContextMenu::ItemKind::Action, [this, uid]() {
-        undoManager.beginNewTransaction();
+        const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-        ornamentLibraries.duplicateOrnament(uid, &undoManager);
+        ornamentLibraries.duplicateOrnament(uid, edit);
     });
 
     menu.addItem("remove...", KitUI::ContextMenu::ItemKind::Action, [this]() { confirmDelete(); });
@@ -149,17 +142,13 @@ void OrnamentTile::confirmDelete()
     const juce::String uid  = properties.ornamentUid;
     const juce::String name = properties.ornamentName;
 
-    KitUI::Dialog dialog;
+    const juce::String message = "Remove \"" + name + "\" from this patch? A copy published to its library stays on disk.";
 
-    dialog.title   = "Remove ornament";
-    dialog.message = "Remove \"" + name + "\" from this patch? A copy published to its library stays on disk.";
+    const KitUI::Dialog::Button removeButton { "Remove", [&libraries = ornamentLibraries, &undoManager = undoManager, uid]() {
+        const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    dialog.addButton("Remove", [&libraries = ornamentLibraries, &undoManager = undoManager, uid]() {
-        undoManager.beginNewTransaction();
+        libraries.removeOrnament(uid, edit);
+    } };
 
-        libraries.removeOrnament(uid, &undoManager);
-    });
-
-    dialog.addButton("Cancel", nullptr);
-    dialog.show(*this);
+    KitUI::Dialog::confirm(*this, "Remove ornament", message, removeButton);
 }

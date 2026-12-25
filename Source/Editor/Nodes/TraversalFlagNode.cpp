@@ -156,7 +156,7 @@ void TraversalFlagNode::configureNumberEditor()
         const int typeId  = std::abs(typedId);
 
         if (typeId > 0 && ! this->undoManager.isPerformingUndoRedo()) {
-            this->graphState.traversals.addTraversalData(typeId, &this->undoManager);
+            this->graphState.traversals.addTraversalData(typeId, JuceKit::Edit::join(this->undoManager));
         }
     };
 }

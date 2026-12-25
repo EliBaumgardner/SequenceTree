@@ -1,12 +1,13 @@
 export module SequenceTree.Editor:RuleTreePanel;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import :RuleTreeView;
 
 /*
-    RuleTreePanel is the rule browser in TraversalRulesWindow. The panel supplies the controls for
-    creating rules and folders. Its filter field narrows the list shown by RuleTreeView to rules
-    with matching names.
+    RuleTreePanel provides the search and folder controls for the patch's script browser.
+    Filtering reveals matching scripts inside closed folders. Clearing the search restores the
+    previous view without reorganising the patch.
 */
 
 class RuleTreePanel : public juce::Component

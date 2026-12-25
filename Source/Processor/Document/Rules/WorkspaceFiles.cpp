@@ -1,6 +1,6 @@
-module SequenceTree.Processor;
+ module SequenceTree.Processor;
 
-import "Libraries/EmbeddedDocs.h";
+import "SequenceTreeDocs.h";
 
 WorkspaceFiles::WorkspaceFiles(const juce::File& directory, const WorkspacePaths& paths)
     : directory(directory),
@@ -26,7 +26,7 @@ void WorkspaceFiles::removeWritten(const juce::File& folder, const WrittenRules&
     }
 }
 
-bool WorkspaceFiles::writeRules(const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded) const
+bool WorkspaceFiles::writeRules(const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded)
 {
     bool allWritten = true;
 
@@ -62,23 +62,18 @@ bool WorkspaceFiles::writeRules(const WrittenRules& projected, const WrittenRule
 }
 
 static const char* const guideIntroduction =
-    "This folder mirrors the traversal rules of a SequenceTree patch, and SequenceTree keeps it in step both ways "
-    "while the patch is open.\n"
+    "Save your playback scripts as `.luau` files under `rules/`. Wait for the new text to appear in the rules window before saving the patch. "
+    "SequenceTree waits for the file to finish saving and for any mouse drag to end so you can undo the drag and the script change separately.\n"
     "\n"
-    "- `rules/` holds one `.luau` file per rule, written in Luau, in the folders of the rules window. Saving a file changes its rule "
-    "within half a second, as a step the user can undo. A new file adds a rule, renaming or moving a file renames or "
-    "moves its rule, and deleting a file removes its rule; the last rule is never removed.\n"
-    "- `manifest.json` gives each rule's id, name and file, and the rule that is playing (`activeRuleFile`).\n"
-    "- `.sequencetree/diagnostics.json` lists the compile errors of the rule last compiled (`compileErrors`), the type "
-    "checker's warnings about it (`compileWarnings`), which never stop a rule from playing, and the runtime faults of "
-    "the playing rule (`runtimeFaults`), with file, line and the calls that led there.\n"
-    "- `.sequencetree/console.log` holds the recent Console lines: what scripts `print` and the build reports.\n"
-    "- SequenceTree rewrites `manifest.json`, this file and `.sequencetree/`; edits to them are lost.\n"
+    "Adding, moving or deleting a file can also change the patch's rule list. SequenceTree keeps at least one rule.\n"
     "\n"
-    "A rule with compile errors is never played: the last version that compiled keeps playing. Check "
-    "`.sequencetree/diagnostics.json` after saving a rule: an empty `compileErrors` list means it compiled.\n"
+    "SequenceTree overwrites this guide and the following files when it refreshes the workspace.\n"
     "\n"
-    "The language reference follows.\n"
+    "- `manifest.json` maps rule IDs to files. `activeRuleFile` names the rule selected for playback. A syntax error can leave an earlier version playing.\n"
+    "- `.sequencetree/diagnostics.json` reports `compileErrors` and `compileWarnings` for the rule checked in the editor, "
+    "plus `runtimeFaults` from playback. Reports can describe another tab or an earlier version of the script. "
+    "An empty error list alone cannot confirm that the text you just saved compiled.\n"
+    "- `.sequencetree/console.log` contains recent console output, including script prints and build messages.\n"
     "\n";
 
 bool WorkspaceFiles::writeGuide() const
@@ -198,7 +193,7 @@ bool WorkspaceFiles::removeUnprojected(const WrittenRules& projected, const Writ
     return allRemoved;
 }
 
-WorkspaceFiles::FileWrite WorkspaceFiles::writeRule(const juce::String& path, const juce::String& source, const juce::String& baseline) const
+WorkspaceFiles::FileWrite WorkspaceFiles::writeRule(const juce::String& path, const juce::String& source, const juce::String& baseline)
 {
     const juce::File file = directory.getChildFile(path);
 
@@ -223,6 +218,10 @@ WorkspaceFiles::FileWrite WorkspaceFiles::writeRule(const juce::String& path, co
     }
 
     if (file.getParentDirectory().createDirectory().wasOk() && writeText(file, source)) {
+        // A restored rule can have the same file size and timestamp as the one it replaces. The
+        // next scan must read the file or it could undo the restore by importing the cached text.
+        readCache.erase(path);
+
         return FileWrite::Written;
     }
 

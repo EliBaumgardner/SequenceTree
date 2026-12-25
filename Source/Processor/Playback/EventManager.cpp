@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 
 EventManager::EventManager(AudioUIBridge& bridge, NoteBudget& budget)
     : writer   (bridge),
@@ -101,6 +101,8 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
 {
     for (int i = static_cast<int>(scheduler.notes.size()) - 1; i >= 0; --i)
     {
+        // Removing a note can move another note into its slot. Keep a copy so we use the removed
+        // note's role to decide whether its voice should restart.
         const NoteScheduler::ActiveNote orphanedNote = scheduler.notes[static_cast<std::size_t>(i)];
 
         const int orphanedRunId = orphanedNote.runId;

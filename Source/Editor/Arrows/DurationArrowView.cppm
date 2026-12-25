@@ -1,6 +1,6 @@
 export module SequenceTree.Editor:DurationArrowView;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -8,9 +8,9 @@ import std;
 import :Arrow;
 
 /*
-    DurationArrowView draws a second arrow over the connection chosen by DurationArrowGestures.
-    The second arrow ends where the note stops sounding. An endpoint beyond the original arrowhead
-    means the note continues after the traversal reaches the next node.
+    DurationArrowView draws a second arrow to show when a note stops sounding relative to the
+    start of the next note. A shorter arrow shows a gap between notes. An arrow that extends past
+    the next node shows an overlap.
 */
 
 export class DurationArrowView : public juce::Component

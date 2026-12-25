@@ -74,14 +74,12 @@ void TransportControls::configurePlayback(bool standalone)
 
 void TransportControls::configureTempo()
 {
-    auto tempoFormat = std::make_unique<KitUI::NumberFormat>(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier,
-                                                                 KitUI::ValueFormat::editableDecimalPlaces);
-
-    tempoFormat->suffix = "x";
+    const KitUI::NumberRange tempoRange { .minimum = TraversalInfo::Settings::minimumTempoMultiplier, .maximum = TraversalInfo::Settings::maximumTempoMultiplier,
+                                          .decimalPlaces = KitUI::ValueFormat::editableDecimalPlaces, .suffix = "x" };
 
     tempoField.label.setText("tempo", juce::dontSendNotification);
 
-    tempoField.editor.setFormat(std::move(tempoFormat));
+    tempoField.editor.setFormat(std::make_unique<KitUI::NumberFormat>(tempoRange));
     tempoField.editor.setTooltip("Tempo multiplier");
 
     tempoField.editor.onValueChange = [this]() {

@@ -1,6 +1,6 @@
 export module SequenceTree.Processor:CrossRootScheduler;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
@@ -10,14 +10,10 @@ import :NoteDispatch;
 import :NoteScheduler;
 
 /*
-    CrossRootScheduler starts a second tree alongside the traversal that reached an arrow to that
-    tree's root. The arrow's duration determines how long the new tree waits before starting.
-
-    CrossRootScheduler::finishConnection starts the destination root's assigned traversals when
-    the delay ends, skipping runs that are already active. The original traversal can continue
-    independently.
-
-    TraversalDispatcher owns the CrossRootScheduler, which runs on the audio thread.
+    CrossRootScheduler starts the voices assigned to another tree while the original voice
+    continues along its path. It checks which voices are already running when the connecting
+    arrow's delay expires. This keeps a short repeating phrase from continually restarting a
+    longer one.
 */
 
 class TraversalDispatcher;

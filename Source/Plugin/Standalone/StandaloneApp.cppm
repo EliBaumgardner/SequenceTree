@@ -5,12 +5,9 @@ import :StandaloneWindow;
 import std;
 
 /*
-    StandaloneApp runs SequenceTree without a plugin host. The application opens a
-    StandaloneWindow for the processor and editor. StandaloneApp::systemRequestedQuit handles open
-    dialogs and gives the user a chance to save an edited patch before the application exits.
-    StandaloneApp::storeLastSavedState then stores the patch as last saved under JUCE's
-    filterState key, which the next launch restores, so edits the user chose not to save are
-    left out.
+    StandaloneApp runs SequenceTree without a host and decides which patch to reopen on launch. If
+    the user quits without saving, it preserves the last saved version or clears the startup state
+    for a patch that was never saved.
 */
 
 class StandaloneApp : public juce::JUCEApplication

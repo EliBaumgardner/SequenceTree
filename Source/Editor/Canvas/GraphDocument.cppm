@@ -1,17 +1,16 @@
 export module SequenceTree.Editor:GraphDocument;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
 /*
-    GraphDocument translates canvas edits into changes to the saved GraphState. The graph editor
-    and the shared canvas library use GraphDocument to apply the same rules when creating, moving
-    or connecting nodes.
-
-    GraphDocument::canConnect checks whether a proposed arrow is allowed. For example, a node
-    cannot have two arrows to the same child, but the child may have an arrow back.
+    GraphDocument translates gestures on the main canvas into changes to the patch. When two trees
+    are joined, it records which voices should follow the new connection. Drawing an arrow to
+    another root sends the current voice into that tree. Dropping a node onto the root starts the
+    other tree's voices in parallel.
 */
 
 export class GraphDocument : public KitUI::CanvasDocument
@@ -29,7 +28,7 @@ public:
     void moveNode   (juce::ValueTree nodeTree, juce::Point<int> position) override;
     void removeNode (int nodeId) override;
 
-    void addDanglingArrow   (juce::ValueTree nodeTree, juce::Point<int> tipOffset) override;
+    void addDanglingArrow   (juce::ValueTree nodeTree, juce::Point<int> tipOffset)  override;
     void setDanglingArrowTip(juce::ValueTree arrowTree, juce::Point<int> tipOffset) override;
     void removeDanglingArrow(juce::ValueTree arrowTree) override;
 

@@ -59,9 +59,9 @@ void ArrowMenu::setArrowSync(const Arrow* arrow, bool shouldSync)
 
     arrowInfo.isSynced = shouldSync;
 
-    undoManager.beginNewTransaction();
+    const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager);
 
-    ArrowBindingOps::setArrowInfo(connection, arrowInfo, &undoManager);
+    ArrowBindingOps::setArrowInfo(connection, arrowInfo, edit);
 }
 
 bool ArrowMenu::connectsToModulatorRoot(const Arrow* arrow) const
@@ -72,7 +72,7 @@ bool ArrowMenu::connectsToModulatorRoot(const Arrow* arrow) const
 
     const auto [ownerNodeId, childNodeId] = graphState.ownershipOf(arrow->startNode->nodeId, arrow->endNode->nodeId);
 
-    const juce::ValueTree childTree = graphState.getNode(childNodeId);
+    const juce::ValueTree childTree = graphState.nodeIndex.find(childNodeId);
 
     return GraphState::kindOf(childTree) == NodeInfo::Kind::ModulatorRoot;
 }
@@ -89,8 +89,8 @@ juce::ValueTree ArrowMenu::connectionTreeFor(const Arrow* arrow) const
 
     const auto [ownerNodeId, childNodeId] = graphState.ownershipOf(arrow->startNode->nodeId, arrow->endNode->nodeId);
 
-    juce::ValueTree ownerTree     = graphState.getNode(ownerNodeId);
-    juce::ValueTree ownerChildren = ownerTree.getChildWithName(KitUI::CanvasIdentifiers::NodeChildrenIds);
+    juce::ValueTree ownerTree     = graphState.nodeIndex.find(ownerNodeId);
+    juce::ValueTree ownerChildren = JuceKit::CanvasTree::arrowsOf(ownerTree);
 
-    return ownerChildren.getChildWithProperty(KitUI::CanvasIdentifiers::Id, childNodeId);
+    return JuceKit::CanvasTree::withId(ownerChildren, childNodeId);
 }

@@ -41,7 +41,7 @@ void NodeCanvas::rebuildFromNodeMap(const juce::ValueTree& stateTree)
 
     for (const juce::ValueTree& nodeTree : stateTree) {
         if (nodeTree.getType() == ValueTreeIdentifiers::RootNodeData) {
-            rootNodeMap[static_cast<int>(nodeTree.getProperty(KitUI::CanvasIdentifiers::Id))] = nodeTree;
+            rootNodeMap[JuceKit::CanvasTree::idOf(nodeTree)] = nodeTree;
         }
     }
 
@@ -178,8 +178,14 @@ void NodeCanvas::nodeRemoving(KitUI::CanvasNode& node)
 
 void NodeCanvas::prepareArrow(KitUI::CanvasArrow& arrow)
 {
+    const Node* const startNode = static_cast<const Node*>(arrow.startNode);
+
+    const bool isShown = ! startNode->isCollapsed || startNode->isCollapsedExit;
+
     static_cast<Arrow&>(arrow).valueEditor->bindEditor(arrow.arrowTree, ValueTreeIdentifiers::CountLimit);
     static_cast<Arrow&>(arrow).hideLiveTrails(playbackOverlay.liveTrailsHidden);
+
+    arrow.setVisible(isShown);
 }
 
 void NodeCanvas::connectionCreated(KitUI::CanvasArrow& arrow)
@@ -240,6 +246,8 @@ void NodeCanvas::applyViewTransform(const juce::AffineTransform& newViewTransfor
         valueField.updateBrushCursor();
     }
 
+    // The brush tracks pitch or velocity at screen positions. After a pan or zoom, rebuild that
+    // map before the stroke can apply one node's value to another.
     valueField.reseedStroke();
 }
 
@@ -281,10 +289,10 @@ juce::Point<int> NodeCanvas::drawnPosition(const juce::ValueTree& nodeTree) cons
 {
     const NodeProperties properties(nodeTree);
 
-    const int nodeId         = nodeTree.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int nodeId         = JuceKit::CanvasTree::idOf(nodeTree);
     const int encapsulatorId = properties.encapsulatorId;
 
-    const juce::ValueTree encapsulator = graphState.getNode(encapsulatorId);
+    const juce::ValueTree encapsulator = graphState.nodeIndex.find(encapsulatorId);
 
     auto* const owningEncapsulator = dynamic_cast<Encapsulator*>(nodeManager.find(encapsulatorId));
 

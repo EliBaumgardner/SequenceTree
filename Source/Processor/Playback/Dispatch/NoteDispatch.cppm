@@ -6,13 +6,9 @@ import std;
 import :BridgeCommands;
 
 /*
-    NoteDispatch describes one note as TraversalDispatcher starts it. ChordScheduler uses the
-    sounding duration to time the other notes in the chord. CrossRootScheduler uses the starting
-    sample to time connections to other trees. TraversalDisplay uses the duration in milliseconds
-    to animate the arrow on the canvas.
-
-    A NoteDispatch lives on the audio thread for one call of the dispatcher, because it refers to
-    the current node and traversal without keeping them.
+    NoteDispatch describes one voice's step to the note schedulers and the graph display. It
+    carries both the time until the voice moves on and the time the note sounds. A short note can
+    therefore end while the canvas still shows the voice travelling towards the next node.
 */
 
 export struct NoteDispatch

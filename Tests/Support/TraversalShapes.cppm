@@ -4,9 +4,9 @@ import SequenceTree.Core;
 import std;
 
 /*
-    Traversal tests use these small GraphSnapshot::NodeMap examples to exercise one path choice at
-    a time without constructing a plugin document. The mirrorAsModulators function builds the same
-    connections with modulator nodes so a test can compare the two walks step by step.
+    The graphs in TraversalShapes isolate branch choices, repeats and loops for playback tests. A
+    test can give a melody and a modulator identical paths to check whether the same rules lead to
+    the same sequence of nodes.
 */
 
 export GraphSnapshot::Node makeNode(int id, std::optional<int> parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds);

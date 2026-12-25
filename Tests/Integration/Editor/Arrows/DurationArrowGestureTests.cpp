@@ -1,5 +1,5 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -133,8 +133,9 @@ TEST_CASE("lifting Control over a bar, away from the canvas, lets the duration a
     const juce::Point<int> origin = visibleWorldOrigin(canvas);
 
     const int rootId = createRoot(graph, origin.x, origin.y);
+    const int childX = origin.x + firstColumn;
 
-    createChild(graph, rootId, origin.x + firstColumn, origin.y);
+    createChild(graph, rootId, childX, origin.y);
 
     canvas.handleAsyncUpdate();
 

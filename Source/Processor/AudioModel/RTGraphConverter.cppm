@@ -1,16 +1,14 @@
 export module SequenceTree.Processor:RTGraphConverter;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Core;
 import std;
 
 /*
-    RTGraphConverter::convert turns a root and the nodes reachable from that root into a
-    GraphSnapshot::NodeMap for playback. The converter reads the saved graph and ornament
-    libraries and calculates arrow durations before RTGraphBuilder submits the tree for
-    publication.
-
-    The conversion runs on the message thread, where the document may be read.
+    RTGraphConverter turns a tree in the editable patch into the notes, paths and timing that
+    voices use during playback. It records each node before following its arrows. Branches that
+    meet then share a destination, and a path that loops back cannot send the converter around the
+    loop forever.
 */
 
 export class GraphState;

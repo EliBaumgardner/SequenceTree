@@ -1,6 +1,7 @@
 export module SequenceTree.Editor:ValueField;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
@@ -10,14 +11,10 @@ import :Node;
 import :ValueFieldRenderer;
 
 /*
-    ValueField lets the user paint pitch or velocity across nodes on NodeCanvas. The
-    ValueFieldRenderer image shows each node's current value as brightness. NodeController
-    routes brush gestures to ValueField and PaintToolSettings supplies the brush settings.
-
-    ValueField::paintStroke changes the intensity under the brush. ValueField::densityUnderNode
-    selects the highest intensity inside a node when painting and the lowest when erasing. That
-    intensity determines the new value. One stroke is one undo step. A node that is not visible,
-    such as a member of a collapsed group, is neither painted nor read.
+    ValueField converts a brush stroke across visible notes into changes in pitch or velocity. It
+    samples the area of each node so even a stroke grazing the edge has an effect. Painting uses
+    the highest value under the node and erasing uses the lowest. One undo reverses the entire
+    stroke.
 */
 
 class ValueField : public juce::Timer, public CanvasToolHandler

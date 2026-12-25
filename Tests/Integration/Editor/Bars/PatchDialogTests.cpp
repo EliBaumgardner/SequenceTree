@@ -1,27 +1,11 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import std;
-
-static KitUI::IconButton* findDialogCloseButton()
-{
-    juce::Component* const panel = juce::ModalComponentManager::getInstance()->getModalComponent(0);
-
-    REQUIRE(panel != nullptr);
-
-    for (juce::Component* child : panel->getChildren()) {
-        auto* const button = dynamic_cast<KitUI::IconButton*>(child);
-
-        if (button != nullptr && button->getTooltip() == "Close") {
-            return button;
-        }
-    }
-
-    return nullptr;
-}
 
 TEST_CASE("leaving a patch with unsaved changes asks first, and closing the dialog leaves nothing behind and does not leave", "[editor][patch]")
 {
@@ -34,13 +18,17 @@ TEST_CASE("leaving a patch with unsaved changes asks first, and closing the dial
 
     REQUIRE(treeEditor != nullptr);
 
-    processor->document.unsavedChanges.setHasChanges(true);
+    processor->document.patchFiles.unsavedChanges.setHasChanges(true);
 
     treeEditor->workspace.patchControls.leavePatch([&leaveCount]() { ++leaveCount; });
 
     CHECK(leaveCount == 0);
 
-    KitUI::IconButton* const closeButton = findDialogCloseButton();
+    juce::Component* const dialog = juce::ModalComponentManager::getInstance()->getModalComponent(0);
+
+    REQUIRE(dialog != nullptr);
+
+    KitUI::IconButton* const closeButton = KitUI::findComponent<KitUI::IconButton>(*dialog, [](KitUI::IconButton& button) { return button.getTooltip() == "Close"; });
 
     REQUIRE(closeButton != nullptr);
 

@@ -1,11 +1,12 @@
 export module SequenceTree.Editor:RootRectangle;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 
 /*
-    RootRectangle is the text field beside a RootNode. The user enters the traversal numbers and
-    instance letters that identify which walks start at that root. RootNode interprets the list
-    using TraversalFlagFormat.
+    RootRectangle displays the voice assignments beside a tree's starting node. Its text field
+    accepts several voice names so a single root can start independent paths through the same
+    notes.
 */
 
 class RootRectangle : public juce::Component

@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.Editor;
 import SequenceTree.EditorTestSupport;
@@ -30,7 +31,7 @@ TEST_CASE("two span clicks in one tree group the nodes from the first to the sec
 
     fixture.controller.mouseDown(fixture.mouseEventOn(lastNode, {}, leftButton));
 
-    const int groupId = fixture.graph.getNode(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1);
+    const int groupId = fixture.graph.nodeIndex.find(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1);
 
     REQUIRE(groupId != -1);
 
@@ -42,9 +43,9 @@ TEST_CASE("two span clicks in one tree group the nodes from the first to the sec
 
     fixture.controller.mouseDown(fixture.mouseEventOn(groupNode, {}, leftButton));
 
-    CHECK_FALSE(fixture.graph.getNode(groupId).isValid());
+    CHECK_FALSE(fixture.graph.nodeIndex.find(groupId).isValid());
 
-    CHECK(static_cast<int>(fixture.graph.getNode(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1)) == -1);
+    CHECK(static_cast<int>(fixture.graph.nodeIndex.find(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1)) == -1);
 }
 
 TEST_CASE("a span clicked from the later node to the earlier one still starts its group at the earlier one", "[gestures][encapsulation]")
@@ -68,7 +69,7 @@ TEST_CASE("a span clicked from the later node to the earlier one still starts it
     fixture.controller.mouseDown(fixture.mouseEventOn(lastNode, {}, leftButton));
     fixture.controller.mouseDown(fixture.mouseEventOn(firstNode, {}, leftButton));
 
-    const int groupId = fixture.graph.getNode(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1);
+    const int groupId = fixture.graph.nodeIndex.find(firstId).getProperty(ValueTreeIdentifiers::EncapsulatorId, -1);
 
     REQUIRE(groupId != -1);
 
@@ -114,9 +115,9 @@ TEST_CASE("a span click on a member of an open group is ignored, so a span never
 
     const std::vector<int> memberIds { firstId, middleId };
 
-    const juce::ValueTree group = NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
+    const juce::ValueTree group = NodeFactory(fixture.graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
 
-    const int groupId   = group.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int groupId   = group.getProperty(JuceKit::CanvasIdentifiers::Id);
     const int nodeCount = fixture.graph.nodeMap.getNumChildren();
 
     const juce::ModifierKeys leftButton(juce::ModifierKeys::leftButtonModifier);
@@ -151,9 +152,9 @@ TEST_CASE("right-clicking expands a collapsed group, and collapses it from its f
 
     const std::vector<int> memberIds { firstId, middleId, lastId };
 
-    const juce::ValueTree group = NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
+    const juce::ValueTree group = NodeFactory(fixture.graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
 
-    const int groupId = group.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int groupId = group.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     const juce::ModifierKeys rightButton(juce::ModifierKeys::rightButtonModifier);
 
@@ -189,9 +190,9 @@ TEST_CASE("a child dragged out of an expanded group's member joins the group aft
 
     const std::vector<int> memberIds { firstId, lastId };
 
-    const juce::ValueTree group = NodeFactory(fixture.graph, nullptr).createEncapsulator(memberIds);
+    const juce::ValueTree group = NodeFactory(fixture.graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
 
-    const int groupId = group.getProperty(KitUI::CanvasIdentifiers::Id);
+    const int groupId = group.getProperty(JuceKit::CanvasIdentifiers::Id);
 
     fixture.canvas.handleAsyncUpdate();
 

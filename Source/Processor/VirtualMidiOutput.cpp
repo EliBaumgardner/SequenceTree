@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-import "Core/TrustedNonblocking.h";
+import "JuceKit/TrustedNonblocking.h";
 
 std::set<juce::String> VirtualMidiOutput::claimedPortNames;
 std::mutex             VirtualMidiOutput::claimedPortNamesLock;
@@ -130,18 +130,21 @@ void VirtualMidiOutput::queueBlock(const juce::MidiBuffer& midiMessages, const d
 
         TimedMessage message;
 
-        if (metadata.numBytes > static_cast<int>(message.bytes.size())) {
+        const std::size_t messageSize = static_cast<std::size_t>(metadata.numBytes);
+
+        if (messageSize > TimedMessage::maximumBytes) {
             continue;
         }
 
-        std::copy_n(metadata.data, metadata.numBytes, message.bytes.begin());
+        for (const juce::uint8 byte : std::span(metadata.data, messageSize)) {
+            message.bytes.push(byte);
+        }
 
         TRUSTED_NONBLOCKING(const juce::MidiMessage note = metadata.getMessage());
 
         TRUSTED_NONBLOCKING(const bool startsNote = note.isNoteOn());
         TRUSTED_NONBLOCKING(const bool endsNote   = note.isNoteOff());
 
-        message.size   = metadata.numBytes;
         message.timeMs = blockStartMs + metadata.samplePosition * NodeInfo::millisecondsPerSecond / sampleRate;
         lastQueuedMs   = message.timeMs;
 
@@ -164,12 +167,14 @@ void VirtualMidiOutput::run()
 
         forwardMessages(nowMs);
 
-        if (waitingCount > 0 || nowMs < awakeUntilMs) {
+        if (! waitingMessages.empty() || nowMs < awakeUntilMs) {
             wait(drainIntervalMs);
 
             continue;
         }
 
+        // Mark the MIDI sender asleep before checking the queue. Otherwise the audio thread could
+        // queue a note, see the sender as awake and let it go to sleep with a note waiting.
         senderAsleep.store(true);
 
         if (! messages.hasPending() && ! threadShouldExit()) {
@@ -182,21 +187,16 @@ void VirtualMidiOutput::run()
 
 void VirtualMidiOutput::forwardMessages(const double nowMs)
 {
-    bool droppedMessages = messages.overflowed.exchange(false);
+    bool droppedMessages = messages.takeDroppedCount() > 0;
 
     if (messages.hasPending()) {
         awakeUntilMs = nowMs + idleBeforeSleepMs;
     }
 
     messages.drain([this, &droppedMessages](const TimedMessage& message) {
-        if (waitingCount == waitingMessages.size()) {
+        if (! waitingMessages.push(message)) {
             droppedMessages = true;
-
-            return;
         }
-
-        waitingMessages[waitingCount] = message;
-        ++waitingCount;
     });
 
     sendDueMessages(nowMs);
@@ -210,26 +210,24 @@ void VirtualMidiOutput::sendDueMessages(const double nowMs)
 {
     std::size_t dueCount = 0;
 
-    while (dueCount < waitingCount && waitingMessages[dueCount].timeMs <= nowMs) {
+    while (dueCount < waitingMessages.size() && waitingMessages[dueCount].timeMs <= nowMs) {
         const TimedMessage& message = waitingMessages[dueCount];
 
-        const juce::MidiMessage dueMessage(message.bytes.data(), message.size);
+        const int messageSize = static_cast<int>(message.bytes.size());
+
+        const juce::MidiMessage dueMessage(message.bytes.begin(), messageSize);
 
         port->sendMessageNow(dueMessage);
 
         ++dueCount;
     }
 
-    for (std::size_t index = dueCount; index < waitingCount; ++index) {
-        waitingMessages[index - dueCount] = waitingMessages[index];
-    }
-
-    waitingCount -= dueCount;
+    waitingMessages.removeFirst(dueCount);
 }
 
 void VirtualMidiOutput::silenceAllChannels()
 {
-    waitingCount = 0;
+    waitingMessages.clear();
 
     for (int channel = NodeInfo::minimumMidiChannel; channel <= NodeInfo::maximumMidiChannel; ++channel) {
         port->sendMessageNow(juce::MidiMessage::allNotesOff(channel));

@@ -1,7 +1,7 @@
 module SequenceTree.Plugin;
 
-import "Core/TrustedNonblocking.h";
-import "Libraries/JuceProcessor.h";
+import "JuceKit/TrustedNonblocking.h";
+import "JuceKit/JuceProcessor.h";
 import SequenceTree.Editor;
 
 void SequenceTreePlugin::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) noexcept [[clang::nonblocking]]
