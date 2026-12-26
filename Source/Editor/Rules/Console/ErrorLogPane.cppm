@@ -22,7 +22,7 @@ public:
 
     void resized() override;
 
-    void showDiagnostics (int ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics);
+    void showDiagnostics (std::optional<int> ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics);
     void clearStaleFaults(std::uint64_t liveGeneration);
     void rebuildRows     ();
 
@@ -37,7 +37,8 @@ public:
 
     struct Location
     {
-        int ruleId = -1;
+        std::optional<int> ruleId;
+
         int line   = 1;
         int column = 1;
     };

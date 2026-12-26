@@ -29,7 +29,7 @@ public:
 
     bool repeat = true;
 
-    int traversalId = 1;
+    int traversalId = TraversalState::defaultTraversalId;
 
     juce::Value count { NodeInfo::minimumCountLimit };
 

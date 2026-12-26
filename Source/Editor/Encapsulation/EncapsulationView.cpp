@@ -111,6 +111,8 @@ void EncapsulationView::showMembers(std::span<const int> memberNodeIds) const
 
         member->setVisible(true);
         member->setInterceptsMouseClicks(mouseTargets.nodes, mouseTargets.nodeParts);
+
+        member->repaint();
     }
 
     repositionAll();

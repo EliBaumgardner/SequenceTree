@@ -12,8 +12,7 @@ void NodeFactory::createRootNode(const NodeInfo::Position& nodePosition)
     const int             rootId            = JuceKit::CanvasTree::idOf(rootNodeValueTree);
 
     state.setNodePosition(rootNodeValueTree, nodePosition, edit);
-
-    setDefaultNodeNote(rootId);
+    state.addMidiNote(rootId, NodeInfo::Note {}, edit);
 
     setDefaultTraversal(rootId);
 }
@@ -167,18 +166,6 @@ juce::ValueTree NodeFactory::createModulatorNode(NodeInfo::Kind kind, int parent
     return modulatorValueTree;
 }
 
-void NodeFactory::setDefaultNodeNote(int nodeId)
-{
-    NodeInfo::Note note;
-
-    note.pitch       = NodeInfo::defaultMidiPitch;
-    note.velocity    = NodeInfo::defaultMidiVelocity;
-    note.duration    = NodeInfo::defaultNoteDurationMs;
-    note.midiChannel = NodeInfo::minimumMidiChannel;
-
-    state.addMidiNote(nodeId, note, edit);
-}
-
 void NodeFactory::setDefaultTraversal(int nodeId)
 {
     const juce::ValueTree rootNodeValueTree    = state.nodeIndex.find(nodeId);
@@ -205,7 +192,7 @@ void NodeFactory::inheritFromParent(int parentNodeId, int newNodeId, juce::Value
     const NodeInfo::KindTraits& parentTraits = NodeInfo::kindTraits[GraphState::kindOf(parentNode)];
 
     if (!parentNode.isValid() || !parentTraits.playsNotes) {
-        setDefaultNodeNote(newNodeId);
+        state.addMidiNote(newNodeId, NodeInfo::Note {}, edit);
 
         return;
     }
@@ -213,7 +200,7 @@ void NodeFactory::inheritFromParent(int parentNodeId, int newNodeId, juce::Value
     DocumentSchema::inheritValues(parentNode, newNode, edit);
 
     if (!parentMidi.isValid() || parentMidi.getNumChildren() == 0) {
-        setDefaultNodeNote(newNodeId);
+        state.addMidiNote(newNodeId, NodeInfo::Note {}, edit);
 
         return;
     }

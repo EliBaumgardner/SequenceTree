@@ -36,7 +36,6 @@ void BridgeWriter::beginRecording() noexcept [[clang::nonblocking]]
 
     recording.highlights.clear();
     recording.arrows.clear();
-    recording.counts.clear();
 }
 
 void BridgeWriter::deliverRecording() noexcept [[clang::nonblocking]]
@@ -66,10 +65,6 @@ void BridgeWriter::deliverRecording() noexcept [[clang::nonblocking]]
         command.elapsedMs = elapsedMs;
 
         bridge.arrows.push(command);
-    }
-
-    for (const BridgeCommands::CountCommand& recorded : recording.counts) {
-        bridge.counts.push(recorded);
     }
 }
 
@@ -120,7 +115,7 @@ void BridgeWriter::send(const BridgeCommands::ArrowCommand& command) noexcept [[
         const BridgeCommands::DanglingArrow* const recordedDangling = std::get_if<BridgeCommands::DanglingArrow>(&recorded.target);
         const BridgeCommands::DanglingArrow* const commandDangling  = std::get_if<BridgeCommands::DanglingArrow>(&command.target);
 
-        const bool sameChild    = recordedChild != nullptr && commandChild != nullptr && *recordedChild == *commandChild;
+        const bool sameChild    = recordedChild    != nullptr && commandChild    != nullptr && *recordedChild    == *commandChild;
         const bool sameDangling = recordedDangling != nullptr && commandDangling != nullptr && *recordedDangling == *commandDangling;
 
         if (resetsTrail) {
@@ -135,25 +130,6 @@ void BridgeWriter::send(const BridgeCommands::ArrowCommand& command) noexcept [[
     if (!resetsTrail) {
         recording.arrows.push({ command, recording.clockMs });
     }
-}
-
-void BridgeWriter::send(const BridgeCommands::CountCommand& command) noexcept [[clang::nonblocking]]
-{
-    if (delivery == CommandDelivery::Deliver) {
-        bridge.counts.push(command);
-
-        return;
-    }
-
-    for (BridgeCommands::CountCommand& recorded : recording.counts) {
-        if (recorded.nodeId == command.nodeId) {
-            recorded = command;
-
-            return;
-        }
-    }
-
-    recording.counts.push(command);
 }
 
 void BridgeWriter::highlightNode(NodeInfo::Id nodeId, BridgeCommands::HighlightKind kind, std::optional<int> runId, std::optional<int> traversalId) noexcept [[clang::nonblocking]]
@@ -175,9 +151,4 @@ void BridgeWriter::clearAllHighlights() noexcept [[clang::nonblocking]]
 void BridgeWriter::pushArrowReset(int trailId) noexcept [[clang::nonblocking]]
 {
     send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::TrailReset, .trailId = trailId });
-}
-
-void BridgeWriter::pushCount(NodeInfo::Id nodeId, int currentCount, int countLimit) noexcept [[clang::nonblocking]]
-{
-    send(BridgeCommands::CountCommand { nodeId, currentCount, countLimit });
 }

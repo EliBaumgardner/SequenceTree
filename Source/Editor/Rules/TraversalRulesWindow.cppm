@@ -59,7 +59,7 @@ private:
     void compileViewedPage();
     void showCheckStarted ();
     void showCompilation  (const RuleText& rule, const ScriptCompileResult& result);
-    void showCompileStatus(const ScriptCompileResult& result);
+    void showCompileStatus(int ruleId, const ScriptCompileResult& result);
     void showCaretPosition();
 
     void goToLocation     (ErrorLogPane::Location location);
@@ -71,7 +71,7 @@ private:
     void valueTreeChildOrderChanged(juce::ValueTree& parent, int oldIndex, int newIndex) override;
     void valueTreePropertyChanged  (juce::ValueTree& tree, const juce::Identifier& property) override;
 
-    int playingRuleId() const;
+    std::optional<int> playingRuleId() const;
 
     std::optional<std::size_t> outlineEntryAt(int line) const;
 
@@ -83,7 +83,7 @@ private:
 
         ScriptOutline outline;
 
-        int ruleId = -1;
+        std::optional<int> ruleId;
     };
 
     KitUI::PanelResizer resizer;

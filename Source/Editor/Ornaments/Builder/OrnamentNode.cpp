@@ -6,7 +6,7 @@ OrnamentNode::OrnamentNode(juce::UndoManager& undoManager)
     : Node          (undoManager),
       velocityEditor(undoManager)
 {
-    const KitUI::NumberRange velocityRange { .minimum = 1, .maximum = OrnamentFigure::maximumVelocityPercent, .suffix = "%" };
+    const KitUI::NumberRange velocityRange { .minimum = OrnamentFigure::minimumVelocityPercent, .maximum = OrnamentFigure::maximumVelocityPercent, .suffix = "%" };
 
     velocityEditor.backdrop = KitUI::ValueEditor::Backdrop::Badge;
 
@@ -37,7 +37,7 @@ void OrnamentNode::bindToTree()
 
 void OrnamentNode::bindValueEditorForMode()
 {
-    const KitUI::NumberRange offsetRange { .minimum = -OrnamentFigure::maximumOffset, .maximum = OrnamentFigure::maximumOffset, .showsPositiveSign = true };
+    const KitUI::NumberRange offsetRange { .minimum = OrnamentFigure::minimumOffset, .maximum = OrnamentFigure::maximumOffset, .showsPositiveSign = true };
 
     nodeValueEditor.editable = true;
 

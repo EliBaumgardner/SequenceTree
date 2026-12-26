@@ -71,8 +71,8 @@ void TraversalFlagNode::resized()
     const float numEditorOffset = bladeLength / 3.0f;
 
     const int numEditorSize  = juce::roundToInt(bladeLength * 0.7f);
-    const int editorWidth    = juce::roundToInt(bladeLength * 0.45f);
-    const int editorHeight   = juce::roundToInt(bladeLength * 0.30f);
+    const int editorWidth    = juce::roundToInt(bladeLength * nodeEditorWidthFactor);
+    const int editorHeight   = juce::roundToInt(bladeLength * nodeEditorHeightFactor);
 
     const int triangleRight  = juce::roundToInt(triangleBounds.getRight());
     const int triangleTop    = juce::roundToInt(triangleBounds.getY());

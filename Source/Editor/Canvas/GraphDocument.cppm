@@ -22,7 +22,7 @@ public:
     juce::ValueTree findNode    (int nodeId) const override;
     juce::ValueTree addChildNode(int parentNodeId, juce::Point<int> position, const juce::ModifierKeys& mods) override;
 
-    int growFrom(int nodeId) const override;
+    std::optional<int> growFrom(int nodeId) const override;
 
     void addRootNode(juce::Point<int> position) override;
     void moveNode   (juce::ValueTree nodeTree, juce::Point<int> position) override;

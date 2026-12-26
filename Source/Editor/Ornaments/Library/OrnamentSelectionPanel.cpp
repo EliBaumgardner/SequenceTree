@@ -133,7 +133,7 @@ void OrnamentSelectionPanel::chooseLibraryFile()
     fileChooser->launchAsync(chooserFlags, [this](const juce::FileChooser& chooser) {
         const juce::File file = chooser.getResult();
 
-        const juce::String refusal = file.getFileName() + " is already a saved library, or is not an ornament library.";
+        const juce::String refusal = file.getFileName() + " is already a saved library, is not an ornament library, or could not be written to the library folder.";
 
         if (file == juce::File()) {
             return;

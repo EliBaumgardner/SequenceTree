@@ -52,9 +52,7 @@ public:
     {
         int pitch       = 0;
         int velocity    = 0;
-        int midiChannel = 1;
-
-        double duration = 0.0;
+        int midiChannel = NodeInfo::minimumMidiChannel;
     };
 
     enum class NoteRole    { Stepping, ChordVoice, Voice };
@@ -125,6 +123,7 @@ private:
     void sendNoteOff(ActiveNote& note, juce::MidiBuffer& midiMessages, int sample)       noexcept [[clang::nonblocking]];
 
     static void applyVoicing     (ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing);
+    static void scaleVelocity    (const NoteVoicing& voicing, ActiveNote& note);
     static void startOrnamentStep(ActiveNote& note, std::span<const OrnamentInfo::Step> figure, double sample);
 
     static constexpr double velocityPercentScale = 100.0;

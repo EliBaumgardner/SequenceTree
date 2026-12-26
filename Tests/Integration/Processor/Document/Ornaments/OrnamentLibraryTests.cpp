@@ -433,6 +433,40 @@ TEST_CASE("a library saved as one .ornaments file converts to a folder once, and
     CHECK(legacyFolder.getChildFile("Old.ornaments").existsAsFile());
 }
 
+TEST_CASE("a legacy library that could not be written is converted on the next try", "[ornament]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    PublishedLibraries published;
+
+    juce::ValueTree legacyLibrary {ValueTreeIdentifiers::OrnamentLibrary};
+    juce::ValueTree trill         {ValueTreeIdentifiers::OrnamentData};
+
+    const juce::File libraryRoot  = temporary.folder.getChildFile("Libraries");
+    const juce::File legacyFolder = temporary.folder.getChildFile("Legacy");
+
+    trill.setProperty(ValueTreeIdentifiers::OrnamentUid,  juce::Uuid().toString(), nullptr);
+    trill.setProperty(ValueTreeIdentifiers::OrnamentName, "Trill",                 nullptr);
+    trill.appendChild(juce::ValueTree(ValueTreeIdentifiers::OrnamentFigure), nullptr);
+
+    legacyLibrary.setProperty(ValueTreeIdentifiers::LibraryUid,  juce::Uuid().toString(), nullptr);
+    legacyLibrary.setProperty(ValueTreeIdentifiers::LibraryName, "Old",                   nullptr);
+    legacyLibrary.appendChild(trill, nullptr);
+
+    REQUIRE(legacyFolder.createDirectory().wasOk());
+    REQUIRE(legacyLibrary.createXml()->writeTo(legacyFolder.getChildFile("Old.ornaments")));
+    REQUIRE(libraryRoot.replaceWithText("in the way"));
+
+    published.load(libraryRoot);
+    published.importLegacyLibraries(legacyFolder);
+
+    REQUIRE(libraryRoot.deleteFile());
+
+    published.importLegacyLibraries(legacyFolder);
+
+    CHECK(libraryRoot.getChildFile("Old").getChildFile(juce::String("Trill") + PublishedLibraries::ornamentExtension).existsAsFile());
+}
+
 TEST_CASE("a library file nested deeper than a saved patch may be is skipped instead of read", "[ornament]")
 {
     constexpr int nestingDepth = 200000;

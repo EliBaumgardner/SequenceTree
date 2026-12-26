@@ -6,9 +6,8 @@ import std;
 
 /*
     AudioCommandDrainer reads updates from the audio thread and shows each voice's progress on the
-    graph. If the editor misses a node highlight or an arrow movement, it clears both animations
-    so a stopped voice cannot appear to keep playing. A missing branch count affects only the
-    number displayed.
+    graph. If a full queue made the audio thread drop a node highlight or an arrow movement, it
+    clears every highlight and arrow trail so a stopped voice cannot appear to keep playing.
 */
 
 export class NodeCanvas;
@@ -25,7 +24,6 @@ private:
 
     void drainHighlights();
     void drainArrows    ();
-    void drainCounts    ();
 
     [[nodiscard]] juce::Colour getTraversalColour(std::optional<int> traversalId) const;
 

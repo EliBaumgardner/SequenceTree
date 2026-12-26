@@ -43,6 +43,8 @@ void PublishedLibraries::importLegacyLibraries(const juce::File& legacyFolder)
 {
     juce::Array<juce::File> legacyFiles = legacyFolder.findChildFiles(juce::File::findFiles, false, "*.ornaments");
 
+    bool isEveryLibraryConverted = true;
+
     if (settings == nullptr || settings->getBoolValue(ValueTreeIdentifiers::LegacyLibrariesImported.toString())) {
         return;
     }
@@ -50,10 +52,22 @@ void PublishedLibraries::importLegacyLibraries(const juce::File& legacyFolder)
     legacyFiles.sort();
 
     for (const juce::File& file : legacyFiles) {
-        importLibrary(file);
+        const juce::ValueTree library = readLibraryFile(file);
+
+        const LibraryProperties properties(library);
+
+        const juce::String libraryUid = properties.libraryUid;
+
+        const bool isHeld = libraries.getChildWithProperty(ValueTreeIdentifiers::LibraryUid, libraryUid).isValid();
+
+        if (library.isValid() && ! isHeld && ! saveImportedLibrary(library)) {
+            isEveryLibraryConverted = false;
+        }
     }
 
-    settings->setValue(ValueTreeIdentifiers::LegacyLibrariesImported.toString(), true);
+    if (isEveryLibraryConverted) {
+        settings->setValue(ValueTreeIdentifiers::LegacyLibrariesImported.toString(), true);
+    }
 }
 
 void PublishedLibraries::rescan()
@@ -187,17 +201,9 @@ juce::ValueTree PublishedLibraries::importLibrary(const juce::File& source)
     }
 
     if (! source.isDirectory()) {
-        LibraryFolder& libraryFolder = libraryFolders[libraryUid];
-
-        libraries.appendChild(library, JuceKit::Edit::untracked);
-
-        saveLibraryInfo(library, libraryFolder);
-
-        for (int index = 0; index < library.getNumChildren(); ++index) {
-            saveOrnamentFile(library.getChild(index), index, libraryFolder);
+        if (! saveImportedLibrary(library)) {
+            return {};
         }
-
-        libraryFolder.savedAt = newestChange(libraryFolder.folder);
 
         return library;
     }
@@ -262,6 +268,34 @@ bool PublishedLibraries::saveLibraryInfo(const juce::ValueTree& library, Library
     const std::unique_ptr<juce::XmlElement> infoXml = libraryInfo.createXml();
 
     return infoXml->writeTo(infoFile.getFile()) && infoFile.overwriteTargetFileWithTemporary();
+}
+
+bool PublishedLibraries::saveImportedLibrary(const juce::ValueTree& library)
+{
+    LibraryFolder importedFolder;
+
+    const LibraryProperties properties(library);
+
+    const juce::String libraryUid = properties.libraryUid;
+
+    bool isSaved = saveLibraryInfo(library, importedFolder);
+
+    for (int index = 0; isSaved && index < library.getNumChildren(); ++index) {
+        isSaved = saveOrnamentFile(library.getChild(index), index, importedFolder);
+    }
+
+    if (! isSaved) {
+        importedFolder.folder.deleteRecursively();
+
+        return false;
+    }
+
+    importedFolder.savedAt     = newestChange(importedFolder.folder);
+    libraryFolders[libraryUid] = importedFolder;
+
+    libraries.appendChild(library, JuceKit::Edit::untracked);
+
+    return true;
 }
 
 bool PublishedLibraries::saveOrnamentFile(const juce::ValueTree& ornament, int index, LibraryFolder& libraryFolder)

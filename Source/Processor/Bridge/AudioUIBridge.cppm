@@ -22,8 +22,7 @@ public:
     bool hasPendingCommands() const
     {
         return highlights.hasPending()
-        || arrows.hasPending()
-        || counts.hasPending();
+        || arrows.hasPending();
     }
 
     static constexpr int consoleCapacity      = 1024;
@@ -32,7 +31,6 @@ public:
 
     JuceKit::CommandFifo<BridgeCommands::HighlightCommand>                   highlights;
     JuceKit::CommandFifo<BridgeCommands::ArrowCommand, arrowCommandCapacity> arrows;
-    JuceKit::CommandFifo<BridgeCommands::CountCommand>                       counts;
 
     JuceKit::CommandFifo<BridgeCommands::ConsoleCommand, consoleCapacity>    console;
     JuceKit::CommandFifo<BridgeCommands::RuntimeFaultCommand, faultCapacity> faults;

@@ -50,10 +50,10 @@ static void putField(FormatOutput& output, const FormatSpec& spec, std::string_v
     }
 }
 
+constexpr char caseDistance = 'a' - 'A';
+
 static void raiseCase(char* first, char* last)
 {
-    constexpr char caseDistance = 'a' - 'A';
-
     for (char* character = first; character != last; ++character) {
         if (*character >= 'a' && *character <= 'z') {
             *character = static_cast<char>(*character - caseDistance);
@@ -285,7 +285,7 @@ static void writeFloat(FormatOutput& output, const FormatSpec& spec, double valu
     char conversion = spec.conversion;
 
     if (upper) {
-        conversion = static_cast<char>(conversion + ('a' - 'A'));
+        conversion = static_cast<char>(conversion + caseDistance);
     }
 
     const bool hex = conversion == 'a';

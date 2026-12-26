@@ -10,10 +10,11 @@ void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce:
     const juce::Point<int> oldPosition = JuceKit::CanvasTree::positionOf(node);
     const juce::Point<int> delta       = position - oldPosition;
 
-    const int oldRow        = juce::roundToInt(oldPosition.y / OrnamentInfo::pixelsPerRow);
-    const int newRow        = juce::roundToInt(position.y / OrnamentInfo::pixelsPerRow);
+    const int oldRow = juce::roundToInt(oldPosition.y / OrnamentInfo::pixelsPerRow);
+    const int newRow = juce::roundToInt(position.y / OrnamentInfo::pixelsPerRow);
+
     const int shiftedOffset = properties.offset + oldRow - newRow;
-    const int clampedOffset = std::clamp(shiftedOffset, -maximumOffset, maximumOffset);
+    const int clampedOffset = std::clamp(shiftedOffset, minimumOffset, maximumOffset);
 
     const auto followingIds = [&figure](int id) { return JuceKit::CanvasTree::targetsOf(JuceKit::CanvasTree::withId(figure, id)); };
 
@@ -310,7 +311,10 @@ void OrnamentFigure::walkChain(juce::ValueTree node, const juce::ValueTree& figu
 
         const FigureNoteProperties note(node);
 
-        OrnamentInfo::Step step { OrnamentInfo::NodeKind::Note, note.offset, note.velocity, 0 };
+        OrnamentInfo::Step step { OrnamentInfo::NodeKind::Note, 0, defaultVelocityPercent, 0 };
+
+        DocumentSchema::loadNumber(note.offset,   minimumOffset,          maximumOffset,          step.offset);
+        DocumentSchema::loadNumber(note.velocity, minimumVelocityPercent, maximumVelocityPercent, step.velocityPercent);
 
         if (connection.isValid()) {
             next = JuceKit::CanvasTree::withId(figure, JuceKit::CanvasTree::idOf(connection));

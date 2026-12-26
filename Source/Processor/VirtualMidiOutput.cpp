@@ -48,9 +48,11 @@ void VirtualMidiOutput::openPort()
         return;
     }
 
-    if (! startRealtimeThread(senderTiming)) {
-        startThread(juce::Thread::Priority::highest);
+    if (startRealtimeThread(senderTiming) || startThread(juce::Thread::Priority::highest)) {
+        return;
     }
+
+    port.reset();
 }
 
 void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const int sampleCount, const double sampleRate) noexcept [[clang::nonblocking]]

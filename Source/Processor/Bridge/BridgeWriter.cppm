@@ -30,7 +30,6 @@ public:
 
     void send(const BridgeCommands::HighlightCommand& command) noexcept [[clang::nonblocking]];
     void send(const BridgeCommands::ArrowCommand&     command) noexcept [[clang::nonblocking]];
-    void send(const BridgeCommands::CountCommand&     command) noexcept [[clang::nonblocking]];
 
     void highlightNode(NodeInfo::Id nodeId, BridgeCommands::HighlightKind kind, std::optional<int> runId = std::nullopt,
                        std::optional<int> traversalId = std::nullopt) noexcept [[clang::nonblocking]];
@@ -39,7 +38,6 @@ public:
     void clearAllHighlights () noexcept [[clang::nonblocking]];
 
     void pushArrowReset(int trailId) noexcept [[clang::nonblocking]];
-    void pushCount     (NodeInfo::Id nodeId, int currentCount, int countLimit) noexcept [[clang::nonblocking]];
 
     AudioUIBridge& bridge;
 

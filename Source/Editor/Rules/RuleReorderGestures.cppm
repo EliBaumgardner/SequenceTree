@@ -16,7 +16,7 @@ struct RuleTreeItem
 {
     RuleItemKind kind = RuleItemKind::Rule;
 
-    int id       = -1;
+    int id       = 0;
     int parentId = 0;
     int depth    = 0;
 
@@ -31,8 +31,8 @@ public:
 
     RuleReorderGestures(TraversalRuleState& traversalRuleState, juce::UndoManager& undoManager);
 
-    void press          (int itemIndex);
-    void updateDrop     (std::span<const RuleTreeItem> items, int targetIndex, float fraction);
+    void press          (std::optional<int> itemIndex);
+    void updateDrop     (std::span<const RuleTreeItem> items, std::optional<int> targetIndex, float fraction);
     void moveDraggedItem(std::span<const RuleTreeItem> items);
 
     enum class DropPlacement { None, Before, After, Inside, End };
@@ -41,14 +41,13 @@ public:
     {
         DropPlacement placement = DropPlacement::None;
 
-        int pressedItem = noItem;
-        int dropItem    = noItem;
+        std::optional<int> pressedItem;
+        std::optional<int> dropItem;
 
         bool active = false;
     };
 
     static constexpr int dragThreshold = 4;
-    static constexpr int noItem        = -1;
 
     static constexpr float insideEdge = 0.25f;
     static constexpr float halfway    = 0.5f;

@@ -60,9 +60,11 @@ void NotePreviewGestures::switchTool(juce::Component& canvas, ToolSwitch toolSwi
 
 void NotePreviewGestures::toggleRepeat()
 {
-    repeat = ! repeat;
+    const bool toggled = ! repeat;
 
-    traversalSession.previewRequests.push({ .kind = EditorCommands::Preview::Kind::SetRepeat, .repeat = repeat });
+    if (traversalSession.previewRequests.push({ .kind = EditorCommands::Preview::Kind::SetRepeat, .repeat = toggled })) {
+        repeat = toggled;
+    }
 }
 
 void NotePreviewGestures::drawQuaver(juce::Graphics& graphics, juce::Rectangle<int> area)

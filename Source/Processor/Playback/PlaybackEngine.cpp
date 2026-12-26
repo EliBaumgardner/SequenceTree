@@ -297,7 +297,7 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
 {
     const DispatchContext context = blockContext(snap, midiMessages, block);
 
-    const DispatchContext previewContext { .nodes = context.nodes, .traversalMap = traversalSession.previewTraversals, .midiMessages = context.midiMessages,
+    const DispatchContext previewContext { .nodes = context.nodes, .traversalMap = traversalSession.previewTraversals,   .midiMessages = context.midiMessages,
                                            .sampleRate = context.sampleRate, .tempoMultiplier = context.tempoMultiplier, .velocityScale = context.velocityScale,
                                            .transpose = context.transpose, .output = context.output, .graphGeneration = context.graphGeneration,
                                            .renderedOffline = context.renderedOffline };

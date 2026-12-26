@@ -2,14 +2,14 @@ module SequenceTree.Editor;
 
 OrnamentBuildPanel::OrnamentBuildPanel(OrnamentLibraries& ornamentLibraries, PublishedLibraries& publishedLibraries, juce::ValueTree canvasSettings,
                                        juce::UndoManager& undoManager, OrnamentToolBar& toolBar)
-    : document          (ornamentLibraries, undoManager),
+    : document          (undoManager),
       canvas            (document, canvasSettings),
       port              (canvas),
-      controller        (canvas, document, ornamentLibraries),
+      controller        (canvas, document),
       ornamentLibraries (ornamentLibraries),
       publishedLibraries(publishedLibraries),
       toolBar           (toolBar),
-      symbolEditor      (ornamentLibraries, undoManager),
+      symbolEditor      (undoManager),
       nameEditor        (undoManager)
 {
     configureNameAndPort();

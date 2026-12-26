@@ -26,6 +26,28 @@ TEST_CASE("an ornament's figure plays its chain in order, each step weighted by 
     CHECK(steps[1].durationWeight  == 500);
 }
 
+TEST_CASE("a figure note saved with an offset or a velocity outside its range plays inside it", "[ornament]")
+{
+    OrnamentLibraries libraries;
+
+    const juce::ValueTree ornament = buildLowerGrace(libraries, {});
+    const juce::ValueTree figure   = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
+
+    juce::ValueTree graceNote = figure.getChildWithProperty(ValueTreeIdentifiers::OrnamentVelocity, 70);
+
+    REQUIRE(graceNote.isValid());
+
+    graceNote.setProperty(ValueTreeIdentifiers::OrnamentOffset,   -90, nullptr);
+    graceNote.setProperty(ValueTreeIdentifiers::OrnamentVelocity, 900, nullptr);
+
+    const std::vector<OrnamentInfo::Step> steps = OrnamentFigure::steps(figure);
+
+    REQUIRE(steps.size() == 2);
+
+    CHECK(steps[0].offset          == -48);
+    CHECK(steps[0].velocityPercent == 200);
+}
+
 TEST_CASE("a node added to the chain does not get a dangling arrow and assumes the duration of the node before it", "[ornament]")
 {
     OrnamentLibraries libraries;

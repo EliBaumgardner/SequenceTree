@@ -17,16 +17,16 @@ void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
 
     const RuleReorderGestures::DropPlacement placement = reorderGestures.drag.placement;
 
-    const int dropItem = reorderGestures.drag.dropItem;
+    const std::optional<int> dropItem = reorderGestures.drag.dropItem;
 
     std::optional<int> lineY;
 
     int lineX = rowInset;
 
     switch (placement) {
-        case RuleReorderGestures::DropPlacement::Before: lineY = dropItem * rowHeight;
+        case RuleReorderGestures::DropPlacement::Before: lineY = *dropItem * rowHeight;
             break;
-        case RuleReorderGestures::DropPlacement::After:  lineY = (dropItem + 1) * rowHeight;
+        case RuleReorderGestures::DropPlacement::After:  lineY = (*dropItem + 1) * rowHeight;
             break;
         case RuleReorderGestures::DropPlacement::End:    lineY = static_cast<int>(items.size()) * rowHeight;
             break;
@@ -36,7 +36,7 @@ void RuleTreeView::paintOverChildren(juce::Graphics& graphics)
     }
 
     if (placement == RuleReorderGestures::DropPlacement::Before || placement == RuleReorderGestures::DropPlacement::After) {
-        lineX = rowInset + items[static_cast<std::size_t>(dropItem)].depth * indentWidth;
+        lineX = rowInset + items[static_cast<std::size_t>(*dropItem)].depth * indentWidth;
     }
 
     if (lineY.has_value()) {
@@ -76,7 +76,7 @@ void RuleTreeView::mouseDown(const juce::MouseEvent& event)
 {
     renameEditor.commitValue();
 
-    const int index = rowIndexAt(event.y);
+    const std::optional<int> index = rowIndexAt(event.y);
 
     reorderGestures.press(index);
 
@@ -86,12 +86,11 @@ void RuleTreeView::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    if (index < 0) {
+    if (! index.has_value()) {
         return;
     }
 
-    selected.kind = items[static_cast<std::size_t>(index)].kind;
-    selected.id   = items[static_cast<std::size_t>(index)].id;
+    selected = ItemRef { items[static_cast<std::size_t>(*index)].kind, items[static_cast<std::size_t>(*index)].id };
 
     styleRows();
 
@@ -102,11 +101,11 @@ void RuleTreeView::mouseDrag(const juce::MouseEvent& event)
 {
     juce::Viewport* viewport = findParentComponentOfClass<juce::Viewport>();
 
-    const int index = rowIndexAt(event.y);
+    const std::optional<int> index = rowIndexAt(event.y);
 
     float fraction = 0.0f;
 
-    if (reorderGestures.drag.pressedItem < 0 || filterText.isNotEmpty() || event.mods.isPopupMenu()) {
+    if (! reorderGestures.drag.pressedItem.has_value() || filterText.isNotEmpty() || event.mods.isPopupMenu()) {
         return;
     }
 
@@ -114,13 +113,13 @@ void RuleTreeView::mouseDrag(const juce::MouseEvent& event)
         return;
     }
 
-    if (index >= 0) {
-        const int rowOffset = event.y - index * rowHeight;
+    if (index.has_value()) {
+        const int rowOffset = event.y - *index * rowHeight;
 
         fraction = static_cast<float>(rowOffset) / static_cast<float>(rowHeight);
     }
 
-    hoveredRow = -1;
+    hoveredRow.reset();
 
     reorderGestures.updateDrop(items, index, fraction);
 
@@ -137,32 +136,22 @@ void RuleTreeView::mouseDrag(const juce::MouseEvent& event)
 
 void RuleTreeView::mouseUp(const juce::MouseEvent& event)
 {
-    const int index   = rowIndexAt(event.y);
-    const int pressed = reorderGestures.drag.pressedItem;
+    const std::optional<int> index   = rowIndexAt(event.y);
+    const std::optional<int> pressed = reorderGestures.drag.pressedItem;
 
     RuleTreeItem item;
 
-    if (reorderGestures.drag.active) {
-        if (reorderGestures.drag.placement == RuleReorderGestures::DropPlacement::Inside) {
-            collapsedFolders.erase(items[static_cast<std::size_t>(reorderGestures.drag.dropItem)].id);
-        }
-
-        reorderGestures.moveDraggedItem(items);
-
-        styleRows();
-
-        repaint();
-
+    if (finishReorder()) {
         return;
     }
 
-    reorderGestures.press(RuleReorderGestures::noItem);
+    reorderGestures.press(std::nullopt);
 
-    if (pressed < 0 || index != pressed || event.mods.isPopupMenu() || event.getNumberOfClicks() > 1) {
+    if (! pressed.has_value() || index != pressed || event.mods.isPopupMenu() || event.getNumberOfClicks() > 1) {
         return;
     }
 
-    item = items[static_cast<std::size_t>(index)];
+    item = items[static_cast<std::size_t>(*index)];
 
     if (item.kind == RuleItemKind::Rule) {
         onRuleOpened(item.id);
@@ -183,15 +172,15 @@ void RuleTreeView::mouseUp(const juce::MouseEvent& event)
 
 void RuleTreeView::mouseDoubleClick(const juce::MouseEvent& event)
 {
-    const int index = rowIndexAt(event.y);
+    const std::optional<int> index = rowIndexAt(event.y);
 
     RuleTreeItem item;
 
-    if (index < 0 || event.mods.isPopupMenu()) {
+    if (! index.has_value() || event.mods.isPopupMenu()) {
         return;
     }
 
-    item = items[static_cast<std::size_t>(index)];
+    item = items[static_cast<std::size_t>(*index)];
 
     if (item.kind == RuleItemKind::Folder) {
         collapsedFolders.erase(item.id);
@@ -207,7 +196,7 @@ void RuleTreeView::rebuild()
 
     addItems(0, 0);
 
-    reorderGestures.press(RuleReorderGestures::noItem);
+    reorderGestures.press(std::nullopt);
 
     styleRows();
 
@@ -228,7 +217,7 @@ void RuleTreeView::revealRule(int ruleId)
         folderId = traversalRuleState.parentOfFolder(folderId);
     }
 
-    selected = { RuleItemKind::Rule, ruleId };
+    selected = ItemRef { RuleItemKind::Rule, ruleId };
 
     rebuild();
 
@@ -290,9 +279,9 @@ void RuleTreeView::addFolder(int parentFolderId)
 
     collapsedFolders.erase(parentFolderId);
 
-    selected = { RuleItemKind::Folder, properties.folderId };
+    selected = ItemRef { RuleItemKind::Folder, properties.folderId };
 
-    beginRename(RuleItemKind::Folder, selected.id);
+    beginRename(RuleItemKind::Folder, properties.folderId);
 }
 
 void RuleTreeView::showFolders(FolderDisplay display)
@@ -314,14 +303,20 @@ void RuleTreeView::showFolders(FolderDisplay display)
 
 int RuleTreeView::folderForNewItem() const
 {
-    const bool folderExists = traversalRuleState.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, selected.id).isValid();
+    bool folderExists = false;
 
-    if (selected.kind == RuleItemKind::Folder && folderExists) {
-        return selected.id;
+    if (! selected.has_value()) {
+        return 0;
     }
 
-    if (selected.kind == RuleItemKind::Rule) {
-        return traversalRuleState.folderOfRule(selected.id);
+    folderExists = traversalRuleState.folders.getChildWithProperty(ValueTreeIdentifiers::FolderId, selected->id).isValid();
+
+    if (selected->kind == RuleItemKind::Folder && folderExists) {
+        return selected->id;
+    }
+
+    if (selected->kind == RuleItemKind::Rule) {
+        return traversalRuleState.folderOfRule(selected->id);
     }
 
     return 0;
@@ -374,7 +369,7 @@ void RuleTreeView::styleRows()
 
         Row& row = rows[static_cast<std::size_t>(index)];
 
-        const bool isSelected   = item.kind == selected.kind && item.id == selected.id;
+        const bool isSelected   = selected == ItemRef { item.kind, item.id };
         const bool isDropTarget = reorderGestures.drag.placement == RuleReorderGestures::DropPlacement::Inside && index == reorderGestures.drag.dropItem;
         const bool isRenaming   = renaming == ItemRef { item.kind, item.id };
         const bool isViewed     = item.kind == RuleItemKind::Rule && item.id == viewedRuleId;
@@ -396,7 +391,7 @@ void RuleTreeView::styleRows()
     }
 }
 
-void RuleTreeView::showRowMenu(int itemIndex)
+void RuleTreeView::showRowMenu(std::optional<int> itemIndex)
 {
     KitUI::ContextMenu menu;
 
@@ -404,16 +399,16 @@ void RuleTreeView::showRowMenu(int itemIndex)
 
     int targetFolder = 0;
 
-    if (itemIndex >= 0) {
-        item         = items[static_cast<std::size_t>(itemIndex)];
+    if (itemIndex.has_value()) {
+        item         = items[static_cast<std::size_t>(*itemIndex)];
         targetFolder = item.parentId;
     }
 
-    if (itemIndex >= 0 && item.kind == RuleItemKind::Folder) {
+    if (itemIndex.has_value() && item.kind == RuleItemKind::Folder) {
         targetFolder = item.id;
     }
 
-    if (itemIndex >= 0 && item.kind == RuleItemKind::Rule) {
+    if (itemIndex.has_value() && item.kind == RuleItemKind::Rule) {
         menu.addItem("open",      KitUI::ContextMenu::ItemKind::Action, [this, item] { onRuleOpened(item.id); });
         menu.addItem("make live", KitUI::ContextMenu::ItemKind::Action, [this, item] { onRuleMadeLive(item.id); }, item.id != liveRuleId);
         menu.addSeparator();
@@ -422,7 +417,7 @@ void RuleTreeView::showRowMenu(int itemIndex)
     menu.addItem("new rule",   KitUI::ContextMenu::ItemKind::Action, [this, targetFolder] { onRuleAdded(targetFolder); });
     menu.addItem("new folder", KitUI::ContextMenu::ItemKind::Action, [this, targetFolder] { addFolder(targetFolder); });
 
-    if (itemIndex >= 0) {
+    if (itemIndex.has_value()) {
         menu.addSeparator();
         menu.addItem("rename",    KitUI::ContextMenu::ItemKind::Action, [this, item] { beginRename(item.kind, item.id); });
         menu.addItem("delete...", KitUI::ContextMenu::ItemKind::Action, [this, item] { confirmRemoval(item); });
@@ -493,28 +488,6 @@ void RuleTreeView::confirmRemoval(const RuleTreeItem& item)
     } };
 
     KitUI::Dialog::confirm(*this, "Delete", message, deleteButton);
-}
-
-bool RuleTreeView::folderHasMatch(int folderId) const
-{
-    const juce::ValueTree& rules = traversalRuleState.rules;
-
-    for (int i = 0; i < rules.getNumChildren(); ++i) {
-        const juce::ValueTree rule = rules.getChild(i);
-
-        const int ruleId = RuleProperties(rule).id;
-
-        const RuleProperties properties(rule);
-
-        const juce::String name = properties.ruleName;
-
-        if (name.containsIgnoreCase(filterText)
-            && traversalRuleState.isInsideFolder(traversalRuleState.folderOfRule(ruleId), folderId)) {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 void RuleTreeView::addRuleItems(const juce::ValueTree& rules, int parentId, const bool filtering, int depth)
@@ -589,4 +562,45 @@ void RuleTreeView::addFolderItems(const juce::ValueTree& folders, int parentId, 
             addItems(id, childDepth);
         }
     }
+}
+
+bool RuleTreeView::folderHasMatch(int folderId) const
+{
+    const juce::ValueTree& rules = traversalRuleState.rules;
+
+    for (int i = 0; i < rules.getNumChildren(); ++i) {
+        const juce::ValueTree rule = rules.getChild(i);
+
+        const int ruleId = RuleProperties(rule).id;
+
+        const RuleProperties properties(rule);
+
+        const juce::String name = properties.ruleName;
+
+        if (name.containsIgnoreCase(filterText)
+            && traversalRuleState.isInsideFolder(traversalRuleState.folderOfRule(ruleId), folderId)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool RuleTreeView::finishReorder()
+{
+    if (reorderGestures.drag.active) {
+        if (reorderGestures.drag.placement == RuleReorderGestures::DropPlacement::Inside) {
+            collapsedFolders.erase(items[static_cast<std::size_t>(*reorderGestures.drag.dropItem)].id);
+        }
+
+        reorderGestures.moveDraggedItem(items);
+
+        styleRows();
+
+        repaint();
+
+        return true;
+    }
+
+    return false;
 }

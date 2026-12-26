@@ -2,6 +2,7 @@ export module SequenceTree.Editor:RuleTreeView;
 
 import "JuceKit/JuceInterface.h";
 import JuceKit.Core;
+import SequenceTree.Core;
 import std;
 
 import :RuleReorderGestures;
@@ -50,21 +51,23 @@ public:
 
     juce::String filterText;
 
-    int viewedRuleId = -1;
-    int liveRuleId   = -1;
+    std::optional<int> viewedRuleId;
+    std::optional<int> liveRuleId;
 
 private:
 
     void configureRenameEditor();
 
     void addItems      (int parentId, int depth);
-    void styleRows ();
-    void showRowMenu   (int itemIndex);
+    void styleRows     ();
+    void showRowMenu   (std::optional<int> itemIndex);
     void confirmRemoval(const RuleTreeItem& item);
 
-    bool folderHasMatch(int folderId) const;
-    void addRuleItems(const juce::ValueTree& rules, int parentId, const bool filtering, int depth);
+    void addRuleItems  (const juce::ValueTree& rules, int parentId, const bool filtering, int depth);
     void addFolderItems(const juce::ValueTree& folders, int parentId, const bool filtering, int depth);
+
+    bool folderHasMatch(int folderId) const;
+    bool finishReorder ();
 
     struct ItemRef
     {
@@ -72,7 +75,7 @@ private:
 
         RuleItemKind kind = RuleItemKind::Rule;
 
-        int id = -1;
+        int id = 0;
     };
 
     TraversalRuleState& traversalRuleState;
@@ -85,6 +88,6 @@ private:
 
     std::set<int> collapsedFolders;
 
-    ItemRef selected;
+    std::optional<ItemRef> selected {};
     std::optional<ItemRef> renaming {};
 };

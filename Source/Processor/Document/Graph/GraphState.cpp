@@ -275,7 +275,7 @@ void GraphState::setNodeColour(int nodeId, const juce::String& colourText, JuceK
         std::erase_if(targetIds, [this, encapsulatorId](int targetId) {
             const juce::ValueTree target = nodeIndex.find(targetId);
 
-            const bool isInOtherGroup = encapsulatorId >= 0 && NodeProperties(target).encapsulatorId != encapsulatorId;
+            const bool isInOtherGroup = encapsulatorId != NodeInfo::noEncapsulatorId && NodeProperties(target).encapsulatorId != encapsulatorId;
 
             return ! target.isValid() || isInOtherGroup;
         });

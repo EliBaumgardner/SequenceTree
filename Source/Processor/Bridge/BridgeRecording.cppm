@@ -24,11 +24,9 @@ struct BridgeRecording
 
     static constexpr std::size_t highlightCapacity = 256;
     static constexpr std::size_t arrowCapacity     = 512;
-    static constexpr std::size_t countCapacity     = 256;
 
     JuceKit::InlineVector<BridgeCommands::HighlightCommand, highlightCapacity> highlights;
     JuceKit::InlineVector<RecordedArrow, arrowCapacity>                        arrows;
-    JuceKit::InlineVector<BridgeCommands::CountCommand, countCapacity>         counts;
 
     double clockMs = 0.0;
 };

@@ -20,7 +20,7 @@ public:
 
     enum class ClickMode;
 
-    OrnamentFigureController(OrnamentCanvas& ornamentCanvas, FigureDocument& figureDocument, OrnamentLibraries& ornamentLibraries);
+    OrnamentFigureController(OrnamentCanvas& ornamentCanvas, FigureDocument& figureDocument);
 
     void mouseDown(const juce::MouseEvent& event) override;
     void mouseUp  (const juce::MouseEvent& event) override;
@@ -41,7 +41,6 @@ private:
 
     OrnamentCanvas&    ornamentCanvas;
     FigureDocument&    figureDocument;
-    OrnamentLibraries& ornamentLibraries;
     juce::UndoManager& undoManager;
 
     bool pressPickedHost = false;

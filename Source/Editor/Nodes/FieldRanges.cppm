@@ -13,15 +13,17 @@ import std;
 namespace FieldRanges
 {
 
-inline const KitUI::NumberRange countLimit        { .minimum = NodeInfo::minimumCountLimit,   .maximum = NodeInfo::maximumCountLimit };
-inline const KitUI::NumberRange switchCountLimit  { .minimum = NodeInfo::minimumCountLimit,   .maximum = NodeInfo::maximumCountLimit };
-inline const KitUI::NumberRange subLoopCountLimit { .minimum = NodeInfo::minimumSubLoopLimit, .maximum = NodeInfo::maximumSubLoopLimit };
+inline constexpr int minimumEditableSwitchCountLimit = 1;
+
+inline const KitUI::NumberRange countLimit        { .minimum = NodeInfo::minimumCountLimit,       .maximum = NodeInfo::maximumCountLimit };
+inline const KitUI::NumberRange switchCountLimit  { .minimum = minimumEditableSwitchCountLimit,   .maximum = NodeInfo::maximumSwitchCountLimit };
+inline const KitUI::NumberRange subLoopCountLimit { .minimum = NodeInfo::minimumSubLoopLimit,     .maximum = NodeInfo::maximumSubLoopLimit };
 
 inline const KitUI::NumberRange repeatValue { .minimum = NodeInfo::minimumRepeatValue, .maximum = NodeInfo::maximumRepeatValue, .prefix = "x" };
 inline const KitUI::NumberRange probability { .minimum = NodeInfo::minimumProbability, .maximum = NodeInfo::maximumProbability, .suffix = "%" };
 
-inline const KitUI::NumberRange midiVelocity { .minimum = NodeInfo::minimumMidiVelocity, .maximum = NodeInfo::maximumMidiVelocity };
-inline const KitUI::NumberRange midiPitch    { .minimum = NodeInfo::minimumMidiPitch,    .maximum = NodeInfo::maximumMidiPitch };
-inline const KitUI::NumberRange midiChannel  { .minimum = NodeInfo::minimumMidiChannel,  .maximum = NodeInfo::maximumMidiChannel };
+inline const KitUI::NumberRange midiVelocity { .minimum = NodeInfo::silentMidiVelocity, .maximum = NodeInfo::maximumMidiVelocity };
+inline const KitUI::NumberRange midiPitch    { .minimum = NodeInfo::minimumMidiPitch,   .maximum = NodeInfo::maximumMidiPitch };
+inline const KitUI::NumberRange midiChannel  { .minimum = NodeInfo::minimumMidiChannel, .maximum = NodeInfo::maximumMidiChannel };
 
 }

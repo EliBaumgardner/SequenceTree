@@ -21,7 +21,7 @@ const GraphSnapshot::Node* RuleContext::eligibleChild(const GraphSnapshot::Conne
 
     const GraphSnapshot::Node* const child = nodes.find(connection.childId);
 
-    if (child == nullptr || ! isEligible(child->nodeType) || child->countLimit <= 0) {
+    if (child == nullptr || ! isEligible(child->nodeType) || child->countLimit < NodeInfo::minimumCountLimit) {
         return nullptr;
     }
 
@@ -52,7 +52,7 @@ std::optional<std::size_t> TraversalRule::selectDanglingArrow(const GraphSnapsho
     for (std::size_t index = 0; index < node.danglingArrows.size(); ++index) {
         const GraphSnapshot::Node::DanglingArrow& dangling = node.danglingArrows[index];
 
-        if (dangling.duration <= 0 || dangling.countLimit <= 0) {
+        if (dangling.duration <= 0 || dangling.countLimit < NodeInfo::minimumCountLimit) {
             continue;
         }
 

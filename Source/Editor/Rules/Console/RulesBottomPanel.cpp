@@ -57,7 +57,7 @@ void RulesBottomPanel::resized()
     drawer.setBounds(getLocalBounds());
 }
 
-void RulesBottomPanel::showCompileResult(int ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics)
+void RulesBottomPanel::showCompileResult(std::optional<int> ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics)
 {
     const auto isError = [] (const ScriptDiagnostic& diagnostic) { return diagnostic.severity == ScriptDiagnostic::Severity::Error; };
 
@@ -236,16 +236,15 @@ void RulesBottomPanel::showFault(const BridgeCommands::RuntimeFaultCommand& comm
     const RulesDebugSession::Entry* const entry  = debugSession.find(command.fault.scriptGeneration);
     const std::vector<RulesDebugSession::Frame> frames = debugSession.framesOf(command.fault);
 
-    int ruleId = -1;
-
+    juce::String faultedRuleName;
     juce::String text = ErrorLogPane::faultReason(command.fault);
 
     if (fromReplacedScript && entry == nullptr) {
         return;
     }
 
-    if (entry != nullptr) {
-        ruleId = entry->ruleId;
+    if (entry != nullptr && entry->ruleId.has_value()) {
+        faultedRuleName = ruleName(*entry->ruleId);
     }
 
     if (! frames.empty()) {
@@ -258,7 +257,7 @@ void RulesBottomPanel::showFault(const BridgeCommands::RuntimeFaultCommand& comm
 
     text << " - click to see the trace";
 
-    const int faultIndex = errorLogPane.addFault(command, debugSession, ruleName(ruleId));
+    const int faultIndex = errorLogPane.addFault(command, debugSession, faultedRuleName);
 
     const std::size_t addedIndex = static_cast<std::size_t>(faultIndex);
 
@@ -327,7 +326,13 @@ void RulesBottomPanel::scriptPublished(int ruleId, const ScriptProgram& script)
 {
     const juce::String text = "'" + ruleName(ruleId) + "' is playing";
 
-    debugSession.remember(script.generation, ruleId);
+    std::optional<int> publishedRule;
+
+    if (ruleId != TraversalInfo::noActiveRuleId) {
+        publishedRule = ruleId;
+    }
+
+    debugSession.remember(script.generation, publishedRule);
 
     errorLogPane.clearStaleFaults(script.generation);
 

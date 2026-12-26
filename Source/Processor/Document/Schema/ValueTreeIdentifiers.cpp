@@ -2,7 +2,6 @@ module SequenceTree.Processor;
 
 const juce::Identifier ValueTreeIdentifiers::PluginState   { "PluginState" };
 const juce::Identifier ValueTreeIdentifiers::SchemaVersion { "SchemaVersion" };
-const juce::Identifier ValueTreeIdentifiers::Parameter     { "PARAM" };
 
 const juce::Identifier ValueTreeIdentifiers::CanvasSettings         { "CanvasSettings" };
 const juce::Identifier ValueTreeIdentifiers::GraphGridMultiplier    { "GraphGridMultiplier" };

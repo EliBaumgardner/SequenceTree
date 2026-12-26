@@ -1,10 +1,9 @@
 module SequenceTree.Editor;
 
-OrnamentFigureController::OrnamentFigureController(OrnamentCanvas& ornamentCanvas, FigureDocument& figureDocument, OrnamentLibraries& ornamentLibraries)
+OrnamentFigureController::OrnamentFigureController(OrnamentCanvas& ornamentCanvas, FigureDocument& figureDocument)
     : KitUI::CanvasController(ornamentCanvas, figureDocument),
       ornamentCanvas         (ornamentCanvas),
       figureDocument         (figureDocument),
-      ornamentLibraries      (ornamentLibraries),
       undoManager            (figureDocument.undoManager)
 {
 }

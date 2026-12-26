@@ -77,7 +77,7 @@ ModulatorWalk::Change ModulatorWalk::followMainWalk(const GraphSnapshot::NodeMap
 
     std::optional<NodeInfo::Id> repeatSourceId = walker.target;
 
-    int modulatorRepeatValue = 1;
+    int modulatorRepeatValue = NodeInfo::defaultRepeatValue;
 
     if (triggeredRootId.has_value()) {
         activate(*triggeredRootId, enteredNode.nodeID);

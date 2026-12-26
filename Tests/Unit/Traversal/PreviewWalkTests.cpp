@@ -112,23 +112,11 @@ TEST_CASE("a preview started on an alternative voices it on its host", "[travers
     CHECK(walkPreview(alternativeShape(1), 2, 11, 1) == expected);
 }
 
-TEST_CASE("a preview ends at its leaf and pushes no counts", "[traversal][preview]")
+TEST_CASE("a preview ends at its leaf", "[traversal][preview]")
 {
     const GraphSnapshot::NodeMap nodes = chainShape();
 
     const VisitedIds expected { 1, 2, 3 };
-
-    NodeRowSlab rows(ownRowCapacity);
-
-    TraversalLogic logic;
-
-    logic.childSelector.nodeState.bind(rows, 0);
-
-    logic.reset(NodeInfo::Id { 1 }, TraversalInfo::Settings {});
-    logic.mode = TraversalMode::Preview;
-    logic.beginPreview(nodes, NodeInfo::Id { 1 }, std::nullopt);
-
-    CHECK_FALSE(logic.handleNodeEvent(nodes).pushCounts);
 
     CHECK(walkPreview(nodes, 1, std::nullopt, 1) == expected);
 }

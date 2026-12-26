@@ -13,7 +13,7 @@ TEST_CASE("the figure canvas shows one chain, grows only from its last node and 
 
     juce::UndoManager undoManager;
 
-    FigureDocument document(libraries, undoManager);
+    FigureDocument document(undoManager);
 
     KitUI::CustomLookAndFeel lookAndFeel;
 
@@ -53,8 +53,8 @@ TEST_CASE("the figure canvas shows one chain, grows only from its last node and 
     REQUIRE(canvas.nodeManager.all().size() == 3);
     REQUIRE(canvas.arrowManager.all().size() == 3);
 
-    CHECK(document.growFrom(middleId) == -1);
-    CHECK(document.growFrom(lastId)   == lastId);
+    CHECK_FALSE(document.growFrom(middleId).has_value());
+    CHECK(document.growFrom(lastId) == lastId);
 
     CHECK_FALSE(document.addChildNode(middleId, { 150, 50 }, {}).isValid());
 
@@ -87,7 +87,7 @@ TEST_CASE("choosing the host on a note's + button leaves the note's offset as it
 
     juce::UndoManager undoManager;
 
-    FigureDocument document(libraries, undoManager);
+    FigureDocument document(undoManager);
 
     KitUI::CustomLookAndFeel lookAndFeel;
 
@@ -112,7 +112,7 @@ TEST_CASE("choosing the host on a note's + button leaves the note's offset as it
 
     const int noteId = note.getProperty(JuceKit::CanvasIdentifiers::Id);
 
-    OrnamentFigureController controller(canvas, document, libraries);
+    OrnamentFigureController controller(canvas, document);
 
     Node& node = *static_cast<Node*>(canvas.nodeManager.find(noteId));
 
@@ -146,7 +146,7 @@ TEST_CASE("the grid multiplier spaces a canvas's grid lines and snap points", "[
 
     juce::UndoManager undoManager;
 
-    FigureDocument document(libraries, undoManager);
+    FigureDocument document(undoManager);
 
     juce::ValueTree canvasSettings { ValueTreeIdentifiers::CanvasSettings };
 

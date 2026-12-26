@@ -2,6 +2,7 @@ export module SequenceTree.Editor:ValueFieldRenderer;
 
 import "JuceKit/JuceInterface.h";
 import JuceKit.Core;
+import SequenceTree.Core;
 import SequenceTree.Processor;
 import std;
 
@@ -11,7 +12,8 @@ import std;
     contributing to that area again so the colours of neighbouring notes remain visible.
 */
 
-inline constexpr int maximumPaintValue = 127;
+inline constexpr int minimumPaintValue = NodeInfo::minimumMidiPitch;
+inline constexpr int maximumPaintValue = NodeInfo::maximumMidiPitch;
 
 class ValueFieldRenderer
 {

@@ -42,19 +42,7 @@ static constexpr std::array<Luau::LintWarning::Code, 2> reportedLintCodes {
 
 void ScriptTypeChecker::check(const Luau::AstStatBlock& root, std::vector<ScriptDiagnostic>& diagnostics)
 {
-    for (Luau::AstStat* const statement : root.body) {
-        const auto* function = statement->as<Luau::AstStatFunction>();
-
-        if (function == nullptr) {
-            continue;
-        }
-
-        const auto* name = function->name->as<Luau::AstExprIndexName>();
-
-        if (name != nullptr && std::string_view(name->index.value) == "advance") {
-            function->func->body->visit(this);
-        }
-    }
+    collectCapturedWrites(root);
 
     diagnostics.insert(diagnostics.end(), capturedWrites.begin(), capturedWrites.end());
 
@@ -97,8 +85,27 @@ void ScriptTypeChecker::check(const Luau::AstStatBlock& root, std::vector<Script
             diagnostics.push_back(diagnosticAt(source, lint.location, lint.text, ScriptDiagnostic::Severity::Warning));
         }
     }
-    catch (const std::exception&) {
-        return;
+    catch (const std::exception& failure) {
+        const std::string message = std::string("The type check stopped before it finished: ") + failure.what();
+
+        diagnostics.push_back({ .message = message, .severity = ScriptDiagnostic::Severity::Warning });
+    }
+}
+
+void ScriptTypeChecker::collectCapturedWrites(const Luau::AstStatBlock& root)
+{
+    for (Luau::AstStat* const statement : root.body) {
+        const auto* function = statement->as<Luau::AstStatFunction>();
+
+        if (function == nullptr) {
+            continue;
+        }
+
+        const auto* name = function->name->as<Luau::AstExprIndexName>();
+
+        if (name != nullptr && std::string_view(name->index.value) == "advance") {
+            function->func->body->visit(this);
+        }
     }
 }
 

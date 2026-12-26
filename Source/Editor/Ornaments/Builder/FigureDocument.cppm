@@ -14,12 +14,12 @@ export class FigureDocument : public KitUI::CanvasDocument
 {
 public:
 
-    FigureDocument(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager);
+    FigureDocument(juce::UndoManager& undoManager);
 
     juce::ValueTree findNode    (int nodeId) const override;
     juce::ValueTree addChildNode(int parentNodeId, juce::Point<int> position, const juce::ModifierKeys& mods) override;
 
-    int growFrom(int nodeId) const override;
+    std::optional<int> growFrom(int nodeId) const override;
 
     void addRootNode(juce::Point<int> position) override;
     void moveNode   (juce::ValueTree nodeTree, juce::Point<int> position) override;
@@ -35,8 +35,4 @@ public:
     bool canConnect(const KitUI::CanvasNode& startNode, const KitUI::CanvasNode& endNode) const override;
 
     juce::ValueTree ornament;
-
-private:
-
-    OrnamentLibraries& ornamentLibraries;
 };

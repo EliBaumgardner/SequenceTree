@@ -501,13 +501,6 @@ TraversalLogic::StepResult TraversalLogic::stepActive(const GraphSnapshot::NodeM
     const std::optional<NodeInfo::Id> leftId            = primary.last;
     const std::optional<NodeInfo::Id> leftAlternativeId = primary.alternativeLast;
 
-    result.pushCounts        = mode == TraversalMode::Live;
-    result.countSourceNodeId = leftId;
-
-    if (leftId.has_value()) {
-        result.countSourceCount = childSelector.nodeState.get(NodeStateSlot::Count, *leftId);
-    }
-
     switch (state) {
         case TraversalState::Active:
             result.kind                 = StepResult::Kind::Advanced;
@@ -708,7 +701,7 @@ void TraversalLogic::seedVisitCounts(const GraphSnapshot::Node& node) noexcept [
         childSelector.nodeState.set(NodeStateSlot::Count, node.nodeID, seededCount);
     }
 
-    if (node.countLimit > 0) {
+    if (node.countLimit >= NodeInfo::minimumCountLimit) {
         const int seededCrossTreeCount = seededCount % node.countLimit;
 
         childSelector.nodeState.set(NodeStateSlot::CrossTree, node.nodeID, seededCrossTreeCount);

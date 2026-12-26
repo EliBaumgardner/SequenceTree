@@ -14,7 +14,6 @@ public:
 
     static const juce::Identifier PluginState;
     static const juce::Identifier SchemaVersion;
-    static const juce::Identifier Parameter;
 
     static const juce::Identifier CanvasSettings;
     static const juce::Identifier GraphGridMultiplier;

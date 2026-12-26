@@ -17,7 +17,7 @@ public:
     struct Entry;
     struct Frame;
 
-    void remember(std::uint64_t generation, int ruleId);
+    void remember(std::uint64_t generation, std::optional<int> ruleId);
 
     [[nodiscard]] const Entry* find(std::uint64_t generation) const;
 
@@ -27,15 +27,16 @@ public:
     {
         std::uint64_t generation = 0;
 
-        int ruleId = -1;
+        std::optional<int> ruleId;
     };
 
     struct Frame
     {
         juce::String functionName;
 
-        int ruleId = -1;
-        int line   = 0;
+        std::optional<int> ruleId;
+
+        int line = 0;
     };
 
     static constexpr int capacity = 4;

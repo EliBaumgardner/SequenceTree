@@ -21,10 +21,10 @@ struct Note {
 
     static constexpr int fallbackValue = 63;
 
-    int pitch       = 0;
-    int velocity    = 0;
-    int duration    = 0;
-    int midiChannel = 1;
+    int pitch       = NodeInfo::defaultMidiPitch;
+    int velocity    = NodeInfo::defaultMidiVelocity;
+    int duration    = NodeInfo::defaultNoteDurationMs;
+    int midiChannel = NodeInfo::minimumMidiChannel;
 };
 
 struct Connection {
@@ -59,7 +59,7 @@ struct Node {
     {
         double duration = 0.0;
 
-        int countLimit = 1;
+        int countLimit = NodeInfo::defaultCountLimit;
 
         std::vector<TraversalInfo::Key> disabledTraversals;
 
@@ -90,16 +90,16 @@ struct Node {
 
     double alternativeArrowDurationRatio = ArrowInfo::defaultDurationRatio;
 
-    int countLimit       = 0;
-    int switchCountLimit = 0;
+    int countLimit       = NodeInfo::defaultCountLimit;
+    int switchCountLimit = NodeInfo::defaultSwitchCountLimit;
 
-    int subLoopCountLimit = 0;
-    int graphLoopLimit    = 0;
+    int subLoopCountLimit = NodeInfo::defaultSubLoopLimit;
+    int graphLoopLimit    = NodeInfo::defaultSubLoopLimit;
 
-    int triggerLimit = 0;
+    int triggerLimit = NodeInfo::defaultTriggerLimit;
 
-    int repeatValue = 1;
-    int probability = NodeInfo::maximumProbability;
+    int repeatValue = NodeInfo::defaultRepeatValue;
+    int probability = NodeInfo::defaultProbability;
 
     TraversalFlag flag;
 

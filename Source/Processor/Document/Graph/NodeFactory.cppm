@@ -39,7 +39,6 @@ public:
 
 private:
 
-    void setDefaultNodeNote (int nodeId);
     void setDefaultTraversal(int nodeId);
 
     void inheritFromParent(int parentNodeId, int newNodeId, juce::ValueTree newNode);

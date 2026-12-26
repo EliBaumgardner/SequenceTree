@@ -10,9 +10,8 @@ import :NotePlan;
 
 /*
     TraversalDisplay tells the editor which nodes to highlight and how far each voice has
-    travelled along an arrow. It follows the voice even during rests. The count shown on a branch
-    measures the voice's choices at the preceding fork, so it can advance before the voice ever
-    plays that branch.
+    travelled along an arrow. It follows the voice even during rests, so a step that plays
+    nothing still shows where the voice is.
 */
 
 class TraversalDisplay
@@ -30,7 +29,6 @@ public:
 
 private:
 
-    void showCounts       (NodeInfo::Id sourceId, int sourceCount, const GraphSnapshot::NodeMap& nodes)            noexcept [[clang::nonblocking]];
     void showModulatorNode(const ModulatorWalk& mod, const GraphSnapshot::NodeMap& nodes, int runId, int typeId) noexcept [[clang::nonblocking]];
 
     void showPrimaryArrow  (const NoteDispatch& dispatch, const GraphSnapshot::Node& arrowNode, const GraphSnapshot::Node* voicedAlternative,

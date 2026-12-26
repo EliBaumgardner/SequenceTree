@@ -63,14 +63,6 @@ struct ArrowCommand
     TrailSource source = TrailSource::Live;
 };
 
-struct CountCommand
-{
-    NodeInfo::Id nodeId {};
-
-    int currentCount = 0;
-    int countLimit   = 1;
-};
-
 struct ConsoleCommand
 {
     ConsoleKind     kind      = ConsoleKind::Print;

@@ -447,7 +447,7 @@ std::vector<juce::ValueTree> Clipboard::encapsulatorsCovering(std::span<const in
             encapsulatorId = nodeId;
         }
 
-        if (encapsulatorId < 0 || ! visitedEncapsulatorIds.insert(encapsulatorId).second) {
+        if (encapsulatorId == NodeInfo::noEncapsulatorId || ! visitedEncapsulatorIds.insert(encapsulatorId).second) {
             continue;
         }
 

@@ -83,7 +83,7 @@ const GraphSnapshot::Node* ChordScheduler::claimChordMember(std::optional<NodeIn
         return nullptr;
     }
 
-    if (childNode->countLimit <= 0 || chainCount % childNode->countLimit != 0) {
+    if (childNode->countLimit < NodeInfo::minimumCountLimit || chainCount % childNode->countLimit != 0) {
         return nullptr;
     }
 

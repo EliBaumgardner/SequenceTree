@@ -38,10 +38,6 @@ void TraversalDisplay::showStep(const TraversalLogic::StepResult& step, const Gr
     if (step.clearTrail) {
         writer.pushArrowReset(BridgeCommands::primaryTrail(runId));
     }
-
-    if (step.pushCounts && step.countSourceNodeId.has_value()) {
-        showCounts(*step.countSourceNodeId, step.countSourceCount, nodes);
-    }
 }
 
 void TraversalDisplay::showModulatorStep(const Walker& shownWalker, ModulatorWalk::Change change, const ModulatorWalk& mod, const GraphSnapshot::NodeMap& nodes,
@@ -128,35 +124,6 @@ void TraversalDisplay::clearWalk(const TraversalLogic& traversal, NodeInfo::Id s
 
     writer.pushArrowReset(BridgeCommands::primaryTrail(runId));
     writer.pushArrowReset(BridgeCommands::modulatorTrail(runId));
-}
-
-void TraversalDisplay::showCounts(NodeInfo::Id sourceId, int sourceCount, const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]]
-{
-    const GraphSnapshot::Node* const sourceNode = nodes.find(sourceId);
-
-    writer.pushCount(sourceId, 0, 1);
-
-    if (sourceNode == nullptr) {
-        return;
-    }
-
-    for (const GraphSnapshot::Connection& connection : sourceNode->connections) {
-        const GraphSnapshot::Node* const childNode = nodes.find(connection.childId);
-
-        if (childNode == nullptr || childNode->countLimit <= 0) {
-            continue;
-        }
-
-        const int limit = childNode->countLimit;
-
-        int fill = sourceCount % limit;
-
-        if (fill == 0) {
-            fill = limit;
-        }
-
-        writer.pushCount(connection.childId, fill, limit);
-    }
 }
 
 void TraversalDisplay::showModulatorNode(const ModulatorWalk& mod, const GraphSnapshot::NodeMap& nodes, int runId, int typeId) noexcept [[clang::nonblocking]]

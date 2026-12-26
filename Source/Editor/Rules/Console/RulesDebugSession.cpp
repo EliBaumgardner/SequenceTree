@@ -1,6 +1,6 @@
 module SequenceTree.Editor;
 
-void RulesDebugSession::remember(std::uint64_t generation, int ruleId)
+void RulesDebugSession::remember(std::uint64_t generation, std::optional<int> ruleId)
 {
     const int entryCount = static_cast<int>(entries.size());
 
@@ -34,7 +34,7 @@ std::vector<RulesDebugSession::Frame> RulesDebugSession::framesOf(const ScriptFa
 
     std::vector<Frame> frames;
 
-    int ruleId = -1;
+    std::optional<int> ruleId;
 
     if (entry != nullptr) {
         ruleId = entry->ruleId;

@@ -87,9 +87,6 @@ public:
     double                 lastPulseFrameSec = 0.0;
     KitUI::FrameClock::Subscription pulseFrames;
 
-    int displayCurrentCount = 0;
-    int displayCountLimit   = 1;
-
     int interiorLeftInset = 0;
 
 private:

@@ -24,8 +24,6 @@ public:
     [[nodiscard]] std::optional<int> find (NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
     [[nodiscard]] std::optional<int> claim(NodeInfo::Id nodeId) noexcept       [[clang::nonblocking]];
 
-    [[nodiscard]] int getRowCount() const noexcept { return rowCount; }
-
 private:
 
     [[nodiscard]] std::size_t findSlot(int nodeKey) const noexcept;

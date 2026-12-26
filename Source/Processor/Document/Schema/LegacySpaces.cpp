@@ -1,7 +1,6 @@
 module SequenceTree.Processor;
 
-constexpr double legacySpacesPerSpace   = 2.0;
-constexpr double smallestGridMultiplier = 1.0;
+constexpr double legacySpacesPerSpace = 2.0;
 
 static void convertLegacyArrowAxes(juce::ValueTree& tree)
 {
@@ -48,7 +47,7 @@ void convertLegacySpaces(juce::ValueTree tree)
     if (tree.hasProperty(ValueTreeIdentifiers::GraphGridMultiplier)) {
         const double legacyGridMultiplier = tree.getProperty(ValueTreeIdentifiers::GraphGridMultiplier);
         const double spacedGridMultiplier = legacyGridMultiplier / legacySpacesPerSpace;
-        const double gridMultiplier       = juce::jmax(smallestGridMultiplier, spacedGridMultiplier);
+        const double gridMultiplier       = juce::jmax(CanvasSettingsProperties::minimumGridMultiplier, spacedGridMultiplier);
 
         tree.setProperty(ValueTreeIdentifiers::GraphGridMultiplier, gridMultiplier, JuceKit::Edit::untracked);
     }

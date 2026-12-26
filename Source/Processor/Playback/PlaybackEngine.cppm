@@ -57,7 +57,7 @@ public:
         juce::AudioPlayHead* playHead = nullptr;
 
         float tempoParameter    = 1.0f;
-        float velocityParameter = 0.0f;
+        float velocityParameter = NodeInfo::maximumMidiVelocity;
 
         int numSamples = 0;
         int transpose  = 0;

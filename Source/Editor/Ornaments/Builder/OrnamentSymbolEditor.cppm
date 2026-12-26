@@ -16,7 +16,7 @@ class OrnamentSymbolEditor : public juce::Component
 {
 public:
 
-    OrnamentSymbolEditor(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager);
+    OrnamentSymbolEditor(juce::UndoManager& undoManager);
 
     void paint  (juce::Graphics& graphics) override;
     void resized() override;
@@ -73,7 +73,6 @@ private:
 
     void eraseAlong(juce::Point<float> target);
 
-    OrnamentLibraries& ornamentLibraries;
     juce::UndoManager& undoManager;
 
     juce::Rectangle<float> drawingArea;

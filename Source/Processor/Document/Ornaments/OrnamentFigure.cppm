@@ -33,7 +33,10 @@ public:
 
     static OrnamentStatus statusOf(const juce::ValueTree& ornament);
 
-    static constexpr int maximumOffset          = 48;
+    static constexpr int minimumOffset = -48;
+    static constexpr int maximumOffset =  48;
+
+    static constexpr int minimumVelocityPercent = 1;
     static constexpr int defaultVelocityPercent = 100;
     static constexpr int maximumVelocityPercent = 200;
 

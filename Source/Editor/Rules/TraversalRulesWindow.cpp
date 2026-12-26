@@ -139,7 +139,11 @@ void TraversalRulesWindow::configureWindowComponents(KitUI::CustomLookAndFeel& l
     tabBar.tabStrip.onTabClicked                  = [this](int ruleId)   { viewRule(ruleId); };
     tabBar.tabStrip.onTabClosed                   = [this](int ruleId)   { closeTab(ruleId); };
 
-    tabBar.transportPane.addButton(KitUI::IconLibrary::get().play, "Make this the live traversal rule", [this] { makeRuleLive(viewed.ruleId); });
+    tabBar.transportPane.addButton(KitUI::IconLibrary::get().play, "Make this the live traversal rule", [this] {
+        if (viewed.ruleId.has_value()) {
+            makeRuleLive(*viewed.ruleId);
+        }
+    });
 
     tabBar.undoRedoPane.addButton(KitUI::IconLibrary::get().undo, "Undo", [this] {
         if (viewed.page != nullptr) {
@@ -195,10 +199,6 @@ void TraversalRulesWindow::removeFolder(int folderId)
 
 void TraversalRulesWindow::makeRuleLive(int ruleId)
 {
-    if (ruleId < 0) {
-        return;
-    }
-
     traversalRuleState.activeRuleId.setValue(ruleId, JuceKit::Edit::untracked);
 
     if (playingRuleId() != ruleId) {
@@ -244,7 +244,7 @@ void TraversalRulesWindow::syncWithRuleState()
 
 void TraversalRulesWindow::showPlayingRule()
 {
-    const int playingId = playingRuleId();
+    const std::optional<int> playingId = playingRuleId();
 
     if (treePanel.treeView.liveRuleId == playingId) {
         return;
@@ -259,7 +259,7 @@ void TraversalRulesWindow::showPlayingRule()
 
 void TraversalRulesWindow::refreshTabs()
 {
-    const int liveRuleId = playingRuleId();
+    const std::optional<int> liveRuleId = playingRuleId();
 
     for (KitUI::TabBar::Tab& tab : tabBar.tabStrip.tabs) {
         const RuleProperties rule(traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, tab.id));
@@ -360,8 +360,9 @@ void TraversalRulesWindow::closeTab(int ruleId)
 
     removeChildComponent(viewed.page);
 
-    viewed                          = {};
-    treePanel.treeView.viewedRuleId = -1;
+    viewed = {};
+
+    treePanel.treeView.viewedRuleId.reset();
 
     treePanel.treeView.rebuild();
 
@@ -397,19 +398,19 @@ void TraversalRulesWindow::createPage(int ruleId, const juce::String& source)
 
 void TraversalRulesWindow::compileViewedPage()
 {
-    if (viewed.page == nullptr || viewed.ruleId < 0) {
+    if (viewed.page == nullptr || ! viewed.ruleId.has_value()) {
         pageCheck.cancel();
 
         bottomPanel.showStatus({}, KitUI::BottomDrawer::StatusTone::Neutral);
 
-        bottomPanel.showCompileResult(-1, {}, {});
+        bottomPanel.showCompileResult(std::nullopt, {}, {});
 
         showCaretPosition();
 
         return;
     }
 
-    pageCheck.run({ viewed.ruleId, viewed.page->getDocument().getAllContent() });
+    pageCheck.run({ *viewed.ruleId, viewed.page->getDocument().getAllContent() });
 }
 
 void TraversalRulesWindow::showCheckStarted()
@@ -449,15 +450,15 @@ void TraversalRulesWindow::showCompilation(const RuleText& rule, const ScriptCom
 
     showCaretPosition();
 
-    showCompileStatus(result);
+    showCompileStatus(rule.ruleId, result);
 }
 
-void TraversalRulesWindow::showCompileStatus(const ScriptCompileResult& result)
+void TraversalRulesWindow::showCompileStatus(int ruleId, const ScriptCompileResult& result)
 {
-    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, viewed.ruleId));
+    const RuleProperties properties(traversalRuleState.rules.getChildWithProperty(JuceKit::CanvasIdentifiers::Id, ruleId));
 
-    const bool isLiveRule      = traversalRuleState.activeRuleId == viewed.ruleId;
-    const bool anotherIsPlayed = isLiveRule && playingRuleId() != viewed.ruleId;
+    const bool isLiveRule      = traversalRuleState.activeRuleId == ruleId;
+    const bool anotherIsPlayed = isLiveRule && playingRuleId() != ruleId;
 
     const auto isError = [] (const ScriptDiagnostic& diagnostic) { return diagnostic.severity == ScriptDiagnostic::Severity::Error; };
 
@@ -476,7 +477,7 @@ void TraversalRulesWindow::showCompileStatus(const ScriptCompileResult& result)
         errorText += " - the rule that played before keeps playing";
     }
 
-    bottomPanel.showCompileResult(viewed.ruleId, properties.ruleName, result.diagnostics);
+    bottomPanel.showCompileResult(ruleId, properties.ruleName, result.diagnostics);
 
     if (errorTotal > 0) {
         bottomPanel.showStatus(errorText, KitUI::BottomDrawer::StatusTone::Error);
@@ -495,11 +496,15 @@ void TraversalRulesWindow::showCompileStatus(const ScriptCompileResult& result)
 
 void TraversalRulesWindow::showCaretPosition()
 {
-    juce::StringArray segments = traversalRuleState.pathOf(viewed.ruleId);
+    juce::StringArray segments;
 
     juce::String caretText;
 
     std::optional<std::size_t> entry;
+
+    if (viewed.ruleId.has_value()) {
+        segments = traversalRuleState.pathOf(*viewed.ruleId);
+    }
 
     if (viewed.page != nullptr) {
         const juce::CodeDocument::Position caret = viewed.page->getCaretPos();
@@ -531,8 +536,8 @@ void TraversalRulesWindow::goToLocation(ErrorLogPane::Location location)
     const int lineIndex   = location.line - 1;
     const int columnIndex = location.column - 1;
 
-    if (location.ruleId != viewed.ruleId) {
-        openRule(location.ruleId);
+    if (location.ruleId.has_value() && location.ruleId != viewed.ruleId) {
+        openRule(*location.ruleId);
     }
 
     if (viewed.page == nullptr || viewed.ruleId != location.ruleId) {
@@ -595,12 +600,12 @@ void TraversalRulesWindow::valueTreePropertyChanged(juce::ValueTree& tree, const
     }
 }
 
-int TraversalRulesWindow::playingRuleId() const
+std::optional<int> TraversalRulesWindow::playingRuleId() const
 {
     const Snapshot* const published = activeRule.snapshots.handOff.published.get();
 
-    if (published == nullptr) {
-        return TraversalInfo::noActiveRuleId;
+    if (published == nullptr || published->scriptRuleId == TraversalInfo::noActiveRuleId) {
+        return std::nullopt;
     }
 
     return published->scriptRuleId;

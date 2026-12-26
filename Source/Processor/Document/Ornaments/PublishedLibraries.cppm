@@ -48,7 +48,8 @@ public:
 
 private:
 
-    bool saveLibraryInfo(const juce::ValueTree& library, LibraryFolder& libraryFolder);
+    bool saveLibraryInfo    (const juce::ValueTree& library, LibraryFolder& libraryFolder);
+    bool saveImportedLibrary(const juce::ValueTree& library);
 
     static bool                                       saveOrnamentFile    (const juce::ValueTree& ornament, int index, LibraryFolder& libraryFolder);
     static void                                       takePublishedFigures(const juce::ValueTree& library);

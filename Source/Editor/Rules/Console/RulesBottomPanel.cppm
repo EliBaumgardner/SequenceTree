@@ -27,7 +27,7 @@ public:
 
     void resized() override;
 
-    void showCompileResult(int ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics);
+    void showCompileResult(std::optional<int> ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics);
     void showStatus       (const juce::String& text, KitUI::BottomDrawer::StatusTone tone);
     void drainBridge      ();
     void exportReports    ();

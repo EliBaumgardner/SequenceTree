@@ -242,8 +242,9 @@ void RTGraphConverter::fillDanglingArrows(const juce::ValueTree& nodeValueTree, 
         GraphSnapshot::Node::DanglingArrow dangling;
 
         dangling.duration      = ArrowInfo::Settings::durationFromDelta(arrowInfo, tip.x, tip.y);
-        dangling.countLimit    = arrow.countLimit;
         dangling.durationRatio = arrowInfo.durationRatio;
+
+        DocumentSchema::loadNumber(arrow.countLimit, NodeInfo::minimumCountLimit, NodeInfo::maximumCountLimit, dangling.countLimit);
 
         collectDisabledTraversals(arrowTree, dangling.disabledTraversals);
 
@@ -253,12 +254,12 @@ void RTGraphConverter::fillDanglingArrows(const juce::ValueTree& nodeValueTree, 
 
 void RTGraphConverter::fillPlaybackSettings(const NodeProperties& properties, GraphSnapshot::Node& rtNode) const
 {
-    DocumentSchema::loadNumber(properties.countLimit,        NodeInfo::minimumCountLimit,       NodeInfo::maximumCountLimit,   rtNode.countLimit);
-    DocumentSchema::loadNumber(properties.triggerLimit,      NodeInfo::minimumTriggerLimit,     NodeInfo::maximumCountLimit,   rtNode.triggerLimit);
-    DocumentSchema::loadNumber(properties.switchCountLimit,  NodeInfo::minimumSwitchCountLimit, NodeInfo::maximumCountLimit,   rtNode.switchCountLimit);
-    DocumentSchema::loadNumber(properties.subLoopCountLimit, NodeInfo::minimumSubLoopLimit,     NodeInfo::maximumSubLoopLimit, rtNode.subLoopCountLimit);
-    DocumentSchema::loadNumber(properties.repeatValue,       NodeInfo::minimumRepeatValue,      NodeInfo::maximumRepeatValue,  rtNode.repeatValue);
-    DocumentSchema::loadNumber(properties.probability,       NodeInfo::minimumProbability,      NodeInfo::maximumProbability,  rtNode.probability);
+    DocumentSchema::loadNumber(properties.countLimit,        NodeInfo::minimumCountLimit,       NodeInfo::maximumCountLimit,       rtNode.countLimit);
+    DocumentSchema::loadNumber(properties.triggerLimit,      NodeInfo::minimumTriggerLimit,     NodeInfo::maximumTriggerLimit,     rtNode.triggerLimit);
+    DocumentSchema::loadNumber(properties.switchCountLimit,  NodeInfo::minimumSwitchCountLimit, NodeInfo::maximumSwitchCountLimit, rtNode.switchCountLimit);
+    DocumentSchema::loadNumber(properties.subLoopCountLimit, NodeInfo::minimumSubLoopLimit,     NodeInfo::maximumSubLoopLimit,     rtNode.subLoopCountLimit);
+    DocumentSchema::loadNumber(properties.repeatValue,       NodeInfo::minimumRepeatValue,      NodeInfo::maximumRepeatValue,      rtNode.repeatValue);
+    DocumentSchema::loadNumber(properties.probability,       NodeInfo::minimumProbability,      NodeInfo::maximumProbability,      rtNode.probability);
 
     if (rtNode.nodeType == NodeInfo::Kind::Root) {
         DocumentSchema::loadNumber(properties.loopLimit, NodeInfo::minimumSubLoopLimit, NodeInfo::maximumSubLoopLimit, rtNode.graphLoopLimit);
@@ -313,16 +314,18 @@ void RTGraphConverter::fillNotes(const juce::ValueTree& nodeValueTree, GraphSnap
 {
     juce::ValueTree nodeMidiNotes = nodeValueTree.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
 
+    const int shortestDurationMs = 0;
+    const int longestDurationMs  = static_cast<int>(NodeInfo::maximumDurationMs);
+
     for (int i = 0; i < nodeMidiNotes.getNumChildren(); i++) {
         const NoteProperties note(nodeMidiNotes.getChild(i));
 
         GraphSnapshot::Note rtNote;
 
-        rtNote.pitch    = note.midiPitch;
-        rtNote.velocity = note.midiVelocity;
-        rtNote.duration = note.midiDuration;
-
-        DocumentSchema::loadNumber(note.midiChannel, NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, rtNote.midiChannel);
+        DocumentSchema::loadNumber(note.midiPitch,    NodeInfo::minimumMidiPitch,   NodeInfo::maximumMidiPitch,    rtNote.pitch);
+        DocumentSchema::loadNumber(note.midiVelocity, NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, rtNote.velocity);
+        DocumentSchema::loadNumber(note.midiDuration, shortestDurationMs,           longestDurationMs,             rtNote.duration);
+        DocumentSchema::loadNumber(note.midiChannel,  NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel,  rtNote.midiChannel);
 
         rtNode.notes.push_back(std::move(rtNote));
     }

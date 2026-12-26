@@ -28,7 +28,6 @@ bool NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role,
     newNote.remainingSamples    = timing.sample + lengthInSamples;
     newNote.event.pitch         = GraphSnapshot::Note::fallbackValue;
     newNote.event.velocity      = GraphSnapshot::Note::fallbackValue;
-    newNote.event.duration      = timing.duration;
 
     applyVoicing(newNote, node, voicing);
 
@@ -311,7 +310,7 @@ void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& no
         note.event.velocity = *voicing.velocityOverride;
     }
 
-    if (voicing.channel >= 1) {
+    if (voicing.channel >= NodeInfo::minimumMidiChannel) {
         note.event.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, voicing.channel);
     }
 
@@ -321,12 +320,17 @@ void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& no
     note.event.pitch    = juce::jlimit(NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch, transposedPitch);
     note.event.velocity = juce::jlimit(NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, note.event.velocity);
 
+    scaleVelocity(voicing, note);
+}
+
+void NoteScheduler::scaleVelocity(const NoteVoicing& voicing, ActiveNote& note)
+{
     if (voicing.velocityMultiplier != 1.0) {
         const int scaledVelocity = juce::roundToInt(note.event.velocity * voicing.velocityMultiplier);
 
         int lowestVelocity = NodeInfo::silentMidiVelocity;
 
-        if (note.event.velocity > 0 && voicing.velocityMultiplier > 0.0) {
+        if (note.event.velocity > NodeInfo::silentMidiVelocity && voicing.velocityMultiplier > 0.0) {
             lowestVelocity = NodeInfo::minimumMidiVelocity;
         }
 

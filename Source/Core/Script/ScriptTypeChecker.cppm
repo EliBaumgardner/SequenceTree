@@ -28,6 +28,8 @@ public:
 
 private:
 
+    void collectCapturedWrites(const Luau::AstStatBlock& root);
+
     bool visit(Luau::AstStatAssign* statement) override;
     bool visit(Luau::AstStatCompoundAssign* statement) override;
 

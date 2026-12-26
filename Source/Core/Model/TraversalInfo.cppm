@@ -2,6 +2,8 @@ export module SequenceTree.Core:TraversalInfo;
 
 import std;
 
+import :NodeInfo;
+
 /*
     TraversalInfo identifies a voice following a path through the graph and describes how it plays
     the notes it encounters. Voices with the same number share musical settings such as tempo and
@@ -44,7 +46,7 @@ struct Settings {
     double tempoMultiplier    = 1;
     double velocityMultiplier = 1.0;
 
-    int channel   = 1;
+    int channel   = NodeInfo::minimumMidiChannel;
     int transpose = 0;
 };
 }

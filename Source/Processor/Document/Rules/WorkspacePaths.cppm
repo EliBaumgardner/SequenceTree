@@ -1,6 +1,7 @@
 export module SequenceTree.Processor:WorkspacePaths;
 
 import "JuceKit/JuceProcessor.h";
+import SequenceTree.Core;
 import std;
 
 import :TraversalRuleState;
@@ -13,7 +14,7 @@ import :TraversalRuleState;
 
 struct WrittenRule
 {
-    int ruleId = -1;
+    int ruleId = TraversalInfo::noActiveRuleId;
 
     juce::String source;
 };

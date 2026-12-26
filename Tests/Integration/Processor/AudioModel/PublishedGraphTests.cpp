@@ -361,6 +361,34 @@ TEST_CASE("a node saved without a count limit, or with one of zero, is published
     CHECK(nodes.find(NodeInfo::Id { zeroId })->countLimit    == 1);
 }
 
+TEST_CASE("a note and a dangling arrow saved with values outside their ranges are published with values inside them", "[graph]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    NodeFactory(graph, JuceKit::Edit::untracked).createDanglingArrow(graph.nodeIndex.find(rootId), { 200, 0 }, ArrowInfo::Settings {});
+
+    juce::ValueTree note          = graph.getMidiNotes(rootId).getChild(0);
+    juce::ValueTree danglingArrow = JuceKit::CanvasTree::danglingArrowsOf(graph.nodeIndex.find(rootId)).getChild(0);
+
+    note.setProperty(ValueTreeIdentifiers::MidiPitch,    300, nullptr);
+    note.setProperty(ValueTreeIdentifiers::MidiVelocity, -5,  nullptr);
+
+    danglingArrow.setProperty(ValueTreeIdentifiers::CountLimit, 0, nullptr);
+
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+
+    const GraphSnapshot::Node& root = *nodes.find(NodeInfo::Id { rootId });
+
+    CHECK(root.notes[0].pitch    == 127);
+    CHECK(root.notes[0].velocity == 0);
+
+    CHECK(root.danglingArrows[0].countLimit == 1);
+}
+
 TEST_CASE("an edit to each value playback loads from a node reaches the published graph on its own", "[graph]")
 {
     SequenceTreeAudioProcessor processor;

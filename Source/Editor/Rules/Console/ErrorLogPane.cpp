@@ -38,7 +38,7 @@ void ErrorLogPane::resized()
     rowList.layoutRows();
 }
 
-void ErrorLogPane::showDiagnostics(int ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics)
+void ErrorLogPane::showDiagnostics(std::optional<int> ruleId, const juce::String& ruleName, const std::vector<ScriptDiagnostic>& diagnostics)
 {
     compileProblems.clear();
 
@@ -84,7 +84,7 @@ void ErrorLogPane::rebuildRows()
     rowList.rows.clear();
     locations.clear();
 
-    rowList.hoveredRow = -1;
+    rowList.hoveredRow.reset();
 
     for (const CompileProblem& problem : compileProblems) {
         rowList.rows.push_back(problem.row);
@@ -149,8 +149,13 @@ juce::Array<juce::var> ErrorLogPane::compileEntries(const ProjectWorkspaceSync& 
     for (const CompileProblem& problem : compileProblems) {
         const Location& location = problem.location;
 
-        const juce::String rulePath = workspace.relativePathOf(location.ruleId);
-        const juce::String message  = problem.message;
+        const juce::String message = problem.message;
+
+        juce::String rulePath;
+
+        if (location.ruleId.has_value()) {
+            rulePath = workspace.relativePathOf(*location.ruleId);
+        }
 
         if (problem.severity == severity) {
             entries.add(juce::JSONUtils::makeObject({ { "file", rulePath }, { "line", location.line }, { "column", location.column }, { "message", message } }));
@@ -170,7 +175,11 @@ juce::Array<juce::var> ErrorLogPane::faultEntries(const ProjectWorkspaceSync& wo
         juce::Array<juce::var> calls;
 
         for (const RulesDebugSession::Frame& frame : fault.frames) {
-            const juce::String rulePath = workspace.relativePathOf(frame.ruleId);
+            juce::String rulePath;
+
+            if (frame.ruleId.has_value()) {
+                rulePath = workspace.relativePathOf(*frame.ruleId);
+            }
 
             calls.add(juce::JSONUtils::makeObject({ { "function", frame.functionName }, { "file", rulePath }, { "line", frame.line } }));
         }

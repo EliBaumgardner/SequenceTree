@@ -30,7 +30,7 @@ juce::ValueTree GraphDocument::addChildNode(int parentNodeId, juce::Point<int> p
     return child;
 }
 
-int GraphDocument::growFrom(int nodeId) const
+std::optional<int> GraphDocument::growFrom(int nodeId) const
 {
     const juce::ValueTree  nodeTree  = graphState.nodeIndex.find(nodeId);
     const std::vector<int> memberIds = graphState.encapsulation.memberIds(nodeId);

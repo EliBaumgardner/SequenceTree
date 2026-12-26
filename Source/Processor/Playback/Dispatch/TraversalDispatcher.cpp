@@ -175,7 +175,7 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
 
     TraversalPool::Instance* const traversalInstance = context.traversalMap.find(runId);
 
-    int repeatValue = 1;
+    int repeatValue = NodeInfo::defaultRepeatValue;
 
     if (traversalInstance == nullptr) {
         writer.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, runId);

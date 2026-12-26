@@ -68,12 +68,8 @@ public:
         std::optional<NodeInfo::Id> jumpedFromRootId {};
         std::optional<NodeInfo::Id> leftAlternativeId {};
         std::optional<NodeInfo::Id> enteredAlternativeId {};
-        std::optional<NodeInfo::Id> countSourceNodeId {};
 
         bool clearTrail = false;
-        bool pushCounts = false;
-
-        int countSourceCount = 0;
     };
 
     struct Seeding

@@ -22,13 +22,6 @@ struct Position {
     int radius;
 };
 
-struct Note {
-    int pitch;
-    int velocity;
-    int duration;
-    int midiChannel = 1;
-};
-
 inline constexpr int defaultMidiPitch = 60;
 inline constexpr int minimumMidiPitch = 0;
 inline constexpr int maximumMidiPitch = 127;
@@ -59,10 +52,12 @@ inline constexpr int maximumCountLimit = 9999;
 
 inline constexpr int minimumTriggerLimit = 0;
 inline constexpr int defaultTriggerLimit = 0;
+inline constexpr int maximumTriggerLimit = 9999;
 
 inline constexpr int minimumSwitchCountLimit = 0;
 inline constexpr int defaultSwitchCountLimit = 0;
 inline constexpr int initialSwitchCountLimit = 1;
+inline constexpr int maximumSwitchCountLimit = 9999;
 
 inline constexpr int minimumSubLoopLimit = 0;
 inline constexpr int defaultSubLoopLimit = 0;
@@ -74,6 +69,13 @@ inline constexpr int noEncapsulatorId = -1;
 inline constexpr int minimumRepeatValue = 1;
 inline constexpr int defaultRepeatValue = 1;
 inline constexpr int maximumRepeatValue = 9999;
+
+struct Note {
+    int pitch       = defaultMidiPitch;
+    int velocity    = defaultMidiVelocity;
+    int duration    = defaultNoteDurationMs;
+    int midiChannel = minimumMidiChannel;
+};
 
 enum class Kind        { Root, Node, Alternative, TraversalFlag, Modulator, ModulatorRoot, AlternativeModulator, Encapsulator };
 

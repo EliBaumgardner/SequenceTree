@@ -1,8 +1,7 @@
 module SequenceTree.Editor;
 
-FigureDocument::FigureDocument(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
-    : KitUI::CanvasDocument({}, undoManager),
-      ornamentLibraries    (ornamentLibraries)
+FigureDocument::FigureDocument(juce::UndoManager& undoManager)
+    : KitUI::CanvasDocument({}, undoManager)
 {
 }
 
@@ -16,12 +15,12 @@ juce::ValueTree FigureDocument::addChildNode(int parentNodeId, juce::Point<int> 
     return OrnamentFigure::addNode(ornament, parentNodeId, position, JuceKit::Edit::join(undoManager));
 }
 
-int FigureDocument::growFrom(int nodeId) const
+std::optional<int> FigureDocument::growFrom(int nodeId) const
 {
     const juce::ValueTree nodeTree = findNode(nodeId);
 
     if (! nodeTree.isValid() || JuceKit::CanvasTree::arrowsOf(nodeTree).getNumChildren() > 0) {
-        return -1;
+        return std::nullopt;
     }
 
     return nodeId;

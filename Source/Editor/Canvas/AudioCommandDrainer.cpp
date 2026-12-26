@@ -16,7 +16,6 @@ void AudioCommandDrainer::drainAll()
 {
     const bool droppedHighlights = bridge.highlights.takeDroppedCount() > 0;
     const bool droppedArrows     = bridge.arrows    .takeDroppedCount() > 0;
-    const bool droppedCounts     = bridge.counts    .takeDroppedCount() > 0;
 
     const bool streamBroken      = droppedHighlights || droppedArrows;
 
@@ -31,13 +30,6 @@ void AudioCommandDrainer::drainAll()
     else {
         drainHighlights();
         drainArrows();
-    }
-
-    if (droppedCounts) {
-        bridge.counts.drain([](const BridgeCommands::CountCommand&) {});
-    }
-    else {
-        drainCounts();
     }
 }
 
@@ -127,24 +119,6 @@ void AudioCommandDrainer::drainArrows()
 
             arrow->startProgress(command.trailId, command.durationMs, command.elapsedMs, progressColour, isConnection, command.source);
         }
-    });
-}
-
-void AudioCommandDrainer::drainCounts()
-{
-    bridge.counts.drain([this](const BridgeCommands::CountCommand& command) {
-        const int canvasNodeId = std::to_underlying(command.nodeId);
-
-        Node* const node = static_cast<Node*>(nodeCanvas.nodeManager.find(canvasNodeId));
-
-        if (node == nullptr) {
-            return;
-        }
-
-        node->displayCurrentCount = command.currentCount;
-        node->displayCountLimit   = juce::jmax(1, command.countLimit);
-
-        node->repaint();
     });
 }
 

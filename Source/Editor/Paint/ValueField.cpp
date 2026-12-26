@@ -1,5 +1,43 @@
 module SequenceTree.Editor;
 
+static void forEachCellInNode(juce::Rectangle<int> canvas, juce::Point<float> centre, float radius, auto&& visit)
+{
+    const int lastCanvasColumn = canvas.getWidth() - 1;
+    const int lastCanvasRow    = canvas.getHeight() - 1;
+
+    const int leftCell   = static_cast<int>(std::floor(centre.x - radius));
+    const int rightCell  = static_cast<int>(std::ceil(centre.x + radius));
+    const int topCell    = static_cast<int>(std::floor(centre.y - radius));
+    const int bottomCell = static_cast<int>(std::ceil(centre.y + radius));
+
+    const int firstColumn = juce::jmax(0, leftCell);
+    const int lastColumn  = juce::jmin(lastCanvasColumn, rightCell);
+    const int firstRow    = juce::jmax(0, topCell);
+    const int lastRow     = juce::jmin(lastCanvasRow, bottomCell);
+
+    const float radiusSquare = radius * radius;
+
+    const std::size_t width = static_cast<std::size_t>(canvas.getWidth());
+
+    for (int row = firstRow; row <= lastRow; ++row) {
+        const float offsetY = static_cast<float>(row) - centre.y;
+
+        const std::size_t rowStart = static_cast<std::size_t>(row) * width;
+
+        for (int column = firstColumn; column <= lastColumn; ++column) {
+            const float offsetX = static_cast<float>(column) - centre.x;
+
+            if (offsetX * offsetX + offsetY * offsetY > radiusSquare) {
+                continue;
+            }
+
+            const std::size_t index = rowStart + static_cast<std::size_t>(column);
+
+            visit(index);
+        }
+    }
+}
+
 ValueField::ValueField(KitUI::EditCanvas& nodeCanvas, GraphState& graphState)
     : renderer  (nodeCanvas.nodeManager, graphState),
       nodeCanvas(nodeCanvas),
@@ -256,63 +294,42 @@ void ValueField::applyPaintToNodes(juce::Point<float> from, juce::Point<float> t
         return;
     }
 
-    const juce::Identifier valueId      = paintLayerValueId();
-    const float            strokeX      = to.x - from.x;
-    const float            strokeY      = to.y - from.y;
-    const float            strokeSquare = strokeX * strokeX + strokeY * strokeY;
+    const juce::Identifier valueId = paintLayerValueId();
 
     if (paintDensity[activePaintLayer].size() != static_cast<std::size_t>(canvasWidth) * static_cast<std::size_t>(canvasHeight)) {
         return;
     }
 
     for (auto& [nodeId, node] : nodeCanvas.nodeManager.all()) {
-        if (node == nullptr || ! node->isVisible()) {
-            continue;
-        }
-
-        const auto  nodeCentre = node->getNodeCentre().toFloat().transformedBy(nodeCanvas.viewTransform);
-        const float offsetX    = nodeCentre.x - from.x;
-        const float offsetY    = nodeCentre.y - from.y;
-        const float reach      = (brushRadius + node->getVisualRadius()) * viewZoom;
-        float       along      = 0.0f;
-
-        if (strokeSquare > 0.0f) {
-            along = (offsetX * strokeX + offsetY * strokeY) / strokeSquare;
-        }
-
-        along = juce::jlimit(0.0f, 1.0f, along);
-
-        const float perpendicularX = offsetX - along * strokeX;
-        const float perpendicularY = offsetY - along * strokeY;
-
-        if (perpendicularX * perpendicularX + perpendicularY * perpendicularY > reach * reach) {
+        if (node == nullptr || ! node->isVisible() || ! strokeReaches(from, to, *node)) {
             continue;
         }
 
         const Node& graphNode = static_cast<const Node&>(*node);
 
-        const std::optional<float> sampled = densityUnderNode(graphNode);
+        writePaintedValue(nodeId, graphNode, valueId);
+    }
+}
 
-        if (!sampled.has_value()) {
-            continue;
-        }
+void ValueField::writePaintedValue(int nodeId, const Node& node, const juce::Identifier& valueId)
+{
+    const std::optional<float> sampled = densityUnderNode(node);
 
-        const float scaledValue = *sampled * maximumMidiValue;
+    juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
 
-        const int roundedValue = static_cast<int>(std::round(scaledValue));
-        const int paintedValue = juce::jlimit(0, maximumPaintValue, roundedValue);
+    if (! sampled.has_value() || ! note.isValid()) {
+        return;
+    }
 
-        juce::ValueTree note = graphState.getMidiNotes(nodeId).getChild(0);
+    const float scaledValue = *sampled * maximumMidiValue;
 
-        if (!note.isValid()) {
-            continue;
-        }
+    const int roundedValue = static_cast<int>(std::round(scaledValue));
+    const int paintedValue = juce::jlimit(minimumPaintValue, maximumPaintValue, roundedValue);
 
-        juce::CachedValue<int> storedValue(note, valueId, nullptr);
+    juce::CachedValue<int> storedValue(note, valueId, nullptr);
 
-        if (storedValue != paintedValue) {
-            storedValue.setValue(paintedValue, JuceKit::Edit::join(nodeCanvas.document.undoManager));
-        }
+    if (storedValue != paintedValue) {
+        storedValue.setValue(paintedValue, JuceKit::Edit::join(nodeCanvas.document.undoManager));
     }
 }
 
@@ -327,44 +344,6 @@ void ValueField::ensurePaintBuffers()
 
     if (stroke.mask.size() != pixelCount) {
         stroke.mask.assign(pixelCount, 0.0f);
-    }
-}
-
-static void forEachCellInNode(juce::Rectangle<int> canvas, juce::Point<float> centre, float radius, auto&& visit)
-{
-    const int lastCanvasColumn = canvas.getWidth() - 1;
-    const int lastCanvasRow    = canvas.getHeight() - 1;
-
-    const int leftCell   = static_cast<int>(std::floor(centre.x - radius));
-    const int rightCell  = static_cast<int>(std::ceil(centre.x + radius));
-    const int topCell    = static_cast<int>(std::floor(centre.y - radius));
-    const int bottomCell = static_cast<int>(std::ceil(centre.y + radius));
-
-    const int firstColumn = juce::jmax(0, leftCell);
-    const int lastColumn  = juce::jmin(lastCanvasColumn, rightCell);
-    const int firstRow    = juce::jmax(0, topCell);
-    const int lastRow     = juce::jmin(lastCanvasRow, bottomCell);
-
-    const float radiusSquare = radius * radius;
-
-    const std::size_t width = static_cast<std::size_t>(canvas.getWidth());
-
-    for (int row = firstRow; row <= lastRow; ++row) {
-        const float offsetY = static_cast<float>(row) - centre.y;
-
-        const std::size_t rowStart = static_cast<std::size_t>(row) * width;
-
-        for (int column = firstColumn; column <= lastColumn; ++column) {
-            const float offsetX = static_cast<float>(column) - centre.x;
-
-            if (offsetX * offsetX + offsetY * offsetY > radiusSquare) {
-                continue;
-            }
-
-            const std::size_t index = rowStart + static_cast<std::size_t>(column);
-
-            visit(index);
-        }
     }
 }
 
@@ -463,4 +442,31 @@ std::optional<float> ValueField::densityUnderNode(const Node& node) const
     }
 
     return sampled;
+}
+
+bool ValueField::strokeReaches(juce::Point<float> from, juce::Point<float> to, const KitUI::CanvasNode& node) const
+{
+    const juce::Point<float> nodeCentre = node.getNodeCentre().toFloat().transformedBy(nodeCanvas.viewTransform);
+
+    const float strokeX      = to.x - from.x;
+    const float strokeY      = to.y - from.y;
+    const float strokeSquare = strokeX * strokeX + strokeY * strokeY;
+
+    const float offsetX = nodeCentre.x - from.x;
+    const float offsetY = nodeCentre.y - from.y;
+
+    const float reach = (brushRadius + node.getVisualRadius()) * viewZoom;
+
+    float along = 0.0f;
+
+    if (strokeSquare > 0.0f) {
+        along = (offsetX * strokeX + offsetY * strokeY) / strokeSquare;
+    }
+
+    along = juce::jlimit(0.0f, 1.0f, along);
+
+    const float perpendicularX = offsetX - along * strokeX;
+    const float perpendicularY = offsetY - along * strokeY;
+
+    return perpendicularX * perpendicularX + perpendicularY * perpendicularY <= reach * reach;
 }

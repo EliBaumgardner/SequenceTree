@@ -24,10 +24,9 @@ static juce::MouseCursor makeToolCursor(const juce::Path& glyph, juce::Point<int
     return juce::MouseCursor(image, hotSpot.x, hotSpot.y, OrnamentSymbolEditor::cursorScale);
 }
 
-OrnamentSymbolEditor::OrnamentSymbolEditor(OrnamentLibraries& ornamentLibraries, juce::UndoManager& undoManager)
-    : sizeField        (undoManager),
-      ornamentLibraries(ornamentLibraries),
-      undoManager      (undoManager)
+OrnamentSymbolEditor::OrnamentSymbolEditor(juce::UndoManager& undoManager)
+    : sizeField  (undoManager),
+      undoManager(undoManager)
 {
     const juce::Path& pencilGlyph = KitUI::IconLibrary::get().pencil.layers.front().path;
     const juce::Path& eraserGlyph = KitUI::IconLibrary::get().eraser.layers.front().path;

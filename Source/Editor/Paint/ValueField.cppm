@@ -64,6 +64,7 @@ private:
 
     void accumulateStroke          (juce::Point<float> from, juce::Point<float> to, bool rearm = false);
     void applyPaintToNodes         (juce::Point<float> from, juce::Point<float> to);
+    void writePaintedValue         (int nodeId, const Node& node, const juce::Identifier& valueId);
     void ensurePaintBuffers        ();
     void seedStrokeDensityFromNodes();
 
@@ -72,6 +73,8 @@ private:
     [[nodiscard]] juce::Identifier paintLayerValueId() const;
 
     [[nodiscard]] std::optional<float> densityUnderNode(const Node& node) const;
+
+    [[nodiscard]] bool strokeReaches(juce::Point<float> from, juce::Point<float> to, const KitUI::CanvasNode& node) const;
 
     struct Stroke
     {
