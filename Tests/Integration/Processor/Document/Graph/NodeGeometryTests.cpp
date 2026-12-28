@@ -25,7 +25,7 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes 
 
     graph.setNodePosition(graph.nodeIndex.find(childId), NodeInfo::Position { 200, 0, 25 }, JuceKit::Edit::untracked);
 
-    processor.rtGraphBuilder.updateDurationMaps(movedIds);
+    processor.rtGraphBuilder.publishQueuedGraphs(movedIds);
 
     const GraphSnapshot::NodeMap& moved = *processor.snapshots.handOff.published->globalNodes;
 
@@ -78,7 +78,7 @@ TEST_CASE("moving a node retimes the arrow to its alternative", "[graph]")
 
     graph.setNodePosition(graph.nodeIndex.find(hostId), NodeInfo::Position { 100, -150, 25 }, JuceKit::Edit::untracked);
 
-    processor.rtGraphBuilder.updateDurationMaps(movedIds);
+    processor.rtGraphBuilder.publishQueuedGraphs(movedIds);
 
     const std::optional<double> movedDuration   = processor.snapshots.handOff.published->globalNodes->find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
     const std::optional<double> rebuiltDuration = rebuildAndPublish(processor).find(NodeInfo::Id { alternativeId })->alternativeArrowDuration;
@@ -112,7 +112,7 @@ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[gra
 
     graph.setNodePosition(graph.nodeIndex.find(sharedChildId), NodeInfo::Position { 300, 0, 25 }, JuceKit::Edit::untracked);
 
-    processor.rtGraphBuilder.updateDurationMaps(movedIds);
+    processor.rtGraphBuilder.publishQueuedGraphs(movedIds);
 
     const GraphSnapshot::NodeMap& moved = *processor.snapshots.handOff.published->globalNodes;
 

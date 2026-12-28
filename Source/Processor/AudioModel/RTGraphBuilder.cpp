@@ -34,7 +34,7 @@ void RTGraphBuilder::rebuildAllGraphs()
         }
     }
 
-    publishQueuedGraphs();
+    publishQueuedGraphs({});
 }
 
 void RTGraphBuilder::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child)
@@ -104,29 +104,31 @@ void RTGraphBuilder::valueTreePropertyChanged(juce::ValueTree& tree, const juce:
     triggerAsyncUpdate();
 }
 
-void RTGraphBuilder::updateDurationMaps(std::span<const int> nodeIds)
+void RTGraphBuilder::publishQueuedGraphs(std::span<const int> durationRefreshNodeIds)
 {
-    if (nodeIds.empty()) {
+    const auto sharedRoots = sharedGraphIds;
+
+    std::vector<GraphUpdate> updates;
+
+    for (const int rootId : sharedRoots) {
+        const NodeInfo::Id sharedRootId { rootId };
+
+        const auto queued = [sharedRootId](const GraphUpdate& update) { return update.graphId == sharedRootId; };
+
+        if (! queuedGraphs.empty() && std::ranges::none_of(queuedGraphs, queued)) {
+            makeRTGraph(graphState.nodeIndex.find(rootId));
+        }
+    }
+
+    std::vector<std::shared_ptr<const GraphSnapshot::Node>> refreshedNodes = refreshedDurations(durationRefreshNodeIds);
+
+    if (queuedGraphs.empty() && refreshedNodes.empty()) {
         return;
     }
 
-    auto edit = snapshots.beginEdit();
+    updates.swap(queuedGraphs);
 
-    if (edit->globalNodes == nullptr) {
-        return;
-    }
-
-    edit->globalNodes = std::make_shared<GraphSnapshot::NodeMap>(*edit->globalNodes);
-
-    collectDurationRefreshTargets(nodeIds);
-
-    const bool refreshedAny = refreshDurations(*edit->globalNodes);
-
-    if (!refreshedAny) {
-        return;
-    }
-
-    snapshots.publish(std::move(edit));
+    snapshots.publishGraphs(std::move(updates), std::move(refreshedNodes));
 }
 
 void RTGraphBuilder::handleAsyncUpdate()
@@ -171,13 +173,12 @@ void RTGraphBuilder::handleAsyncUpdate()
         makeRTGraph(graphState.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, traversalId));
     }
 
-    updateDurationMaps(changes.durationRefreshNodeIds);
-
     if (changes.ornamentsChanged) {
         rebuildAllGraphs();
     }
-
-    publishQueuedGraphs();
+    else {
+        publishQueuedGraphs(changes.durationRefreshNodeIds);
+    }
 }
 
 void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
@@ -286,31 +287,6 @@ void RTGraphBuilder::rebuildGraphsForTraversal(int traversalId)
     }
 }
 
-void RTGraphBuilder::publishQueuedGraphs()
-{
-    if (queuedGraphs.empty()) {
-        return;
-    }
-
-    const auto sharedRoots = sharedGraphIds;
-
-    for (const int rootId : sharedRoots) {
-        const NodeInfo::Id sharedRootId { rootId };
-
-        const auto queued = [sharedRootId](const GraphUpdate& update) { return update.graphId == sharedRootId; };
-
-        if (std::ranges::none_of(queuedGraphs, queued)) {
-            makeRTGraph(graphState.nodeIndex.find(rootId));
-        }
-    }
-
-    std::vector<GraphUpdate> updates;
-
-    updates.swap(queuedGraphs);
-
-    snapshots.publishGraphs(std::move(updates));
-}
-
 void RTGraphBuilder::collectDurationRefreshTargets(std::span<const int> nodeIds)
 {
     durationRefreshScratch.clear();
@@ -401,34 +377,41 @@ void RTGraphBuilder::rememberOwners(const juce::ValueTree& rebuilt, const juce::
     triggerAsyncUpdate();
 }
 
-bool RTGraphBuilder::refreshDurations(GraphSnapshot::NodeMap& globalNodes)
+std::vector<std::shared_ptr<const GraphSnapshot::Node>> RTGraphBuilder::refreshedDurations(std::span<const int> nodeIds)
 {
-    auto& sortedNodes = globalNodes.sortedById;
+    const std::unique_ptr<Snapshot> published = snapshots.beginEdit();
 
-    bool refreshedAny = false;
+    std::vector<std::shared_ptr<const GraphSnapshot::Node>> refreshedNodes;
+
+    if (nodeIds.empty() || published->globalNodes == nullptr) {
+        return refreshedNodes;
+    }
+
+    collectDurationRefreshTargets(nodeIds);
 
     for (int targetId : durationRefreshScratch) {
         const NodeInfo::Id targetNodeId { targetId };
 
         const juce::ValueTree targetTree = graphState.nodeIndex.find(targetId);
 
-        const auto globalNode = std::ranges::lower_bound(sortedNodes, targetNodeId, {}, GraphSnapshot::NodeMap::idOf);
+        const GraphSnapshot::Node* const publishedNode = published->globalNodes->find(targetNodeId);
 
-        if (! targetTree.isValid()) {
+        const auto replaces = [targetNodeId, publishedNode](const GraphUpdate& queued) {
+            const bool rebuildsNode = std::ranges::contains(queued.nodes.sortedById, targetNodeId, GraphSnapshot::NodeMap::idOf);
+
+            return rebuildsNode || queued.graphId == publishedNode->graphID;
+        };
+
+        if (! targetTree.isValid() || publishedNode == nullptr || std::ranges::any_of(queuedGraphs, replaces)) {
             continue;
         }
 
-        if (globalNode == sortedNodes.end() || (*globalNode)->nodeID != targetNodeId) {
-            continue;
-        }
-
-        auto refreshedNode = std::make_shared<GraphSnapshot::Node>(**globalNode);
+        auto refreshedNode = std::make_shared<GraphSnapshot::Node>(*publishedNode);
 
         converter.fillDurationMap(targetTree, *refreshedNode);
 
-        *globalNode  = std::move(refreshedNode);
-        refreshedAny = true;
+        refreshedNodes.push_back(std::move(refreshedNode));
     }
 
-    return refreshedAny;
+    return refreshedNodes;
 }

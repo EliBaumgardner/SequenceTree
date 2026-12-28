@@ -14,7 +14,8 @@ import :RTGraphConverter;
     RTGraphBuilder keeps the playback graph up to date as the user changes the patch. On the
     message thread it groups related changes and decides which trees to rebuild. Moving a note can
     change the delay on every arrow leading to it, so the builder also checks the nodes where
-    those arrows start.
+    those arrows start. Rebuilt trees and new delays from one group of changes are published
+    together, so playback never gets the old tree with the new delays.
 */
 
 export class RTGraphBuilder : public juce::ValueTree::Listener,
@@ -30,8 +31,8 @@ public:
     void valueTreeChildRemoved   (juce::ValueTree& parent, juce::ValueTree& child, int childIndex) override;
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& propertyIdentifier) override;
 
-    void updateDurationMaps(std::span<const int> nodeIds);
-    void handleAsyncUpdate () override;
+    void publishQueuedGraphs(std::span<const int> durationRefreshNodeIds);
+    void handleAsyncUpdate  () override;
 
 private:
 
@@ -40,14 +41,13 @@ private:
     void queueGraph  (int graphId, GraphSnapshot::NodeMap graphNodes);
 
     void rebuildGraphsForTraversal(int traversalId);
-    void publishQueuedGraphs ();
 
     void collectDurationRefreshTargets(std::span<const int> nodeIds);
 
     void rememberStructureChange(const juce::ValueTree& parent, const juce::ValueTree& child);
     void rememberOwners         (const juce::ValueTree& rebuilt, const juce::ValueTree& reshaped);
 
-    bool refreshDurations(GraphSnapshot::NodeMap& globalNodes);
+    std::vector<std::shared_ptr<const GraphSnapshot::Node>> refreshedDurations(std::span<const int> nodeIds);
 
     struct PendingChanges
     {

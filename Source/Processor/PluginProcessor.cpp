@@ -281,13 +281,15 @@ void SequenceTreeAudioProcessor::applyRestoredState()
 
     refusedStateNotice.clear();
 
-    snapshots.beginRestore();
+    {
+        const AudioSnapshotPublisher::RestoreScope restore(snapshots);
 
-    document.restore(restoredTree);
+        document.restore(restoredTree);
 
-    rtGraphBuilder.rebuildAllGraphs();
+        rtGraphBuilder.rebuildAllGraphs();
 
-    activeRule.finishRestore();
+        activeRule.finishRestore();
+    }
 
     document.stateCopy.handleAsyncUpdate();
 

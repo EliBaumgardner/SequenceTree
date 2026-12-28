@@ -21,7 +21,7 @@ void AudioSnapshotPublisher::publishScript(std::shared_ptr<ScriptProgram> script
     publish(std::move(edit));
 }
 
-void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
+void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates, std::vector<std::shared_ptr<const GraphSnapshot::Node>> refreshedNodes)
 {
     auto edit   = beginEdit();
     auto merged = std::make_shared<GraphSnapshot::NodeMap>();
@@ -36,6 +36,8 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
         std::ranges::move(update.nodes.sortedById, std::back_inserter(replacementNodes));
     }
 
+    std::ranges::move(refreshedNodes, std::back_inserter(replacementNodes));
+
     std::ranges::sort(replacementNodes, {}, GraphSnapshot::NodeMap::idOf);
 
     const auto duplicates = std::ranges::unique(replacementNodes, {}, GraphSnapshot::NodeMap::idOf);
@@ -48,11 +50,6 @@ void AudioSnapshotPublisher::publishGraphs(std::vector<GraphUpdate> updates)
     edit->globalNodes   = std::move(merged);
 
     publish(std::move(edit));
-}
-
-void AudioSnapshotPublisher::beginRestore()
-{
-    restoring = true;
 }
 
 void AudioSnapshotPublisher::finishRestore(std::shared_ptr<ScriptProgram> script, int ruleId)
@@ -137,5 +134,18 @@ void AudioSnapshotPublisher::mergeReplacementNodes(const Snapshot& edit, GraphSn
                                edit.globalNodes->sortedById | std::views::filter(isOutsideGraphs),
                                std::back_inserter(merged.sortedById),
                                {}, GraphSnapshot::NodeMap::idOf, GraphSnapshot::NodeMap::idOf);
+    }
+}
+
+AudioSnapshotPublisher::RestoreScope::RestoreScope(AudioSnapshotPublisher& publisher)
+    : publisher(publisher)
+{
+    publisher.restoring = true;
+}
+
+AudioSnapshotPublisher::RestoreScope::~RestoreScope()
+{
+    if (publisher.restoring) {
+        publisher.finishRestore(nullptr, TraversalInfo::noActiveRuleId);
     }
 }
