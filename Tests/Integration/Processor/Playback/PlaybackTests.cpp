@@ -804,6 +804,43 @@ TEST_CASE("a note preview started while a replay is catching up shows its highli
     CHECK(processor.playback.eventManager.writer.delivery == CommandDelivery::Record);
 }
 
+TEST_CASE("releasing the plugin while a note sounds leaves no note lit on the canvas", "[playback]")
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double bpm        = 120.0;
+
+    SequenceTreeAudioProcessor processor;
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    std::vector<NodeInfo::Id> litNodeIds;
+
+    const auto followHighlight = [&litNodeIds](const BridgeCommands::HighlightCommand& command) {
+        switch (command.kind) {
+            case BridgeCommands::HighlightKind::Show:           litNodeIds.push_back(command.nodeId);   break;
+            case BridgeCommands::HighlightKind::Hide:           std::erase(litNodeIds, command.nodeId); break;
+            case BridgeCommands::HighlightKind::ClearEveryNode: litNodeIds.clear();                     break;
+        }
+    };
+
+    addPlayedChain(processor);
+
+    processor.setNonRealtime(true);
+
+    host.start(bpm);
+    host.play(1);
+
+    processor.bridge.highlights.drain(followHighlight);
+
+    REQUIRE(litNodeIds.size() == 1);
+
+    processor.releaseResources();
+
+    processor.bridge.highlights.drain(followHighlight);
+
+    CHECK(litNodeIds.empty());
+}
+
 TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes that are", "[playback]")
 {
     constexpr int blockSize = 512;

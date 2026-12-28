@@ -119,6 +119,9 @@ void PlaybackEngine::releaseNotes()
     traversalSession.playback = TraversalSession::Playback::Live;
     eventManager.writer.delivery = CommandDelivery::Deliver;
 
+    eventManager.writer.clearAllHighlights();
+    eventManager.writer.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::EveryTrailReset });
+
     tempoInfo.expectedPpq.reset();
     tempoInfo.pendingRelocationSamples.reset();
 

@@ -3,6 +3,7 @@ import "JuceKit/System.h";
 import "JuceKit/Catch2.h";
 import SequenceTree.Core;
 import SequenceTree.Processor;
+import SequenceTree.ProcessorTestSupport;
 import std;
 
 struct PortListener : juce::MidiInputCallback
@@ -183,6 +184,65 @@ TEST_CASE("a note sent after the port has gone quiet still reaches the port", "[
     CHECK(listener.noteOns.load() == 1);
 }
 
+TEST_CASE("a note the port has started ends when the host releases or resets the plugin or renders offline", "[graph][midiport]")
+{
+    constexpr int pollMs         = 5;
+    constexpr int arrivalLimitMs = 2000;
+    constexpr int startAndEnd    = 2;
+
+    constexpr double sampleRate = 48000.0;
+    constexpr double bpm        = 120.0;
+
+    PortListener listener;
+
+    SequenceTreeAudioProcessor processor;
+
+    processor.virtualMidiOutput.sendToPort = [&listener](const juce::MidiMessage& message) {
+        const double arrivedSeconds = juce::Time::getMillisecondCounterHiRes() / NodeInfo::millisecondsPerSecond;
+
+        listener.handleIncomingMidiMessage(nullptr, message.withTimeStamp(arrivedSeconds));
+    };
+
+    HostedPlayback host(processor, sampleRate, playedBlockSize);
+
+    addPlayedChain(processor);
+
+    host.start(bpm);
+    host.play(1);
+
+    const juce::uint32 startDeadlineMs = juce::Time::getMillisecondCounter() + arrivalLimitMs;
+
+    while (listener.noteOns.load() == 0 && juce::Time::getMillisecondCounter() < startDeadlineMs) {
+        juce::Thread::sleep(pollMs);
+    }
+
+    REQUIRE(listener.noteOns.load() == 1);
+
+    SECTION("the host releases the plugin") {
+        processor.releaseResources();
+    }
+
+    SECTION("the host resets the plugin") {
+        processor.reset();
+    }
+
+    SECTION("the host renders offline") {
+        processor.setNonRealtime(true);
+
+        host.play(1);
+    }
+
+    const juce::uint32 endDeadlineMs = juce::Time::getMillisecondCounter() + arrivalLimitMs;
+
+    while (listener.orderedCount.load() < startAndEnd && juce::Time::getMillisecondCounter() < endDeadlineMs) {
+        juce::Thread::sleep(pollMs);
+    }
+
+    const juce::ScopedLock lock(listener.orderLock);
+
+    CHECK(listener.order.joinIntoString(" ") == "on off");
+}
+
 TEST_CASE("a block that starts late never sends its note before the previous block's note of the same pitch ends", "[graph][midiport]")
 {
     constexpr int blockSize      = 48000;
@@ -201,26 +261,20 @@ TEST_CASE("a block that starts late never sends its note before the previous blo
     const juce::MidiMessage noteOn  = juce::MidiMessage::noteOn(channel, pitch, velocity);
     const juce::MidiMessage noteOff = juce::MidiMessage::noteOff(channel, pitch);
 
-    const juce::Array<juce::MidiDeviceInfo> portsBefore = juce::MidiInput::getAvailableDevices();
-
-    VirtualMidiOutput output;
-
     PortListener listener;
 
-    output.openPort();
+    VirtualMidiOutput output;
 
     juce::MidiBuffer heldNote;
     juce::MidiBuffer lateNote;
 
-    const juce::MidiDeviceInfo ownPort = newPortSince(portsBefore);
+    output.sendToPort = [&listener](const juce::MidiMessage& message) {
+        const double arrivedSeconds = juce::Time::getMillisecondCounterHiRes() / NodeInfo::millisecondsPerSecond;
 
-    REQUIRE(ownPort.identifier.isNotEmpty());
+        listener.handleIncomingMidiMessage(nullptr, message.withTimeStamp(arrivedSeconds));
+    };
 
-    const std::unique_ptr<juce::MidiInput> input = juce::MidiInput::openDevice(ownPort.identifier, &listener);
-
-    REQUIRE(input != nullptr);
-
-    input->start();
+    output.openPort();
 
     heldNote.addEvent(noteOn, 0);
     heldNote.addEvent(noteOff, lastSample);
@@ -237,8 +291,6 @@ TEST_CASE("a block that starts late never sends its note before the previous blo
     while (listener.orderedCount.load() < expectedCount &&juce::Time::getMillisecondCounter() < arrivalDeadlineMs) {
         juce::Thread::sleep(pollMs);
     }
-
-    input->stop();
 
     const juce::ScopedLock lock(listener.orderLock);
 
@@ -266,23 +318,17 @@ TEST_CASE("notes keep their length when the host delivers several blocks at once
     const juce::MidiMessage noteOn  = juce::MidiMessage::noteOn(channel, pitch, velocity);
     const juce::MidiMessage noteOff = juce::MidiMessage::noteOff(channel, pitch);
 
-    const juce::Array<juce::MidiDeviceInfo> portsBefore = juce::MidiInput::getAvailableDevices();
+    PortListener listener;
 
     VirtualMidiOutput output;
 
-    PortListener listener;
+    output.sendToPort = [&listener](const juce::MidiMessage& message) {
+        const double arrivedSeconds = juce::Time::getMillisecondCounterHiRes() / NodeInfo::millisecondsPerSecond;
+
+        listener.handleIncomingMidiMessage(nullptr, message.withTimeStamp(arrivedSeconds));
+    };
 
     output.openPort();
-
-    const juce::MidiDeviceInfo ownPort = newPortSince(portsBefore);
-
-    REQUIRE(ownPort.identifier.isNotEmpty());
-
-    const std::unique_ptr<juce::MidiInput> input = juce::MidiInput::openDevice(ownPort.identifier, &listener);
-
-    REQUIRE(input != nullptr);
-
-    input->start();
 
     for (int blockIndex = 0; blockIndex < blockCount; ++blockIndex) {
         juce::MidiBuffer block;
@@ -308,8 +354,6 @@ TEST_CASE("notes keep their length when the host delivers several blocks at once
     while (listener.orderedCount.load() < blockCount && juce::Time::getMillisecondCounter() < arrivalDeadlineMs) {
         juce::Thread::sleep(pollMs);
     }
-
-    input->stop();
 
     const juce::ScopedLock lock(listener.orderLock);
 
@@ -343,27 +387,21 @@ TEST_CASE("the port catches up with the host after a burst of blocks, even while
     const juce::MidiMessage heldNote = juce::MidiMessage::noteOn(channel, heldPitch, velocity);
     const juce::MidiMessage lastNote = juce::MidiMessage::noteOn(channel, lastPitch, velocity);
 
-    const juce::Array<juce::MidiDeviceInfo> portsBefore = juce::MidiInput::getAvailableDevices();
+    PortListener listener;
 
     VirtualMidiOutput output;
-
-    PortListener listener;
 
     juce::MidiBuffer firstBlock;
     juce::MidiBuffer emptyBlock;
     juce::MidiBuffer lastBlock;
 
+    output.sendToPort = [&listener](const juce::MidiMessage& message) {
+        const double arrivedSeconds = juce::Time::getMillisecondCounterHiRes() / NodeInfo::millisecondsPerSecond;
+
+        listener.handleIncomingMidiMessage(nullptr, message.withTimeStamp(arrivedSeconds));
+    };
+
     output.openPort();
-
-    const juce::MidiDeviceInfo ownPort = newPortSince(portsBefore);
-
-    REQUIRE(ownPort.identifier.isNotEmpty());
-
-    const std::unique_ptr<juce::MidiInput> input = juce::MidiInput::openDevice(ownPort.identifier, &listener);
-
-    REQUIRE(input != nullptr);
-
-    input->start();
 
     firstBlock.addEvent(heldNote, 0);
     lastBlock.addEvent(lastNote, 0);
@@ -389,8 +427,6 @@ TEST_CASE("the port catches up with the host after a burst of blocks, even while
     output.mirrorBlock(lastBlock, blockSize, sampleRate);
 
     juce::Thread::sleep(drainMs);
-
-    input->stop();
 
     const juce::ScopedLock lock(listener.orderLock);
 

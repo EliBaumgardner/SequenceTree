@@ -42,6 +42,13 @@ void SequenceTreeAudioProcessor::prepareToPlay (double sampleRate, int samplesPe
 void SequenceTreeAudioProcessor::releaseResources()
 {
     playback.releaseNotes();
+
+    virtualMidiOutput.releaseHeldNotes();
+}
+
+void SequenceTreeAudioProcessor::reset() noexcept [[clang::nonblocking]]
+{
+    virtualMidiOutput.releaseHeldNotes();
 }
 
 bool SequenceTreeAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -90,7 +97,10 @@ void SequenceTreeAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 
     hostReadings.recordBlock(numSamples, playback.tempoInfo.hostBpm);
 
-    if (! offline) {
+    if (offline) {
+        virtualMidiOutput.releaseHeldNotes();
+    }
+    else {
         virtualMidiOutput.mirrorBlock(midiMessages, numSamples, playback.tempoInfo.currentSampleRate);
     }
 }
@@ -103,7 +113,10 @@ void SequenceTreeAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& 
 
     playback.processBypassed(midiMessages);
 
-    if (!isNonRealtime()) {
+    if (isNonRealtime()) {
+        virtualMidiOutput.releaseHeldNotes();
+    }
+    else {
         virtualMidiOutput.mirrorBlock(midiMessages, buffer.getNumSamples(), playback.tempoInfo.currentSampleRate);
     }
 }

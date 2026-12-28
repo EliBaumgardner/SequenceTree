@@ -30,6 +30,7 @@ public:
 
     void prepareToPlay   (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
+    void reset           () noexcept [[clang::nonblocking]] override;
 
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
 
@@ -104,6 +105,8 @@ public:
 
     JuceKit::HostTestPort hostTestPort { *this, hostReadings, playback.isPlaying };
 
+    VirtualMidiOutput virtualMidiOutput;
+
     JUCE_DECLARE_WEAK_REFERENCEABLE (SequenceTreeAudioProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SequenceTreeAudioProcessor)
 
@@ -128,8 +131,6 @@ private:
 
         std::uint64_t changesWhenRefused = 0;
     };
-
-    VirtualMidiOutput virtualMidiOutput;
 
     juce::MidiBuffer hostMidiReserve;
 

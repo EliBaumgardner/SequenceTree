@@ -23,7 +23,7 @@ VirtualMidiOutput::~VirtualMidiOutput()
         releasePortName(portName);
     }
 
-    if (port == nullptr) {
+    if (sendToPort == nullptr) {
         return;
     }
 
@@ -34,23 +34,29 @@ void VirtualMidiOutput::openPort()
 {
     const juce::Thread::RealtimeOptions senderTiming = juce::Thread::RealtimeOptions().withPeriodMs(drainIntervalMs);
 
-    if (port != nullptr) {
+    if (isThreadRunning()) {
         return;
     }
 
-    if (portName.isEmpty()) {
-        portName = claimPortName();
-    }
+    if (sendToPort == nullptr) {
+        if (portName.isEmpty()) {
+            portName = claimPortName();
+        }
 
-    port = juce::MidiOutput::createNewDevice(portName);
+        port = juce::MidiOutput::createNewDevice(portName);
 
-    if (port == nullptr) {
-        return;
+        if (port == nullptr) {
+            return;
+        }
+
+        sendToPort = [this](const juce::MidiMessage& message) { port->sendMessageNow(message); };
     }
 
     if (startRealtimeThread(senderTiming) || startThread(juce::Thread::Priority::highest)) {
         return;
     }
+
+    sendToPort = nullptr;
 
     port.reset();
 }
@@ -62,7 +68,7 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
 
     const bool noteUnfinished = heldNotes > 0 || lastQueuedMs > clockMs;
 
-    if (port == nullptr) {
+    if (sendToPort == nullptr) {
         return;
     }
 
@@ -73,6 +79,25 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
     TRUSTED_NONBLOCKING(const bool messagesWaiting = messages.hasPending());
 
     if (messagesWaiting && senderAsleep.exchange(false)) {
+        TRUSTED_NONBLOCKING(senderAsleep.notify_one());
+    }
+}
+
+void VirtualMidiOutput::releaseHeldNotes() noexcept [[clang::nonblocking]]
+{
+    TimedMessage release;
+
+    release.kind = TimedMessage::Kind::ReleaseHeldNotes;
+
+    if (sendToPort == nullptr || heldNotes == 0) {
+        return;
+    }
+
+    heldNotes = 0;
+
+    messages.push(release);
+
+    if (senderAsleep.exchange(false)) {
         TRUSTED_NONBLOCKING(senderAsleep.notify_one());
     }
 }
@@ -180,7 +205,10 @@ void VirtualMidiOutput::forwardMessages(const double nowMs)
     }
 
     messages.drain([this, &droppedMessages](const TimedMessage& message) {
-        if (! waitingMessages.push(message)) {
+        if (message.kind == TimedMessage::Kind::ReleaseHeldNotes) {
+            endSoundingNotes();
+        }
+        else if (! waitingMessages.push(message)) {
             droppedMessages = true;
         }
     });
@@ -203,7 +231,17 @@ void VirtualMidiOutput::sendDueMessages(const double nowMs)
 
         const juce::MidiMessage dueMessage(message.bytes.begin(), messageSize);
 
-        port->sendMessageNow(dueMessage);
+        const int channelIndex = dueMessage.getChannel() - NodeInfo::minimumMidiChannel;
+
+        const std::size_t noteSlot = static_cast<std::size_t>(channelIndex * pitchesPerChannel + dueMessage.getNoteNumber());
+
+        const bool startsNote = dueMessage.isNoteOn();
+
+        sendToPort(dueMessage);
+
+        if (dueMessage.isNoteOnOrOff()) {
+            soundingNotes.set(noteSlot, startsNote);
+        }
 
         ++dueCount;
     }
@@ -211,11 +249,29 @@ void VirtualMidiOutput::sendDueMessages(const double nowMs)
     waitingMessages.removeFirst(dueCount);
 }
 
-void VirtualMidiOutput::silenceAllChannels()
+void VirtualMidiOutput::endSoundingNotes()
 {
     waitingMessages.clear();
 
+    for (std::size_t noteSlot = 0; noteSlot < soundingNotes.size(); ++noteSlot) {
+        const int slotIndex = static_cast<int>(noteSlot);
+
+        const int channel = NodeInfo::minimumMidiChannel + slotIndex / pitchesPerChannel;
+        const int pitch   = slotIndex % pitchesPerChannel;
+
+        if (soundingNotes.test(noteSlot)) {
+            sendToPort(juce::MidiMessage::noteOff(channel, pitch));
+        }
+    }
+
+    soundingNotes.reset();
+}
+
+void VirtualMidiOutput::silenceAllChannels()
+{
+    endSoundingNotes();
+
     for (int channel = NodeInfo::minimumMidiChannel; channel <= NodeInfo::maximumMidiChannel; ++channel) {
-        port->sendMessageNow(juce::MidiMessage::allNotesOff(channel));
+        sendToPort(juce::MidiMessage::allNotesOff(channel));
     }
 }
