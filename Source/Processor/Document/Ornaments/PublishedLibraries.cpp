@@ -233,6 +233,8 @@ bool PublishedLibraries::saveLibraryInfo(const juce::ValueTree& library, Library
 
     juce::ValueTree libraryInfo {ValueTreeIdentifiers::OrnamentLibrary};
 
+    juce::MemoryOutputStream infoText;
+
     if (folderName.isEmpty()) {
         folderName = "Library";
     }
@@ -263,11 +265,15 @@ bool PublishedLibraries::saveLibraryInfo(const juce::ValueTree& library, Library
 
     libraryInfo.copyPropertiesFrom(library, JuceKit::Edit::untracked);
 
-    const juce::TemporaryFile infoFile(libraryFolder.folder.getChildFile(libraryInfoFileName));
+    const juce::File infoFile = libraryFolder.folder.getChildFile(libraryInfoFileName);
 
     const std::unique_ptr<juce::XmlElement> infoXml = libraryInfo.createXml();
 
-    return infoXml->writeTo(infoFile.getFile()) && infoFile.overwriteTargetFileWithTemporary();
+    infoXml->writeTo(infoText, {});
+
+    const juce::MemoryBlock infoBytes = infoText.getMemoryBlock();
+
+    return JuceKit::replaceFile(infoFile, infoBytes);
 }
 
 bool PublishedLibraries::saveImportedLibrary(const juce::ValueTree& library)
@@ -314,6 +320,8 @@ bool PublishedLibraries::saveOrnamentFile(const juce::ValueTree& ornament, int i
 
     const std::unique_ptr<juce::XmlElement> xml = ornament.createXml();
 
+    juce::MemoryOutputStream ornamentText;
+
     if (fileName.isEmpty()) {
         fileName = "Ornament";
     }
@@ -324,11 +332,13 @@ bool PublishedLibraries::saveOrnamentFile(const juce::ValueTree& ornament, int i
 
     xml->setAttribute(ValueTreeIdentifiers::OrnamentIndex, index);
 
-    const juce::TemporaryFile temporaryFile(libraryFolder.folder.getChildFile(targetName));
+    xml->writeTo(ornamentText, {});
 
-    const bool written = xml->writeTo(temporaryFile.getFile()) && temporaryFile.overwriteTargetFileWithTemporary();
+    const juce::File targetFile = libraryFolder.folder.getChildFile(targetName);
 
-    if (! written) {
+    const juce::MemoryBlock ornamentBytes = ornamentText.getMemoryBlock();
+
+    if (! JuceKit::replaceFile(targetFile, ornamentBytes)) {
         return false;
     }
 

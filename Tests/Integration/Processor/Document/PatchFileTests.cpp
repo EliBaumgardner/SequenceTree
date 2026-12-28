@@ -230,3 +230,29 @@ TEST_CASE("recent patches list the recorded patch files newest first, without mi
 
     folder.deleteRecursively();
 }
+
+TEST_CASE("recording the patch already first in the recent patches leaves the list file as it was written", "[graph][patch]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    JuceKit::RecentPatches recentPatches;
+
+    const juce::File firstPatch  = temporary.folder.getChildFile("First").withFileExtension(StateJson::patchExtension);
+    const juce::File secondPatch = temporary.folder.getChildFile("Second").withFileExtension(StateJson::patchExtension);
+
+    const juce::Time writtenEarlier(2020, 0, 1, 12, 0);
+
+    recentPatches.listFile = temporary.folder.getChildFile("Recent Patches.txt");
+
+    firstPatch .create();
+    secondPatch.create();
+
+    recentPatches.record(firstPatch);
+    recentPatches.record(secondPatch);
+
+    recentPatches.listFile.setLastModificationTime(writtenEarlier);
+
+    recentPatches.record(secondPatch);
+
+    CHECK(recentPatches.listFile.getLastModificationTime() == writtenEarlier);
+}

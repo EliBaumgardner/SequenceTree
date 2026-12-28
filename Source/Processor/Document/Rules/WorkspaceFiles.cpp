@@ -161,7 +161,9 @@ std::vector<WorkspaceFiles::FoundRule> WorkspaceFiles::findRules(const WrittenRu
 
 bool WorkspaceFiles::writeText(const juce::File& file, const juce::String& text)
 {
-    return file.getParentDirectory().hasWriteAccess() && file.replaceWithText(text, false, false, nullptr);
+    const juce::MemoryBlock textBytes(text.toRawUTF8(), text.getNumBytesAsUTF8());
+
+    return file.getParentDirectory().hasWriteAccess() && JuceKit::replaceFile(file, textBytes);
 }
 
 bool WorkspaceFiles::removeUnprojected(const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded) const
