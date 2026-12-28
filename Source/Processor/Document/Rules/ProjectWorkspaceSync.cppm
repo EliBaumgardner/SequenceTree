@@ -13,7 +13,10 @@ import :WorkspacePaths;
 /*
     ProjectWorkspaceSync keeps the patch's traversal rules and the script files in its workspace
     in sync. It imports changes saved in an external editor as separate undo steps. Automatic
-    imports wait until a canvas drag finishes so undoing a script change cannot also move a node.
+    imports wait until a canvas drag finishes so undoing a script change cannot also move a node. A
+    rule is removed only after two scans in a row without its file, because an editor or a sync
+    client that rewrites a file takes it away for a moment, and removing the rule then would
+    change which rule plays.
 */
 
 export class ProjectWorkspaceSync : private juce::ValueTree::Listener,
@@ -98,6 +101,8 @@ private:
     WorkspaceManifest  manifest;
 
     WrittenRules writtenRules;
+
+    std::set<juce::String> missingPaths;
 
     juce::uint32 lastChangeMs = 0;
     juce::uint32 lastReadMs   = 0;

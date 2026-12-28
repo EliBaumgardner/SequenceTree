@@ -60,7 +60,7 @@ void PublishedLibraries::importLegacyLibraries(const juce::File& legacyFolder)
 
         const bool isHeld = libraries.getChildWithProperty(ValueTreeIdentifiers::LibraryUid, libraryUid).isValid();
 
-        if (library.isValid() && ! isHeld && ! saveImportedLibrary(library)) {
+        if (! library.isValid() || (! isHeld && ! saveImportedLibrary(library))) {
             isEveryLibraryConverted = false;
         }
     }
@@ -210,7 +210,13 @@ juce::ValueTree PublishedLibraries::importLibrary(const juce::File& source)
 
     const juce::File target = folder.getNonexistentChildFile(source.getFileName(), "", false);
 
-    if (! folder.createDirectory().wasOk() || ! source.copyDirectoryTo(target)) {
+    if (! folder.createDirectory().wasOk()) {
+        return {};
+    }
+
+    if (! source.copyDirectoryTo(target)) {
+        target.deleteRecursively();
+
         return {};
     }
 

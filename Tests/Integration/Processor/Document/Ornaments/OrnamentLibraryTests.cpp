@@ -467,6 +467,75 @@ TEST_CASE("a legacy library that could not be written is converted on the next t
     CHECK(libraryRoot.getChildFile("Old").getChildFile(juce::String("Trill") + PublishedLibraries::ornamentExtension).existsAsFile());
 }
 
+TEST_CASE("a legacy library that could not be read is converted once its file is repaired", "[ornament]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    PublishedLibraries published;
+
+    juce::ValueTree legacyLibrary {ValueTreeIdentifiers::OrnamentLibrary};
+    juce::ValueTree trill         {ValueTreeIdentifiers::OrnamentData};
+
+    const juce::File libraryRoot  = temporary.folder.getChildFile("Libraries");
+    const juce::File legacyFolder = temporary.folder.getChildFile("Legacy");
+    const juce::File legacyFile   = legacyFolder.getChildFile("Old.ornaments");
+
+    trill.setProperty(ValueTreeIdentifiers::OrnamentUid,  juce::Uuid().toString(), nullptr);
+    trill.setProperty(ValueTreeIdentifiers::OrnamentName, "Trill",                 nullptr);
+    trill.appendChild(juce::ValueTree(ValueTreeIdentifiers::OrnamentFigure), nullptr);
+
+    legacyLibrary.setProperty(ValueTreeIdentifiers::LibraryUid,  juce::Uuid().toString(), nullptr);
+    legacyLibrary.setProperty(ValueTreeIdentifiers::LibraryName, "Old",                   nullptr);
+    legacyLibrary.appendChild(trill, nullptr);
+
+    REQUIRE(legacyFolder.createDirectory().wasOk());
+    REQUIRE(legacyFile.replaceWithText("not a library"));
+
+    published.load(libraryRoot);
+    published.importLegacyLibraries(legacyFolder);
+
+    REQUIRE(legacyLibrary.createXml()->writeTo(legacyFile));
+
+    published.importLegacyLibraries(legacyFolder);
+
+    CHECK(libraryRoot.getChildFile("Old").getChildFile(juce::String("Trill") + PublishedLibraries::ornamentExtension).existsAsFile());
+}
+
+TEST_CASE("a library folder that could not be copied whole leaves nothing behind", "[ornament]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    PublishedLibraries author;
+    PublishedLibraries published;
+
+    OrnamentLibraries patch;
+
+    const juce::File authorRoot  = temporary.folder.getChildFile("Author");
+    const juce::File libraryRoot = temporary.folder.getChildFile("Libraries");
+
+    author.load(authorRoot);
+
+    REQUIRE(author.publish(buildLowerGrace(patch, patch.addLibrary("First", JuceKit::Edit::untracked))));
+
+    const juce::File sharedFolder = authorRoot.findChildFiles(juce::File::findDirectories, false).getFirst();
+    const juce::File lockedFile   = sharedFolder.getChildFile("locked.txt");
+
+    const std::filesystem::path lockedPath(lockedFile.getFullPathName().toStdString());
+
+    REQUIRE(lockedFile.replaceWithText("cannot be read"));
+
+    std::filesystem::permissions(lockedPath, std::filesystem::perms::none);
+
+    published.load(libraryRoot);
+
+    const bool importedPartly = published.importLibrary(sharedFolder).isValid();
+
+    std::filesystem::permissions(lockedPath, std::filesystem::perms::owner_all);
+
+    CHECK_FALSE(importedPartly);
+    CHECK(libraryRoot.getNumberOfChildFiles(juce::File::findDirectories) == 0);
+}
+
 TEST_CASE("a library file nested deeper than a saved patch may be is skipped instead of read", "[ornament]")
 {
     constexpr int nestingDepth = 200000;

@@ -174,6 +174,7 @@ TEST_CASE("a new rule file adds a rule in folders made to match, and deleting th
     fillFile.deleteFile();
 
     workspace.readRules();
+    workspace.readRules();
 
     CHECK_FALSE(ruleNamed(ruleState, "Fill").isValid());
     CHECK(ruleState.rules.getNumChildren() == 1);
@@ -1175,4 +1176,162 @@ TEST_CASE("a workspace that cannot move beside the saved patch keeps the untitle
     patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, songFile.getFullPathName(), nullptr);
 
     CHECK(unsavedRule.existsAsFile());
+}
+
+TEST_CASE("a rule whose file is missing for one scan keeps its id and stays live when the file returns, and goes after a second scan without it", "[workspace]")
+{
+    SyncedWorkspace synced;
+
+    auto& [ruleState, undoManager, patch, temporary, workspace] = synced;
+
+    ruleState.ensureDefaultRule();
+
+    const int walkId = ruleState.addRule(ProjectWorkspaceSync::rootFolderId, JuceKit::Edit::untracked).getProperty(JuceKit::CanvasIdentifiers::Id);
+
+    ruleState.setRuleName(walkId, "Walk", JuceKit::Edit::untracked);
+    ruleState.setRuleSource(walkId, "return {}\n", JuceKit::Edit::untracked);
+
+    ruleState.activeRuleId.setValue(walkId, JuceKit::Edit::untracked);
+
+    workspace.open();
+
+    const juce::String walkPath = workspace.relativePathOf(walkId);
+
+    const juce::File walkFile = workspace.directory.getChildFile(walkPath);
+
+    const juce::String walkText = walkFile.loadFileAsString();
+
+    REQUIRE(walkFile.deleteFile());
+
+    workspace.readRules();
+
+    const int liveWhileMissing = ruleState.activeRuleId;
+
+    REQUIRE(walkFile.replaceWithText(walkText));
+
+    workspace.readRules();
+
+    CHECK(liveWhileMissing == walkId);
+    CHECK(ruleState.activeRuleId.get() == walkId);
+    CHECK(workspace.relativePathOf(walkId) == walkPath);
+    CHECK(ruleState.rules.getNumChildren() == 2);
+
+    REQUIRE(walkFile.deleteFile());
+
+    workspace.readRules();
+    workspace.readRules();
+
+    CHECK(ruleState.rules.getNumChildren() == 1);
+}
+
+TEST_CASE("a workspace that cannot be made beside the saved patch stays where it is and still reads edits made there", "[workspace]")
+{
+    SyncedWorkspace synced;
+
+    auto& [ruleState, undoManager, patch, temporary, workspace] = synced;
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.st");
+    const juce::File inTheWay = temporary.folder.getChildFile("Song.st.workspace");
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+
+    ruleState.ensureDefaultRule();
+
+    songFile.create();
+
+    REQUIRE(inTheWay.replaceWithText("not a folder"));
+
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchName, "Song", nullptr);
+
+    workspace.open();
+
+    const juce::File untitledDirectory = workspace.directory;
+    const juce::File ruleFile          = untitledDirectory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId));
+
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, songFile.getFullPathName(), nullptr);
+
+    REQUIRE(ruleFile.replaceWithText(editedSource));
+
+    workspace.readRules();
+
+    CHECK(workspace.directory == untitledDirectory);
+    CHECK(ruleState.activeRuleSource() == editedSource);
+}
+
+TEST_CASE("renaming a saved patch's file takes its workspace folder along with the user's own files", "[workspace]")
+{
+    SyncedWorkspace synced;
+
+    auto& [ruleState, undoManager, patch, temporary, workspace] = synced;
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.st");
+    const juce::File tuneFile = temporary.folder.getChildFile("Tune.st");
+
+    ruleState.ensureDefaultRule();
+
+    songFile.create();
+
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchName, "Song", nullptr);
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, songFile.getFullPathName(), nullptr);
+
+    workspace.open();
+
+    const juce::File songWorkspace = workspace.directory;
+
+    REQUIRE(songWorkspace.getChildFile("notes.txt").replaceWithText("mine"));
+    REQUIRE(songFile.moveFileTo(tuneFile));
+
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchName, "Tune", nullptr);
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, tuneFile.getFullPathName(), nullptr);
+
+    CHECK(workspace.directory == temporary.folder.getChildFile("Tune.st.workspace"));
+    CHECK(workspace.directory.getChildFile("notes.txt").loadFileAsString() == "mine");
+    CHECK_FALSE(songWorkspace.exists());
+}
+
+TEST_CASE("a hidden file beside the rule files is not read as a rule", "[workspace]")
+{
+    SyncedWorkspace synced;
+
+    auto& [ruleState, undoManager, patch, temporary, workspace] = synced;
+
+    ruleState.ensureDefaultRule();
+
+    workspace.open();
+
+    const juce::File ruleFile   = workspace.directory.getChildFile(workspace.relativePathOf(ruleState.activeRuleId));
+    const juce::File hiddenFile = ruleFile.getSiblingFile(".#" + ruleFile.getFileName());
+
+    REQUIRE(hiddenFile.replaceWithText("return {}\n"));
+
+    workspace.readRules();
+
+    CHECK(ruleState.rules.getNumChildren() == 1);
+}
+
+TEST_CASE("renaming a rule whose file holds an edit not yet read keeps one rule, which takes the edit", "[workspace]")
+{
+    SyncedWorkspace synced;
+
+    auto& [ruleState, undoManager, patch, temporary, workspace] = synced;
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+
+    ruleState.ensureDefaultRule();
+
+    const int ruleId = ruleState.activeRuleId;
+
+    workspace.open();
+
+    const juce::File ruleFile = workspace.directory.getChildFile(workspace.relativePathOf(ruleId));
+
+    REQUIRE(ruleFile.replaceWithText(editedSource));
+
+    ruleState.setRuleName(ruleId, "Renamed", JuceKit::Edit::untracked);
+
+    workspace.writeRules();
+    workspace.readRules();
+
+    CHECK(ruleState.rules.getNumChildren() == 1);
+    CHECK(ruleState.activeRuleSource() == editedSource);
 }

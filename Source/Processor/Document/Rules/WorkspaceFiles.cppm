@@ -30,6 +30,8 @@ public:
 
     static bool writeText(const juce::File& file, const juce::String& text);
 
+    static juce::Time modificationTime(const juce::File& file);
+
     struct FoundRule
     {
         juce::String path;

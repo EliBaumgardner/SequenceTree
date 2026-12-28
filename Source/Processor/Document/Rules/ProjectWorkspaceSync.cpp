@@ -112,6 +112,8 @@ void ProjectWorkspaceSync::readRules(ReadTiming timing)
 
     WrittenRules lostRules = writtenRules;
 
+    std::set<juce::String> stillMissing;
+
     std::vector<WorkspaceFiles::FoundRule> foundRules;
     std::vector<WorkspaceFiles::FoundRule> newRules;
 
@@ -139,8 +141,15 @@ void ProjectWorkspaceSync::readRules(ReadTiming timing)
     matchNewRules(newRules, lostRules);
 
     for (const auto& [path, rule] : lostRules) {
-        removeLostRule(path, rule.ruleId);
+        if (missingPaths.contains(path)) {
+            removeLostRule(path, rule.ruleId);
+        }
+        else {
+            stillMissing.insert(path);
+        }
     }
+
+    missingPaths = std::move(stillMissing);
 }
 
 void ProjectWorkspaceSync::writeReports(const juce::var& diagnostics, const juce::StringArray& consoleLines)
@@ -241,11 +250,25 @@ void ProjectWorkspaceSync::moveToPreferredFolder(OtherFiles otherFiles)
 {
     const WrittenRules previousRules = writtenRules;
 
+    const juce::String folderExtension = WorkspaceDirectory::folderExtension;
+    const juce::String previousPath    = directory.getFullPathName();
+
     const juce::File previousDirectory = directory;
 
-    const bool moved = project() && previousDirectory != directory;
+    const int extensionLength = folderExtension.length();
 
-    if (moved && workspace.isTemporary(previousDirectory)) {
+    bool patchFileGone = false;
+
+    if (previousPath.endsWith(folderExtension)) {
+        const juce::String patchPath = previousPath.dropLastCharacters(extensionLength);
+
+        patchFileGone = ! juce::File::isAbsolutePath(patchPath) || ! juce::File(patchPath).existsAsFile();
+    }
+
+    const bool followsRenamedPatch = patchFileGone && otherFiles == OtherFiles::Follow;
+    const bool moved               = project() && previousDirectory != directory;
+
+    if (moved && (workspace.isTemporary(previousDirectory) || followsRenamedPatch)) {
         files.removeWritten(previousDirectory, previousRules);
 
         if (otherFiles == OtherFiles::Follow) {
@@ -390,16 +413,32 @@ void ProjectWorkspaceSync::removeLostRule(const juce::String& path, int ruleId)
 
 bool ProjectWorkspaceSync::project()
 {
+    const juce::String openFailedMessage = "Could not open the rules folder.";
+
+    if (directory != juce::File()) {
+        const juce::File preferredDirectory = workspace.preferredPath(patch);
+        const juce::File preferredRules     = preferredDirectory.getChildFile(WorkspacePaths::rulesFolderName);
+
+        if (preferredDirectory.isSymbolicLink() || preferredRules.isSymbolicLink() || preferredRules.createDirectory().failed()) {
+            if (onExternalChange != nullptr) {
+                onExternalChange(openFailedMessage);
+            }
+
+            return false;
+        }
+    }
+
     workspace.acquire(patch);
 
     writtenRules.clear();
+    missingPaths.clear();
     files.readCache.clear();
 
-    const auto rulesFolder = directory.getChildFile(WorkspacePaths::rulesFolderName);
+    const juce::File rulesFolder = directory.getChildFile(WorkspacePaths::rulesFolderName);
 
     if (directory.isSymbolicLink() || rulesFolder.isSymbolicLink() || rulesFolder.createDirectory().failed()) {
         if (onExternalChange != nullptr) {
-            onExternalChange("Could not open the rules folder.");
+            onExternalChange(openFailedMessage);
         }
 
         return false;

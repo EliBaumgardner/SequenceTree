@@ -26,6 +26,8 @@ public:
     static void moveRemaining     (const juce::File& from, const juce::File& to);
     static void removeEmptyFolders(const juce::File& folder);
 
+    static constexpr const char* folderExtension = ".workspace";
+
 private:
 
     void updateClaim(const juce::File& chosen);
@@ -39,10 +41,9 @@ private:
 
     static inline Claims claims;
 
-    static constexpr const char* finderFileName  = ".DS_Store";
-    static constexpr const char* workspacesName  = "Workspaces";
-    static constexpr const char* untitledName    = "Untitled";
-    static constexpr const char* folderExtension = ".workspace";
+    static constexpr const char* finderFileName = ".DS_Store";
+    static constexpr const char* workspacesName = "Workspaces";
+    static constexpr const char* untitledName   = "Untitled";
 
     juce::File& directory;
 

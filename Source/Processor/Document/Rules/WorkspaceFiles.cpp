@@ -130,15 +130,19 @@ std::vector<WorkspaceFiles::FoundRule> WorkspaceFiles::findRules(const WrittenRu
     }
 
     for (const juce::File& file : rulesFolder.findChildFiles(juce::File::findFiles, true, pattern, juce::File::FollowSymlinks::no)) {
-        if (!isRuleFile(file)) {
+        if (!isRuleFile(file) || file.getFileName().startsWith(".")) {
             continue;
         }
 
         const juce::String path = paths.writtenPathOf(file, written);
 
+        const juce::Time modified = modificationTime(file);
+
+        const juce::int64 size = file.getSize();
+
         const auto cached = readCache.find(path);
 
-        FoundRule rule { path, {}, file.getLastModificationTime(), file.getSize() };
+        FoundRule rule { path, {}, modified, size };
 
         const bool unchanged = cached != readCache.end() && cached->second.modified == rule.modified && cached->second.size == rule.size;
 
@@ -166,6 +170,31 @@ bool WorkspaceFiles::writeText(const juce::File& file, const juce::String& text)
     return file.getParentDirectory().hasWriteAccess() && JuceKit::replaceFile(file, textBytes);
 }
 
+juce::Time WorkspaceFiles::modificationTime(const juce::File& file)
+{
+    const std::string pathText = file.getFullPathName().toStdString();
+
+    const std::filesystem::path filePath(pathText);
+
+    std::error_code error;
+
+    const std::filesystem::file_time_type fileTime = std::filesystem::last_write_time(filePath, error);
+
+    if (error) {
+        return {};
+    }
+
+    const auto systemTime = std::chrono::file_clock::to_sys(fileTime);
+
+    const auto sinceEpoch = systemTime.time_since_epoch();
+
+    const std::chrono::milliseconds milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(sinceEpoch);
+
+    const juce::int64 epochMilliseconds = static_cast<juce::int64>(milliseconds.count());
+
+    return juce::Time(epochMilliseconds);
+}
+
 bool WorkspaceFiles::removeUnprojected(const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded) const
 {
     bool allRemoved = true;
@@ -177,8 +206,17 @@ bool WorkspaceFiles::removeUnprojected(const WrittenRules& projected, const Writ
         const bool onDisk   = ruleFile && file.existsAsFile();
 
         const auto projectedHere = [this, &file](const auto& entry) { return WorkspacePaths::isSameFile(directory.getChildFile(entry.first), file); };
+        const auto sameRuleId    = [&rule](const auto& entry) { return entry.second.ruleId == rule.ruleId; };
 
-        if (projected.contains(path) || (onDisk && file.loadFileAsString() != rule.source)) {
+        if (projected.contains(path)) {
+            continue;
+        }
+
+        if (onDisk && file.loadFileAsString() != rule.source) {
+            if (std::ranges::any_of(projected, sameRuleId)) {
+                recorded[path] = rule;
+            }
+
             continue;
         }
 
