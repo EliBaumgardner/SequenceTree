@@ -103,6 +103,8 @@ cmake --build cmake-build-debug --target SequenceTree_Tests SequenceTree_Process
 ctest --test-dir cmake-build-debug --parallel --output-on-failure
 ```
 
+A failed JUCE assertion fails the test that raised it, and so does an object JUCE finds leaked when the test program ends. The two programs that start JUCE count the assertion lines through JuceKit's `AssertionLog`, which the Debug build's `JUCE_LOG_ASSERTIONS=1` in the root `CMakeLists.txt` sends there. A Release build compiles assertions out, so only a Debug run checks them.
+
 ### Choose a test target
 
 | If the change affects | Target | Where to look |

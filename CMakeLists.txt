@@ -17,6 +17,12 @@ if(SEQUENCETREE_REALTIME_SANITIZER)
     add_compile_definitions(NDEBUG JUCE_DISABLE_ASSERTIONS=1 JUCE_LOG_CURRENT_ASSERTION=)
     add_link_options(-fsanitize=realtime)
     set(SEQUENCETREE_COPY_PLUGIN FALSE)
+else()
+    # JUCE hands a failed assertion to juce::Logger only with this definition, and the test main's
+    # AssertionLog fails a test program from there. A Debug build checks assertions anyway, so the
+    # definition changes only who writes the line. It stays out of the RealtimeSanitizer build,
+    # where it would switch the assertions back on.
+    add_compile_definitions($<$<CONFIG:Debug>:JUCE_LOG_ASSERTIONS=1>)
 endif()
 
 # Enable scanning per module target below. Scanning third-party translation units would
