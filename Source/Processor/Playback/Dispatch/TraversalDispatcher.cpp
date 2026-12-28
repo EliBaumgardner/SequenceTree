@@ -1,6 +1,7 @@
 module SequenceTree.Processor;
 
 import "JuceKit/JuceProcessor.h";
+import "JuceKit/TrustedNonblocking.h";
 
 TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, BridgeWriter& writer)
     : flagScheduler     (*this, writer.bridge),
@@ -114,7 +115,7 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId, c
     BridgeCommands::TrailSource trailSource = BridgeCommands::TrailSource::Live;
 
     if (traversalInstance == nullptr) {
-        jassertfalse;
+        TRUSTED_NONBLOCKING(jassertfalse);
 
         return;
     }

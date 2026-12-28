@@ -8,7 +8,7 @@ endif()
 
 project(SequenceTree VERSION 1.0.0)
 
-option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, fail the build when a function the audio thread reaches may block, and add SequenceTree_RealtimeTests; needs clang 20 or later, which JuceKit's Toolchain.cmake provides" OFF)
+option(SEQUENCETREE_REALTIME_SANITIZER "Build everything with -fsanitize=realtime and assertions compiled out, and add SequenceTree_RealtimeTests; needs clang 20 or later, which JuceKit's Toolchain.cmake provides" OFF)
 
 set(SEQUENCETREE_COPY_PLUGIN TRUE)
 
@@ -24,6 +24,12 @@ else()
     # where it would switch the assertions back on.
     add_compile_definitions($<$<CONFIG:Debug>:JUCE_LOG_ASSERTIONS=1>)
 endif()
+
+# In a Debug build libc++ checks an index into a span, array, vector or string and the value read
+# from an optional, and stops the program on a wrong one instead of reading past it. This is the
+# library's "extensive" set, which leaves the cost of every operation as it is. It is set before
+# JUCE is added so that every file of the build agrees on it.
+add_compile_definitions($<$<CONFIG:Debug>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE>)
 
 # Enable scanning per module target below. Scanning third-party translation units would
 # make the build search for module dependencies in JUCE, Luau and tlsf as well.
@@ -71,11 +77,11 @@ juce_add_binary_data(SequenceTreeDocs
 # The plugin target compiles JUCE once. The module libraries and their header units
 # need the same plugin definitions or they can disagree with JUCE about the host
 # interface. JuceKit.json gives those targets SequenceTreePluginDefinitions privately.
+# Every build refuses a function marked nonblocking that calls one that may block, so a
+# blocking call in audio code stops the build on the developer's machine.
 function(sequencetree_module target)
     jucekit_plugin_module(${target})
-    if(SEQUENCETREE_REALTIME_SANITIZER)
-        target_compile_options(${target} PRIVATE -Werror=function-effects)
-    endif()
+    target_compile_options(${target} PRIVATE -Werror=function-effects)
 endfunction()
 # Luau's VM writes every error message, lua_pushfstring and string.format with the C library's
 # vsnprintf and snprintf, which lock the process's locale on macOS, so a script that faults or formats

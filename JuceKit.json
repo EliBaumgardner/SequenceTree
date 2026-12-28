@@ -58,7 +58,31 @@
           "juce_opengl/",
           "juce_audio_plugin_client/",
           "JuceKit/JuceInterface.h",
-          "KitUI::"
+          "KitUI::",
+          "juce::Component",
+          "juce::LookAndFeel",
+          "juce::Button",
+          "juce::TextButton",
+          "juce::ToggleButton",
+          "juce::Label",
+          "juce::TextEditor",
+          "juce::Slider",
+          "juce::ComboBox",
+          "juce::PopupMenu",
+          "juce::AlertWindow",
+          "juce::DialogWindow",
+          "juce::DocumentWindow",
+          "juce::ResizableWindow",
+          "juce::TopLevelWindow",
+          "juce::Viewport",
+          "juce::Desktop",
+          "juce::MouseEvent",
+          "juce::MouseListener",
+          "juce::KeyPress",
+          "juce::KeyListener",
+          "juce::FileChooser",
+          "juce::Drawable",
+          "juce::TooltipWindow"
         ]
       }
     },
@@ -66,7 +90,12 @@
       ".getProperty(": ["Processor/Document/Schema"],
       ".setProperty(": ["Processor/Document/Schema"],
       ".hasProperty(": ["Processor/Document/Schema"],
-      ".removeProperty(": ["Processor/Document/Schema"]
+      ".removeProperty(": ["Processor/Document/Schema"],
+      "->getProperty(": ["Processor/Document/Schema"],
+      "->hasProperty(": ["Processor/Document/Schema"],
+      "->removeProperty(": ["Processor/Document/Schema"],
+      "setPropertyExcludingListener(": ["Processor/Document/Schema"],
+      "getPropertyPointer(": ["Processor/Document/Schema"]
     },
     "testOnly": {
       "Processor": [

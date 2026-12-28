@@ -1,6 +1,7 @@
 module SequenceTree.Processor;
 
 import "JuceKit/JuceProcessor.h";
+import "JuceKit/TrustedNonblocking.h";
 
 NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& context, TraversalPool::Instance& instance,
                    const TraversalLogic::ModulatorStep& modulatorStep) noexcept [[clang::nonblocking]]
@@ -21,7 +22,7 @@ NotePlan::NotePlan(const GraphSnapshot::Node& node, const DispatchContext& conte
         voicing.sound = NoteScheduler::Sound::Silent;
     }
 
-    jassert(context.sampleRate > 0.0);
+    TRUSTED_NONBLOCKING(jassert(context.sampleRate > 0.0));
 
     alternativeNode = TraversalRule::voicedAlternative(nodes, nodeState, node.nodeID);
     nextTarget      = traversalLogic.peekNextTarget(nodes);
@@ -113,8 +114,8 @@ void NotePlan::overrideVoicing(const GraphSnapshot::Node& node, const ScriptNote
             voicedPitch = *voicing.pitchOverride;
         }
 
-        voicing.pitchOverride    = juce::jlimit(NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch, scriptNote.pitch);
-        voicing.velocityOverride = juce::jlimit(NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, scriptNote.velocity);
+        voicing.pitchOverride    = std::clamp(scriptNote.pitch, NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch);
+        voicing.velocityOverride = std::clamp(scriptNote.velocity, NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity);
         scriptTranspose          = *voicing.pitchOverride - voicedPitch;
     }
 }
@@ -148,7 +149,7 @@ void NotePlan::resolveTiming(const GraphSnapshot::Node& node, const GraphSnapsho
     duration = arrowTiming.duration;
 
     if (scriptNote.kind == ScriptNote::Kind::Played) {
-        duration = juce::jlimit(1.0, NodeInfo::maximumDurationMs, scriptNote.duration);
+        duration = std::clamp(scriptNote.duration, 1.0, NodeInfo::maximumDurationMs);
     }
 
     if (modulator.current != nullptr) {
@@ -157,9 +158,9 @@ void NotePlan::resolveTiming(const GraphSnapshot::Node& node, const GraphSnapsho
 
     const double soundingLength    = duration * arrowTiming.durationRatio;
     const double wallClockDuration = duration / tempoMultiplier;
-    const double boundedWallClock  = juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration);
+    const double boundedWallClock  = std::clamp(wallClockDuration, 0.0, NodeInfo::maximumDurationMs);
 
-    soundingDuration = juce::jlimit(0.0, NodeInfo::maximumDurationMs, soundingLength);
+    soundingDuration = std::clamp(soundingLength, 0.0, NodeInfo::maximumDurationMs);
     wallClockMs      = static_cast<int>(boundedWallClock);
 }
 
@@ -176,7 +177,7 @@ void NotePlan::scaleByModulator(const TraversalLogic& traversalLogic, const Grap
     const double modulatorScale = modulatorDuration / NodeInfo::millisecondsPerSecond;
     const double scaledDuration = duration * modulatorScale;
 
-    duration   = juce::jlimit(0.0, NodeInfo::maximumDurationMs, scaledDuration);
+    duration   = std::clamp(scaledDuration, 0.0, NodeInfo::maximumDurationMs);
     transpose += modulatorValueNode->modulatorPitchOffset;
 }
 
@@ -202,7 +203,7 @@ double NotePlan::traversalTempoMultiplier(const TraversalLogic& traversalLogic, 
 
     const double combinedMultiplier = context.tempoMultiplier * traversalMultiplier;
 
-    return juce::jlimit(TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier, combinedMultiplier);
+    return std::clamp(combinedMultiplier, TraversalInfo::Settings::minimumTempoMultiplier, TraversalInfo::Settings::maximumTempoMultiplier);
 }
 
 std::optional<NotePlan::ArrowTiming> NotePlan::timingToNext(const GraphSnapshot::Node& node, const GraphSnapshot::Node* nextTarget) noexcept [[clang::nonblocking]]

@@ -299,7 +299,7 @@ void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& no
 
         note.event.pitch       = noteData.pitch;
         note.event.velocity    = noteData.velocity;
-        note.event.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, noteData.midiChannel);
+        note.event.midiChannel = std::clamp(noteData.midiChannel, NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel);
     }
 
     if (takesVoicing && voicing.pitchOverride.has_value()) {
@@ -311,14 +311,14 @@ void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& no
     }
 
     if (voicing.channel >= NodeInfo::minimumMidiChannel) {
-        note.event.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, voicing.channel);
+        note.event.midiChannel = std::clamp(voicing.channel, NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel);
     }
 
-    const int boundedPitch    = juce::jlimit(NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch, note.event.pitch);
+    const int boundedPitch    = std::clamp(note.event.pitch, NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch);
     const int transposedPitch = boundedPitch + voicing.transpose;
 
-    note.event.pitch    = juce::jlimit(NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch, transposedPitch);
-    note.event.velocity = juce::jlimit(NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, note.event.velocity);
+    note.event.pitch    = std::clamp(transposedPitch, NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch);
+    note.event.velocity = std::clamp(note.event.velocity, NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity);
 
     scaleVelocity(voicing, note);
 }
@@ -334,7 +334,7 @@ void NoteScheduler::scaleVelocity(const NoteVoicing& voicing, ActiveNote& note)
             lowestVelocity = NodeInfo::minimumMidiVelocity;
         }
 
-        note.event.velocity = juce::jlimit(lowestVelocity, NodeInfo::maximumMidiVelocity, scaledVelocity);
+        note.event.velocity = std::clamp(scaledVelocity, lowestVelocity, NodeInfo::maximumMidiVelocity);
     }
 }
 
@@ -357,8 +357,8 @@ void NoteScheduler::startOrnamentStep(ActiveNote& note, std::span<const Ornament
         const int steppedPitch    = progress.basePitch + step.offset;
         const int steppedVelocity = juce::roundToInt(progress.baseVelocity * step.velocityPercent / velocityPercentScale);
 
-        note.event.pitch    = juce::jlimit(NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch, steppedPitch);
-        note.event.velocity = juce::jlimit(NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity, steppedVelocity);
+        note.event.pitch    = std::clamp(steppedPitch, NodeInfo::minimumMidiPitch, NodeInfo::maximumMidiPitch);
+        note.event.velocity = std::clamp(steppedVelocity, NodeInfo::silentMidiVelocity, NodeInfo::maximumMidiVelocity);
 
         for (const OrnamentInfo::Step& remainingStep : figure.subspan(stepIndex)) {
             remainingWeight += remainingStep.durationWeight;

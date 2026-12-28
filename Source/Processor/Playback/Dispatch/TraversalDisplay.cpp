@@ -1,6 +1,7 @@
 module SequenceTree.Processor;
 
 import "JuceKit/JuceProcessor.h";
+import "JuceKit/TrustedNonblocking.h";
 
 TraversalDisplay::TraversalDisplay(BridgeWriter& writer)
     : writer(writer)
@@ -9,10 +10,10 @@ TraversalDisplay::TraversalDisplay(BridgeWriter& writer)
 
 void TraversalDisplay::showStep(const TraversalLogic::StepResult& step, const GraphSnapshot::NodeMap& nodes, int runId, int typeId) noexcept [[clang::nonblocking]]
 {
-    auto highlight = [&](std::optional<NodeInfo::Id> nodeId, BridgeCommands::HighlightKind kind) {
+    auto highlight = [&](std::optional<NodeInfo::Id> nodeId, BridgeCommands::HighlightKind kind) noexcept [[clang::nonblocking]] {
         const GraphSnapshot::Node* highlightedNode = nodes.find(nodeId);
 
-        jassert(highlightedNode != nullptr || kind == BridgeCommands::HighlightKind::Hide);
+        TRUSTED_NONBLOCKING(jassert(highlightedNode != nullptr || kind == BridgeCommands::HighlightKind::Hide));
 
         if (highlightedNode != nullptr) {
             writer.highlightNode(*highlightedNode, kind, runId, typeId);

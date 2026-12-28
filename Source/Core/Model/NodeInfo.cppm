@@ -93,7 +93,31 @@ struct KindTraits
     bool isAudibleChild = false;
 };
 
-inline constexpr int kindCount = static_cast<int>(Kind::Encapsulator) + 1;
+inline constexpr int kindCount = [] {
+    const auto isKind = [](Kind kind) {
+        switch (kind) {
+            case Kind::Root:
+            case Kind::Node:
+            case Kind::Alternative:
+            case Kind::TraversalFlag:
+            case Kind::Modulator:
+            case Kind::ModulatorRoot:
+            case Kind::AlternativeModulator:
+            case Kind::Encapsulator:
+                return true;
+        }
+
+        return false;
+    };
+
+    int count = 0;
+
+    while (isKind(static_cast<Kind>(count))) {
+        ++count;
+    }
+
+    return count;
+}();
 
 inline constexpr auto kindTraits = [] {
     constexpr auto rows = std::to_array<KindTraits>({

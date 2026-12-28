@@ -68,7 +68,7 @@ void CrossRootScheduler::scheduleConnections(const NoteDispatch& dispatch, const
 
         const double wallClockDuration = connectionDuration / dispatch.tempoMultiplier;
 
-        const int wallClockMs = static_cast<int>(juce::jlimit(0.0, NodeInfo::maximumDurationMs, wallClockDuration));
+        const int wallClockMs = static_cast<int>(std::clamp(wallClockDuration, 0.0, NodeInfo::maximumDurationMs));
 
         writer.send(BridgeCommands::ArrowCommand { .kind = BridgeCommands::ArrowKind::Connection, .parentNodeId = progressSourceId,
                                                    .target = crossTreeRootId, .durationMs = wallClockMs,

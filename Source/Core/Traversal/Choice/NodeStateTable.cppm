@@ -65,7 +65,7 @@ private:
     [[nodiscard]] const int* findCell (std::size_t cell, NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
     [[nodiscard]] int*       claimCell(std::size_t cell, NodeInfo::Id nodeId)       noexcept [[clang::nonblocking]];
 
-    [[nodiscard]] bool isAddressable(NodeInfo::Id nodeId) const noexcept;
+    [[nodiscard]] bool isAddressable(NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]];
 
     static constexpr std::size_t choiceCellStart = NodeRowSlab::countCellCount;
     static constexpr std::size_t voiceCell       = NodeRowSlab::countCellCount + NodeRowSlab::choiceCellCount;

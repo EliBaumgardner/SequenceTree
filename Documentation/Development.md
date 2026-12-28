@@ -38,7 +38,7 @@ The [README](../README.md#linux) gives the Linux packages and the configure comm
 
 - The compiler is clang 23 or later with its own C++ library. Ubuntu's clang 21 and clang 22 refuse a library header that follows `import std;` in an imported header, and GCC cannot read the project's module interfaces. JuceKit's `Toolchain.cmake` picks the newest clang, adds `-stdlib=libc++`, which selects LLVM's library over GCC's, and finds the file that says where that library keeps the source of its `std` module.
 - CMake configures JUCE even for the core tests, so JUCE's development packages are installed for every target.
-- The linker is GNU `ld`, which reads each static library once. The root `CMakeLists.txt` therefore links the plugin's library and the module libraries as one group (`plugin_libraries`), since the module libraries call the JUCE and KitUI code compiled into the plugin's library.
+- The linker is GNU `ld`, which reads each static library once. JuceKit's `jucekit_link_plugin` therefore links the plugin's library and the module libraries as one group (the `SequenceTreeProgram` target the programs link), since the module libraries call the JUCE and KitUI code compiled into the plugin's library.
 
 The Linux job in [tests.yml](../.github/workflows/tests.yml) builds and runs the core tests in a Debug tree, the README's configure command with `-DCMAKE_BUILD_TYPE=Debug`, and then builds the app in the same tree. One test reads numbers under a locale that writes a decimal comma, so it needs `de_DE.UTF-8`.
 
@@ -49,7 +49,7 @@ cmake --build build --target SequenceTree_Tests
 build/SequenceTree_Tests
 ```
 
-`SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs one processor test there, `[publisher]`, under ThreadSanitizer. It runs both programs in full on macOS only, built with AddressSanitizer and UndefinedBehaviorSanitizer, and they are not yet known to pass on Linux: the two virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
+`SequenceTree_ProcessorTests` and `SequenceTree_GraphTests` build on Linux too. CI runs the processor tests tagged `[publisher]` there under ThreadSanitizer: the snapshot hand-over and a patch edited, published and saved while blocks play. It runs both programs in full on macOS only, built with AddressSanitizer and UndefinedBehaviorSanitizer, and they are not yet known to pass on Linux: the five virtual MIDI port tests need the ALSA sequencer, and the editor tests need a display with a window manager.
 
 ### Working with JuceKit
 
@@ -70,7 +70,7 @@ The project's modules never include a library header. They import a header as a 
 
 | Header | Import it in | Holds |
 |---|---|---|
-| `JuceKit/JuceProcessor.h` | the processor and its tests | the JUCE modules a processor uses (core, events, data structures, graphics and the audio modules) |
+| `JuceKit/JuceProcessor.h` | the processor and its tests | the JUCE modules a processor uses (core, events, data structures, graphics and the audio modules); JUCE's audio processor module includes its window modules, so the layer check denies the processor their class names (`juce::Component` and the rest, in `JuceKit.json`) |
 | `JuceKit/JuceInterface.h` | the editor, the plugin and the tests that open a window | everything in `JuceProcessor.h`, which it imports, plus `juce_gui_basics` and `juce_gui_extra` |
 
 The import gives the unit JUCE's declarations and also its macros (`jassert`, `JUCE_WINDOWS`, `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR`) and its constants with internal linkage (`juce::Colours`), which a named module cannot carry. KitUI is not in either header: it is part of the module `JuceKit.Core`. When the processor or the editor needs another JUCE module, such as `juce_dsp`, add its `#include` to the header that should hold it, in JuceKit's `Core/Include/JuceKit/`.
@@ -127,10 +127,11 @@ Choose the smallest test that exposes the decision, regression or invariant. Con
 
 ```bash
 python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source Tests
+python3 External/JuceKit/Tools/CheckConditions.py Source Tests
 python3 External/JuceKit/Tools/CheckLayers.py --check
 ```
 
-The layer check scans the test folders in the same tree as the source folders (`testRoots` in `JuceKit.json`), so two test folders that depend on each other fail it. Test files may use `testOnly` names. CTest runs both checks and their fixture tests. For a dependency cycle, `python3 External/JuceKit/Tools/CheckLayers.py --json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
+The layer check scans the test folders in the same tree as the source folders (`testRoots` in `JuceKit.json`), so two test folders that depend on each other fail it. Test files may use `testOnly` names. The third check reports a condition on a JUCE macro in a file that has not imported JUCE, where the condition is silently false. CTest runs the three checks (`SourceLayers`, `HeaderOverviews`, `JuceConditions`). For a dependency cycle, `python3 External/JuceKit/Tools/CheckLayers.py --json` reports the include sites. A clean scan verifies the literal include paths. The compiler and linker still need to check the build.
 
 ### RealtimeSanitizer
 
@@ -142,6 +143,8 @@ cmake -S . -B "$rt_build" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DSEQUENCETREE_REALT
 cmake --build "$rt_build" --target SequenceTree_RealtimeTests
 "$rt_build/SequenceTree_RealtimeTests"
 ```
+
+Every build, not only this one, refuses at compile time a function marked `[[clang::nonblocking]]` that calls one that may block (`-Werror=function-effects`). A call that was checked by hand is wrapped in `TRUSTED_NONBLOCKING`, and a helper the audio thread calls carries the attribute itself.
 
 This configuration disables plugin copying and assertions. A simulated host plays a sequence, moves notes, changes tempo, jumps to a new song position and stops. A report identifies a potentially blocking operation such as a system allocation or lock. Keep the call stack with the failing scenario.
 

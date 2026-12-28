@@ -48,6 +48,14 @@ jobs:
       - name: Build the standalone app on Linux
         run: cmake --build build --target SequenceTree_Standalone --parallel "$(nproc)"
 
+      # The README's Linux build is a Release build, and a fault that shows only with optimisation
+      # or without assertions would otherwise reach users untested.
+      - name: Build and run the core tests in Release on Linux
+        run: |
+          cmake -G Ninja -B build-release -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-release --target SequenceTree_Tests --parallel "$(nproc)"
+          build-release/SequenceTree_Tests
+
   thread-sanitizer:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     runs-on: ubuntu-26.04
@@ -76,7 +84,9 @@ jobs:
   # again when they fail, because a runner's MIDI server sometimes refuses to create a client.
   tests:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
-    uses: EliBaumgardner/JuceKit/.github/workflows/plugin-tests.yml@main
+    # Called at a commit, so that a push to JuceKit cannot change or drop a job here without a
+    # commit here. Move it when the JuceKit submodule moves to a published commit.
+    uses: EliBaumgardner/JuceKit/.github/workflows/plugin-tests.yml@e0d832d0c39fc0d286e32b99adbd28bee9146bd0
     with:
       targets: SequenceTree_Tests SequenceTree_GraphTests SequenceTree_ProcessorTests
       retried-label: midiport
@@ -103,6 +113,14 @@ jobs:
 
       - name: Build and install the AU and the VST3
         run: cmake --build build --target SequenceTree_AU SequenceTree_VST3 --parallel "$(sysctl -n hw.ncpu)"
+
+      # The only tests of the optimised build without assertions, which is the one users run. The
+      # virtual MIDI port tests stay with the job that tries them again.
+      - name: Build and run the core and processor tests in the Release tree
+        run: |
+          cmake --build build --target SequenceTree_Tests SequenceTree_ProcessorTests --parallel "$(sysctl -n hw.ncpu)"
+          build/SequenceTree_Tests
+          build/SequenceTree_ProcessorTests '~[midiport]'
 
       - name: Download pluginval
         run: |

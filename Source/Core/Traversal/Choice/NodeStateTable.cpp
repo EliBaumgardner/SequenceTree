@@ -1,6 +1,7 @@
 module SequenceTree.Core;
 
 import "JuceKit/StandardMacros.h";
+import "JuceKit/TrustedNonblocking.h";
 
 void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]]
 {
@@ -232,7 +233,7 @@ int* NodeStateTable::claimCell(std::size_t cell, NodeInfo::Id nodeId) noexcept [
     return rows->values.data() + rowStart + cell;
 }
 
-bool NodeStateTable::isAddressable(NodeInfo::Id nodeId) const noexcept
+bool NodeStateTable::isAddressable(NodeInfo::Id nodeId) const noexcept [[clang::nonblocking]]
 {
     if (rows == nullptr) {
         return false;
@@ -240,7 +241,7 @@ bool NodeStateTable::isAddressable(NodeInfo::Id nodeId) const noexcept
 
     const bool inRange = std::to_underlying(nodeId) >= 0;
 
-    assert(inRange && "node id is negative");
+    TRUSTED_NONBLOCKING(assert(inRange && "node id is negative"));
 
     return inRange;
 }
