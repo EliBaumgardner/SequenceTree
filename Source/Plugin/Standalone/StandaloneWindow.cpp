@@ -9,3 +9,20 @@ void StandaloneWindow::closeButtonPressed()
 {
     juce::JUCEApplicationBase::getInstance()->systemRequestedQuit();
 }
+
+void StandaloneWindow::buttonClicked(juce::Button* button)
+{
+    const juce::Component::SafePointer<StandaloneWindow> safeThis(this);
+
+    const juce::PopupMenu::Options placement = juce::PopupMenu::Options().withTargetComponent(button);
+
+    juce::PopupMenu menu;
+
+    menu.addItem("Audio/MIDI Settings...", [safeThis]() {
+        if (safeThis != nullptr) {
+            safeThis->pluginHolder->showAudioSettingsDialog();
+        }
+    });
+
+    menu.showMenuAsync(placement);
+}
