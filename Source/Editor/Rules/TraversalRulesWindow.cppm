@@ -13,7 +13,9 @@ import :RulesBottomPanel;
 /*
     TraversalRulesWindow lets the user write and check the Luau rules that direct voices through
     the graph. The script being edited can differ from the one running. A background check updates
-    the editor only if the open script and its text still match what the checker read.
+    the editor only if the open script and its text still match what the checker read. Text typed
+    in a page is stored in the rules' undo history, one step for each run of typing that a pause
+    ends, so an edit made outside the plugin never replaces typing that cannot be brought back.
 */
 
 export class TraversalRulesWindow : public juce::Component,
@@ -56,6 +58,7 @@ private:
     void closeTab(int ruleId);
 
     void createPage       (int ruleId, const juce::String& source);
+    void showChangedSource(KitUI::FilePage& page, const juce::String& source);
     void compileViewedPage();
     void showCheckStarted ();
     void showCompilation  (const RuleText& rule, const ScriptCompileResult& result);
@@ -106,6 +109,8 @@ private:
     std::unordered_map<int, std::unique_ptr<KitUI::FilePage>> filePages;
 
     ViewedRule viewed;
+
+    juce::uint32 lastTypedMs = 0;
 
     juce::Rectangle<int> editorArea;
 

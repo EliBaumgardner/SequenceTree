@@ -2,10 +2,11 @@ module SequenceTree.Editor;
 
 TraversalRulesWindow::TraversalRulesWindow(KitUI::CustomLookAndFeel& lookAndFeel, PluginDocument& document, ActiveRulePublisher& activeRule, AudioUIBridge& bridge, const std::atomic<bool>& isPlaying, KitUI::TerminalSession& terminalSession)
     : resizer           (KitUI::PanelResizer::Edge::Right),
-      treePanel         (document.traversalRuleState, document.undoManager),
+      treePanel         (document.traversalRuleState, document.ruleUndoManager),
       bottomPanel       (document.traversalRuleState, activeRule, bridge, isPlaying, document.workspaceSync, terminalSession),
+      tabBar            (document.ruleUndoManager),
       traversalRuleState(document.traversalRuleState),
-      undoManager       (document.undoManager),
+      undoManager       (document.ruleUndoManager),
       activeRule        (activeRule),
       pageCheck         (activeRule.compiler)
 {
@@ -145,17 +146,6 @@ void TraversalRulesWindow::configureWindowComponents(KitUI::CustomLookAndFeel& l
         }
     });
 
-    tabBar.undoRedoPane.addButton(KitUI::IconLibrary::get().undo, "Undo", [this] {
-        if (viewed.page != nullptr) {
-            viewed.page->juce::CodeEditorComponent::undo();
-        }
-    });
-
-    tabBar.undoRedoPane.addButton(KitUI::IconLibrary::get().redo, "Redo", [this] {
-        if (viewed.page != nullptr) {
-            viewed.page->juce::CodeEditorComponent::redo();
-        }
-    });
 
     panelTitle.setFont(lookAndFeel.font(KitUI::Theme::FontStyle::SemiBold, KitUI::Theme::labelFontHeight));
     panelTitle.setInterceptsMouseClicks(false, false);
@@ -382,9 +372,23 @@ void TraversalRulesWindow::createPage(int ruleId, const juce::String& source)
     page->loadContent(source);
 
     page->onTextChanged = [this, ruleId, createdPage] {
-        const juce::String source = createdPage->getDocument().getAllContent();
+        const juce::String source   = createdPage->getDocument().getAllContent();
+        const juce::String stepName = "Typed in rule " + juce::String(ruleId);
 
-        traversalRuleState.setRuleSource(ruleId, source, JuceKit::Edit::untracked);
+        const juce::uint32 now     = juce::Time::getMillisecondCounter();
+        const juce::uint32 pauseMs = JuceKit::LatestJob<RuleText, ScriptCompileResult>::pauseMs;
+
+        const bool continuesStep = undoManager.getCurrentTransactionName() == stepName && now - lastTypedMs < pauseMs;
+
+        JuceKit::Edit edit = JuceKit::Edit::join(undoManager);
+
+        if (! continuesStep) {
+            edit = JuceKit::Edit::begin(undoManager, stepName);
+        }
+
+        lastTypedMs = now;
+
+        traversalRuleState.setRuleSource(ruleId, source, edit);
     };
 
     page->onCaretMoved = [this, createdPage] {
@@ -394,6 +398,28 @@ void TraversalRulesWindow::createPage(int ruleId, const juce::String& source)
     };
 
     filePages.emplace(ruleId, std::move(page));
+}
+
+void TraversalRulesWindow::showChangedSource(KitUI::FilePage& page, const juce::String& source)
+{
+    const juce::String shown = page.getDocument().getAllContent();
+
+    const juce::ScopedValueSetter<bool> silence(page.suppressTextChanged, true);
+
+    juce::String::CharPointerType shownText  = shown.getCharPointer();
+    juce::String::CharPointerType sourceText = source.getCharPointer();
+
+    int changeStart = 0;
+
+    while (! shownText.isEmpty() && shownText.getAndAdvance() == sourceText.getAndAdvance()) {
+        ++changeStart;
+    }
+
+    page.loadContent(source);
+
+    const juce::CodeDocument::Position changedPlace(page.getDocument(), changeStart);
+
+    page.moveCaretTo(changedPlace, false);
 }
 
 void TraversalRulesWindow::compileViewedPage()
@@ -590,9 +616,7 @@ void TraversalRulesWindow::valueTreePropertyChanged(juce::ValueTree& tree, const
     }
 
     if (match != filePages.end() && match->second->getDocument().getAllContent() != source) {
-        const juce::ScopedValueSetter<bool> silence(match->second->suppressTextChanged, true);
-
-        match->second->loadContent(source);
+        showChangedSource(*match->second, source);
     }
 
     if (ruleId == viewed.ruleId) {

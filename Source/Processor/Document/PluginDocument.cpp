@@ -124,6 +124,7 @@ void PluginDocument::restore(const juce::ValueTree& savedTree)
     workspaceSync.endDocumentReplace();
 
     undoManager        .clearUndoHistory();
+    ruleUndoManager    .clearUndoHistory();
     ornamentUndoManager.clearUndoHistory();
 
     if (restoredLibraries.isValid()) {

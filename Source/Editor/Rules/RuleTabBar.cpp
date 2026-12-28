@@ -1,10 +1,10 @@
 module SequenceTree.Editor;
 
-RuleTabBar::RuleTabBar()
-    : KitUI::Bar(Orientation::Horizontal, KitUI::Theme::contentInsetRatio)
+RuleTabBar::RuleTabBar(juce::UndoManager& undoManager)
+    : KitUI::Bar  (Orientation::Horizontal, KitUI::Theme::contentInsetRatio),
+      undoRedoPane(undoManager)
 {
     transportPane.look = KitUI::ButtonPane::Look::Flat;
-    undoRedoPane.look  = KitUI::ButtonPane::Look::Flat;
 
     addAndMakeVisible(tabStrip);
     addAndMakeVisible(transportPane);

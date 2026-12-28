@@ -34,6 +34,71 @@ TEST_CASE("the rules window shows a rule's source when it is changed from outsid
     CHECK(shownPage->getDocument().getAllContent() == changedSource);
 }
 
+TEST_CASE("text typed in a rule page before and after an edit made outside is each an undo step of its own", "[editor][rules]")
+{
+    KitUI::CustomLookAndFeel lookAndFeel;
+    KitUI::TerminalSession   terminalSession;
+
+    const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
+
+    PluginDocument&     document  = processor->document;
+    TraversalRuleState& ruleState = document.traversalRuleState;
+
+    TraversalRulesWindow window(lookAndFeel, document, processor->activeRule, processor->bridge, processor->playback.isPlaying, terminalSession);
+
+    const juce::String typedSource   = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+    const juce::String outsideSource = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+    const juce::String retypedSource = "local Walk = {} function Walk.main(self) advance(4) end return Walk";
+
+    const int          ruleId         = ruleState.activeRuleId;
+    const juce::String startingSource = ruleState.activeRuleSource();
+
+    const int stepCount = 3;
+
+    juce::StringArray undone;
+    juce::StringArray redone;
+
+    window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
+    window.openRule(ruleId);
+
+    document.workspaceSync.open();
+
+    KitUI::FilePage* const shownPage = KitUI::findComponent<KitUI::FilePage>(window);
+
+    const juce::File ruleFile = document.workspaceSync.directory.getChildFile(document.workspaceSync.relativePathOf(ruleId));
+
+    REQUIRE(shownPage != nullptr);
+
+    shownPage->selectAll();
+    shownPage->insertTextAtCaret(typedSource);
+
+    REQUIRE(ruleFile.replaceWithText(outsideSource));
+
+    document.workspaceSync.readRules();
+
+    REQUIRE(ruleState.activeRuleSource() == outsideSource);
+
+    shownPage->selectAll();
+    shownPage->insertTextAtCaret(retypedSource);
+
+    for (int step = 0; step < stepCount; ++step) {
+        document.ruleUndoManager.undo();
+
+        undone.add(ruleState.activeRuleSource());
+    }
+
+    for (int step = 0; step < stepCount; ++step) {
+        document.ruleUndoManager.redo();
+
+        redone.add(ruleState.activeRuleSource());
+    }
+
+    CHECK(undone == juce::StringArray { outsideSource, typedSource, startingSource });
+    CHECK(redone == juce::StringArray { typedSource, outsideSource, retypedSource });
+    CHECK(shownPage->getDocument().getAllContent() == retypedSource);
+    CHECK_FALSE(document.undoManager.canUndo());
+}
+
 TEST_CASE("the rules window lists a rule's compile errors in its drawer, and an error's row takes the caret to it", "[editor][rules]")
 {
     KitUI::CustomLookAndFeel lookAndFeel;

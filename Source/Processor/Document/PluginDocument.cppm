@@ -16,9 +16,10 @@ import :ValueTreeIdentifiers;
 
 /*
     PluginDocument holds the editable patch for the lifetime of the processor. It saves and
-    restores the graph, rules, ornaments and settings together. Loading another patch clears both
-    the graph and ornament undo histories so an old action cannot change an unrelated note or
-    phrase in the new patch.
+    restores the graph, rules, ornaments and settings together. The graph, the rules and the
+    ornaments each have an undo history of their own, so undo on the canvas never removes a rule
+    or its text. Loading another patch clears all three so an old action cannot change an
+    unrelated note or phrase in the new patch.
 */
 
 export class PluginDocument
@@ -36,6 +37,7 @@ public:
     static constexpr int firstSchemaWithSpaceValues = 2;
 
     juce::UndoManager undoManager;
+    juce::UndoManager ruleUndoManager;
     juce::UndoManager ornamentUndoManager;
 
     GraphState         graphState;
@@ -53,7 +55,7 @@ public:
 
     JuceKit::StateCopy stateCopy;
 
-    ProjectWorkspaceSync workspaceSync { traversalRuleState, undoManager, patchFiles.patch, patchFiles.userFolder };
+    ProjectWorkspaceSync workspaceSync { traversalRuleState, ruleUndoManager, patchFiles.patch, patchFiles.userFolder };
 
 private:
 

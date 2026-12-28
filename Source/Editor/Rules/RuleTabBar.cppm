@@ -6,14 +6,15 @@ import JuceKit.Core;
 /*
     RuleTabBar lets the user switch between open scripts and choose which rule directs playback. A
     separate mark identifies the playing rule, so the user can inspect an unfinished script
-    without losing track of the one they hear.
+    without losing track of the one they hear. Its Undo and Redo buttons step through the rules'
+    own history, which holds typed text, renames, moves and edits made outside the plugin.
 */
 
 class RuleTabBar : public KitUI::Bar
 {
 public:
 
-    RuleTabBar();
+    explicit RuleTabBar(juce::UndoManager& undoManager);
 
     void resized () override;
 
@@ -22,7 +23,8 @@ public:
     KitUI::TabBar tabStrip;
 
     KitUI::ButtonPane transportPane;
-    KitUI::ButtonPane undoRedoPane;
+
+    KitUI::UndoRedoPane undoRedoPane;
 
 private:
 
