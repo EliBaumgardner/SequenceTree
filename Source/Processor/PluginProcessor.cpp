@@ -227,7 +227,7 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
 
 void SequenceTreeAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    const juce::Result result = loadState(data, sizeInBytes);
+    const juce::Result result = loadState(data, sizeInBytes, std::nullopt);
 
     const juce::String notice = result.getErrorMessage() + "\n\nThe project still holds what it stored. Saving the project keeps it, until this patch is edited or another one is opened.";
 
@@ -308,7 +308,7 @@ void SequenceTreeAudioProcessor::applyRestoredState()
     restoredWithUnsavedWork = document.patchFiles.unsavedChanges.hasChanges.load();
 }
 
-juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
+juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& data, const juce::File& file)
 {
     if (data.isEmpty() || data.getSize() > std::numeric_limits<int>::max()) {
         return "The patch size is invalid.";
@@ -316,7 +316,7 @@ juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& 
 
     const int size = static_cast<int>(data.getSize());
 
-    return loadState(data.getData(), size).getErrorMessage();
+    return loadState(data.getData(), size, file).getErrorMessage();
 }
 
 JuceKit::PatchFiles::WriteResult SequenceTreeAudioProcessor::savePatchFile(JuceKit::PatchFiles::Replacing replacing)
@@ -408,7 +408,7 @@ juce::ValueTree SequenceTreeAudioProcessor::stateForOtherThreads()
     return state;
 }
 
-juce::Result SequenceTreeAudioProcessor::loadState(const void* data, int sizeInBytes)
+juce::Result SequenceTreeAudioProcessor::loadState(const void* data, int sizeInBytes, const std::optional<juce::File>& openedFile)
 {
     juce::ValueTree restoredTree(ValueTreeIdentifiers::NodeMap);
 
@@ -426,6 +426,12 @@ juce::Result SequenceTreeAudioProcessor::loadState(const void* data, int sizeInB
 
         stateVersion = JuceKit::PatchFiles::versionOf(stateBytes);
         result       = readSavedState(data, sizeInBytes, restoredTree);
+    }
+
+    if (result.wasOk() && openedFile.has_value()) {
+        StateProperties openedState(restoredTree);
+
+        openedState.patchFile.setValue(openedFile->getFullPathName(), JuceKit::Edit::untracked);
     }
 
     {

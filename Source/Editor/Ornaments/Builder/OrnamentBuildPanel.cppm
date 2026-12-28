@@ -13,7 +13,8 @@ import :OrnamentToolBar;
 /*
     OrnamentBuildPanel lets the user compose an ornament and draw the symbol that will appear
     above each note it decorates. Selecting a different ornament in the library switches both
-    editors together so the next stroke belongs to the newly selected phrase.
+    editors together so the next stroke belongs to the newly selected phrase. Publish asks before
+    it replaces a version of the ornament that another patch published to the shared library.
 */
 
 class OrnamentBuildPanel : public juce::Component, private juce::ValueTree::Listener
@@ -47,10 +48,12 @@ public:
 
 private:
 
+    enum class Replacing;
+
     void applyView         ();
     void showActiveOrnament();
     void refreshFigure     ();
-    void publishOrnament   ();
+    void publishOrnament   (Replacing replacing);
 
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property) override;
     void valueTreeChildAdded     (juce::ValueTree& parent, juce::ValueTree& child) override;
@@ -60,6 +63,8 @@ private:
     void wireToolBar         ();
     void wireToolSelection   ();
     void showSelectedTool    ();
+
+    enum class Replacing { TakenVersion, AnyVersion };
 
     OrnamentLibraries&  ornamentLibraries;
     PublishedLibraries& publishedLibraries;

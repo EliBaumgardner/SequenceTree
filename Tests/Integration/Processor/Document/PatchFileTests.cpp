@@ -214,10 +214,51 @@ TEST_CASE("songs that remember one never-written patch file are stopped before o
     }
 
     REQUIRE(sharedFile.loadFileAsData(fileBytes));
-    REQUIRE(reader.loadPatchData(fileBytes).isEmpty());
+    REQUIRE(reader.loadPatchData(fileBytes, sharedFile).isEmpty());
 
     CHECK(results == firstSaveOnly);
     CHECK(reader.document.graphState.nodeMap.getNumChildren() == 2);
+}
+
+TEST_CASE("opening a copy of a patch leaves a rule edit waiting in the original's workspace with the original", "[graph][patch]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    SequenceTreeAudioProcessor processor;
+
+    PluginDocument& document = processor.document;
+
+    const juce::File listFile     = temporary.folder.getChildFile("Recent Patches.txt");
+    const juce::File originalFile = temporary.folder.getChildFile("Song").withFileExtension(StateJson::patchExtension);
+    const juce::File copiedFile   = temporary.folder.getChildFile("Song copy").withFileExtension(StateJson::patchExtension);
+
+    const juce::String waitingSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+    const juce::String savedSource   = document.traversalRuleState.activeRuleSource();
+
+    juce::MemoryBlock copiedBytes;
+
+    document.patchFiles.patchFolder            = temporary.folder;
+    document.patchFiles.recentPatches.listFile = listFile;
+
+    document.patchFiles.setCurrentFile(originalFile);
+
+    REQUIRE(processor.savePatchFile(JuceKit::PatchFiles::Replacing::AnyVersion) == JuceKit::PatchFiles::WriteResult::Written);
+    REQUIRE(originalFile.copyFileTo(copiedFile));
+    REQUIRE(copiedFile.loadFileAsData(copiedBytes));
+
+    document.workspaceSync.open();
+
+    const juce::File originalWorkspace = document.workspaceSync.directory;
+    const juce::File waitingFile       = originalWorkspace.getChildFile(document.workspaceSync.relativePathOf(document.traversalRuleState.activeRuleId));
+
+    REQUIRE(waitingFile.replaceWithText(waitingSource));
+    REQUIRE(processor.loadPatchData(copiedBytes, copiedFile).isEmpty());
+
+    document.patchFiles.adopt(copiedFile, copiedBytes);
+
+    CHECK(document.traversalRuleState.activeRuleSource() == savedSource);
+    CHECK(waitingFile.loadFileAsString() == waitingSource);
+    CHECK(document.workspaceSync.directory != originalWorkspace);
 }
 
 TEST_CASE("a state that is the patch file's own bytes restores as saved, and its next save is not questioned", "[graph][patch]")

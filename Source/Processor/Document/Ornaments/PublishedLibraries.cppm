@@ -8,7 +8,9 @@ import :ValueTreeIdentifiers;
 /*
     PublishedLibraries manages the ornament collections on disk that patches can share. Publishing
     saves the phrase, name and symbol together and records that version in the current patch.
-    Other patches continue to use their own copies until the user imports the library again.
+    Other patches continue to use their own copies until the user imports the library again. A
+    patch can ask whether the library holds another version of an ornament than the one it last
+    published or took, so the panel can ask before a version published elsewhere is replaced.
 */
 
 export class PublishedLibraries
@@ -19,7 +21,8 @@ public:
     void importLegacyLibraries(const juce::File& legacyFolder);
     void rescan ();
 
-    bool publish(juce::ValueTree ornament);
+    bool publish          (juce::ValueTree ornament);
+    bool holdsOtherVersion(const juce::ValueTree& ornament);
 
     juce::ValueTree importLibrary(const juce::File& source);
 

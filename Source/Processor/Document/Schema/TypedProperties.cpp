@@ -4,8 +4,9 @@ StateProperties::StateProperties(juce::ValueTree state)
 {
     juce::ValueTree patch = state.getChildWithName(JuceKit::PatchIdentifiers::Patch);
 
-    schemaVersion  .referTo(state, ValueTreeIdentifiers::SchemaVersion,          nullptr);
+    schemaVersion  .referTo(state, ValueTreeIdentifiers::SchemaVersion,        nullptr);
     editedSinceSave.referTo(patch, JuceKit::PatchIdentifiers::EditedSinceSave, nullptr);
+    patchFile      .referTo(patch, JuceKit::PatchIdentifiers::PatchFile,       nullptr);
 }
 
 NodeProperties::NodeProperties(juce::ValueTree node)

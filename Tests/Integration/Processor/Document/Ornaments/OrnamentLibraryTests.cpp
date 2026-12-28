@@ -161,6 +161,61 @@ TEST_CASE("another patch sees a published change only when it adds the library a
     CHECK(secondPatch.findOrnament(addedUid).isValid());
 }
 
+TEST_CASE("a library ornament that another patch published since this patch took it is reported before it is replaced", "[ornament]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    PublishedLibraries firstPublished;
+    PublishedLibraries secondPublished;
+
+    OrnamentLibraries firstPatch;
+    OrnamentLibraries secondPatch;
+
+    const juce::RelativeTime laterSave = juce::RelativeTime::seconds(2.0);
+
+    firstPublished.load(temporary.folder);
+    secondPublished.load(temporary.folder);
+
+    const juce::ValueTree library = firstPatch.addLibrary("Graces", JuceKit::Edit::untracked);
+
+    const juce::String libraryUid = library.getProperty(ValueTreeIdentifiers::LibraryUid);
+
+    juce::ValueTree lower = buildLowerGrace(firstPatch, library);
+
+    const juce::String lowerUid = lower.getProperty(ValueTreeIdentifiers::OrnamentUid);
+
+    REQUIRE(firstPublished.publish(lower));
+
+    secondPublished.rescan();
+    secondPatch.addPublished(secondPublished.libraries.getChild(0), {}, JuceKit::Edit::untracked);
+
+    juce::ValueTree secondLower = secondPatch.findOrnament(lowerUid);
+
+    REQUIRE(secondLower.isValid());
+
+    lower.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).setProperty(ValueTreeIdentifiers::OrnamentOffset, -2, nullptr);
+    secondLower.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).setProperty(ValueTreeIdentifiers::OrnamentOffset, -3, nullptr);
+
+    const bool changedBeforeOtherPublish = firstPublished.holdsOtherVersion(lower);
+
+    REQUIRE(secondPublished.publish(secondLower));
+
+    const juce::Time laterSaveTime = juce::Time::getCurrentTime() + laterSave;
+
+    secondPublished.libraryFolders[libraryUid].folder.setLastModificationTime(laterSaveTime);
+
+    const bool changedForPublisher      = secondPublished.holdsOtherVersion(secondLower);
+    const bool changedAfterOtherPublish = firstPublished.holdsOtherVersion(lower);
+
+    firstPatch.addPublished(firstPublished.libraries.getChild(0), {}, JuceKit::Edit::untracked);
+
+    CHECK_FALSE(changedBeforeOtherPublish);
+    CHECK_FALSE(changedForPublisher);
+    CHECK(changedAfterOtherPublish);
+    CHECK_FALSE(firstPublished.holdsOtherVersion(lower));
+    CHECK(lower.getChildWithName(ValueTreeIdentifiers::OrnamentFigure).getChild(0).getProperty(ValueTreeIdentifiers::OrnamentOffset) == juce::var(-2));
+}
+
 TEST_CASE("adding one ornament brings its library holding only that ornament, and removing from the patch leaves the disk alone", "[ornament]")
 {
     JuceKit::TemporaryFolder temporary;

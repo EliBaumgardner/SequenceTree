@@ -116,11 +116,36 @@ void OrnamentBuildPanel::refreshFigure()
     canvas.refreshHost();
 }
 
-void OrnamentBuildPanel::publishOrnament()
+void OrnamentBuildPanel::publishOrnament(Replacing replacing)
 {
-    if (! publishedLibraries.publish(ornament)) {
-        KitUI::Dialog::showNotice(*this, "Not published", "The ornament could not be written to its library's folder on disk.");
+    const juce::Component::SafePointer<OrnamentBuildPanel> safeThis(this);
+
+    const OrnamentProperties ornamentInfo(ornament);
+
+    const juce::String ornamentName = ornamentInfo.ornamentName;
+
+    KitUI::Dialog dialog;
+
+    if (replacing == Replacing::AnyVersion || ! publishedLibraries.holdsOtherVersion(ornament)) {
+        if (! publishedLibraries.publish(ornament)) {
+            KitUI::Dialog::showNotice(*this, "Not published", "The ornament could not be written to its library's folder on disk.");
+        }
+
+        return;
     }
+
+    dialog.title   = "Ornament changed in its library";
+    dialog.message = ornamentName + " was published from another patch after this patch last took its library. Replace that version with this one?";
+
+    dialog.addButton("Replace", [safeThis]() {
+        if (safeThis != nullptr) {
+            safeThis->publishOrnament(Replacing::AnyVersion);
+        }
+    });
+
+    dialog.addButton("Cancel", nullptr);
+
+    dialog.show(*this);
 }
 
 void OrnamentBuildPanel::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
@@ -190,7 +215,7 @@ void OrnamentBuildPanel::configureNameAndPort()
 
 void OrnamentBuildPanel::wireToolBar()
 {
-    toolBar.publishButton->onClick = [this]() { publishOrnament(); };
+    toolBar.publishButton->onClick = [this]() { publishOrnament(Replacing::TakenVersion); };
 
     toolBar.symbolButton->onClick = [this]() {
         if (view == BuildView::Figure) {

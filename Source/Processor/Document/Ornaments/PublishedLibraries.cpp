@@ -177,6 +177,30 @@ bool PublishedLibraries::publish(juce::ValueTree ornament)
     return true;
 }
 
+bool PublishedLibraries::holdsOtherVersion(const juce::ValueTree& ornament)
+{
+    const juce::ValueTree patchLibrary = ornament.getParent();
+    const juce::ValueTree basedOn      = ornament.getChildWithName(ValueTreeIdentifiers::PublishedOrnament);
+
+    const LibraryProperties libraryInfo(patchLibrary);
+
+    const OrnamentProperties ornamentInfo(ornament);
+
+    const juce::String libraryUid  = libraryInfo.libraryUid;
+    const juce::String ornamentUid = ornamentInfo.ornamentUid;
+
+    juce::ValueTree comparable {ValueTreeIdentifiers::PublishedOrnament};
+
+    rescan();
+
+    const juce::ValueTree library   = libraries.getChildWithProperty(ValueTreeIdentifiers::LibraryUid, libraryUid);
+    const juce::ValueTree published = library.getChildWithProperty(ValueTreeIdentifiers::OrnamentUid, ornamentUid);
+
+    comparable.copyPropertiesAndChildrenFrom(published, JuceKit::Edit::untracked);
+
+    return published.isValid() && ! comparable.isEquivalentTo(basedOn);
+}
+
 juce::ValueTree PublishedLibraries::importLibrary(const juce::File& source)
 {
     LibraryFolder importedFolder;

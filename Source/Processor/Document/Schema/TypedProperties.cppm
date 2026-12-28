@@ -13,8 +13,9 @@ export struct StateProperties
 {
     explicit StateProperties(juce::ValueTree state);
 
-    juce::CachedValue<int>  schemaVersion;
-    juce::CachedValue<bool> editedSinceSave;
+    juce::CachedValue<int>          schemaVersion;
+    juce::CachedValue<bool>         editedSinceSave;
+    juce::CachedValue<juce::String> patchFile;
 };
 
 export struct NodeProperties

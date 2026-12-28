@@ -59,7 +59,7 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
     void applyRestoredState ();
 
-    [[nodiscard]] juce::String loadPatchData(const juce::MemoryBlock& data) override;
+    [[nodiscard]] juce::String loadPatchData(const juce::MemoryBlock& data, const juce::File& file) override;
 
     [[nodiscard]] JuceKit::PatchFiles::WriteResult savePatchFile(JuceKit::PatchFiles::Replacing replacing) override;
 
@@ -115,7 +115,7 @@ private:
 
     juce::ValueTree stateForOtherThreads();
 
-    juce::Result loadState     (const void* data, int sizeInBytes);
+    juce::Result loadState     (const void* data, int sizeInBytes, const std::optional<juce::File>& openedFile);
     juce::Result readSavedState(const void* data, int sizeInBytes, juce::ValueTree& restoredTree);
 
     static juce::Result checkRestoredTree(const juce::ValueTree& restoredTree);
