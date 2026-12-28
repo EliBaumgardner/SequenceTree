@@ -6,6 +6,8 @@ import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;
 
+enum class GraphEdit { AddRoot, AddChild, JoinNotes, CutArrow, RemoveNote, Undo, Redo };
+
 struct LoadedValue
 {
     juce::Identifier property;
@@ -452,6 +454,139 @@ TEST_CASE("a cross root arrow keeps each root's nodes in the published graph onc
     CHECK(std::ranges::adjacent_find(published.sortedById, sameNodeId) == published.sortedById.end());
     CHECK(published.find(NodeInfo::Id { secondChildId }) != nullptr);
     CHECK(crossRootConnection->isCrossRoot);
+}
+
+static juce::String publishedStructure(SequenceTreeAudioProcessor& processor)
+{
+    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+
+    juce::StringArray lines;
+
+    for (const std::shared_ptr<const GraphSnapshot::Node>& node : nodes.sortedById) {
+        const NodeInfo::Id parent = node->parentId.value_or(NodeInfo::Id { -1 });
+
+        const int nodeId   = static_cast<int>(node->nodeID);
+        const int treeId   = static_cast<int>(node->graphID);
+        const int kind     = static_cast<int>(node->nodeType);
+        const int parentId = static_cast<int>(parent);
+
+        juce::String line = "node " + juce::String(nodeId) + " tree " + juce::String(treeId) + " kind " + juce::String(kind) + " parent " + juce::String(parentId) + " to";
+
+        for (const GraphSnapshot::Connection& connection : node->connections) {
+            line << " " << static_cast<int>(connection.childId) << " cross " << static_cast<int>(connection.isCrossRoot);
+        }
+
+        lines.add(line);
+    }
+
+    return lines.joinIntoString("\n");
+}
+
+static juce::String editGraphAtRandom(SequenceTreeAudioProcessor& processor, juce::Random& random, int column)
+{
+    static constexpr std::array<GraphEdit, 12> editMix { GraphEdit::AddRoot, GraphEdit::AddChild, GraphEdit::AddChild, GraphEdit::AddChild, GraphEdit::JoinNotes, GraphEdit::JoinNotes,
+                                                         GraphEdit::JoinNotes, GraphEdit::CutArrow, GraphEdit::RemoveNote, GraphEdit::Undo, GraphEdit::Undo, GraphEdit::Redo };
+
+    static constexpr int rootRow = 100;
+
+    GraphState&        graph       = processor.document.graphState;
+    juce::UndoManager& undoManager = processor.document.undoManager;
+
+    const int editKinds = static_cast<int>(editMix.size());
+
+    const GraphEdit kind = editMix[static_cast<std::size_t>(random.nextInt(editKinds))];
+
+    const juce::ValueTree picked = graph.nodeMap.getChild(random.nextInt(graph.nodeMap.getNumChildren()));
+    const juce::ValueTree other  = graph.nodeMap.getChild(random.nextInt(graph.nodeMap.getNumChildren()));
+    const juce::ValueTree parent = graph.getNodeParent(JuceKit::CanvasTree::idOf(picked));
+
+    const int pickedId = JuceKit::CanvasTree::idOf(picked);
+    const int otherId  = JuceKit::CanvasTree::idOf(other);
+    const int parentId = JuceKit::CanvasTree::idOf(parent);
+
+    const bool isNote = picked.getType() == ValueTreeIdentifiers::NodeData;
+
+    undoManager.beginNewTransaction();
+
+    switch (kind) {
+        case GraphEdit::AddRoot:
+            NodeFactory(graph, JuceKit::Edit::join(undoManager)).createRootNode({ column, rootRow, nodeRadius });
+            break;
+
+        case GraphEdit::AddChild:
+            NodeFactory(graph, JuceKit::Edit::join(undoManager)).createNode(pickedId, ValueTreeIdentifiers::NodeData, { column, 0, nodeRadius });
+            break;
+
+        case GraphEdit::JoinNotes:
+            if (other.getType() == ValueTreeIdentifiers::NodeData) {
+                graph.connectNodes(pickedId, otherId, JuceKit::Edit::join(undoManager));
+            }
+            break;
+
+        case GraphEdit::CutArrow:
+            if (isNote && parent.isValid()) {
+                graph.disconnectNodes(parentId, pickedId, JuceKit::Edit::join(undoManager));
+            }
+            break;
+
+        case GraphEdit::RemoveNote:
+            if (isNote) {
+                graph.removeNode(pickedId, JuceKit::Edit::join(undoManager));
+            }
+            break;
+
+        case GraphEdit::Undo:
+            undoManager.undo();
+            break;
+
+        case GraphEdit::Redo:
+            undoManager.redo();
+            break;
+    }
+
+    return "kind " + juce::String(static_cast<int>(kind)) + " on " + juce::String(pickedId);
+}
+
+TEST_CASE("after each of a run of edits the published graph is the one a rebuild and a reopened patch publish", "[graph][!shouldfail]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    GraphState& graph = processor.document.graphState;
+
+    juce::Random random(20261226);
+
+    juce::StringArray rebuildDiffers;
+    juce::StringArray reopenDiffers;
+
+    const int editCount  = 200;
+    const int columnStep = 100;
+
+    const int firstRootId = createRoot(graph, 0, 0);
+
+    createChild(graph, firstRootId, columnStep, 0);
+
+    for (int edit = 0; edit < editCount; ++edit) {
+        SequenceTreeAudioProcessor reopened;
+
+        const int column = edit * columnStep;
+
+        const juce::String editName = juce::String(edit) + " " + editGraphAtRandom(processor, random, column);
+        const juce::String live     = publishedStructure(processor);
+
+        processor.rtGraphBuilder.rebuildAllGraphs();
+        reopened.document.graphState.replaceState(graph.nodeMap, graph.traversals.map);
+
+        if (publishedStructure(processor) != live) {
+            rebuildDiffers.add(editName);
+        }
+
+        if (publishedStructure(reopened) != live) {
+            reopenDiffers.add(editName);
+        }
+    }
+
+    CHECK(rebuildDiffers.joinIntoString(", ") == juce::String());
+    CHECK(reopenDiffers.joinIntoString(", ") == juce::String());
 }
 
 TEST_CASE("a restored graph indexes, numbers and walks like the one it was saved from", "[graph][traversal]")

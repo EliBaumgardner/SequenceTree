@@ -4,9 +4,12 @@ import JuceKit.Core;
 import SequenceTree.Core;
 import SequenceTree.CoreTestSupport;
 import SequenceTree.Editor;
+import SequenceTree.EditorTestSupport;
 import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;
+
+enum class CanvasEdit { AddChild, AddLengthArrow, MoveNote, CutArrow, RemoveNote, Undo, Redo };
 
 struct PlainCanvas : public NodeArrowCanvas
 {
@@ -146,6 +149,181 @@ TEST_CASE("an edit canvas builds, places and removes components as its document'
 
     canvas.clearCanvas();
     canvas.setLookAndFeel(nullptr);
+}
+
+TEST_CASE("undoing the removal of a note draws its length arrow again", "[canvas][graph]")
+{
+    GestureCanvas fixture;
+
+    const int rootId = fixture.addRoot(100);
+    const int noteId = fixture.addChild(rootId, 200);
+
+    const juce::Point<int> lengthTip { 100, 0 };
+
+    fixture.document.addDanglingArrow(fixture.graph.nodeIndex.find(noteId), lengthTip);
+    fixture.canvas.handleAsyncUpdate();
+
+    const int arrowsBefore = fixture.canvas.arrowManager.all().size();
+
+    fixture.processor.document.undoManager.beginNewTransaction();
+    fixture.document.removeNode(noteId);
+    fixture.canvas.handleAsyncUpdate();
+
+    const int arrowsWithoutNote = fixture.canvas.arrowManager.all().size();
+
+    fixture.processor.document.undoManager.undo();
+    fixture.canvas.handleAsyncUpdate();
+
+    CHECK(arrowsBefore == 2);
+    CHECK(arrowsWithoutNote == 0);
+    CHECK(fixture.canvas.arrowManager.all().size() == 2);
+}
+
+static juce::String drawnOn(const NodeCanvas& canvas)
+{
+    juce::StringArray lines;
+
+    for (const auto& [nodeId, node] : canvas.nodeManager.all()) {
+        const int shown = static_cast<int>(node->isVisible());
+
+        lines.add("node " + juce::String(nodeId) + " at " + node->getBounds().toString() + " shown " + juce::String(shown));
+    }
+
+    for (const KitUI::CanvasArrow* arrow : canvas.arrowManager.all()) {
+        const int shown = static_cast<int>(arrow->isVisible());
+
+        juce::String end = "tip " + arrow->tipOffset.toString();
+
+        if (arrow->endNode != nullptr) {
+            end = "node " + juce::String(arrow->endNode->nodeId);
+        }
+
+        lines.add("arrow from " + juce::String(arrow->startNode->nodeId) + " to " + end + " at " + arrow->getBounds().toString() + " shown " + juce::String(shown));
+    }
+
+    lines.sort(false);
+
+    return lines.joinIntoString("\n");
+}
+
+static juce::String editCanvasAtRandom(GestureCanvas& fixture, juce::Random& random)
+{
+    static constexpr std::array<CanvasEdit, 12> editMix { CanvasEdit::AddChild, CanvasEdit::AddChild, CanvasEdit::AddChild, CanvasEdit::AddLengthArrow, CanvasEdit::MoveNote, CanvasEdit::MoveNote,
+                                                          CanvasEdit::CutArrow, CanvasEdit::CutArrow, CanvasEdit::RemoveNote, CanvasEdit::Undo, CanvasEdit::Undo, CanvasEdit::Redo };
+
+    static constexpr int columnStep = 100;
+    static constexpr int rowSpread  = 5;
+
+    GraphState&        graph       = fixture.graph;
+    juce::UndoManager& undoManager = fixture.processor.document.undoManager;
+
+    const int editKinds = static_cast<int>(editMix.size());
+
+    const CanvasEdit kind = editMix[static_cast<std::size_t>(random.nextInt(editKinds))];
+
+    const juce::ValueTree picked = graph.nodeMap.getChild(random.nextInt(graph.nodeMap.getNumChildren()));
+    const juce::ValueTree parent = graph.getNodeParent(JuceKit::CanvasTree::idOf(picked));
+
+    const int pickedId = JuceKit::CanvasTree::idOf(picked);
+    const int parentId = JuceKit::CanvasTree::idOf(parent);
+
+    const int storedX = picked.getProperty(JuceKit::CanvasIdentifiers::XPosition);
+    const int storedY = picked.getProperty(JuceKit::CanvasIdentifiers::YPosition);
+
+    const int rowOffset = (random.nextInt(rowSpread) - rowSpread / 2) * columnStep;
+
+    const juce::Point<int> besidePicked { storedX + columnStep, storedY + rowOffset };
+    const juce::Point<int> lengthTip    { columnStep, 0 };
+
+    const bool isNote = picked.getType() == ValueTreeIdentifiers::NodeData;
+    const bool isRoot = picked.getType() == ValueTreeIdentifiers::RootNodeData;
+
+    const juce::ModifierKeys noModifiers;
+
+    undoManager.beginNewTransaction();
+
+    switch (kind) {
+        case CanvasEdit::AddChild:
+            if (isNote || isRoot) {
+                fixture.document.addChildNode(pickedId, besidePicked, noModifiers);
+            }
+            break;
+
+        case CanvasEdit::AddLengthArrow:
+            if (isNote) {
+                fixture.document.addDanglingArrow(picked, lengthTip);
+            }
+            break;
+
+        case CanvasEdit::MoveNote:
+            if (isNote || isRoot) {
+                fixture.document.moveNode(picked, besidePicked);
+            }
+            break;
+
+        case CanvasEdit::CutArrow:
+            if (isNote && parent.isValid()) {
+                fixture.document.disconnect(parentId, pickedId);
+            }
+            break;
+
+        case CanvasEdit::RemoveNote:
+            if (isNote) {
+                fixture.document.removeNode(pickedId);
+            }
+            break;
+
+        case CanvasEdit::Undo:
+            undoManager.undo();
+            break;
+
+        case CanvasEdit::Redo:
+            undoManager.redo();
+            break;
+    }
+
+    return "kind " + juce::String(static_cast<int>(kind)) + " on " + juce::String(pickedId);
+}
+
+TEST_CASE("after each of a run of edits the canvas shows what a canvas rebuilt from the same patch shows", "[canvas][graph][!shouldfail]")
+{
+    GestureCanvas fixture;
+
+    juce::Random random(20261226);
+
+    juce::StringArray differingEdits;
+
+    const int editCount = 300;
+
+    const int rootId   = fixture.addRoot(100);
+    const int firstId  = fixture.addChild(rootId, 200);
+    const int middleId = fixture.addChild(firstId, 300);
+    const int lastId   = fixture.addChild(middleId, 400);
+
+    const std::vector<int> memberIds { firstId, middleId };
+
+    fixture.addChild(lastId, 500);
+
+    NodeFactory(fixture.graph, JuceKit::Edit::untracked).createEncapsulator(memberIds);
+
+    fixture.canvas.handleAsyncUpdate();
+
+    for (int edit = 0; edit < editCount; ++edit) {
+        const juce::String editName = juce::String(edit) + " " + editCanvasAtRandom(fixture, random);
+
+        fixture.canvas.handleAsyncUpdate();
+
+        const juce::String live = drawnOn(fixture.canvas);
+
+        fixture.canvas.rebuildFromNodeMap(fixture.graph.nodeMap);
+        fixture.canvas.handleAsyncUpdate();
+
+        if (drawnOn(fixture.canvas) != live) {
+            differingEdits.add(editName);
+        }
+    }
+
+    CHECK(differingEdits.joinIntoString(", ") == juce::String());
 }
 
 TEST_CASE("a new arrow takes the milliseconds and semitones per grid space the canvas settings hold when it is made", "[graph][canvas]")
