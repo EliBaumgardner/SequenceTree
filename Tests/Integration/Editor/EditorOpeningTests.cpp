@@ -8,6 +8,8 @@ import SequenceTree.Processor;
 import SequenceTree.ProcessorTestSupport;
 import std;
 
+static constexpr int noticeLimitMs = 2000;
+
 TEST_CASE("restores follow the open editor across a queued host load and a reopen", "[editor][state]")
 {
     const auto processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
@@ -193,6 +195,30 @@ TEST_CASE("opening the editor leaves the patch without unsaved changes under eve
 
         CHECK_FALSE(processor->document.patchFiles.unsavedChanges.hasChanges.load());
     }
+}
+
+TEST_CASE("opening the editor on a refused host state says why, and the host still gets that state back", "[editor][state]")
+{
+    const auto processor = makeProcessor(juce::AudioProcessor::wrapperType_VST3);
+
+    const juce::String damaged = "not a state";
+
+    const int damagedSize = static_cast<int>(damaged.getNumBytesAsUTF8());
+
+    juce::MemoryBlock keptForHost;
+
+    processor->setStateInformation(damaged.toRawUTF8(), damagedSize);
+
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+    const bool explained = JuceKit::MessageLoop::pumpUntil([] { return juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0; }, noticeLimitMs);
+
+    processor->getStateInformation(keptForHost);
+
+    juce::ModalComponentManager::getInstance()->cancelAllModalComponents();
+
+    CHECK(explained);
+    CHECK(keptForHost.toString() == damaged);
 }
 
 TEST_CASE("the plugin formats reserve room for the host sync button that the standalone does not show", "[editor]")

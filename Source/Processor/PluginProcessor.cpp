@@ -193,6 +193,14 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
     {
         const juce::ScopedLock lock(restoreLock);
 
+        const bool keepsRefusedState = ! refusedState.bytes.isEmpty() && refusedState.changesWhenRefused == document.stateCopy.changes.load();
+
+        if (keepsRefusedState) {
+            destData = refusedState.bytes;
+
+            return;
+        }
+
         state = pendingRestoreState;
     }
 
@@ -219,7 +227,37 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
 
 void SequenceTreeAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    juce::ignoreUnused(loadState(data, sizeInBytes));
+    const juce::Result result = loadState(data, sizeInBytes);
+
+    const juce::String notice = result.getErrorMessage() + "\n\nThe project still holds what it stored. Saving the project keeps it, until this patch is edited or another one is opened.";
+
+    juce::WeakReference<SequenceTreeAudioProcessor> safeThis (this);
+
+    if (result.wasOk() || data == nullptr || sizeInBytes <= 0) {
+        return;
+    }
+
+    const std::size_t byteCount = static_cast<std::size_t>(sizeInBytes);
+
+    {
+        const juce::ScopedLock lock(restoreLock);
+
+        refusedState.bytes.replaceAll(data, byteCount);
+
+        refusedState.changesWhenRefused = document.stateCopy.changes.load();
+    }
+
+    if (juce::MessageManager::existsAndIsCurrentThread()) {
+        refusedStateNotice = notice;
+
+        return;
+    }
+
+    juce::MessageManager::callAsync([safeThis, notice]() mutable {
+        if (safeThis != nullptr) {
+            safeThis->refusedStateNotice = notice;
+        }
+    });
 }
 
 void SequenceTreeAudioProcessor::applyRestoredState()
@@ -240,6 +278,8 @@ void SequenceTreeAudioProcessor::applyRestoredState()
     }
 
     const juce::ValueTree restoredPatch = restoredTree.getChildWithName(JuceKit::PatchIdentifiers::Patch);
+
+    refusedStateNotice.clear();
 
     snapshots.beginRestore();
 
@@ -396,6 +436,7 @@ juce::Result SequenceTreeAudioProcessor::loadState(const void* data, int sizeInB
         if (result.wasOk()) {
             pendingRestoreState   = restoredTree;
             pendingRestoreVersion = stateVersion;
+            refusedState          = {};
         }
     }
 

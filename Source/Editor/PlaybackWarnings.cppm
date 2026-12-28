@@ -5,22 +5,24 @@ import SequenceTree.Processor;
 import std;
 
 /*
-    PlaybackWarnings alerts the user when playback exceeds a limit or a restored rule cannot run.
-    The editor checks for reports from the audio thread so playback never waits for a dialog. It
-    shows only the first overload warning each time playback starts, so a repeating chord cannot
-    open a dialog on every pass.
+    PlaybackWarnings alerts the user when playback exceeds a limit, a restored rule cannot run or
+    the host handed over a state the plugin could not read. The editor checks for reports from the
+    audio thread so playback never waits for a dialog. It shows only the first overload warning
+    each time playback starts, so a repeating chord cannot open a dialog on every pass. A refused
+    state is explained once, when the editor is next open, with what saving the project will keep.
 */
 
 class PlaybackWarnings : private juce::Timer
 {
 public:
 
-    PlaybackWarnings(AudioUIBridge& bridge, ActiveRulePublisher& activeRule, const std::atomic<bool>& isPlaying, juce::Component& target);
+    PlaybackWarnings(AudioUIBridge& bridge, ActiveRulePublisher& activeRule, juce::String& refusedStateNotice, const std::atomic<bool>& isPlaying, juce::Component& target);
 
 private:
 
     void timerCallback        () override;
     void showRestoredRuleError();
+    void showRefusedState     ();
 
     struct Warning
     {
@@ -36,6 +38,7 @@ private:
 
     AudioUIBridge&       bridge;
     ActiveRulePublisher& activeRule;
+    juce::String&        refusedStateNotice;
     juce::Component&     target;
 
     const std::atomic<bool>& isPlaying;

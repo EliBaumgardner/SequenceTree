@@ -402,6 +402,38 @@ TEST_CASE("a refused state leaves its reason in loadError and a later good state
     CHECK(processor.document.graphState.nodeMap.getNumChildren() == 1);
 }
 
+TEST_CASE("a host state that was refused is handed back to the host unchanged until the patch is edited or a state loads", "[graph][state]")
+{
+    SequenceTreeAudioProcessor processor;
+
+    const juce::String damaged = nodeMapState("{\"type\":\"RootNodeData\",\"properties\":{\"Id\":\"1\"},\"children\":[]},{\"type\":\"NodeData\",\"properties\":{\"Id\":\"1\"},\"children\":[]}");
+    const juce::String good    = nodeMapState("{\"type\":\"RootNodeData\",\"properties\":{\"Id\":\"1\"},\"children\":[]}");
+
+    const int damagedSize = static_cast<int>(damaged.getNumBytesAsUTF8());
+    const int goodSize    = static_cast<int>(good.getNumBytesAsUTF8());
+
+    juce::MemoryBlock keptForHost;
+    juce::MemoryBlock afterwards;
+
+    processor.setStateInformation(damaged.toRawUTF8(), damagedSize);
+
+    processor.getStateInformation(keptForHost);
+
+    SECTION("an edit ends it") {
+        createRoot(processor.document.graphState, 0, 0);
+    }
+
+    SECTION("a state that loads ends it") {
+        processor.setStateInformation(good.toRawUTF8(), goodSize);
+    }
+
+    processor.getStateInformation(afterwards);
+
+    CHECK(keptForHost.toString() == damaged);
+    CHECK(afterwards.toString() != damaged);
+    CHECK(processor.document.graphState.nodeMap.getNumChildren() == 1);
+}
+
 TEST_CASE("a state with a node id that is missing, below 1 or the largest int is refused with the reason in loadError", "[graph][state]")
 {
     struct BadId

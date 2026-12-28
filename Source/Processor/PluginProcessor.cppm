@@ -17,7 +17,9 @@ import :VirtualMidiOutput;
     SequenceTreeAudioProcessor owns the patch and runs the sequence even when the editor is
     closed. For each audio block it gives playback the current timing and settings together with
     the graph and its rule. The processor sends live MIDI to the virtual port and skips that
-    output during offline rendering.
+    output during offline rendering. A host state it cannot read is kept and handed back to the
+    host until the patch is edited or another state loads, so saving the project cannot replace
+    the stored music with an empty patch.
 */
 
 export class SequenceTreeAudioProcessor  : public juce::AudioProcessor, public JuceKit::PatchStore, private juce::ChangeListener
@@ -68,6 +70,7 @@ public:
     std::function<void()> onStateRestored;
 
     juce::String loadError;
+    juce::String refusedStateNotice;
 
     static constexpr const char* tempoParameterId     = "tempoMultiplier";
     static constexpr const char* velocityParameterId  = "velocity";
@@ -119,6 +122,13 @@ private:
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
+    struct RefusedState
+    {
+        juce::MemoryBlock bytes;
+
+        std::uint64_t changesWhenRefused = 0;
+    };
+
     VirtualMidiOutput virtualMidiOutput;
 
     juce::MidiBuffer hostMidiReserve;
@@ -131,6 +141,8 @@ private:
     juce::ValueTree pendingRestoreState;
 
     juce::String pendingRestoreVersion;
+
+    RefusedState refusedState;
 
     std::optional<JuceKit::TreeWatcher> parameterWatcher;
 };

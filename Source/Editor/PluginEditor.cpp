@@ -5,7 +5,7 @@ SequenceTreeAudioProcessorEditor::SequenceTreeAudioProcessorEditor (SequenceTree
       workspace             (p, lookAndFeel),
       audioProcessor        (p),
       projectTerminal       (projectTerminal),
-      playbackWarnings      (p.bridge, p.activeRule, p.playback.isPlaying, workspace),
+      playbackWarnings      (p.bridge, p.activeRule, p.refusedStateNotice, p.playback.isPlaying, workspace),
       commandManager        (p, workspace),
       traversalRulesLauncher("Traversal Rules", [this]() { return makeRulesWindow   (); }),
       settingsLauncher      ("Settings",        [this]() { return makeSettingsMenu  (); }),

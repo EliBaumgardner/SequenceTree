@@ -25,11 +25,12 @@ const std::array<PlaybackWarnings::Warning, 6> PlaybackWarnings::warnings {{
       "Previewing a smaller tree keeps every count." }
 }};
 
-PlaybackWarnings::PlaybackWarnings(AudioUIBridge& bridge, ActiveRulePublisher& activeRule, const std::atomic<bool>& isPlaying, juce::Component& target)
-    : bridge    (bridge),
-      activeRule(activeRule),
-      target    (target),
-      isPlaying (isPlaying)
+PlaybackWarnings::PlaybackWarnings(AudioUIBridge& bridge, ActiveRulePublisher& activeRule, juce::String& refusedStateNotice, const std::atomic<bool>& isPlaying, juce::Component& target)
+    : bridge            (bridge),
+      activeRule        (activeRule),
+      refusedStateNotice(refusedStateNotice),
+      target            (target),
+      isPlaying         (isPlaying)
 {
     startTimer(pollIntervalMs);
 }
@@ -56,6 +57,7 @@ void PlaybackWarnings::timerCallback()
     }
 
     showRestoredRuleError();
+    showRefusedState();
 
     if (firstRaised == nullptr || hasWarned) {
         return;
@@ -77,4 +79,15 @@ void PlaybackWarnings::showRestoredRuleError()
     }
 
     KitUI::Dialog::showNotice(target, "This patch's traversal rule does not compile", message);
+}
+
+void PlaybackWarnings::showRefusedState()
+{
+    const juce::String notice = std::exchange(refusedStateNotice, {});
+
+    if (notice.isEmpty()) {
+        return;
+    }
+
+    KitUI::Dialog::showNotice(target, "The project's patch could not be opened", notice);
 }
