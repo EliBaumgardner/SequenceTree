@@ -35,7 +35,7 @@ TEST_CASE("restored patches cannot claim an external file or another open instan
     }
 
     SECTION("an existing document owns the path") {
-        REQUIRE(original.savePatchFile());
+        REQUIRE(original.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
     }
 
     original.getStateInformation(bytes);

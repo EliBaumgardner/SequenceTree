@@ -26,7 +26,7 @@ TEST_CASE("saving the open patch writes an empty patch to its file and lists it 
 
     CHECK(! patchFile.getFile().existsAsFile());
 
-    REQUIRE(processor.savePatchFile());
+    REQUIRE(processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
 
     CHECK(patchFile.getFile().existsAsFile());
     CHECK(processor.document.patchFiles.recentPatches.files() == listedFiles);
@@ -87,7 +87,7 @@ TEST_CASE("the plugin state never writes the patch file, only saving the open pa
     processor.getStateInformation(savedState);
 
     CHECK(! patchFile.getFile().existsAsFile());
-    CHECK(processor.savePatchFile());
+    CHECK(processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
     CHECK(patchFile.getFile().existsAsFile());
 }
 
@@ -110,7 +110,7 @@ TEST_CASE("the last saved state leaves out unsaved edits, and is empty for a pat
 
     processor.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
 
-    REQUIRE(processor.savePatchFile());
+    REQUIRE(processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
 
     createRoot(processor.document.graphState, 100, 100);
 
@@ -126,18 +126,20 @@ TEST_CASE("the last saved state leaves out unsaved edits, and is empty for a pat
     CHECK(relaunched.document.graphState.nodeMap.getNumChildren() == 1);
 }
 
-TEST_CASE("the open patch has unsaved changes after an edit until it is saved or a state is restored", "[graph][patch]")
+TEST_CASE("the open patch has unsaved changes after an edit until it is saved, and a restored state edited after that save still has them", "[graph][patch]")
 {
+    JuceKit::TemporaryFolder temporary;
+
     SequenceTreeAudioProcessor processor;
 
     juce::MemoryBlock savedState;
 
-    juce::TemporaryFile patchFile { StateJson::patchExtension };
-    juce::TemporaryFile listFile  { ".txt" };
+    const juce::File patchFile = temporary.folder.getChildFile("Song").withFileExtension(StateJson::patchExtension);
 
-    processor.document.patchFiles.patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, patchFile.getFile().getFullPathName(), nullptr);
+    processor.document.patchFiles.patchFolder            = temporary.folder;
+    processor.document.patchFiles.recentPatches.listFile = temporary.folder.getChildFile("Recent Patches.txt");
 
-    processor.document.patchFiles.recentPatches.listFile = listFile.getFile();
+    processor.document.patchFiles.setCurrentFile(patchFile);
 
     CHECK_FALSE(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
@@ -145,7 +147,7 @@ TEST_CASE("the open patch has unsaved changes after an edit until it is saved or
 
     CHECK(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
-    REQUIRE(processor.savePatchFile());
+    REQUIRE(processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
 
     CHECK_FALSE(processor.document.patchFiles.unsavedChanges.hasChanges.load());
 
@@ -159,7 +161,103 @@ TEST_CASE("the open patch has unsaved changes after an edit until it is saved or
 
     processor.setStateInformation(savedState.getData(), savedSize);
 
-    CHECK_FALSE(processor.document.patchFiles.unsavedChanges.hasChanges.load());
+    CHECK(processor.document.patchFiles.unsavedChanges.hasChanges.load());
+}
+
+TEST_CASE("songs that remember one never-written patch file are stopped before one replaces another's save", "[graph][patch]")
+{
+    constexpr int songCount  = 3;
+    constexpr int editOffset = 300;
+
+    JuceKit::TemporaryFolder temporary;
+
+    SequenceTreeAudioProcessor reader;
+
+    const juce::File sharedFile = temporary.folder.getChildFile(JuceKit::PatchFiles::untitledName).withFileExtension(StateJson::patchExtension);
+    const juce::File listFile   = temporary.folder.getChildFile("Recent Patches.txt");
+
+    const std::vector<JuceKit::PatchFiles::WriteResult> firstSaveOnly { JuceKit::PatchFiles::WriteResult::Written, JuceKit::PatchFiles::WriteResult::ChangedOnDisk, JuceKit::PatchFiles::WriteResult::ChangedOnDisk };
+
+    std::vector<JuceKit::PatchFiles::WriteResult> results;
+
+    std::vector<juce::MemoryBlock> songs(songCount);
+
+    juce::MemoryBlock fileBytes;
+
+    for (int songIndex = 0; songIndex < songCount; ++songIndex) {
+        SequenceTreeAudioProcessor song;
+
+        song.document.patchFiles.patchFolder = temporary.folder;
+
+        song.document.patchFiles.setCurrentFile(sharedFile);
+
+        for (int rootIndex = 0; rootIndex <= songIndex; ++rootIndex) {
+            createRoot(song.document.graphState, rootIndex, 0);
+        }
+
+        song.getStateInformation(songs[songIndex]);
+    }
+
+    for (const juce::MemoryBlock& song : songs) {
+        SequenceTreeAudioProcessor reopened;
+
+        const int songSize = static_cast<int>(song.getSize());
+
+        reopened.document.patchFiles.patchFolder            = temporary.folder;
+        reopened.document.patchFiles.recentPatches.listFile = listFile;
+
+        reopened.setStateInformation(song.getData(), songSize);
+
+        createRoot(reopened.document.graphState, editOffset, editOffset);
+
+        results.push_back(reopened.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion));
+    }
+
+    REQUIRE(sharedFile.loadFileAsData(fileBytes));
+    REQUIRE(reader.loadPatchData(fileBytes).isEmpty());
+
+    CHECK(results == firstSaveOnly);
+    CHECK(reader.document.graphState.nodeMap.getNumChildren() == 2);
+}
+
+TEST_CASE("a state that is the patch file's own bytes restores as saved, and its next save is not questioned", "[graph][patch]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    SequenceTreeAudioProcessor relaunched;
+
+    const juce::File patchFile = temporary.folder.getChildFile("Song").withFileExtension(StateJson::patchExtension);
+    const juce::File listFile  = temporary.folder.getChildFile("Recent Patches.txt");
+
+    juce::MemoryBlock fileBytes;
+
+    {
+        SequenceTreeAudioProcessor processor;
+
+        processor.document.patchFiles.patchFolder            = temporary.folder;
+        processor.document.patchFiles.recentPatches.listFile = listFile;
+
+        processor.document.patchFiles.setCurrentFile(patchFile);
+
+        createRoot(processor.document.graphState, 0, 0);
+
+        REQUIRE(processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
+    }
+
+    REQUIRE(patchFile.loadFileAsData(fileBytes));
+
+    const int fileSize = static_cast<int>(fileBytes.getSize());
+
+    relaunched.document.patchFiles.patchFolder            = temporary.folder;
+    relaunched.document.patchFiles.recentPatches.listFile = listFile;
+
+    relaunched.setStateInformation(fileBytes.getData(), fileSize);
+
+    CHECK_FALSE(relaunched.document.patchFiles.unsavedChanges.hasChanges.load());
+
+    createRoot(relaunched.document.graphState, 100, 100);
+
+    CHECK(relaunched.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
 }
 
 TEST_CASE("changing the tempo or the host sync marks the patch unsaved, and loading a patch with its own tempo does not", "[graph][patch]")

@@ -59,7 +59,7 @@ public:
 
     [[nodiscard]] juce::String loadPatchData(const juce::MemoryBlock& data) override;
 
-    [[nodiscard]] bool savePatchFile () override;
+    [[nodiscard]] JuceKit::PatchFiles::WriteResult savePatchFile(JuceKit::PatchFiles::Replacing replacing) override;
 
     void clearState () override;
 
@@ -123,11 +123,14 @@ private:
 
     juce::MidiBuffer hostMidiReserve;
 
-    bool hostMidiReserveOwed = false;
+    bool hostMidiReserveOwed     = false;
+    bool restoredWithUnsavedWork = false;
 
     juce::CriticalSection restoreLock;
 
     juce::ValueTree pendingRestoreState;
+
+    juce::String pendingRestoreVersion;
 
     std::optional<JuceKit::TreeWatcher> parameterWatcher;
 };

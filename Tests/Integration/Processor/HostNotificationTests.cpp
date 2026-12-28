@@ -22,6 +22,50 @@ struct RecordingHost : juce::AudioProcessorListener
     int stateChanges = 0;
 };
 
+TEST_CASE("a restored state with edits its patch file lacks is unsaved without the host being told its project changed", "[processor][state]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    SequenceTreeAudioProcessor processor;
+
+    RecordingHost host;
+
+    juce::MemoryBlock savedState;
+
+    GraphState& graph = processor.document.graphState;
+
+    JuceKit::PatchFiles& patchFiles = processor.document.patchFiles;
+
+    const juce::File patchFile = temporary.folder.getChildFile("Song").withFileExtension(StateJson::patchExtension);
+
+    patchFiles.patchFolder            = temporary.folder;
+    patchFiles.recentPatches.listFile = temporary.folder.getChildFile("Recent Patches.txt");
+
+    patchFiles.setCurrentFile(patchFile);
+
+    createRoot(graph, 0, 0);
+
+    REQUIRE(processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
+
+    createRoot(graph, 100, 100);
+
+    processor.getStateInformation(savedState);
+
+    patchFiles.unsavedChanges.dispatchPendingMessages();
+
+    const int savedBytes = static_cast<int>(savedState.getSize());
+
+    processor.addListener(&host);
+
+    processor.setStateInformation(savedState.getData(), savedBytes);
+
+    patchFiles.unsavedChanges.dispatchPendingMessages();
+
+    REQUIRE(patchFiles.unsavedChanges.hasChanges.load());
+
+    CHECK(host.stateChanges == 0);
+}
+
 TEST_CASE("the host is told its project has something to save after every edit, and not by loading a state", "[processor][state]")
 {
     constexpr int childOffset = 100;

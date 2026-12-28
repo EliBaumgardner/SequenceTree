@@ -226,15 +226,20 @@ void SequenceTreeAudioProcessor::applyRestoredState()
 {
     juce::ValueTree restoredTree;
 
+    juce::String restoredVersion;
+
     {
         const juce::ScopedLock lock(restoreLock);
 
-        restoredTree = pendingRestoreState;
+        restoredTree    = pendingRestoreState;
+        restoredVersion = pendingRestoreVersion;
     }
 
     if (!restoredTree.isValid()) {
         return;
     }
+
+    const juce::ValueTree restoredPatch = restoredTree.getChildWithName(JuceKit::PatchIdentifiers::Patch);
 
     snapshots.beginRestore();
 
@@ -258,7 +263,9 @@ void SequenceTreeAudioProcessor::applyRestoredState()
         onStateRestored();
     }
 
-    document.patchFiles.unsavedChanges.setHasChanges(false);
+    document.patchFiles.finishRestore(restoredPatch, restoredVersion);
+
+    restoredWithUnsavedWork = document.patchFiles.unsavedChanges.hasChanges.load();
 }
 
 juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
@@ -272,19 +279,19 @@ juce::String SequenceTreeAudioProcessor::loadPatchData(const juce::MemoryBlock& 
     return loadState(data.getData(), size).getErrorMessage();
 }
 
-bool SequenceTreeAudioProcessor::savePatchFile()
+JuceKit::PatchFiles::WriteResult SequenceTreeAudioProcessor::savePatchFile(JuceKit::PatchFiles::Replacing replacing)
 {
     juce::MemoryBlock patchState;
 
     getStateInformation(patchState);
 
-    const bool written = document.patchFiles.write(patchState);
+    const JuceKit::PatchFiles::WriteResult result = document.patchFiles.write(patchState, replacing);
 
-    if (written) {
+    if (result == JuceKit::PatchFiles::WriteResult::Written) {
         document.workspaceSync.relocate();
     }
 
-    return written;
+    return result;
 }
 
 void SequenceTreeAudioProcessor::clearState()
@@ -323,7 +330,9 @@ std::optional<juce::MemoryBlock> SequenceTreeAudioProcessor::lastSavedState(juce
 
 void SequenceTreeAudioProcessor::changeListenerCallback(juce::ChangeBroadcaster*)
 {
-    if (document.patchFiles.unsavedChanges.hasChanges.load()) {
+    const bool changedByRestore = std::exchange(restoredWithUnsavedWork, false);
+
+    if (document.patchFiles.unsavedChanges.hasChanges.load() && ! changedByRestore) {
         const ChangeDetails stateChanged = ChangeDetails().withNonParameterStateChanged(true);
 
         updateHostDisplay(stateChanged);
@@ -345,10 +354,16 @@ juce::ValueTree SequenceTreeAudioProcessor::stateForOtherThreads()
 {
     const juce::ValueTree parameters = valueTreeState.copyState();
 
+    const bool hasUnsavedChanges = document.patchFiles.unsavedChanges.hasChanges.load();
+
     juce::ValueTree state           = document.stateCopy.copyForOtherThread();
     juce::ValueTree staleParameters = state.getChildWithName(parameters.getType());
 
+    StateProperties staleState(state);
+
     staleParameters.copyPropertiesAndChildrenFrom(parameters, JuceKit::Edit::untracked);
+
+    staleState.editedSinceSave.setValue(hasUnsavedChanges, JuceKit::Edit::untracked);
 
     return state;
 }
@@ -359,11 +374,18 @@ juce::Result SequenceTreeAudioProcessor::loadState(const void* data, int sizeInB
 
     juce::Result result = juce::Result::ok();
 
+    juce::String stateVersion;
+
     if (sizeInBytes < 0) {
         result = juce::Result::fail("Invalid saved state size.");
     }
     else if (data != nullptr && sizeInBytes > 0) {
-        result = readSavedState(data, sizeInBytes, restoredTree);
+        const std::size_t byteCount = static_cast<std::size_t>(sizeInBytes);
+
+        const juce::MemoryBlock stateBytes(data, byteCount);
+
+        stateVersion = JuceKit::PatchFiles::versionOf(stateBytes);
+        result       = readSavedState(data, sizeInBytes, restoredTree);
     }
 
     {
@@ -372,7 +394,8 @@ juce::Result SequenceTreeAudioProcessor::loadState(const void* data, int sizeInB
         loadError = result.getErrorMessage();
 
         if (result.wasOk()) {
-            pendingRestoreState = restoredTree;
+            pendingRestoreState   = restoredTree;
+            pendingRestoreVersion = stateVersion;
         }
     }
 

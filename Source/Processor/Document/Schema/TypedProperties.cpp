@@ -2,7 +2,10 @@ module SequenceTree.Processor;
 
 StateProperties::StateProperties(juce::ValueTree state)
 {
-    schemaVersion.referTo(state, ValueTreeIdentifiers::SchemaVersion, nullptr);
+    juce::ValueTree patch = state.getChildWithName(JuceKit::PatchIdentifiers::Patch);
+
+    schemaVersion  .referTo(state, ValueTreeIdentifiers::SchemaVersion,          nullptr);
+    editedSinceSave.referTo(patch, JuceKit::PatchIdentifiers::EditedSinceSave, nullptr);
 }
 
 NodeProperties::NodeProperties(juce::ValueTree node)
