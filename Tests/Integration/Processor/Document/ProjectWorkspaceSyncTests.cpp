@@ -1335,3 +1335,211 @@ TEST_CASE("renaming a rule whose file holds an edit not yet read keeps one rule,
     CHECK(ruleState.rules.getNumChildren() == 1);
     CHECK(ruleState.activeRuleSource() == editedSource);
 }
+
+TEST_CASE("an outside edit that was read in and left unsaved wins again when the patch is reopened, with the saved text one undo away", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { JuceKit::PatchIdentifiers::Patch };
+
+    JuceKit::TemporaryFolder temporary;
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.st");
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+
+    juce::File ruleFile;
+
+    ruleState.ensureDefaultRule();
+
+    const int          ruleId      = ruleState.activeRuleId;
+    const juce::String savedSource = ruleState.activeRuleSource();
+
+    songFile.create();
+
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchName, "Song", nullptr);
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, songFile.getFullPathName(), nullptr);
+
+    {
+        ProjectWorkspaceSync closed { ruleState, undoManager, patch, temporary.folder };
+
+        closed.open();
+
+        ruleFile = closed.directory.getChildFile(closed.relativePathOf(ruleId));
+
+        REQUIRE(ruleFile.replaceWithText(editedSource));
+
+        closed.readRules();
+        closed.writeRules();
+    }
+
+    ruleState.setRuleSource(ruleId, savedSource, JuceKit::Edit::untracked);
+
+    undoManager.clearUndoHistory();
+
+    ProjectWorkspaceSync reopened { ruleState, undoManager, patch, temporary.folder };
+
+    reopened.open();
+    reopened.readRules();
+
+    const juce::String reopenedSource = ruleState.activeRuleSource();
+
+    undoManager.undo();
+
+    CHECK(ruleFile.loadFileAsString() == editedSource);
+    CHECK(reopenedSource == editedSource);
+    CHECK(ruleState.activeRuleSource() == savedSource);
+}
+
+TEST_CASE("a rule file added outside and left unsaved is still on disk, and a rule again, when the patch is reopened", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { JuceKit::PatchIdentifiers::Patch };
+
+    JuceKit::TemporaryFolder temporary;
+
+    const juce::File songFile = temporary.folder.getChildFile("Song.st");
+
+    const juce::String fillSource = "local Fill = {} function Fill.main(self) advance(1) end return Fill";
+
+    juce::File fillFile;
+
+    ruleState.ensureDefaultRule();
+
+    songFile.create();
+
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchName, "Song", nullptr);
+    patch.setProperty(JuceKit::PatchIdentifiers::PatchFile, songFile.getFullPathName(), nullptr);
+
+    {
+        ProjectWorkspaceSync closed { ruleState, undoManager, patch, temporary.folder };
+
+        closed.open();
+
+        fillFile = closed.directory.getChildFile("rules/Fill.luau");
+
+        REQUIRE(fillFile.replaceWithText(fillSource));
+
+        closed.readRules();
+        closed.writeRules();
+    }
+
+    const int fillId = ruleNamed(ruleState, "Fill").getProperty(JuceKit::CanvasIdentifiers::Id);
+
+    ruleState.removeRule(fillId, JuceKit::Edit::untracked);
+
+    ProjectWorkspaceSync reopened { ruleState, undoManager, patch, temporary.folder };
+
+    reopened.open();
+    reopened.readRules();
+
+    CHECK(fillFile.loadFileAsString() == fillSource);
+    CHECK(RuleProperties(ruleNamed(ruleState, "Fill")).ruleSource.get() == fillSource);
+}
+
+TEST_CASE("restoring the patch over an outside edit keeps that text under .sequencetree/replaced and says where", "[workspace]")
+{
+    SyncedWorkspace synced;
+
+    auto& [ruleState, undoManager, patch, temporary, workspace] = synced;
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+
+    juce::StringArray messages;
+
+    ruleState.ensureDefaultRule();
+
+    const int          ruleId      = ruleState.activeRuleId;
+    const juce::String savedSource = ruleState.activeRuleSource();
+
+    workspace.onExternalChange = [&messages](const juce::String& message) { messages.add(message); };
+
+    workspace.open();
+
+    const juce::String rulePath = workspace.relativePathOf(ruleId);
+    const juce::String keptPath = ".sequencetree/replaced/" + rulePath;
+
+    const juce::File ruleFile = workspace.directory.getChildFile(rulePath);
+    const juce::File keptFile = workspace.directory.getChildFile(keptPath);
+
+    REQUIRE(ruleFile.replaceWithText(editedSource));
+
+    workspace.readRules();
+    workspace.beginDocumentReplace();
+
+    ruleState.setRuleSource(ruleId, savedSource, JuceKit::Edit::untracked);
+
+    workspace.endDocumentReplace();
+
+    CHECK(ruleFile.loadFileAsString() == savedSource);
+    CHECK(keptFile.loadFileAsString() == editedSource);
+    CHECK(messages[messages.size() - 1].contains(keptPath));
+}
+
+TEST_CASE("an untitled patch that closes leaves a rule file edited outside on disk", "[workspace]")
+{
+    TraversalRuleState ruleState;
+
+    juce::UndoManager undoManager;
+
+    juce::ValueTree patch { JuceKit::PatchIdentifiers::Patch };
+
+    JuceKit::TemporaryFolder temporary;
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+
+    juce::File ruleFile;
+
+    ruleState.ensureDefaultRule();
+
+    {
+        ProjectWorkspaceSync closed { ruleState, undoManager, patch, temporary.folder };
+
+        closed.open();
+
+        ruleFile = closed.directory.getChildFile(closed.relativePathOf(ruleState.activeRuleId));
+
+        REQUIRE(ruleFile.replaceWithText(editedSource));
+
+        closed.readRules();
+    }
+
+    CHECK(ruleFile.loadFileAsString() == editedSource);
+}
+
+TEST_CASE("once a save holds an outside edit, replacing its file keeps no copy", "[workspace]")
+{
+    SyncedWorkspace synced;
+
+    auto& [ruleState, undoManager, patch, temporary, workspace] = synced;
+
+    const juce::String editedSource = "local Walk = {} function Walk.main(self) advance(2) end return Walk";
+    const juce::String typedSource  = "local Walk = {} function Walk.main(self) advance(3) end return Walk";
+
+    ruleState.ensureDefaultRule();
+
+    const int ruleId = ruleState.activeRuleId;
+
+    workspace.open();
+
+    const juce::File ruleFile   = workspace.directory.getChildFile(workspace.relativePathOf(ruleId));
+    const juce::File keptFolder = workspace.directory.getChildFile(".sequencetree/replaced");
+
+    REQUIRE(ruleFile.replaceWithText(editedSource));
+
+    workspace.readRules();
+
+    patch.setProperty(JuceKit::PatchIdentifiers::FileVersion, "the version a save wrote", nullptr);
+
+    ruleState.setRuleSource(ruleId, typedSource, JuceKit::Edit::untracked);
+
+    workspace.writeRules();
+
+    CHECK(ruleFile.loadFileAsString() == typedSource);
+    CHECK_FALSE(keptFolder.exists());
+}

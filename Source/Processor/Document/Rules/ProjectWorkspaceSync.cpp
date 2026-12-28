@@ -13,9 +13,13 @@ ProjectWorkspaceSync::ProjectWorkspaceSync(TraversalRuleState& ruleState, juce::
 
 ProjectWorkspaceSync::~ProjectWorkspaceSync()
 {
+    const auto holdsOutsideText = [](const auto& written) { return written.second.origin == TextOrigin::Outside; };
+
     stopTimer();
 
     if (opened && workspace.isTemporary(directory)) {
+        std::erase_if(writtenRules, holdsOutsideText);
+
         files.removeWritten(directory, writtenRules);
 
         WorkspaceDirectory::removeEmptyFolders(directory);
@@ -85,6 +89,14 @@ void ProjectWorkspaceSync::writeRules()
     const bool rulesWritten = files.writeRules(projected, writtenRules, recorded);
 
     writtenRules = std::move(recorded);
+
+    for (const juce::String& keptPath : files.keptPaths) {
+        if (onExternalChange != nullptr) {
+            onExternalChange("kept the text written outside in " + keptPath + " before its rule file was replaced");
+        }
+    }
+
+    files.keptPaths.clear();
 
     const bool failed = ! rulesWritten || ! manifest.write(writtenRules) || ! files.writeGuide();
 
@@ -192,13 +204,29 @@ std::vector<std::pair<std::string, std::string>> ProjectWorkspaceSync::environme
 
 void ProjectWorkspaceSync::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
+    const juce::String savedVersion = patch[JuceKit::PatchIdentifiers::FileVersion].toString();
+
     const bool movesFolder = property == JuceKit::PatchIdentifiers::PatchFile || property == JuceKit::PatchIdentifiers::PatchName;
+    const bool saved       = property == JuceKit::PatchIdentifiers::FileVersion && savedVersion.isNotEmpty();
 
     if (tree != patch) {
         writePending = true;
         lastChangeMs = juce::Time::getMillisecondCounter();
 
         return;
+    }
+
+    if (saved) {
+        for (auto& [path, written] : writtenRules) {
+            const juce::ValueTree rule = JuceKit::CanvasTree::withId(traversalRuleState.rules, written.ruleId);
+
+            const RuleProperties properties(rule);
+
+            if (rule.isValid() && properties.ruleSource.get() == written.source) {
+                written.origin = TextOrigin::SequenceTree;
+                writePending   = true;
+            }
+        }
     }
 
     if (movesFolder && ! replacingDocument) {
@@ -327,7 +355,7 @@ void ProjectWorkspaceSync::applyEdit(const WorkspaceFiles::FoundRule& found, con
 
     traversalRuleState.setRuleSource(ruleId, found.source, edit);
 
-    writtenRules[found.path].source = found.source;
+    writtenRules[found.path] = { ruleId, found.source, TextOrigin::Outside };
 
     if (onExternalChange != nullptr) {
         onExternalChange(message);
@@ -350,7 +378,7 @@ void ProjectWorkspaceSync::addFoundRule(const WorkspaceFiles::FoundRule& found)
     traversalRuleState.setRuleName(ruleId, name, edit);
     traversalRuleState.setRuleSource(ruleId, found.source, edit);
 
-    writtenRules[found.path] = { ruleId, found.source };
+    writtenRules[found.path] = { ruleId, found.source, TextOrigin::Outside };
 
     if (onExternalChange != nullptr) {
         onExternalChange(message);
@@ -366,6 +394,8 @@ void ProjectWorkspaceSync::renameFoundRule(const WorkspaceFiles::FoundRule& foun
 
     const int currentFolderId = properties.folderId;
 
+    const TextOrigin origin = writtenRules[lostPath].origin;
+
     int folderId = rootFolderId;
 
     const JuceKit::Edit edit = JuceKit::Edit::begin(undoManager, "External edit: move " + ruleName(ruleId));
@@ -380,7 +410,7 @@ void ProjectWorkspaceSync::renameFoundRule(const WorkspaceFiles::FoundRule& foun
 
     writtenRules.erase(lostPath);
 
-    writtenRules[found.path] = { ruleId, found.source };
+    writtenRules[found.path] = { ruleId, found.source, origin };
 
     if (onExternalChange != nullptr) {
         onExternalChange(message);
@@ -411,9 +441,28 @@ void ProjectWorkspaceSync::removeLostRule(const juce::String& path, int ruleId)
     }
 }
 
+void ProjectWorkspaceSync::keepOutsideMarks(const WrittenRules& previousRules)
+{
+    for (const auto& [path, previous] : previousRules) {
+        const auto rewritten = writtenRules.find(path);
+
+        const bool hadOutsideText = previous.origin == TextOrigin::Outside;
+        const bool holdsSameText  = rewritten != writtenRules.end() && rewritten->second.source == previous.source;
+
+        if (hadOutsideText && holdsSameText) {
+            rewritten->second.origin = TextOrigin::Outside;
+
+            writePending = true;
+            lastChangeMs = juce::Time::getMillisecondCounter();
+        }
+    }
+}
+
 bool ProjectWorkspaceSync::project()
 {
     const juce::String openFailedMessage = "Could not open the rules folder.";
+
+    const WrittenRules previousRules = writtenRules;
 
     if (directory != juce::File()) {
         const juce::File preferredDirectory = workspace.preferredPath(patch);
@@ -447,6 +496,8 @@ bool ProjectWorkspaceSync::project()
     writtenRules = manifest.read();
 
     writeRules();
+
+    keepOutsideMarks(previousRules);
 
     return ! writeFailed;
 }

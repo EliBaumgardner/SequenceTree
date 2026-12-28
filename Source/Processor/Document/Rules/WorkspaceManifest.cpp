@@ -24,11 +24,13 @@ bool WorkspaceManifest::write(const WrittenRules& written) const
         const juce::String name = ruleProperties.ruleName;
         const juce::String hash(rule.source.hashCode64());
 
+        const bool writtenOutside = rule.origin == TextOrigin::Outside;
+
         if (rule.ruleId == activeRuleId) {
             activeRuleFile = path;
         }
 
-        ruleEntries.add(juce::JSONUtils::makeObject({ { "id", rule.ruleId }, { "name", name }, { "file", path }, { "hash", hash } }));
+        ruleEntries.add(juce::JSONUtils::makeObject({ { "id", rule.ruleId }, { "name", name }, { "file", path }, { "hash", hash }, { "outside", writtenOutside } }));
     }
 
     const juce::var manifest = juce::JSONUtils::makeObject({ { "patch", patchName }, { "activeRuleId", activeRuleId }, { "activeRuleFile", activeRuleFile }, { "rules", ruleEntries } });
@@ -56,7 +58,9 @@ WrittenRules WorkspaceManifest::read() const
 
         const juce::File file = directory.getChildFile(path);
 
-        if (recordedHash.isEmpty() || !files.isRuleFile(file) || !file.existsAsFile()) {
+        const bool writtenOutside = entry["outside"];
+
+        if (recordedHash.isEmpty() || writtenOutside || !files.isRuleFile(file) || !file.existsAsFile()) {
             continue;
         }
 

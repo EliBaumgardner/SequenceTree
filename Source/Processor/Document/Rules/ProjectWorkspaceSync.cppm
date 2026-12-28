@@ -12,11 +12,11 @@ import :WorkspacePaths;
 
 /*
     ProjectWorkspaceSync keeps the patch's traversal rules and the script files in its workspace
-    in sync. It imports changes saved in an external editor as separate undo steps. Automatic
-    imports wait until a canvas drag finishes so undoing a script change cannot also move a node. A
-    rule is removed only after two scans in a row without its file, because an editor or a sync
-    client that rewrites a file takes it away for a moment, and removing the rule then would
-    change which rule plays.
+    in sync. It imports changes saved in an external editor as separate undo steps, waiting until
+    a canvas drag finishes so undoing a script change cannot also move a node. A rule is removed
+    only after two scans without its file, because an editor that rewrites a file takes it away
+    for a moment and removing the rule would change which rule plays. Text from outside stays
+    marked until the patch is saved with it: a patch reopened without it reads the file in again.
 */
 
 export class ProjectWorkspaceSync : private juce::ValueTree::Listener,
@@ -81,10 +81,11 @@ private:
     void compareFoundRules(const std::vector<WorkspaceFiles::FoundRule>& foundRules, WrittenRules& lostRules, std::vector<WorkspaceFiles::FoundRule>& newRules);
     void matchNewRules    (const std::vector<WorkspaceFiles::FoundRule>& newRules, WrittenRules& lostRules);
 
-    void applyEdit      (const WorkspaceFiles::FoundRule& found, const WrittenRule& written);
-    void addFoundRule   (const WorkspaceFiles::FoundRule& found);
-    void renameFoundRule(const WorkspaceFiles::FoundRule& found, const juce::String& lostPath, int ruleId);
-    void removeLostRule (const juce::String& path, int ruleId);
+    void applyEdit       (const WorkspaceFiles::FoundRule& found, const WrittenRule& written);
+    void addFoundRule    (const WorkspaceFiles::FoundRule& found);
+    void renameFoundRule (const WorkspaceFiles::FoundRule& found, const juce::String& lostPath, int ruleId);
+    void removeLostRule  (const juce::String& path, int ruleId);
+    void keepOutsideMarks(const WrittenRules& previousRules);
 
     bool project();
 

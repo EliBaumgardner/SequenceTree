@@ -9,14 +9,20 @@ import :TraversalRuleState;
 /*
     WorkspacePaths maps the patch's rule folders and script names to paths on disk and matches
     imported files back to the patch. It assigns distinct paths even when two names differ only in
-    capitalisation, so both scripts survive on a case-insensitive disk.
+    capitalisation, so both scripts survive on a case-insensitive disk. A WrittenRule is the text
+    last written to or read from one rule's file, and says whether that text was written outside
+    SequenceTree and no save of the patch holds it yet.
 */
+
+enum class TextOrigin { SequenceTree, Outside };
 
 struct WrittenRule
 {
     int ruleId = TraversalInfo::noActiveRuleId;
 
     juce::String source;
+
+    TextOrigin origin = TextOrigin::SequenceTree;
 };
 
 using WrittenRules = std::map<juce::String, WrittenRule>;

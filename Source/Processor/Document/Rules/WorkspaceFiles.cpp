@@ -33,19 +33,23 @@ bool WorkspaceFiles::writeRules(const WrittenRules& projected, const WrittenRule
     for (const auto& [path, rule] : projected) {
         const auto previous = written.find(path);
 
-        juce::String baseline = rule.source;
+        WrittenRule baseline = rule;
 
         if (previous != written.end()) {
-            baseline = previous->second.source;
+            baseline = previous->second;
         }
 
         const FileWrite outcome = writeRule(path, rule.source, baseline);
 
         if (outcome == FileWrite::Written) {
             recorded[path] = rule;
+
+            if (baseline.source == rule.source) {
+                recorded[path].origin = baseline.origin;
+            }
         }
         else if (outcome == FileWrite::KeptEdit) {
-            recorded[path] = { rule.ruleId, baseline };
+            recorded[path] = { rule.ruleId, baseline.source, baseline.origin };
         }
         else if (previous != written.end()) {
             recorded[path] = previous->second;
@@ -195,15 +199,18 @@ juce::Time WorkspaceFiles::modificationTime(const juce::File& file)
     return juce::Time(epochMilliseconds);
 }
 
-bool WorkspaceFiles::removeUnprojected(const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded) const
+bool WorkspaceFiles::removeUnprojected(const WrittenRules& projected, const WrittenRules& written, WrittenRules& recorded)
 {
     bool allRemoved = true;
 
     for (const auto& [path, rule] : written) {
         const juce::File file = directory.getChildFile(path);
 
-        const bool ruleFile = isRuleFile(file);
-        const bool onDisk   = ruleFile && file.existsAsFile();
+        const bool ruleFile         = isRuleFile(file);
+        const bool onDisk           = ruleFile && file.existsAsFile();
+        const bool holdsOutsideText = onDisk && rule.origin == TextOrigin::Outside;
+
+        bool removed = false;
 
         const auto projectedHere = [this, &file](const auto& entry) { return WorkspacePaths::isSameFile(directory.getChildFile(entry.first), file); };
         const auto sameRuleId    = [&rule](const auto& entry) { return entry.second.ruleId == rule.ruleId; };
@@ -224,7 +231,14 @@ bool WorkspaceFiles::removeUnprojected(const WrittenRules& projected, const Writ
             continue;
         }
 
-        if (!ruleFile || !file.deleteFile()) {
+        if (holdsOutsideText) {
+            removed = keepReplaced(path);
+        }
+        else if (ruleFile) {
+            removed = file.deleteFile();
+        }
+
+        if (! removed) {
             recorded[path] = rule;
             allRemoved     = false;
         }
@@ -233,11 +247,34 @@ bool WorkspaceFiles::removeUnprojected(const WrittenRules& projected, const Writ
     return allRemoved;
 }
 
-WorkspaceFiles::FileWrite WorkspaceFiles::writeRule(const juce::String& path, const juce::String& source, const juce::String& baseline)
+bool WorkspaceFiles::keepReplaced(const juce::String& path)
+{
+    const juce::File file           = directory.getChildFile(path);
+    const juce::File reportsFolder  = directory.getChildFile(reportsFolderName);
+    const juce::File replacedFolder = reportsFolder.getChildFile(replacedFolderName);
+    const juce::File keptFile       = replacedFolder.getChildFile(path).getNonexistentSibling(false);
+
+    const juce::String keptPath = keptFile.getRelativePathFrom(directory);
+
+    if (reportsFolder.isSymbolicLink() || replacedFolder.isSymbolicLink() || keptFile.getParentDirectory().createDirectory().failed()) {
+        return false;
+    }
+
+    if (! file.moveFileTo(keptFile)) {
+        return false;
+    }
+
+    keptPaths.add(keptPath);
+
+    return true;
+}
+
+WorkspaceFiles::FileWrite WorkspaceFiles::writeRule(const juce::String& path, const juce::String& source, const WrittenRule& baseline)
 {
     const juce::File file = directory.getChildFile(path);
 
-    const bool exists = file.existsAsFile();
+    const bool exists              = file.existsAsFile();
+    const bool replacesOutsideText = exists && baseline.origin == TextOrigin::Outside;
 
     juce::String diskSource;
 
@@ -253,8 +290,12 @@ WorkspaceFiles::FileWrite WorkspaceFiles::writeRule(const juce::String& path, co
         return FileWrite::Written;
     }
 
-    if (exists && diskSource != baseline) {
+    if (exists && diskSource != baseline.source) {
         return FileWrite::KeptEdit;
+    }
+
+    if (replacesOutsideText && ! keepReplaced(path)) {
+        return FileWrite::Failed;
     }
 
     if (file.getParentDirectory().createDirectory().wasOk() && writeText(file, source)) {
