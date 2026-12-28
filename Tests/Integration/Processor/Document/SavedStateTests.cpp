@@ -704,3 +704,31 @@ TEST_CASE("once editing pauses, a save on another thread carries the edits witho
 
     CHECK(otherThreadState == messageThreadState);
 }
+
+TEST_CASE("a restored patch whose root plays a voice with no settings of its own gets them", "[graph][state]")
+{
+    SequenceTreeAudioProcessor original;
+    SequenceTreeAudioProcessor restored;
+
+    GraphState& graph = original.document.graphState;
+
+    constexpr int voiceId = 4;
+
+    const std::vector<TraversalInfo::Key> voices { { voiceId, 0 } };
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    juce::MemoryBlock state;
+
+    graph.traversals.equipRoot(graph.nodeIndex.find(rootId), voices, JuceKit::Edit::untracked);
+
+    graph.traversals.map.removeChild(graph.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, voiceId), nullptr);
+
+    original.getStateInformation(state);
+
+    const int stateSize = static_cast<int>(state.getSize());
+
+    restored.setStateInformation(state.getData(), stateSize);
+
+    CHECK(restored.document.graphState.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, voiceId).isValid());
+}

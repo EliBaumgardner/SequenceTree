@@ -151,11 +151,11 @@ void TraversalFlagNode::configureNumberEditor()
 
     traversalNumEditor.boundValue.setValue(0);
 
-    traversalNumEditor.onValueChange = [this]() {
+    traversalNumEditor.onValueEntered = [this]() {
         const int typedId = traversalNumEditor.boundValue.getValue();
         const int typeId  = std::abs(typedId);
 
-        if (typeId > 0 && ! this->undoManager.isPerformingUndoRedo()) {
+        if (typeId > 0) {
             this->graphState.traversals.addTraversalData(typeId, JuceKit::Edit::join(this->undoManager));
         }
     };

@@ -15,7 +15,7 @@ RootNode::RootNode(juce::UndoManager& undoManager, GraphState& graphState)
     setTooltip("Root node");
     subLoopLimitEditor.setTooltip("Loop Limit");
 
-    rootRectangle.traversalEditor.onValueChange = [this]() { equipTraversals(); };
+    rootRectangle.traversalEditor.onValueEntered = [this]() { equipTraversals(); };
 
     addAndMakeVisible(rootRectangle);
 }
@@ -159,7 +159,9 @@ void RootNode::handleAsyncUpdate()
         equippedReferences.add(TraversalFlagFormat::describe(key));
     }
 
-    rootRectangle.traversalEditor.commitText(equippedReferences.joinIntoString(" "));
+    const juce::String shownReferences = equippedReferences.joinIntoString(" ");
+
+    rootRectangle.traversalEditor.boundValue.setValue(shownReferences);
 }
 
 void RootNode::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree&)

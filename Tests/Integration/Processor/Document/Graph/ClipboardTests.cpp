@@ -207,3 +207,45 @@ TEST_CASE("a copied cycle of alternatives with no parent that could be a root is
 
     CHECK(pastedIds.empty());
 }
+
+TEST_CASE("pasting a root into a patch that has no settings for its voice adds them, in the same undo step as the paste", "[graph][clipboard]")
+{
+    SequenceTreeAudioProcessor processor;
+    SequenceTreeAudioProcessor emptyPatch;
+
+    GraphState& graph = processor.document.graphState;
+
+    Clipboard clipboard(graph, processor.document.undoManager);
+
+    constexpr int voiceId = 4;
+
+    const std::vector<TraversalInfo::Key> voices { { voiceId, 0 } };
+
+    const int rootId = createRoot(graph, 0, 0);
+
+    const std::vector<int> copiedIds { rootId };
+
+    juce::MemoryBlock emptyState;
+
+    graph.traversals.equipRoot(graph.nodeIndex.find(rootId), voices, JuceKit::Edit::untracked);
+
+    clipboard.copy(copiedIds);
+
+    emptyPatch.getStateInformation(emptyState);
+
+    const int emptyStateSize = static_cast<int>(emptyState.getSize());
+
+    processor.setStateInformation(emptyState.getData(), emptyStateSize);
+
+    REQUIRE_FALSE(graph.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, voiceId).isValid());
+
+    const std::vector<int> pastedIds = clipboard.pasteAt({ 600, 600 });
+
+    const bool settingsAfterPaste = graph.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, voiceId).isValid();
+
+    processor.document.undoManager.undo();
+
+    CHECK(pastedIds.size() == 1);
+    CHECK(settingsAfterPaste);
+    CHECK_FALSE(graph.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, voiceId).isValid());
+}

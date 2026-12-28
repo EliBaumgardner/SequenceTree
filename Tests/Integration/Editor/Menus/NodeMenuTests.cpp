@@ -88,6 +88,47 @@ TEST_CASE("the note panel closes when its note is removed and when the canvas is
     CHECK_FALSE(panel->isVisible());
 }
 
+TEST_CASE("the note menu's colour swatch follows the note when a picked colour is undone", "[editor][menu]")
+{
+    const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+    REQUIRE(editor != nullptr);
+
+    EditorWorkspace& workspace = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).workspace;
+    GraphState&      graph     = processor->document.graphState;
+
+    const juce::Colour picked = juce::Colours::green;
+
+    const int rootId  = createRoot(graph, 0, 0);
+    const int childId = createChild(graph, rootId, 100, 0);
+
+    workspace.nodeCanvas.handleAsyncUpdate();
+
+    KitUI::ColourSelector* const swatch = KitUI::findComponent<KitUI::ColourSelector>(workspace.nodeMenu, [](KitUI::ColourSelector&) { return true; });
+
+    const Node* const note = static_cast<const Node*>(workspace.nodeCanvas.nodeManager.find(childId));
+
+    REQUIRE(swatch != nullptr);
+    REQUIRE(note != nullptr);
+
+    workspace.nodeCanvas.nodeManager.find(childId)->setSelectVisual(true);
+
+    const juce::Colour unpicked = note->nodeColour;
+
+    processor->document.undoManager.beginNewTransaction();
+
+    swatch->picker.onColourPicked(picked);
+
+    const juce::Colour swatchAfterPick = swatch->colour;
+
+    processor->document.undoManager.undo();
+
+    CHECK(swatchAfterPick == picked);
+    CHECK(note->nodeColour == unpicked);
+    CHECK(swatch->colour == unpicked);
+}
+
 TEST_CASE("a node menu stops listening for node selection when it is destroyed", "[editor][menu]")
 {
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);

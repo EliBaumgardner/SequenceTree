@@ -36,14 +36,14 @@ export class AudioSnapshotPublisher
 {
 public:
 
-    void publish      (std::shared_ptr<Snapshot> snapshot);
+    void publish      (std::unique_ptr<Snapshot> snapshot);
     void publishScript(std::shared_ptr<ScriptProgram> script, int ruleId = TraversalInfo::noActiveRuleId);
     void publishGraphs(std::vector<GraphUpdate> updates);
 
     void beginRestore ();
     void finishRestore(std::shared_ptr<ScriptProgram> script, int ruleId);
 
-    std::shared_ptr<Snapshot> beginEdit() const;
+    std::unique_ptr<Snapshot> beginEdit() const;
 
     JuceKit::SnapshotPublisher<Snapshot> handOff;
 
@@ -56,5 +56,5 @@ private:
     static void mergeReplacementNodes(const Snapshot& edit, GraphSnapshot::NodeMap& merged, std::vector<std::shared_ptr<const GraphSnapshot::Node>>& replacementNodes,
                                       const std::unordered_set<NodeInfo::Id>& replacedGraphIds);
 
-    std::shared_ptr<Snapshot> heldSnapshot;
+    std::unique_ptr<Snapshot> heldSnapshot;
 };

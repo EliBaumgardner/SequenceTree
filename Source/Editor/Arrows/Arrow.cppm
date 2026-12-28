@@ -8,8 +8,9 @@ import std;
 
 /*
     Arrow draws a connection on the canvas and shows a voice's progress along it. An arrow can
-    lead to another node or end freely to set the length of a final note. When the user inspects a
-    delay calculated from distance, closing the label unchanged preserves the calculation even if
+    lead to another node or end freely to set the length of a final note. Opening the label of a
+    delay calculated from distance only shows the number: the patch gets a fixed delay when the
+    user types a different one, so closing the label unchanged preserves the calculation even if
     the displayed number was rounded.
 */
 
@@ -76,7 +77,6 @@ public:
 
     double pausedAtMs = 0.0;
 
-    std::optional<int> seededDuration {};
 
     bool sourceHovered    = false;
     bool proximityHovered = false;
@@ -87,4 +87,6 @@ public:
 private:
 
     void addVisibleTrails(KitUI::ArrowVisual& visual) const;
+
+    juce::UndoManager& undoManager;
 };

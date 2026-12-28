@@ -71,8 +71,11 @@ void NodeMenu::nodeSelectionChanged(KitUI::CanvasNode* canvasNode, bool selected
     const bool hasSelection = selected && node != nullptr;
 
     if (hasSelection) {
-        selectedNodeId        = node->nodeId;
-        colourSelector.colour = node->nodeColour;
+        const juce::Colour defaultColour = KitUI::CustomLookAndFeel::get(*this).defaultNodeColour;
+
+        selectedNodeId = node->nodeId;
+
+        colourSelector.bindColour(node->nodeValueTree, ValueTreeIdentifiers::NodeColour, defaultColour);
 
         showNode(*node);
     }

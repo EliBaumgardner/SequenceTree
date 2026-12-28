@@ -8,7 +8,9 @@ import std;
 /*
     TraversalState stores the patch's voice settings and assigns voices to the roots where they
     start. Settings belong to the traversal number. Voices 3a and 3b can take different paths
-    through a tree while a change to the tempo of traversal 3 affects both.
+    through a tree while a change to the tempo of traversal 3 affects both. A voice in use always
+    has settings to show and edit: a paste or a restored patch that brings a voice without them is
+    given the defaults, which is also what such a voice plays with.
 */
 
 export class GraphState;
@@ -23,8 +25,9 @@ public:
 
     TraversalInfo::Settings settingsFor(TraversalInfo::Key key) const;
 
-    void collectKeys(std::vector<TraversalInfo::Key>& keys) const;
-    void equipRoot  (juce::ValueTree rootNode, const std::vector<TraversalInfo::Key>& keys, JuceKit::Edit edit);
+    void collectKeys   (std::vector<TraversalInfo::Key>& keys) const;
+    void equipRoot     (juce::ValueTree rootNode, const std::vector<TraversalInfo::Key>& keys, JuceKit::Edit edit);
+    void addMissingData(JuceKit::Edit edit);
 
     int unusedInstance(int traversalTypeId) const;
 

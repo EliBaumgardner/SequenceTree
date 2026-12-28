@@ -22,9 +22,11 @@ TEST_CASE("a snapshot retired during an audio block survives until the next coll
 {
     AudioSnapshotPublisher publisher;
 
-    auto original = std::make_shared<Snapshot>();
+    auto original = std::make_unique<Snapshot>();
 
-    const std::weak_ptr<Snapshot> lifetime = original;
+    original->globalNodes = std::make_shared<GraphSnapshot::NodeMap>();
+
+    const std::weak_ptr<GraphSnapshot::NodeMap> lifetime = original->globalNodes;
 
     publisher.publish(std::move(original));
 
@@ -48,7 +50,7 @@ TEST_CASE("a snapshot retired during an audio block survives until the next coll
 
     reading.wait();
 
-    publisher.publish(std::make_shared<Snapshot>());
+    publisher.publish(std::make_unique<Snapshot>());
 
     replaced.count_down();
 
@@ -56,7 +58,7 @@ TEST_CASE("a snapshot retired during an audio block survives until the next coll
 
     CHECK(stable);
 
-    publisher.publish(std::make_shared<Snapshot>());
+    publisher.publish(std::make_unique<Snapshot>());
 
     CHECK(lifetime.expired());
 }
@@ -67,8 +69,8 @@ TEST_CASE("no snapshot is released while a block that reads it is still running,
 
     AudioSnapshotPublisher publisher;
 
-    std::vector<Snapshot>          stored(publishedTotal);
-    std::vector<std::atomic<bool>> released(publishedTotal);
+    std::vector<GraphSnapshot::NodeMap> stored(publishedTotal);
+    std::vector<std::atomic<bool>>      released(publishedTotal);
 
     std::atomic<bool> publishing { true };
 
@@ -78,9 +80,13 @@ TEST_CASE("no snapshot is released while a block that reads it is still running,
     int releasedWhenRead = 0;
 
     const auto publishStored = [&](int index) {
-        const auto markReleased = [&released, index](Snapshot*) { released[index].store(true); };
+        const auto markReleased = [&released, index](GraphSnapshot::NodeMap*) { released[index].store(true); };
 
-        publisher.publish(std::shared_ptr<Snapshot>(&stored[index], markReleased));
+        auto snapshot = std::make_unique<Snapshot>();
+
+        snapshot->globalNodes = std::shared_ptr<GraphSnapshot::NodeMap>(&stored[index], markReleased);
+
+        publisher.publish(std::move(snapshot));
     };
 
     publishStored(0);
@@ -89,9 +95,12 @@ TEST_CASE("no snapshot is released while a block that reads it is still running,
         while (publishing.load()) {
             const Snapshot* const held = publisher.handOff.beginBlock();
 
-            std::this_thread::yield();
+            const GraphSnapshot::NodeMap* const firstStored = stored.data();
+            const GraphSnapshot::NodeMap* const heldNodes   = held->globalNodes.get();
 
-            const auto heldIndex = std::distance(static_cast<const Snapshot*>(stored.data()), held);
+            const auto heldIndex = std::distance(firstStored, heldNodes);
+
+            std::this_thread::yield();
 
             if (released[heldIndex].load()) {
                 ++releasedWhenRead;
@@ -120,7 +129,7 @@ TEST_CASE("no snapshot is released while a block that reads it is still running,
     CHECK(blocksRead > 0);
     CHECK(releasedWhenRead == 0);
 
-    publisher.publish(std::make_shared<Snapshot>());
+    publisher.publish(std::make_unique<Snapshot>());
 
     CHECK(std::ranges::all_of(released, [](const std::atomic<bool>& flag) { return flag.load(); }));
 }

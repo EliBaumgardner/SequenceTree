@@ -122,6 +122,17 @@ void TraversalState::equipRoot(juce::ValueTree rootNode, const std::vector<Trave
     }
 }
 
+void TraversalState::addMissingData(JuceKit::Edit edit)
+{
+    std::vector<TraversalInfo::Key> voicesInUse;
+
+    collectKeys(voicesInUse);
+
+    for (const TraversalInfo::Key& voice : voicesInUse) {
+        addTraversalData(voice.typeId, edit);
+    }
+}
+
 int TraversalState::unusedInstance(int traversalTypeId) const
 {
     std::vector<TraversalInfo::Key> equippedKeys;

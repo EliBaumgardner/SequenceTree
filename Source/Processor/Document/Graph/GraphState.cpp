@@ -359,6 +359,8 @@ void GraphState::replaceState(const juce::ValueTree& restoredNodeMap,
         nodeMap.addChild(restoredNodeMap.getChild(i).createCopy(), -1, JuceKit::Edit::untracked);
     }
 
+    traversals.addMissingData(JuceKit::Edit::untracked);
+
     nodeIndex.continueFromHighestId();
 }
 

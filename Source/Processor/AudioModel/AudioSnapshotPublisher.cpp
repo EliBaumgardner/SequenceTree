@@ -1,6 +1,6 @@
 module SequenceTree.Processor;
 
-void AudioSnapshotPublisher::publish(std::shared_ptr<Snapshot> snapshot)
+void AudioSnapshotPublisher::publish(std::unique_ptr<Snapshot> snapshot)
 {
     if (restoring) {
         heldSnapshot = std::move(snapshot);
@@ -70,17 +70,17 @@ void AudioSnapshotPublisher::finishRestore(std::shared_ptr<ScriptProgram> script
     publish(std::move(edit));
 }
 
-std::shared_ptr<Snapshot> AudioSnapshotPublisher::beginEdit() const
+std::unique_ptr<Snapshot> AudioSnapshotPublisher::beginEdit() const
 {
     if (heldSnapshot != nullptr) {
-        return std::make_shared<Snapshot>(*heldSnapshot);
+        return std::make_unique<Snapshot>(*heldSnapshot);
     }
 
     if (handOff.published != nullptr) {
-        return std::make_shared<Snapshot>(*handOff.published);
+        return std::make_unique<Snapshot>(*handOff.published);
     }
 
-    return std::make_shared<Snapshot>();
+    return std::make_unique<Snapshot>();
 }
 
 std::optional<NodeInfo::Id> AudioSnapshotPublisher::findStartRootId(const GraphSnapshot::NodeMap& nodes)

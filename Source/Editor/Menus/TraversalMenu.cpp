@@ -62,10 +62,6 @@ void TraversalMenu::selectTraversal(int traversalId)
 {
     juce::ValueTree traversalData = graphState.traversals.map.getChildWithProperty(ValueTreeIdentifiers::TraversalId, traversalId);
 
-    const TraversalProperties traversal(traversalData);
-
-    const juce::String colourString = traversal.colour;
-
     if (!traversalData.isValid()) {
         return;
     }
@@ -84,14 +80,7 @@ void TraversalMenu::selectTraversal(int traversalId)
     transposeEditor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalTranspose);
     velocityEditor.bindEditor(traversalData, ValueTreeIdentifiers::TraversalVelocity);
 
-    if (colourString.isNotEmpty()) {
-        colourSelector.colour = juce::Colour::fromString(colourString);
-    }
-    else {
-        colourSelector.colour = juce::Colours::white;
-    }
-
-    colourSelector.repaint();
+    colourSelector.bindColour(traversalData, ValueTreeIdentifiers::TraversalColour, juce::Colours::white);
 
     displayMenu.setSelectedItem(traversalId);
 }

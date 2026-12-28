@@ -66,6 +66,8 @@ std::vector<int> Clipboard::pasteAt(juce::Point<int> canvasPoint)
     connectClipboardNodes(layout, edit);
     restoreDanglingArrows(layout, edit);
 
+    graphState.traversals.addMissingData(edit);
+
     std::vector<int> pastedIds = createPastedEncapsulators(layout, edit);
 
     for (const auto& [originalId, newId] : layout.idMap) {
