@@ -47,14 +47,22 @@ void HostedPlayback::play(int blockCount)
         largestBlockBytes = juce::jmax(largestBlockBytes, midi.data.size());
 
         for (const auto event : midi) {
-            if (event.getMessage().isNoteOn()) {
+            const juce::MidiMessage message = event.getMessage();
+
+            const int startSample = blocksPlayed * blockSize + event.samplePosition;
+
+            if (message.isNoteOn()) {
                 ++noteOns;
+
+                played.push_back({ message.getNoteNumber(), message.getVelocity(), startSample });
             }
 
-            if (event.getMessage().isNoteOff()) {
+            if (message.isNoteOff()) {
                 ++noteOffs;
             }
         }
+
+        ++blocksPlayed;
     }
 }
 

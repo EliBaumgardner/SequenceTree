@@ -5,11 +5,14 @@ import "JuceKit/JuceProcessor.h";
 import JuceKit.Core;
 import std;
 
+import :BlockClock;
+
 /*
     VirtualMidiOutput delivers live MIDI to instruments in other applications. The audio thread
-    queues events for a separate thread to send when due. Unevenly spaced blocks can give a
-    repeated note an earlier timestamp than the preceding release. Sending events in queue order
-    keeps that release from cutting off the repeat. On overflow the sender silences all channels.
+    queues events for a separate thread to send when due; BlockClock decides when each block
+    starts. Unevenly spaced blocks can give a repeated note an earlier timestamp than the
+    preceding release. Sending events in queue order keeps that release from cutting off the
+    repeat. On overflow the sender silences all channels.
 */
 
 export class VirtualMidiOutput : private juce::Thread
@@ -43,27 +46,18 @@ private:
         double timeMs = 0.0;
     };
 
-    struct PreviousBlock
-    {
-        double halfwayMs = 0.0;
-        double endMs     = 0.0;
-    };
-
     static constexpr int capacity        = 4096;
     static constexpr int drainIntervalMs = 1;
     static constexpr int noStopTimeout   = -1;
 
-    static constexpr double maximumLeadMs     = 1000.0;
     static constexpr double idleBeforeSleepMs = 1000.0;
-
-    static constexpr double catchUpShare = 0.1;
 
     std::unique_ptr<juce::MidiOutput> port;
 
     JuceKit::CommandFifo<TimedMessage, capacity>  messages;
     JuceKit::InlineVector<TimedMessage, capacity> waitingMessages;
 
-    PreviousBlock previousBlock;
+    BlockClock blockClock;
 
     int heldNotes = 0;
 

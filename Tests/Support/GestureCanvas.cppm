@@ -10,7 +10,9 @@ import std;
 /*
     GestureCanvas gives editor tests a working graph, mouse controller and patch without opening
     the entire window. Tests can simulate a gesture and check both the visible result and the
-    underlying document, catching changes that would disappear when the graph reopens.
+    underlying document, catching changes that would disappear when the graph reopens. A drag is
+    sent whole, as a press, a move and a release, because a drag that is never released tests
+    nothing of what releasing it does.
 */
 
 export struct GestureCanvas
@@ -21,6 +23,8 @@ export struct GestureCanvas
     int addRoot     (int x);
     int addChild    (int parentId, int x);
     int dragOutChild(int parentId);
+
+    void drag(juce::Component& component, juce::Point<float> dragEnd, juce::ModifierKeys modifiers);
 
     Node&         nodeComponent (int nodeId);
     Encapsulator& groupComponent(int groupId);

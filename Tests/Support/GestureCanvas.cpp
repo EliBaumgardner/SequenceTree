@@ -39,18 +39,21 @@ int GestureCanvas::dragOutChild(int parentId)
 
     const juce::Point<float> dragEnd { 0.0f, dragOutDistance };
 
-    Node& parentNode = nodeComponent(parentId);
-
-    const juce::MouseEvent press = mouseEventOn(parentNode, {}, shiftLeftButton);
-    const juce::MouseEvent drag  = press.withNewPosition(dragEnd);
-
-    controller.mouseDown(press);
-    controller.mouseDrag(drag);
-    controller.mouseUp(drag);
+    drag(nodeComponent(parentId), dragEnd, shiftLeftButton);
 
     const int lastIndex = graph.nodeMap.getNumChildren() - 1;
 
     return graph.nodeMap.getChild(lastIndex).getProperty(JuceKit::CanvasIdentifiers::Id);
+}
+
+void GestureCanvas::drag(juce::Component& component, juce::Point<float> dragEnd, juce::ModifierKeys modifiers)
+{
+    const juce::MouseEvent press = mouseEventOn(component, {}, modifiers);
+    const juce::MouseEvent moved = press.withNewPosition(dragEnd);
+
+    controller.mouseDown(press);
+    controller.mouseDrag(moved);
+    controller.mouseUp(moved);
 }
 
 Node& GestureCanvas::nodeComponent(int nodeId)

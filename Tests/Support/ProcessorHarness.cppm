@@ -9,7 +9,9 @@ import std;
     ProcessorHarness lets tests run the processor against a simulated host one audio block at a
     time. Tests can publish a graph before the first block, move the playhead and compare MIDI
     note starts at exact sample positions. This catches late notes even when the note count is
-    correct.
+    correct. HostedPlayback keeps every note it has played with the sample it started on, counted
+    from the first block, so a test can edit the patch between two runs of blocks and still read
+    one sequence at the sample rate, tempo and block size it chose.
 */
 
 export constexpr int playedBlockSize  = 512;
@@ -20,6 +22,15 @@ export struct HostPlayHead : juce::AudioPlayHead
     juce::Optional<PositionInfo> getPosition() const override;
 
     PositionInfo position;
+};
+
+export struct PlayedNote
+{
+    bool operator==(const PlayedNote&) const = default;
+
+    int pitch    = 0;
+    int velocity = 0;
+    int sample   = 0;
 };
 
 export class HostedPlayback
@@ -45,9 +56,12 @@ public:
 
     StoppedPosition stoppedPosition = StoppedPosition::Holds;
 
+    std::vector<PlayedNote> played;
+
     int noteOns           = 0;
     int noteOffs          = 0;
     int largestBlockBytes = 0;
+    int blocksPlayed      = 0;
 
     double ppq = 0.0;
 
@@ -60,15 +74,6 @@ private:
     const double sampleRate;
 
     const int blockSize;
-};
-
-export struct PlayedNote
-{
-    bool operator==(const PlayedNote&) const = default;
-
-    int pitch    = 0;
-    int velocity = 0;
-    int sample   = 0;
 };
 
 export struct PlaybackMechanicIds

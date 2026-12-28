@@ -59,30 +59,14 @@ void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const 
 {
     const double clockMs         = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
     const double blockDurationMs = sampleCount * NodeInfo::millisecondsPerSecond / sampleRate;
-    const double leadMs          = previousBlock.endMs - clockMs;
-    const double catchUpStartMs  = previousBlock.endMs - blockDurationMs * catchUpShare;
 
-    const bool noteUnfinished         = heldNotes > 0 || lastQueuedMs > clockMs;
-    const bool arrivedEarly           = clockMs < previousBlock.halfwayMs;
-    const bool endsWithinReach        = leadMs > 0 && leadMs <= maximumLeadMs;
-    const bool continuesPreviousBlock = endsWithinReach && (arrivedEarly || noteUnfinished);
-
-    double blockStartMs = clockMs;
+    const bool noteUnfinished = heldNotes > 0 || lastQueuedMs > clockMs;
 
     if (port == nullptr) {
         return;
     }
 
-    if (continuesPreviousBlock) {
-        blockStartMs = previousBlock.endMs;
-    }
-
-    if (continuesPreviousBlock && ! arrivedEarly) {
-        blockStartMs = std::max(clockMs, catchUpStartMs);
-    }
-
-    previousBlock.halfwayMs = clockMs + blockDurationMs / 2;
-    previousBlock.endMs     = blockStartMs + blockDurationMs;
+    const double blockStartMs = blockClock.startBlock(clockMs, blockDurationMs, noteUnfinished);
 
     queueBlock(midiMessages, blockStartMs, sampleRate);
 

@@ -65,6 +65,58 @@ static juce::MidiDeviceInfo newPortSince(const juce::Array<juce::MidiDeviceInfo>
     return ownPort;
 }
 
+TEST_CASE("blocks handed over in a burst are due end to end, and a block after a pause is due when it arrives", "[graph][blockclock]")
+{
+    BlockClock clock;
+
+    const double blockMs  = 10.0;
+    const double burstMs  = 100.0;
+    const double pausedMs = 500.0;
+
+    const double firstStart  = clock.startBlock(burstMs, blockMs, false);
+    const double secondStart = clock.startBlock(burstMs, blockMs, false);
+    const double thirdStart  = clock.startBlock(burstMs, blockMs, false);
+    const double afterPause  = clock.startBlock(pausedMs, blockMs, false);
+
+    CHECK(firstStart == burstMs);
+    CHECK(secondStart == burstMs + blockMs);
+    CHECK(thirdStart == burstMs + 2 * blockMs);
+    CHECK(afterPause == pausedMs);
+}
+
+TEST_CASE("a late block with a note still sounding is due now or a tenth of a block before the last one ends, never earlier, and a silent one is due now", "[graph][blockclock]")
+{
+    BlockClock sounding;
+    BlockClock latest;
+    BlockClock silent;
+    BlockClock farAhead;
+
+    const double blockMs = 10.0;
+    const double startMs = 100.0;
+    const double lateMs  = 108.0;
+    const double laterMs = 109.5;
+    const double tenthMs = blockMs * BlockClock::catchUpShare;
+
+    const int burstSize = 1 + static_cast<int>(BlockClock::maximumLeadMs / blockMs);
+
+    sounding.startBlock(startMs, blockMs, true);
+    latest.startBlock(startMs, blockMs, true);
+    silent.startBlock(startMs, blockMs, false);
+
+    const double caughtUp     = sounding.startBlock(lateMs, blockMs, true);
+    const double neverEarlier = latest.startBlock(laterMs, blockMs, true);
+    const double silentLate   = silent.startBlock(lateMs, blockMs, false);
+
+    for (int block = 0; block < burstSize; ++block) {
+        farAhead.startBlock(startMs, blockMs, true);
+    }
+
+    CHECK(caughtUp == startMs + blockMs - tenthMs);
+    CHECK(silentLate == lateMs);
+    CHECK(neverEarlier == laterMs);
+    CHECK(farAhead.startBlock(startMs, blockMs, true) == startMs);
+}
+
 TEST_CASE("two ports opened together take different names", "[graph][midiport]")
 {
     VirtualMidiOutput first;

@@ -125,6 +125,86 @@ TEST_CASE("no snapshot is released while a block that reads it is still running,
     CHECK(std::ranges::all_of(released, [](const std::atomic<bool>& flag) { return flag.load(); }));
 }
 
+TEST_CASE("editing, publishing and saving the patch while blocks play keeps playback going and saves every note added", "[graph][publisher]")
+{
+    SequenceTreeAudioProcessor processor;
+    SequenceTreeAudioProcessor reopened;
+
+    GraphState& graph = processor.document.graphState;
+
+    const double sampleRate = 48000.0;
+
+    const int editCount  = 60;
+    const int columnStep = 100;
+
+    HostPlayHead playHead;
+
+    juce::MemoryBlock savedState;
+
+    std::atomic<int> noteOns { 0 };
+
+    std::atomic<bool> playing { false };
+    std::atomic<bool> editing { true };
+
+    addPlayedChain(processor);
+
+    const int nodesBefore = graph.nodeMap.getNumChildren();
+    const int rootId      = JuceKit::CanvasTree::idOf(graph.nodeMap.getChild(0));
+
+    playHead.position.setIsPlaying(true);
+    playHead.position.setBpm(120.0);
+    playHead.position.setPpqPosition(0.0);
+
+    processor.setPlayHead(&playHead);
+    processor.prepareToPlay(sampleRate, playedBlockSize);
+
+    std::thread audio([&]() {
+        juce::AudioBuffer<float> buffer(2, playedBlockSize);
+
+        juce::MidiBuffer midi;
+
+        midi.ensureSize(2048);
+
+        while (editing.load()) {
+            processor.processBlock(buffer, midi);
+
+            for (const auto event : midi) {
+                if (event.getMessage().isNoteOn()) {
+                    ++noteOns;
+                }
+            }
+
+            playing.store(true);
+            playing.notify_one();
+        }
+    });
+
+    playing.wait(false);
+
+    for (int edit = 0; edit < editCount; ++edit) {
+        const int column = (edit + 1) * columnStep;
+
+        createChild(graph, rootId, column, columnStep);
+        rebuildAndPublish(processor);
+
+        processor.getStateInformation(savedState);
+    }
+
+    editing.store(false);
+
+    audio.join();
+
+    const int savedSize = static_cast<int>(savedState.getSize());
+
+    processor.releaseResources();
+    processor.setPlayHead(nullptr);
+
+    reopened.setStateInformation(savedState.getData(), savedSize);
+
+    CHECK(noteOns.load() > 0);
+    CHECK(reopened.document.graphState.nodeMap.getNumChildren() == nodesBefore + editCount);
+}
+
 TEST_CASE("a chain built through the graph walks in order and loops", "[graph][traversal]")
 {
     SequenceTreeAudioProcessor processor;
