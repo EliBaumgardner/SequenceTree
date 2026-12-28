@@ -47,6 +47,47 @@ TEST_CASE("the SUB field edits the loop limit of a root and the sub-loop count o
     CHECK(static_cast<int>(subLoops->boundValue.getValue()) == branchPasses);
 }
 
+TEST_CASE("the note panel closes when its note is removed and when the canvas is built again from the patch", "[editor][menu]")
+{
+    const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+    REQUIRE(editor != nullptr);
+
+    EditorWorkspace& workspace = static_cast<SequenceTreeAudioProcessorEditor&>(*editor).workspace;
+    GraphState&      graph     = processor->document.graphState;
+
+    const int rootId  = createRoot(graph, 0, 0);
+    const int childId = createChild(graph, rootId, 100, 0);
+
+    workspace.nodeCanvas.handleAsyncUpdate();
+
+    KitUI::PropertyPanel* const panel = KitUI::findComponent<KitUI::PropertyPanel>(workspace.nodeMenu, [](KitUI::PropertyPanel&) { return true; });
+
+    REQUIRE(panel != nullptr);
+
+    workspace.nodeCanvas.nodeManager.find(childId)->setSelectVisual(true);
+
+    const bool shownForChild = panel->isVisible();
+
+    graph.removeNode(childId, JuceKit::Edit::untracked);
+
+    workspace.nodeCanvas.handleAsyncUpdate();
+
+    const bool shownAfterRemoval = panel->isVisible();
+
+    workspace.nodeCanvas.nodeManager.find(rootId)->setSelectVisual(true);
+
+    const bool shownForRoot = panel->isVisible();
+
+    workspace.nodeCanvas.rebuildFromNodeMap(graph.nodeMap);
+
+    CHECK(shownForChild);
+    CHECK_FALSE(shownAfterRemoval);
+    CHECK(shownForRoot);
+    CHECK_FALSE(panel->isVisible());
+}
+
 TEST_CASE("a node menu stops listening for node selection when it is destroyed", "[editor][menu]")
 {
     const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);

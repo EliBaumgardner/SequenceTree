@@ -38,6 +38,34 @@ TEST_CASE("leaving a patch with unsaved changes asks first, and closing the dial
     CHECK(juce::ModalComponentManager::getInstance()->getNumModalComponents() == 0);
 }
 
+TEST_CASE("an open dialog takes every key, so Backspace does not reach the notes behind it, and still answers Escape", "[editor][patch]")
+{
+    const std::unique_ptr<SequenceTreeAudioProcessor> processor = makeProcessor(juce::AudioProcessor::wrapperType_Standalone);
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+    auto* const treeEditor = dynamic_cast<SequenceTreeAudioProcessorEditor*>(editor.get());
+
+    const juce::KeyPress backspace { juce::KeyPress::backspaceKey };
+    const juce::KeyPress letter    { 'a' };
+    const juce::KeyPress escape    { juce::KeyPress::escapeKey };
+
+    REQUIRE(treeEditor != nullptr);
+
+    processor->document.patchFiles.unsavedChanges.setHasChanges(true);
+
+    treeEditor->workspace.patchControls.leavePatch([]() {});
+
+    juce::Component* const dialog = juce::ModalComponentManager::getInstance()->getModalComponent(0);
+
+    REQUIRE(dialog != nullptr);
+
+    CHECK(dialog->keyPressed(backspace));
+    CHECK(dialog->keyPressed(letter));
+    CHECK(juce::ModalComponentManager::getInstance()->getNumModalComponents() == 1);
+    CHECK(dialog->keyPressed(escape));
+    CHECK(juce::ModalComponentManager::getInstance()->getNumModalComponents() == 0);
+}
+
 TEST_CASE("saving over a patch file that holds another patch asks first and leaves that file as it was", "[editor][patch]")
 {
     JuceKit::TemporaryFolder temporary;
