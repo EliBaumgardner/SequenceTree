@@ -21,8 +21,13 @@ else()
     # JUCE hands a failed assertion to juce::Logger only with this definition, and the test main's
     # AssertionLog fails a test program from there. A Debug build checks assertions anyway, so the
     # definition changes only who writes the line. It stays out of the RealtimeSanitizer build,
-    # where it would switch the assertions back on.
-    add_compile_definitions($<$<CONFIG:Debug>:JUCE_LOG_ASSERTIONS=1>)
+    # where it would switch the assertions back on, and a machine that cannot meet one of JUCE's
+    # assertions about the system, such as one with no MIDI sequencer, switches it off.
+    option(SEQUENCETREE_LOG_ASSERTIONS "Fail a test program when JUCE reports a failed assertion" ON)
+
+    if(SEQUENCETREE_LOG_ASSERTIONS)
+        add_compile_definitions($<$<CONFIG:Debug>:JUCE_LOG_ASSERTIONS=1>)
+    endif()
 endif()
 
 # In a Debug build libc++ checks an index into a span, array, vector or string and the value read
