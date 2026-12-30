@@ -76,11 +76,11 @@ jobs:
           cmake --build build --target SequenceTree_ProcessorTests --parallel "$(nproc)"
 
       # The processor opens a MIDI port, and JUCE asserts when the ALSA sequencer cannot be opened,
-      # which fails the test program. A hosted runner's kernel carries the sequencer only as a
-      # module of its extra package, with a device node the runner's user may not open.
+      # which fails the test program. A hosted runner's kernel has the sequencer as a module that
+      # is not loaded, with a device node the runner's user may not open.
       - name: Load the ALSA sequencer
         run: |
-          sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          find "/lib/modules/$(uname -r)" -name 'snd-seq*'
           sudo modprobe snd-seq
           sudo chmod a+rw /dev/snd/seq
 

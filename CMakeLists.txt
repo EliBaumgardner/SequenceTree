@@ -78,10 +78,15 @@ juce_add_binary_data(SequenceTreeDocs
 # need the same plugin definitions or they can disagree with JUCE about the host
 # interface. JuceKit.json gives those targets SequenceTreePluginDefinitions privately.
 # Every build refuses a function marked nonblocking that calls one that may block, so a
-# blocking call in audio code stops the build on the developer's machine.
+# blocking call in audio code stops the build on the developer's machine. A build with
+# AddressSanitizer is the one exception: there libc++ tells the sanitizer of each change to a
+# container's size with a call the check cannot see into, so clear() and pop_back() on a vector
+# read as calls that may block, and that build leaves the check out.
 function(sequencetree_module target)
     jucekit_plugin_module(${target})
-    target_compile_options(${target} PRIVATE -Werror=function-effects)
+    if(NOT CMAKE_CXX_FLAGS MATCHES "-fsanitize=[^ ]*address")
+        target_compile_options(${target} PRIVATE -Werror=function-effects)
+    endif()
 endfunction()
 # Luau's VM writes every error message, lua_pushfstring and string.format with the C library's
 # vsnprintf and snprintf, which lock the process's locale on macOS, so a script that faults or formats
