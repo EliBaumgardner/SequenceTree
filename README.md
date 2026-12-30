@@ -2,7 +2,7 @@
 
 # SequenceTree
 
-**Draw a graph, define traversal, and generate a musical sequence.**
+**Draw a graph, define traversal through that graph, and generate a musical sequence based on that traversal.**
 
 ![C++23](https://img.shields.io/badge/C%2B%2B23-1f2328?style=for-the-badge&logo=cplusplus&logoColor=white)
 ![JUCE 8](https://img.shields.io/badge/JUCE_8-1f2328?style=for-the-badge&logo=juce&logoColor=white)
