@@ -2,9 +2,7 @@
 
 # SequenceTree
 
-**Draw a graph. Hear a sequence.**
-
-Draw notes and connect them with arrows. Give a melody two endings and let each voice take the second ending every fourth time it reaches the fork.
+**Draw a graph, define traversal, and generate a musical sequence.**
 
 ![C++23](https://img.shields.io/badge/C%2B%2B23-1f2328?style=for-the-badge&logo=cplusplus&logoColor=white)
 ![JUCE 8](https://img.shields.io/badge/JUCE_8-1f2328?style=for-the-badge&logo=juce&logoColor=white)
