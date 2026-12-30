@@ -75,6 +75,15 @@ jobs:
           cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug
           cmake --build build --target SequenceTree_ProcessorTests --parallel "$(nproc)"
 
+      # The processor opens a MIDI port, and JUCE asserts when the ALSA sequencer cannot be opened,
+      # which fails the test program. A hosted runner's kernel carries the sequencer only as a
+      # module of its extra package, with a device node the runner's user may not open.
+      - name: Load the ALSA sequencer
+        run: |
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          sudo modprobe snd-seq
+          sudo chmod a+rw /dev/snd/seq
+
       - name: Check concurrent snapshot publication
         run: build/SequenceTree_ProcessorTests '[publisher]'
 
@@ -86,7 +95,7 @@ jobs:
     if: github.event_name != 'push' || github.repository == 'EliBaumgardner/SequenceTree'
     # Called at a commit, so that a push to JuceKit cannot change or drop a job here without a
     # commit here. Move it when the JuceKit submodule moves to a published commit.
-    uses: EliBaumgardner/JuceKit/.github/workflows/plugin-tests.yml@e0d832d0c39fc0d286e32b99adbd28bee9146bd0
+    uses: EliBaumgardner/JuceKit/.github/workflows/plugin-tests.yml@5d2538cef61f4d761466ebb8e8541b8c7b8cb976
     with:
       targets: SequenceTree_Tests SequenceTree_GraphTests SequenceTree_ProcessorTests
       retried-label: midiport
