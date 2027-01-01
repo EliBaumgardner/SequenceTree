@@ -22,7 +22,7 @@
 
 ## What it is
 
-SequenceTree is a MIDI sequencer. Drag a note to change its pitch or timing. Give two voices different paths through the same notes, or let one voice start another tree while it keeps playing. A connected instrument makes the sound.
+SequenceTree is a generative MIDI sequencer. The way a sequence unfolds is defined by script that is configurable in an embedded code editor that runs in real time. There is also an embedded terminal where an agent can make changes to the traversal script. 
 
 ## Building
 
